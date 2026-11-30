@@ -94,6 +94,24 @@ public class ArtistProfile {
     @Column(length = 300)
     private String skills;
 
+    @Column(length = 40)
+    private String height;
+
+    @Column(length = 40)
+    private String weight;
+
+    @Column(length = 40)
+    private String eyeColor;
+
+    @Column(length = 40)
+    private String hairColor;
+
+    @Column(length = 40)
+    private String complexion;
+
+    @Column(length = 260)
+    private String resumeFileName;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -177,4 +195,22 @@ public class ArtistProfile {
 
     public String getSkills() { return skills; }
     public void setSkills(String skills) { this.skills = skills; }
+
+    public String getHeight() { return height; }
+    public void setHeight(String height) { this.height = height; }
+
+    public String getWeight() { return weight; }
+    public void setWeight(String weight) { this.weight = weight; }
+
+    public String getEyeColor() { return eyeColor; }
+    public void setEyeColor(String eyeColor) { this.eyeColor = eyeColor; }
+
+    public String getHairColor() { return hairColor; }
+    public void setHairColor(String hairColor) { this.hairColor = hairColor; }
+
+    public String getComplexion() { return complexion; }
+    public void setComplexion(String complexion) { this.complexion = complexion; }
+
+    public String getResumeFileName() { return resumeFileName; }
+    public void setResumeFileName(String resumeFileName) { this.resumeFileName = resumeFileName; }
 }

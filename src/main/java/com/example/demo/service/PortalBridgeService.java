@@ -97,7 +97,7 @@ public class PortalBridgeService {
                 syncProfessionalProfiles(user);
                 yield user.getRole().getDashboardUrl();
             }
-            case VENDOR, EVENT_MANAGEMENT -> user.getRole().getDashboardUrl();
+            case VENDOR, EVENT_MANAGEMENT, USER -> user.getRole().getDashboardUrl();
         };
     }
 

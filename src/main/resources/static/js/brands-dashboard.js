@@ -272,13 +272,26 @@
         const box = $('#talentResults');
         box.innerHTML = '<div class="empty">Searching creators…</div>';
         try {
-            allTalents = await api('/talents?' + params.toString());
+            const onlyWishlisted = f.get('wishlistFilter') === 'wishlisted';
+            const [talents, wishlistItems] = await Promise.all([
+                api('/talents?' + params.toString()),
+                onlyWishlisted ? api('/wishlist') : Promise.resolve(null)
+            ]);
+            allTalents = talents;
+            if (onlyWishlisted && Array.isArray(wishlistItems)) {
+                const wishIds = new Set(wishlistItems.map((w) => Number(w.talentId)));
+                allTalents = allTalents.filter((t) => wishIds.has(Number(t.id)));
+            }
             if (f.get('specialty')) allTalents = allTalents.filter((t) => (t.specialty || '').toLowerCase().includes(f.get('specialty').toLowerCase()));
             if (f.get('city')) allTalents = allTalents.filter((t) => (t.city || '').toLowerCase().includes(f.get('city').toLowerCase()));
             if (f.get('language')) allTalents = allTalents.filter((t) => (t.languages || '').toLowerCase().includes(f.get('language').toLowerCase()));
+            if (f.get('minFollowers')) allTalents = allTalents.filter((t) => Number(t.followerCount || 0) >= Number(f.get('minFollowers')));
+            if (f.get('minEngagement')) allTalents = allTalents.filter((t) => Number(t.engagementRate || 0) >= Number(f.get('minEngagement')));
+            if (f.get('minRating')) allTalents = allTalents.filter((t) => Number(t.averageRating || 0) >= Number(f.get('minRating')));
+            if (f.get('maxBudget')) allTalents = allTalents.filter((t) => Number(t.baseRate || 0) <= Number(f.get('maxBudget')));
             box.innerHTML = allTalents.length
                 ? allTalents.map(renderTalent).join('')
-                : '<div class="empty">No registered creators matched these filters yet.</div>';
+                : `<div class="empty">${onlyWishlisted ? 'No wishlisted creators matched these filters.' : 'No registered creators matched these filters yet.'}</div>`;
             bindTalentActions(box);
             await loadMessageContacts(false);
         } catch (err) {

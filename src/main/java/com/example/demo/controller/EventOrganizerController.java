@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.model.SavedWishlistItem;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.service.CategoryVendorService;
 import com.example.demo.service.EventManagementService;
 import com.example.demo.service.SessionAuthService;
 import com.example.demo.service.SubscriptionService;
@@ -34,19 +35,22 @@ public class EventOrganizerController {
     private final VenueManagementService venueService;
     private final VendorPortalService vendorPortalService;
     private final SubscriptionService subscriptionService;
+    private final CategoryVendorService categoryVendorService;
 
     public EventOrganizerController(
             SessionAuthService sessionAuthService,
             EventManagementService eventService,
             VenueManagementService venueService,
             VendorPortalService vendorPortalService,
-            SubscriptionService subscriptionService
+            SubscriptionService subscriptionService,
+            CategoryVendorService categoryVendorService
     ) {
         this.sessionAuthService = sessionAuthService;
         this.eventService = eventService;
         this.venueService = venueService;
         this.vendorPortalService = vendorPortalService;
         this.subscriptionService = subscriptionService;
+        this.categoryVendorService = categoryVendorService;
     }
 
     // ==================== DASHBOARD & PROFILE ====================
@@ -135,7 +139,9 @@ public class EventOrganizerController {
     @GetMapping("/events/{id}")
     public Map<String, Object> eventDetails(@PathVariable Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
-        return eventService.getEventFullDetails(org, id);
+        Map<String, Object> det = new java.util.LinkedHashMap<>(eventService.getEventFullDetails(org, id));
+        det.put("serviceVendorBookings", categoryVendorService.listServiceBookingsByEvent(id));
+        return det;
     }
 
     @PostMapping("/events")
@@ -279,6 +285,84 @@ public class EventOrganizerController {
     public Map<String, Object> confirmVenueBooking(@PathVariable Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return venueService.confirmVenueBookingByOrganizer(org, id);
+    }
+
+    // ==================== SERVICE VENDORS DISCOVERY, ENQUIRIES, QUOTATIONS, BOOKINGS ====================
+
+    @GetMapping("/organizer/service-vendors/search")
+    public List<Map<String, Object>> searchServiceVendors(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) String q,
+            HttpServletRequest request
+    ) {
+        sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return categoryVendorService.searchServiceVendorsForOrganizer(category, city, maxPrice, q);
+    }
+
+    @PostMapping("/organizer/service-vendors/{vendorId}/enquiries")
+    public ResponseEntity<Map<String, Object>> sendServiceVendorEnquiry(
+            @PathVariable Long vendorId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return ResponseEntity.status(HttpStatus.CREATED).body(categoryVendorService.sendServiceVendorEnquiry(org, vendorId, body));
+    }
+
+    @GetMapping("/organizer/service-vendors/bookings")
+    public List<Map<String, Object>> myServiceVendorBookings(HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return categoryVendorService.listOrganizerServiceBookings(org);
+    }
+
+    @GetMapping("/organizer/events/{eventId}/vendor-summary")
+    public Map<String, Object> eventVendorSummary(@PathVariable Long eventId, HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return categoryVendorService.getEventVendorSummary(org, eventId);
+    }
+
+    @GetMapping("/organizer/service-vendors/quotations")
+    public List<Map<String, Object>> myServiceVendorQuotations(HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return categoryVendorService.listOrganizerServiceQuotations(org);
+    }
+
+    @PostMapping("/organizer/service-vendors/quotations/{id}/respond")
+    public Map<String, Object> respondServiceQuotation(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return categoryVendorService.respondToServiceQuotation(org, id, body.get("action"), body.get("note"));
+    }
+
+    @GetMapping("/organizer/service-vendors/bookings/{bookingId}/messages")
+    public List<Map<String, Object>> serviceBookingMessages(@PathVariable Long bookingId, HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return categoryVendorService.listBookingMessages(org, bookingId);
+    }
+
+    @PostMapping("/organizer/service-vendors/bookings/{bookingId}/messages")
+    public ResponseEntity<Map<String, Object>> sendServiceBookingMessage(
+            @PathVariable Long bookingId,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return ResponseEntity.status(HttpStatus.CREATED).body(categoryVendorService.sendBookingMessage(org, bookingId, body.get("message")));
+    }
+
+    @PostMapping("/organizer/service-vendors/bookings/{bookingId}/review")
+    public ResponseEntity<Map<String, Object>> reviewServiceBooking(
+            @PathVariable Long bookingId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return ResponseEntity.status(HttpStatus.CREATED).body(categoryVendorService.submitServiceVendorReview(org, bookingId, body));
     }
 
     // ==================== WISHLIST, TEAM BUILDER, BUDGET, SCHEDULE ====================

@@ -21,6 +21,26 @@ public class CategoryVendorBooking {
     private UserAccount vendor;
 
     @ManyToOne
+    @JoinColumn(name = "organizer_account_id")
+    private UserAccount organizer;
+
+    private Long eventId;
+    private Integer guestCount;
+    private Integer requiredQuantity = 1;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal expectedBudget = BigDecimal.ZERO;
+
+    @Column(length = 20)
+    private String startTime;
+
+    @Column(length = 20)
+    private String endTime;
+
+    @Column(length = 24)
+    private String paymentStatus = "NOT_PAID";
+
+    @ManyToOne
     @JoinColumn(name = "service_item_id")
     private CategoryVendorServiceItem serviceItem;
 
@@ -109,4 +129,20 @@ public class CategoryVendorBooking {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public UserAccount getOrganizer() { return organizer; }
+    public void setOrganizer(UserAccount organizer) { this.organizer = organizer; }
+    public Long getEventId() { return eventId; }
+    public void setEventId(Long eventId) { this.eventId = eventId; }
+    public Integer getGuestCount() { return guestCount; }
+    public void setGuestCount(Integer guestCount) { this.guestCount = guestCount; }
+    public Integer getRequiredQuantity() { return requiredQuantity; }
+    public void setRequiredQuantity(Integer requiredQuantity) { this.requiredQuantity = requiredQuantity; }
+    public BigDecimal getExpectedBudget() { return expectedBudget; }
+    public void setExpectedBudget(BigDecimal expectedBudget) { this.expectedBudget = expectedBudget; }
+    public String getStartTime() { return startTime; }
+    public void setStartTime(String startTime) { this.startTime = startTime; }
+    public String getEndTime() { return endTime; }
+    public void setEndTime(String endTime) { this.endTime = endTime; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
 }

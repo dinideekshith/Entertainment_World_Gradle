@@ -341,6 +341,52 @@
                                 <option value="Currently booked">Currently booked</option>
                             </select>
                         </div>
+                        <div class="ew-field">
+                            <label for="profile-languages">Languages Known</label>
+                            <input id="profile-languages" class="ew-input" type="text" placeholder="e.g., Hindi, English, Marathi, Tamil">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-height">Height</label>
+                            <input id="profile-height" class="ew-input" type="text" placeholder="e.g., 5 ft 10 in (178 cm)">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-weight">Weight</label>
+                            <input id="profile-weight" class="ew-input" type="text" placeholder="e.g., 68 kg">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-eye-color">Eye Color</label>
+                            <input id="profile-eye-color" class="ew-input" type="text" placeholder="e.g., Dark Brown">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-hair-color">Hair Color</label>
+                            <input id="profile-hair-color" class="ew-input" type="text" placeholder="e.g., Black">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-complexion">Complexion / Skin Tone</label>
+                            <input id="profile-complexion" class="ew-input" type="text" placeholder="e.g., Wheatish, Fair, Medium">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-secondary-roles">Secondary Roles</label>
+                            <input id="profile-secondary-roles" class="ew-input" type="text" placeholder="e.g., Voice Actor, Theatre Performer, Model">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-skills">Special Skills</label>
+                            <input id="profile-skills" class="ew-input" type="text" placeholder="e.g., Classical Dance, Martial Arts, Horse Riding">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-showreel">Portfolio / Showreel URL</label>
+                            <input id="profile-showreel" class="ew-input" type="url" placeholder="https://vimeo.com/...">
+                        </div>
+                        <div class="ew-field">
+                            <label for="profile-resume-upload">Resume / Portfolio Document</label>
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <label class="ew-file-upload-label" for="profile-resume-upload" style="margin: 0;">
+                                    Upload Resume / Portfolio (PDF, DOC)
+                                    <input id="profile-resume-upload" type="file" accept=".pdf,.doc,.docx" hidden>
+                                </label>
+                                <span id="profile-resume-name" class="ew-meta-note">No file uploaded</span>
+                            </div>
+                        </div>
                         <div class="ew-field full">
                             <label for="profile-bio">Professional Bio</label>
                             <textarea id="profile-bio" class="ew-textarea" rows="3"></textarea>
@@ -480,6 +526,8 @@
                         <option value="remote">Remote / Pan-India</option>
                     </select>
                 </div>
+                <div id="pro-live-events-panel" style="margin-bottom:1.25rem;"></div>
+                <div id="pro-live-brands-panel" style="margin-bottom:1.25rem;"></div>
                 <div id="opportunities-list" class="ew-grid-2"></div>
             </section>
 
@@ -508,6 +556,7 @@
                     <span id="audition-inv-header-meta" class="ew-meta-note">0 Pending Auditions</span>
                 </div>
 
+                <div id="pro-live-casting-panel"></div>
                 <div id="audition-inv-summary" class="ew-inv-summary-strip"></div>
 
                 <div class="ew-toolbar">
@@ -1138,5 +1187,9 @@
     <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
     <script src="/js/professional-dashboard.js?v=4"></script>
+    <script src="/js/professional-casting-bridge.js?v=1"></script>
+    <script src="/js/professional-events-bridge.js?v=1"></script>
+    <script src="/js/professional-brands-bridge.js?v=1"></script>
+    <script src="/js/shared-platform-hub.js?v=1"></script>
 </body>
 </html>

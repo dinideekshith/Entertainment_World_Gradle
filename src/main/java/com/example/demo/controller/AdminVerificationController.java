@@ -5,6 +5,7 @@ import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.service.AuditLogService;
 import com.example.demo.service.PortalBridgeService;
 import com.example.demo.service.RoleAuthService;
 import com.example.demo.service.SessionAuthService;
@@ -36,15 +37,18 @@ public class AdminVerificationController {
     private final SessionAuthService sessionAuthService;
     private final UserAccountRepository userAccountRepository;
     private final PortalBridgeService portalBridgeService;
+    private final AuditLogService auditLogService;
 
     public AdminVerificationController(
             SessionAuthService sessionAuthService,
             UserAccountRepository userAccountRepository,
-            PortalBridgeService portalBridgeService
+            PortalBridgeService portalBridgeService,
+            AuditLogService auditLogService
     ) {
         this.sessionAuthService = sessionAuthService;
         this.userAccountRepository = userAccountRepository;
         this.portalBridgeService = portalBridgeService;
+        this.auditLogService = auditLogService;
     }
 
     @GetMapping
@@ -75,13 +79,13 @@ public class AdminVerificationController {
     @PostMapping("/{id}/approve")
     public ResponseEntity<Map<String, String>> approve(@PathVariable Long id, HttpServletRequest request) {
         UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
-        return updateStatus(id, VerificationStatus.APPROVED, "Account approved. User can now log in.", admin.getFullName());
+        return updateStatus(id, VerificationStatus.APPROVED, "Account approved. User can now log in.", admin);
     }
 
     @PostMapping("/{id}/reject")
     public ResponseEntity<Map<String, String>> reject(@PathVariable Long id, HttpServletRequest request) {
         UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
-        return updateStatus(id, VerificationStatus.REJECTED, "Account verification rejected.", admin.getFullName());
+        return updateStatus(id, VerificationStatus.REJECTED, "Account verification rejected.", admin);
     }
 
     @GetMapping("/{id}/document")
@@ -107,13 +111,17 @@ public class AdminVerificationController {
                 .body(resource);
     }
 
-    private ResponseEntity<Map<String, String>> updateStatus(Long id, VerificationStatus status, String message, String verifiedBy) {
+    private ResponseEntity<Map<String, String>> updateStatus(Long id, VerificationStatus status, String message, UserAccount admin) {
         return userAccountRepository.findById(id)
                 .map(user -> {
+                    String prev = user.getVerificationStatus() == null ? "PENDING" : user.getVerificationStatus().name();
                     user.setVerificationStatus(status);
                     UserAccount saved = userAccountRepository.save(user);
+                    auditLogService.record(admin, "VERIFICATION_" + status.name(), "ADMIN_VERIFICATION",
+                            saved.getId(), prev, status.name(),
+                            "Admin updated verification for " + saved.getEmail() + " (" + saved.getRole() + ")");
                     if (saved.getRole() == UserRole.CASTING) {
-                        portalBridgeService.syncCastingCompanyApproval(saved, status, verifiedBy);
+                        portalBridgeService.syncCastingCompanyApproval(saved, status, admin.getFullName());
                     }
                     return ResponseEntity.ok(Map.of("message", message, "status", status.name()));
                 })

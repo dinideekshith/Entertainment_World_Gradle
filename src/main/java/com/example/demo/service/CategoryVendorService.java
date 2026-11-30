@@ -51,6 +51,13 @@ public class CategoryVendorService {
     private final CategoryVendorClientRepository clientRepository;
     private final VendorNotificationRepository notificationRepository;
     private final SubscriptionService subscriptionService;
+    private final EventRepository eventRepository;
+    private final EventExpenseRepository expenseRepository;
+    private final ChatMessageRepository chatMessageRepository;
+    private final BookingReviewRepository reviewRepository;
+    private final AuditLogService auditLogService;
+    private final PlatformPaymentService platformPaymentService;
+    private final PlatformPaymentRecordRepository platformPaymentRepository;
 
     public CategoryVendorService(
             UserAccountRepository userAccountRepository,
@@ -65,7 +72,14 @@ public class CategoryVendorService {
             CategoryVendorTeamMemberRepository teamRepository,
             CategoryVendorClientRepository clientRepository,
             VendorNotificationRepository notificationRepository,
-            SubscriptionService subscriptionService
+            SubscriptionService subscriptionService,
+            EventRepository eventRepository,
+            EventExpenseRepository expenseRepository,
+            ChatMessageRepository chatMessageRepository,
+            BookingReviewRepository reviewRepository,
+            AuditLogService auditLogService,
+            PlatformPaymentService platformPaymentService,
+            PlatformPaymentRecordRepository platformPaymentRepository
     ) {
         this.userAccountRepository = userAccountRepository;
         this.profileRepository = profileRepository;
@@ -80,6 +94,13 @@ public class CategoryVendorService {
         this.clientRepository = clientRepository;
         this.notificationRepository = notificationRepository;
         this.subscriptionService = subscriptionService;
+        this.eventRepository = eventRepository;
+        this.expenseRepository = expenseRepository;
+        this.chatMessageRepository = chatMessageRepository;
+        this.reviewRepository = reviewRepository;
+        this.auditLogService = auditLogService;
+        this.platformPaymentService = platformPaymentService;
+        this.platformPaymentRepository = platformPaymentRepository;
     }
 
     @Transactional
@@ -427,20 +448,31 @@ public class CategoryVendorService {
         String st = str(body.get("status"));
         if (isNotBlank(st)) {
             String upper = st.trim().toUpperCase();
-            if ("CONFIRMED".equals(upper) && b.getServiceItem() != null) {
-                long sameDateCount = bookingRepository.findByVendorOrderByIdDesc(vendor).stream()
-                        .filter(x -> !x.getId().equals(b.getId()) && x.getServiceItem() != null
-                                && x.getServiceItem().getId().equals(b.getServiceItem().getId())
-                                && b.getEventDate().equals(x.getEventDate())
-                                && ("CONFIRMED".equals(x.getStatus()) || "IN_PROGRESS".equals(x.getStatus())))
-                        .count();
-                int qty = b.getServiceItem().getQuantity() == null ? 1 : b.getServiceItem().getQuantity();
-                if (sameDateCount >= qty) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "Inventory/slot limit reached for " + b.getServiceItem().getServiceName() + " on " + b.getEventDate());
+            if ("CONFIRMED".equals(upper)) {
+                ensureVendorAvailableForBooking(vendor, b);
+                markAvailabilityStatus(vendor, b.getEventDate(), "BOOKED", "Booking " + b.getBookingCode());
+            } else if ("CANCELLED".equals(upper) && "CONFIRMED".equals(b.getStatus())) {
+                releaseAvailabilityIfUnused(vendor, b.getEventDate(), b.getId());
+                if (b.getEventId() != null && b.getOrganizer() != null) {
+                    eventRepository.findByIdAndOrganizer(b.getEventId(), b.getOrganizer()).ifPresent(ev -> {
+                        expenseRepository.findByEventAndOrganizerOrderByIdDesc(ev, b.getOrganizer()).stream()
+                                .filter(ex -> ex.getTitle() != null && ex.getTitle().contains(b.getBookingCode()))
+                                .forEach(expenseRepository::delete);
+                    });
                 }
             }
             b.setStatus(upper);
+            if (b.getOrganizer() != null) {
+                createNotification(b.getOrganizer(), "BOOKING_" + upper,
+                        "Vendor Booking " + upper,
+                        "Booking " + b.getBookingCode() + " (" + b.getVendorCategory() + ") is now " + upper + ".");
+            }
+        }
+        if (body.containsKey("paymentStatus") && isNotBlank(str(body.get("paymentStatus")))) {
+            b.setPaymentStatus(str(body.get("paymentStatus")).trim().toUpperCase());
+        }
+        if (body.containsKey("advancePaid") && body.get("advancePaid") != null) {
+            b.setAdvancePaid(toDecimal(body.get("advancePaid"), b.getAdvancePaid()));
         }
         if (body.containsKey("quotedAmount") && body.get("quotedAmount") != null) {
             b.setQuotedAmount(toDecimal(body.get("quotedAmount"), b.getQuotedAmount()));
@@ -488,11 +520,37 @@ public class CategoryVendorService {
         q.setDiscount(disc);
         q.setTaxAmount(tax);
         q.setGrandTotal(grand);
+        q.setAdvanceAmount(toDecimal(body.get("advanceAmount"), BigDecimal.ZERO));
+        if (isNotBlank(str(body.get("serviceDate")))) q.setServiceDate(LocalDate.parse(str(body.get("serviceDate")).trim()));
+        q.setDescription(str(body.get("description")));
         if (isNotBlank(str(body.get("validUntil")))) q.setValidUntil(LocalDate.parse(str(body.get("validUntil")).trim()));
         q.setDeliveryTimeline(str(body.get("deliveryTimeline")));
         q.setTermsAndConditions(str(body.get("termsAndConditions")));
         q.setNotes(str(body.get("notes")));
-        if (isNotBlank(str(body.get("status")))) q.setStatus(str(body.get("status")).trim().toUpperCase());
+        String newStatus = isNotBlank(str(body.get("status"))) ? str(body.get("status")).trim().toUpperCase() : "DRAFT";
+        if ("ACCEPTED".equals(newStatus) && q.getOrganizerId() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only the Event Organizer can accept a quotation.");
+        }
+        q.setStatus(newStatus);
+
+        if (q.getBookingId() != null) {
+            bookingRepository.findByIdAndVendor(q.getBookingId(), vendor).ifPresent(b -> {
+                if (b.getOrganizer() != null) q.setOrganizerId(b.getOrganizer().getId());
+                if (b.getEventId() != null) q.setEventId(b.getEventId());
+                if (q.getServiceDate() == null) q.setServiceDate(b.getEventDate());
+                if ("SENT".equals(newStatus)) {
+                    b.setStatus("QUOTATION_SENT");
+                    b.setQuotedAmount(grand);
+                    b.setUpdatedAt(LocalDateTime.now());
+                    bookingRepository.save(b);
+                    if (b.getOrganizer() != null) {
+                        createNotification(b.getOrganizer(), "QUOTATION_RECEIVED",
+                                "New Quotation Received (" + q.getQuotationCode() + ")",
+                                b.getVendorCategory() + " vendor sent a quotation of ₹" + grand + " for " + q.getServiceName() + ".");
+                    }
+                }
+            });
+        }
         q.setUpdatedAt(LocalDateTime.now());
         return toQuotationMap(quotationRepository.save(q));
     }
@@ -719,11 +777,21 @@ public class CategoryVendorService {
         if (date == null || date.isBefore(LocalDate.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Availability can only be set from today's date onwards.");
         }
+        String targetStatus = isNotBlank(statusRaw) ? statusRaw.trim().toUpperCase() : "BLOCKED";
+        if ("AVAILABLE".equals(targetStatus)) {
+            boolean hasConfirmed = bookingRepository.findByVendorOrderByIdDesc(vendor).stream()
+                    .anyMatch(b -> date.equals(b.getEventDate())
+                            && ("CONFIRMED".equals(b.getStatus()) || "IN_PROGRESS".equals(b.getStatus())));
+            if (hasConfirmed) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Cannot mark " + date + " as AVAILABLE while a confirmed booking exists.");
+            }
+        }
         CategoryVendorAvailability av = availabilityRepository.findByVendorAndAvailableDate(vendor, date)
                 .orElseGet(CategoryVendorAvailability::new);
         av.setVendor(vendor);
         av.setAvailableDate(date);
-        av.setStatus(isNotBlank(statusRaw) ? statusRaw.trim().toUpperCase() : "BLOCKED");
+        av.setStatus(targetStatus);
         av.setNote(note);
         av.setUpdatedAt(LocalDateTime.now());
         CategoryVendorAvailability saved = availabilityRepository.save(av);
@@ -801,7 +869,12 @@ public class CategoryVendorService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", b.getId());
         m.put("bookingCode", b.getBookingCode());
+        m.put("vendorId", b.getVendor() != null ? b.getVendor().getId() : null);
+        m.put("vendorName", b.getVendor() != null ? (b.getVendor().getOrganizationName() != null ? b.getVendor().getOrganizationName() : b.getVendor().getFullName()) : "");
+        m.put("organizerId", b.getOrganizer() != null ? b.getOrganizer().getId() : null);
+        m.put("eventId", b.getEventId());
         m.put("vendorCategory", b.getVendorCategory());
+        m.put("serviceItemId", b.getServiceItem() != null ? b.getServiceItem().getId() : null);
         m.put("serviceName", b.getServiceItem() != null ? b.getServiceItem().getServiceName() : "Custom Package");
         m.put("customerName", b.getCustomerName());
         m.put("customerEmail", b.getCustomerEmail());
@@ -809,9 +882,15 @@ public class CategoryVendorService {
         m.put("eventName", b.getEventName());
         m.put("projectLocation", b.getProjectLocation());
         m.put("eventDate", b.getEventDate().toString());
+        m.put("startTime", b.getStartTime());
+        m.put("endTime", b.getEndTime());
+        m.put("guestCount", b.getGuestCount());
+        m.put("requiredQuantity", b.getRequiredQuantity());
+        m.put("expectedBudget", b.getExpectedBudget());
         m.put("requirements", b.getRequirements());
         m.put("quotedAmount", b.getQuotedAmount());
         m.put("advancePaid", b.getAdvancePaid());
+        m.put("paymentStatus", b.getPaymentStatus());
         m.put("status", b.getStatus());
         m.put("vendorReply", b.getVendorReply());
         m.put("notes", b.getNotes());
@@ -822,14 +901,28 @@ public class CategoryVendorService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", q.getId());
         m.put("quotationCode", q.getQuotationCode());
+        m.put("bookingId", q.getBookingId());
+        m.put("organizerId", q.getOrganizerId());
+        m.put("eventId", q.getEventId());
+        m.put("vendorId", q.getVendor() != null ? q.getVendor().getId() : null);
+        m.put("vendorName", q.getVendor() != null ? (q.getVendor().getOrganizationName() != null ? q.getVendor().getOrganizationName() : q.getVendor().getFullName()) : "");
         m.put("customerName", q.getCustomerName());
         m.put("customerEmail", q.getCustomerEmail());
         m.put("serviceName", q.getServiceName());
+        m.put("description", q.getDescription());
         m.put("quantity", q.getQuantity());
         m.put("unitPrice", q.getUnitPrice());
+        m.put("additionalCharges", q.getAdditionalCharges());
+        m.put("discount", q.getDiscount());
+        m.put("taxAmount", q.getTaxAmount());
         m.put("grandTotal", q.getGrandTotal());
+        m.put("advanceAmount", q.getAdvanceAmount());
+        m.put("remainingAmount", q.getGrandTotal().subtract(q.getAdvanceAmount() != null ? q.getAdvanceAmount() : BigDecimal.ZERO).max(BigDecimal.ZERO));
+        m.put("serviceDate", q.getServiceDate() == null ? null : q.getServiceDate().toString());
         m.put("validUntil", q.getValidUntil() == null ? null : q.getValidUntil().toString());
         m.put("deliveryTimeline", q.getDeliveryTimeline());
+        m.put("termsAndConditions", q.getTermsAndConditions());
+        m.put("revisionNote", q.getRevisionNote());
         m.put("status", q.getStatus());
         m.put("pdfUrl", "/api/category-vendors/quotations/" + q.getId() + "/pdf");
         return m;
@@ -862,6 +955,416 @@ public class CategoryVendorService {
         m.put("invoiceDate", i.getInvoiceDate() == null ? "" : i.getInvoiceDate().toString());
         m.put("pdfUrl", "/api/category-vendors/invoices/" + i.getId() + "/pdf");
         return m;
+    }
+
+    // ==================== ORGANIZER <-> SERVICE VENDOR INTEGRATION ====================
+
+    public List<Map<String, Object>> searchServiceVendorsForOrganizer(String category, String city, BigDecimal maxPrice, String q) {
+        String catF = isNotBlank(category) ? category.trim().toLowerCase() : null;
+        String cityF = isNotBlank(city) ? city.trim().toLowerCase() : null;
+        String qF = isNotBlank(q) ? q.trim().toLowerCase() : null;
+
+        return profileRepository.findAll().stream()
+                .filter(p -> p.isProfileVisible() && p.getUserAccount() != null && !p.getUserAccount().isSuspended())
+                .filter(p -> p.getUserAccount().getVerificationStatus() == null || p.getUserAccount().getVerificationStatus() == VerificationStatus.APPROVED)
+                .filter(p -> catF == null || p.getVendorCategory().toLowerCase().contains(catF))
+                .filter(p -> cityF == null || (p.getCity() != null && p.getCity().toLowerCase().contains(cityF)) || (p.getServiceAreas() != null && p.getServiceAreas().toLowerCase().contains(cityF)))
+                .map(p -> {
+                    UserAccount v = p.getUserAccount();
+                    List<CategoryVendorServiceItem> activeServices = serviceRepository.findByVendorOrderByIdDesc(v).stream()
+                            .filter(CategoryVendorServiceItem::isActive)
+                            .toList();
+                    BigDecimal minPrice = activeServices.stream()
+                            .map(CategoryVendorServiceItem::getPrice)
+                            .filter(Objects::nonNull)
+                            .min(BigDecimal::compareTo)
+                            .orElse(BigDecimal.ZERO);
+                    if (maxPrice != null && minPrice.compareTo(maxPrice) > 0 && !activeServices.isEmpty()) {
+                        return null;
+                    }
+                    if (qF != null) {
+                        boolean match = p.getBusinessName().toLowerCase().contains(qF)
+                                || (p.getAboutBusiness() != null && p.getAboutBusiness().toLowerCase().contains(qF))
+                                || activeServices.stream().anyMatch(s -> s.getServiceName().toLowerCase().contains(qF));
+                        if (!match) return null;
+                    }
+                    List<BookingReview> reviews = reviewRepository.findByTargetTypeAndTargetIdOrderByIdDesc("SERVICE_VENDOR", v.getId());
+                    double avgRating = reviews.isEmpty() ? 0.0 : reviews.stream().mapToInt(BookingReview::getRating).average().orElse(0.0);
+
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("vendorId", v.getId());
+                    m.put("businessName", p.getBusinessName());
+                    m.put("vendorCategory", p.getVendorCategory());
+                    m.put("city", p.getCity());
+                    m.put("areaLocality", p.getAreaLocality());
+                    m.put("aboutBusiness", p.getAboutBusiness());
+                    m.put("logoUrl", isNotBlank(p.getLogoFileName()) ? "/api/category-vendors/logo/" + p.getLogoFileName() : null);
+                    m.put("startingPrice", minPrice);
+                    m.put("avgRating", Math.round(avgRating * 10.0) / 10.0);
+                    m.put("reviewCount", reviews.size());
+                    m.put("services", activeServices.stream().map(this::toServiceMap).toList());
+                    return m;
+                })
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> sendServiceVendorEnquiry(UserAccount organizer, Long vendorId, Map<String, Object> body) {
+        UserAccount vendor = userAccountRepository.findById(vendorId)
+                .filter(u -> u.getRole() == UserRole.VENDOR)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendor not found."));
+        CategoryVendorProfile vp = requireCategoryProfile(vendor);
+
+        LocalDate eventDate = LocalDate.parse(str(body.get("eventDate")).trim());
+        if (eventDate.isBefore(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event date cannot be in the past.");
+        }
+        availabilityRepository.findByVendorAndAvailableDate(vendor, eventDate).ifPresent(av -> {
+            if ("BLOCKED".equals(av.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Vendor is unavailable / blocked on " + eventDate + ".");
+            }
+        });
+
+        Event ev = null;
+        Long eventId = toLong(body.get("eventId"));
+        if (eventId != null) {
+            ev = eventRepository.findByIdAndOrganizer(eventId, organizer)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Selected event not found."));
+        }
+
+        CategoryVendorBooking b = new CategoryVendorBooking();
+        b.setBookingCode("SVE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        b.setVendor(vendor);
+        b.setOrganizer(organizer);
+        b.setEventId(ev != null ? ev.getId() : null);
+        b.setVendorCategory(vp.getVendorCategory());
+        Long serviceId = toLong(body.get("serviceItemId"));
+        if (serviceId != null) {
+            serviceRepository.findByIdAndVendor(serviceId, vendor).ifPresent(b::setServiceItem);
+        }
+        b.setCustomerName(organizer.getOrganizationName() != null ? organizer.getOrganizationName() : organizer.getFullName());
+        b.setCustomerEmail(organizer.getEmail());
+        b.setCustomerPhone(organizer.getPhone());
+        b.setEventName(isNotBlank(str(body.get("eventName"))) ? str(body.get("eventName")).trim() : (ev != null ? ev.getEventName() : "Event"));
+        b.setEventDate(eventDate);
+        b.setStartTime(str(body.get("startTime")));
+        b.setEndTime(str(body.get("endTime")));
+        b.setProjectLocation(isNotBlank(str(body.get("eventLocation"))) ? str(body.get("eventLocation")).trim() : (ev != null ? ev.getCity() : vp.getCity()));
+        b.setGuestCount(toInt(body.get("guestCount"), ev != null ? ev.getExpectedGuests() : 0));
+        b.setRequiredQuantity(toInt(body.get("requiredQuantity"), 1));
+        b.setExpectedBudget(toDecimal(body.get("expectedBudget"), BigDecimal.ZERO));
+        b.setRequirements(str(body.get("requirements")));
+        b.setNotes(str(body.get("notes")));
+        b.setStatus("ENQUIRY");
+        b.setPaymentStatus("NOT_PAID");
+        b.setCreatedAt(LocalDateTime.now());
+        b.setUpdatedAt(LocalDateTime.now());
+        CategoryVendorBooking saved = bookingRepository.save(b);
+
+        createNotification(vendor, "NEW_SERVICE_ENQUIRY",
+                "New Event Enquiry (" + saved.getBookingCode() + ")",
+                b.getCustomerName() + " sent an enquiry for " + saved.getEventName() + " on " + eventDate + ".");
+        auditLogService.record(organizer, "ENQUIRY_CREATED", "CATEGORY_VENDOR", saved.getId(), null, "ENQUIRY",
+                "Organizer sent enquiry " + saved.getBookingCode() + " to vendor #" + vendor.getId());
+        return toBookingMap(saved);
+    }
+
+    public List<Map<String, Object>> listOrganizerServiceBookings(UserAccount organizer) {
+        return bookingRepository.findByOrganizerOrderByIdDesc(organizer).stream().map(this::toBookingMap).toList();
+    }
+
+    public List<Map<String, Object>> listServiceBookingsByEvent(Long eventId) {
+        return bookingRepository.findByEventIdOrderByIdDesc(eventId).stream().map(this::toBookingMap).toList();
+    }
+
+    public Map<String, Object> getEventVendorSummary(UserAccount organizer, Long eventId) {
+        eventRepository.findByIdAndOrganizer(eventId, organizer)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+        List<CategoryVendorBooking> bks = bookingRepository.findByEventIdOrderByIdDesc(eventId);
+        List<CategoryVendorQuotation> qtns = quotationRepository.findByOrganizerIdOrderByIdDesc(organizer.getId()).stream()
+                .filter(q -> eventId.equals(q.getEventId()))
+                .toList();
+        BigDecimal pendingPay = BigDecimal.ZERO;
+        for (CategoryVendorBooking b : bks) {
+            for (PlatformPaymentRecord pr : platformPaymentRepository.findByRelatedModuleAndRelatedRecordIdOrderByIdDesc("CATEGORY_VENDOR_BOOKING", b.getId())) {
+                if (pr.getPendingAmount() != null) pendingPay = pendingPay.add(pr.getPendingAmount());
+            }
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("eventId", eventId);
+        m.put("totalVendorEnquiries", bks.size());
+        m.put("pendingQuotations", qtns.stream().filter(q -> "SENT".equals(q.getStatus()) || "VIEWED".equals(q.getStatus())).count());
+        m.put("acceptedQuotations", qtns.stream().filter(q -> "ACCEPTED".equals(q.getStatus())).count());
+        m.put("confirmedVendorBookings", bks.stream().filter(b -> "CONFIRMED".equals(b.getStatus()) || "IN_PROGRESS".equals(b.getStatus())).count());
+        m.put("completedVendorServices", bks.stream().filter(b -> "COMPLETED".equals(b.getStatus())).count());
+        m.put("pendingPayments", pendingPay);
+        return m;
+    }
+
+    public List<Map<String, Object>> listOrganizerServiceQuotations(UserAccount organizer) {
+        return quotationRepository.findByOrganizerIdOrderByIdDesc(organizer.getId()).stream()
+                .filter(q -> !"DRAFT".equals(q.getStatus()))
+                .map(this::toQuotationMap)
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> respondToServiceQuotation(UserAccount organizer, Long quotationId, String actionRaw, String note) {
+        CategoryVendorQuotation q = quotationRepository.findByIdAndOrganizerId(quotationId, organizer.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found."));
+        String action = actionRaw == null ? "" : actionRaw.trim().toUpperCase();
+        if ("ACCEPTED".equals(q.getStatus()) || "REJECTED".equals(q.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Quotation is already " + q.getStatus() + ".");
+        }
+        if ("ACCEPT".equals(action)) {
+            CategoryVendorBooking b = q.getBookingId() != null ? bookingRepository.findById(q.getBookingId()).orElse(null) : null;
+            if (b != null) {
+                ensureVendorAvailableForBooking(q.getVendor(), b);
+                b.setStatus("CONFIRMED");
+                b.setQuotedAmount(q.getGrandTotal());
+                b.setUpdatedAt(LocalDateTime.now());
+                bookingRepository.save(b);
+                markAvailabilityStatus(q.getVendor(), b.getEventDate(), "BOOKED", "Confirmed " + b.getBookingCode());
+
+                if (b.getEventId() != null) {
+                    eventRepository.findByIdAndOrganizer(b.getEventId(), organizer).ifPresent(ev -> {
+                        boolean alreadyInBudget = expenseRepository.findByEventAndOrganizerOrderByIdDesc(ev, organizer).stream()
+                                .anyMatch(ex -> ex.getTitle() != null && ex.getTitle().contains(b.getBookingCode()));
+                        if (!alreadyInBudget) {
+                            EventExpense ex = new EventExpense();
+                            ex.setOrganizer(organizer);
+                            ex.setEvent(ev);
+                            ex.setCategory(b.getVendorCategory());
+                            ex.setTitle(q.getServiceName() + " (" + b.getBookingCode() + ")");
+                            ex.setEstimatedAmount(q.getGrandTotal());
+                            ex.setActualAmount(q.getAdvanceAmount() != null ? q.getAdvanceAmount() : BigDecimal.ZERO);
+                            ex.setNotes("Confirmed vendor quotation " + q.getQuotationCode());
+                            ex.setCreatedAt(LocalDateTime.now());
+                            expenseRepository.save(ex);
+                        }
+                    });
+                }
+                if (platformPaymentRepository.findByRelatedModuleAndRelatedRecordIdOrderByIdDesc("CATEGORY_VENDOR_BOOKING", b.getId()).isEmpty()) {
+                    Map<String, Object> payBody = new LinkedHashMap<>();
+                    payBody.put("relatedModule", "CATEGORY_VENDOR_BOOKING");
+                    payBody.put("relatedRecordId", b.getId());
+                    payBody.put("payerId", organizer.getId());
+                    payBody.put("receiverId", q.getVendor().getId());
+                    payBody.put("totalAmount", q.getGrandTotal());
+                    payBody.put("advanceAmount", q.getAdvanceAmount() != null ? q.getAdvanceAmount() : BigDecimal.ZERO);
+                    payBody.put("paidAmount", BigDecimal.ZERO);
+                    payBody.put("paymentStatus", "PENDING");
+                    payBody.put("description", "Service booking " + b.getBookingCode() + " (" + q.getQuotationCode() + ")");
+                    platformPaymentService.createRecord(organizer, payBody);
+                }
+            }
+            q.setStatus("ACCEPTED");
+            q.setUpdatedAt(LocalDateTime.now());
+            quotationRepository.save(q);
+            createNotification(q.getVendor(), "QUOTATION_ACCEPTED",
+                    "Quotation Accepted (" + q.getQuotationCode() + ")",
+                    organizer.getFullName() + " accepted your quotation of ₹" + q.getGrandTotal() + ". Booking is CONFIRMED.");
+            auditLogService.record(organizer, "QUOTATION_ACCEPTED", "CATEGORY_VENDOR", q.getId(), "SENT", "ACCEPTED",
+                    "Accepted quotation " + q.getQuotationCode() + " (₹" + q.getGrandTotal() + ")");
+        } else if ("REJECT".equals(action)) {
+            q.setStatus("REJECTED");
+            q.setUpdatedAt(LocalDateTime.now());
+            quotationRepository.save(q);
+            if (q.getBookingId() != null) {
+                bookingRepository.findById(q.getBookingId()).ifPresent(b -> {
+                    b.setStatus("REJECTED");
+                    b.setUpdatedAt(LocalDateTime.now());
+                    bookingRepository.save(b);
+                });
+            }
+            createNotification(q.getVendor(), "QUOTATION_REJECTED",
+                    "Quotation Rejected (" + q.getQuotationCode() + ")",
+                    organizer.getFullName() + " declined quotation " + q.getQuotationCode() + ".");
+        } else if ("REVISION".equals(action)) {
+            q.setStatus("REVISION_REQUESTED");
+            q.setRevisionNote(note);
+            q.setUpdatedAt(LocalDateTime.now());
+            quotationRepository.save(q);
+            createNotification(q.getVendor(), "QUOTATION_REVISION",
+                    "Revision Requested (" + q.getQuotationCode() + ")",
+                    "Organizer requested revision: " + (isNotBlank(note) ? note : "Please review pricing/terms."));
+        } else {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Action must be ACCEPT, REJECT, or REVISION.");
+        }
+        return toQuotationMap(q);
+    }
+
+    public List<Map<String, Object>> listBookingMessages(UserAccount actor, Long bookingId) {
+        CategoryVendorBooking b = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));
+        boolean isVendor = b.getVendor() != null && b.getVendor().getId().equals(actor.getId());
+        boolean isOrg = b.getOrganizer() != null && b.getOrganizer().getId().equals(actor.getId());
+        if (!isVendor && !isOrg) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied.");
+        return chatMessageRepository.findByContextTypeAndContextIdOrderBySentAtAsc("CATEGORY_VENDOR_BOOKING", bookingId).stream()
+                .map(m -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", m.getId());
+                    row.put("senderId", m.getSender().getId());
+                    row.put("senderName", m.getSender().getFullName());
+                    row.put("messageText", m.getMessageText());
+                    row.put("sentAt", m.getSentAt() == null ? "" : m.getSentAt().toString());
+                    return row;
+                }).toList();
+    }
+
+    @Transactional
+    public Map<String, Object> sendBookingMessage(UserAccount actor, Long bookingId, String text) {
+        if (!isNotBlank(text)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot be empty.");
+        CategoryVendorBooking b = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));
+        boolean isVendor = b.getVendor() != null && b.getVendor().getId().equals(actor.getId());
+        boolean isOrg = b.getOrganizer() != null && b.getOrganizer().getId().equals(actor.getId());
+        if (!isVendor && !isOrg) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied.");
+        UserAccount recipient = isVendor ? b.getOrganizer() : b.getVendor();
+        if (recipient == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No linked recipient for this booking.");
+
+        ChatMessage cm = new ChatMessage();
+        cm.setSender(actor);
+        cm.setRecipient(recipient);
+        cm.setContextType("CATEGORY_VENDOR_BOOKING");
+        cm.setContextId(bookingId);
+        cm.setMessageText(text.trim());
+        cm.setSentAt(LocalDateTime.now());
+        ChatMessage saved = chatMessageRepository.save(cm);
+        createNotification(recipient, "NEW_MESSAGE",
+                "New Message on " + b.getBookingCode(),
+                actor.getFullName() + ": " + text.trim());
+        return Map.of("id", saved.getId(), "senderName", actor.getFullName(), "messageText", saved.getMessageText(), "sentAt", saved.getSentAt().toString());
+    }
+
+    @Transactional
+    public Map<String, Object> submitServiceVendorReview(UserAccount organizer, Long bookingId, Map<String, Object> body) {
+        CategoryVendorBooking b = bookingRepository.findByIdAndOrganizer(bookingId, organizer)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));
+        if (!"COMPLETED".equals(b.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reviews can only be submitted for COMPLETED bookings.");
+        }
+        if (reviewRepository.existsByReviewerAndTargetTypeAndBookingId(organizer, "SERVICE_VENDOR", bookingId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already reviewed this booking.");
+        }
+        int rating = toInt(body.get("rating"), 5);
+        if (rating < 1 || rating > 5) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rating must be 1 to 5.");
+        BookingReview r = new BookingReview();
+        r.setReviewer(organizer);
+        r.setTargetType("SERVICE_VENDOR");
+        r.setTargetId(b.getVendor().getId());
+        r.setBookingId(bookingId);
+        r.setRating(rating);
+        r.setTitle(isNotBlank(str(body.get("title"))) ? str(body.get("title")).trim() : "Service Review");
+        r.setDescription(str(body.get("description")));
+        r.setCreatedAt(LocalDateTime.now());
+        BookingReview saved = reviewRepository.save(r);
+        createNotification(b.getVendor(), "NEW_REVIEW",
+                "New " + rating + "★ Review Received",
+                organizer.getFullName() + " reviewed booking " + b.getBookingCode() + ".");
+        return Map.of("id", saved.getId(), "rating", saved.getRating(), "title", saved.getTitle());
+    }
+
+    public List<Map<String, Object>> listVendorReviews(UserAccount vendor) {
+        return reviewRepository.findByTargetTypeAndTargetIdOrderByIdDesc("SERVICE_VENDOR", vendor.getId()).stream()
+                .map(r -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", r.getId());
+                    m.put("rating", r.getRating());
+                    m.put("title", r.getTitle());
+                    m.put("description", r.getDescription());
+                    m.put("reviewerName", r.getReviewer().getFullName());
+                    m.put("createdAt", r.getCreatedAt() == null ? "" : r.getCreatedAt().toString());
+                    return m;
+                }).toList();
+    }
+
+    public List<Map<String, Object>> listVendorNotifications(UserAccount vendor) {
+        return notificationRepository.findByRecipientOrderByCreatedAtDesc(vendor).stream()
+                .map(n -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", n.getId());
+                    m.put("type", n.getType());
+                    m.put("title", n.getTitle());
+                    m.put("message", n.getMessage());
+                    m.put("read", n.isReadFlag());
+                    m.put("createdAt", n.getCreatedAt() == null ? "" : n.getCreatedAt().toString());
+                    return m;
+                }).toList();
+    }
+
+    @Transactional
+    public void markVendorNotificationRead(UserAccount vendor, Long id) {
+        notificationRepository.findById(id).ifPresent(n -> {
+            if (n.getRecipient().getId().equals(vendor.getId())) {
+                n.setReadFlag(true);
+                notificationRepository.save(n);
+            }
+        });
+    }
+
+    private void ensureVendorAvailableForBooking(UserAccount vendor, CategoryVendorBooking b) {
+        availabilityRepository.findByVendorAndAvailableDate(vendor, b.getEventDate()).ifPresent(av -> {
+            if ("BLOCKED".equals(av.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Date " + b.getEventDate() + " is blocked in your calendar.");
+            }
+        });
+        if (b.getServiceItem() != null) {
+            long sameDateCount = bookingRepository.findByVendorOrderByIdDesc(vendor).stream()
+                    .filter(x -> !x.getId().equals(b.getId()) && x.getServiceItem() != null
+                            && x.getServiceItem().getId().equals(b.getServiceItem().getId())
+                            && b.getEventDate().equals(x.getEventDate())
+                            && ("CONFIRMED".equals(x.getStatus()) || "IN_PROGRESS".equals(x.getStatus())))
+                    .count();
+            int qty = b.getServiceItem().getQuantity() == null ? 1 : b.getServiceItem().getQuantity();
+            if (sameDateCount >= qty) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Inventory/slot limit reached for " + b.getServiceItem().getServiceName() + " on " + b.getEventDate());
+            }
+        } else {
+            boolean alreadyBooked = bookingRepository.findByVendorOrderByIdDesc(vendor).stream()
+                    .anyMatch(x -> !x.getId().equals(b.getId())
+                            && b.getEventDate().equals(x.getEventDate())
+                            && ("CONFIRMED".equals(x.getStatus()) || "IN_PROGRESS".equals(x.getStatus())));
+            if (alreadyBooked) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Double booking prevented: you already have a confirmed booking on " + b.getEventDate() + ".");
+            }
+        }
+    }
+
+    private void markAvailabilityStatus(UserAccount vendor, LocalDate date, String status, String note) {
+        CategoryVendorAvailability av = availabilityRepository.findByVendorAndAvailableDate(vendor, date)
+                .orElseGet(CategoryVendorAvailability::new);
+        av.setVendor(vendor);
+        av.setAvailableDate(date);
+        av.setStatus(status);
+        av.setNote(note);
+        av.setUpdatedAt(LocalDateTime.now());
+        availabilityRepository.save(av);
+    }
+
+    private void releaseAvailabilityIfUnused(UserAccount vendor, LocalDate date, Long excludeId) {
+        boolean anyOther = bookingRepository.findByVendorOrderByIdDesc(vendor).stream()
+                .anyMatch(x -> !x.getId().equals(excludeId) && date.equals(x.getEventDate())
+                        && ("CONFIRMED".equals(x.getStatus()) || "IN_PROGRESS".equals(x.getStatus())));
+        if (!anyOther) {
+            availabilityRepository.findByVendorAndAvailableDate(vendor, date).ifPresent(av -> {
+                if ("BOOKED".equals(av.getStatus())) {
+                    av.setStatus("AVAILABLE");
+                    av.setNote("Released after cancellation");
+                    av.setUpdatedAt(LocalDateTime.now());
+                    availabilityRepository.save(av);
+                }
+            });
+        }
+    }
+
+    private void createNotification(UserAccount recipient, String type, String title, String message) {
+        if (recipient == null) return;
+        VendorNotification n = new VendorNotification(recipient, title, message, type, null);
+        notificationRepository.save(n);
     }
 
     private static String storeFile(MultipartFile file, Path targetDir) throws IOException {

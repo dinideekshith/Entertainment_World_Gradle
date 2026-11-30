@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Dashboard — Entertainment World</title>
+    <link rel="stylesheet" href="/css/professional-dashboard.css">
+    <style>
+        .ew-subtabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .ew-subtab {
+            border: 1px solid var(--ew-border, #e2e8f0);
+            background: #fff;
+            color: var(--ew-text-muted, #475569);
+            border-radius: 999px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .ew-subtab.active {
+            background: #0f172a;
+            color: #fff;
+            border-color: #0f172a;
+        }
+        .ew-media-thumb {
+            height: 132px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px;
+            color: #fff;
+            margin-bottom: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+        .ew-media-pill {
+            align-self: flex-start;
+            background: rgba(15, 23, 42, 0.72);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 999px;
+            letter-spacing: 0.03em;
+        }
+        .ew-progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+        .ew-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #8b5cf6, #ec4899);
+            border-radius: 999px;
+        }
+        .ew-card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .ew-compare-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+        }
+        .ew-compare-table th,
+        .ew-compare-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--ew-border, #e2e8f0);
+            text-align: left;
+        }
+        .ew-compare-table th {
+            background: #f8fafc;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .ew-video-stage {
+            background: #0f172a;
+            color: #f8fafc;
+            border-radius: 14px;
+            padding: 28px 20px;
+            text-align: center;
+            margin-bottom: 14px;
+        }
+        .ew-section-divider {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body data-role="USER" data-login="/users-login.html">
+    <header class="ew-topbar">
+        <div class="ew-topbar-left">
+            <button type="button" id="ew-menu-toggle" class="ew-menu-toggle" aria-label="Toggle navigation">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+            <div class="ew-brand-lockup">
+                <span class="ew-brand-logo" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#fbbf24">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                </span>
+                <div class="ew-brand-stack">
+                    <span class="ew-brand">Entertainment World</span>
+                    <span class="ew-brand-sub">USER DASHBOARD</span>
+                </div>
+            </div>
+        </div>
+
+        <nav class="ew-topbar-nav" aria-label="Quick navigation">
+            <button type="button" class="ew-topbar-link" data-goto-view="home">Home</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="movies">Movies</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="events">Events</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="talent">Talent</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="bookings">Bookings</button>
+        </nav>
+
+        <div class="ew-topbar-right">
+            <button type="button" id="notif-btn" class="ew-icon-btn" aria-label="Notifications">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+                <span id="notif-dot" class="ew-notif-dot"></span>
+            </button>
+
+            <button type="button" id="user-menu-btn" class="ew-avatar-btn" aria-label="User menu">
+                <img id="topbar-avatar-img" class="ew-avatar-img ew-photo-clickable" alt="Profile photo" hidden>
+                <span id="topbar-avatar-fallback" class="ew-avatar-fallback">US</span>
+                <span id="topbar-user-name" class="ew-avatar-name">User</span>
+            </button>
+
+            <button type="button" class="ew-topbar-signout" id="topbar-signout-btn">Sign Out</button>
+
+            <div id="notif-popover" class="ew-popover" hidden>
+                <div class="ew-popover-header">
+                    <span>Notifications</span>
+                    <button type="button" id="mark-notifs-read" class="ew-link-btn">Mark all read</button>
+                </div>
+                <div id="notif-list" class="ew-notif-list"></div>
+                <div style="padding: 8px 12px; border-top: 1px solid #e2e8f0; text-align: center;">
+                    <button type="button" class="ew-link-btn" data-goto-view="notifications">View all notifications</button>
+                </div>
+            </div>
+
+            <div id="user-menu-popover" class="ew-popover" hidden>
+                <div class="ew-user-menu-head">
+                    <strong id="user-name">User</strong>
+                    <span id="user-email"></span>
+                </div>
+                <div class="ew-user-menu-actions">
+                    <button type="button" class="ew-menu-action" data-goto-view="profile">My Profile &amp; Settings</button>
+                    <button type="button" class="ew-menu-action" data-goto-view="wishlist">My Wishlist</button>
+                    <button type="button" class="ew-menu-action" data-goto-view="following">My Following</button>
+                    <button type="button" id="signout-btn" class="ew-menu-action danger">Sign Out</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="ew-shell">
+        <div id="ew-sidebar-backdrop" class="ew-sidebar-backdrop"></div>
+
+        <main class="ew-main">
+            <!-- 1. Home Dashboard -->
+            <section class="ew-view active" data-view-panel="home">
+                <div class="ew-pass-banner">
+                    <button type="button" class="ew-pass-pill" data-goto-view="events">
+                        <span class="ew-plan-dot"></span>
+                        <span>Audience Pass • Active Member</span>
+                    </button>
+                    <span class="ew-pass-meta">Entertainment World • Movies, Events, Brands &amp; Talent</span>
+                </div>
+
+                <div class="ew-hero-card">
+                    <div class="ew-hero-left">
+                        <div class="ew-hero-avatar-box">
+                            <img id="hero-avatar-img" class="ew-hero-avatar" alt="Profile photo" hidden>
+                            <span id="hero-avatar-fallback" class="ew-hero-avatar-fallback">EW</span>
+                        </div>
+                        <div class="ew-hero-info">
+                            <div class="ew-hero-title-row">
+                                <h1 id="hero-user-name">Welcome back!</h1>
+                                <span class="ew-verified-pill">User Member</span>
+                            </div>
+                            <p id="hero-user-meta" class="ew-hero-meta">Explore featured premieres, book event passes, and follow your favorite stars.</p>
+                        </div>
+                    </div>
+                    <div class="ew-hero-right">
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="profile">Profile &amp; Settings</button>
+                    </div>
+                </div>
+
+                <div class="ew-stats-grid" id="home-stats-grid"></div>
+
+                <div class="ew-panel ew-section-divider">
+                    <div class="ew-section-head">
+                        <h3>Featured Content</h3>
+                        <button type="button" class="ew-link-btn" data-goto-view="movies">Explore Movies &rarr;</button>
+                    </div>
+                    <div id="home-featured-grid" class="ew-cards-grid"></div>
+                </div>
+
+                <div class="ew-panel ew-section-divider">
+                    <div class="ew-section-head">
+                        <h3>Personalized Recommendations</h3>
+                        <button type="button" class="ew-link-btn" data-goto-view="profile">Update Preferences &rarr;</button>
+                    </div>
+                    <div id="home-recommended-grid" class="ew-cards-grid"></div>
+                </div>
+
+                <div class="ew-panel ew-section-divider">
+                    <div class="ew-section-head">
+                        <h3>Trending Entertainment</h3>
+                        <button type="button" class="ew-link-btn" data-goto-view="events">Upcoming Events &rarr;</button>
+                    </div>
+                    <div id="home-trending-grid" class="ew-cards-grid"></div>
+                </div>
+
+                <div class="ew-panel ew-section-divider">
+                    <div class="ew-section-head">
+                        <h3>Recently Viewed Content</h3>
+                        <button type="button" class="ew-link-btn" id="clear-recent-btn">Clear History</button>
+                    </div>
+                    <div id="home-recent-grid" class="ew-cards-grid"></div>
+                </div>
+            </section>
+
+            <!-- 2. Movies & Streaming -->
+            <section class="ew-view" data-view-panel="movies">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Movies &amp; Streaming</h1>
+                        <p class="ew-page-subtitle">Watch movies, web series, short films, and trailers uploaded by production companies</p>
+                    </div>
+                </div>
+                <div class="ew-toolbar">
+                    <select id="movie-view-select" class="ew-select" style="max-width: 220px;" aria-label="Movies & Streaming category">
+                        <option value="explore">Explore Movies</option>
+                        <option value="recent-releases">Recently Released</option>
+                        <option value="most-watched">Most Watched</option>
+                        <option value="top-rated">Top Rated</option>
+                        <option value="series">Web Series &amp; Short Films</option>
+                        <option value="trailers">Trailers</option>
+                        <option value="continue">Continue Watching</option>
+                        <option value="history">Watch History</option>
+                    </select>
+                    <input id="movie-search-input" class="ew-input ew-search-input" type="search" placeholder="Search movies, production studios, genres, or languages...">
+                    <select id="movie-genre-filter" class="ew-select" style="max-width: 180px;">
+                        <option value="">All Genres</option>
+                        <option value="Thriller">Thriller</option>
+                        <option value="Musical">Musical</option>
+                        <option value="Web Series">Web Series</option>
+                        <option value="Short Film">Short Film</option>
+                        <option value="Sci-Fi">Sci-Fi</option>
+                        <option value="Period Drama">Period Drama</option>
+                    </select>
+                    <select id="movie-language-filter" class="ew-select" style="max-width: 180px;">
+                        <option value="">All Languages</option>
+                        <option value="Hindi">Hindi</option>
+                        <option value="English">English</option>
+                        <option value="Marathi">Marathi</option>
+                        <option value="Tamil">Tamil</option>
+                    </select>
+                </div>
+                <div id="movies-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 3. Brand Promotions -->
+            <section class="ew-view" data-view-panel="promotions">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Brand Promotions</h1>
+                        <p class="ew-page-subtitle">Explore brand campaigns, watch promotional videos, claim offers, and follow favorite brands</p>
+                    </div>
+                </div>
+                <div class="ew-subtabs" id="promo-subtabs">
+                    <button type="button" class="ew-subtab active" data-promo-tab="all">Explore Brand Promotions</button>
+                    <button type="button" class="ew-subtab" data-promo-tab="videos">Promotional Videos</button>
+                    <button type="button" class="ew-subtab" data-promo-tab="featured">Featured Campaigns</button>
+                    <button type="button" class="ew-subtab" data-promo-tab="offers">Offers &amp; Deals</button>
+                    <button type="button" class="ew-subtab" data-promo-tab="followed">Followed Brands</button>
+                </div>
+                <div id="promotions-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 4. Events & Passes -->
+            <section class="ew-view" data-view-panel="events">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Events &amp; Passes</h1>
+                        <p class="ew-page-subtitle">Discover upcoming premieres &amp; live shows, book passes, and download your event tickets</p>
+                    </div>
+                </div>
+                <div class="ew-subtabs" id="events-subtabs">
+                    <button type="button" class="ew-subtab active" data-event-tab="explore">Explore Events</button>
+                    <button type="button" class="ew-subtab" data-event-tab="upcoming">Upcoming Events</button>
+                    <button type="button" class="ew-subtab" data-event-tab="tickets">My Event Tickets</button>
+                </div>
+                <div class="ew-toolbar">
+                    <input id="event-search-input" class="ew-input ew-search-input" type="search" placeholder="Search events, venues, or cities...">
+                </div>
+                <div id="events-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 5. Influencers & Actors -->
+            <section class="ew-view" data-view-panel="talent">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Influencers &amp; Actors</h1>
+                        <p class="ew-page-subtitle">Search actors &amp; influencers, view profiles, follow stars, and see latest updates</p>
+                    </div>
+                </div>
+                <div class="ew-subtabs" id="talent-subtabs">
+                    <button type="button" class="ew-subtab active" data-talent-tab="actors">Actors</button>
+                    <button type="button" class="ew-subtab" data-talent-tab="influencers">Influencers</button>
+                    <button type="button" class="ew-subtab" data-talent-tab="popular">Popular Stars</button>
+                    <button type="button" class="ew-subtab" data-talent-tab="updates">Latest Updates</button>
+                    <button type="button" class="ew-subtab" data-talent-tab="network">Followers &amp; Following</button>
+                </div>
+                <div class="ew-toolbar">
+                    <input id="talent-search-input" class="ew-input ew-search-input" type="search" placeholder="Search actors or influencers by name, city, or niche...">
+                </div>
+                <div id="talent-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 6. Event Managers -->
+            <section class="ew-view" data-view-panel="event-managers">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Event Managers</h1>
+                        <p class="ew-page-subtitle">Discover event management companies, compare services &amp; portfolios, and send enquiries</p>
+                    </div>
+                </div>
+                <div class="ew-subtabs" id="managers-subtabs">
+                    <button type="button" class="ew-subtab active" data-manager-tab="discover">Discover Companies</button>
+                    <button type="button" class="ew-subtab" data-manager-tab="services">Explore Services</button>
+                    <button type="button" class="ew-subtab" data-manager-tab="compare">Compare Event Managers</button>
+                </div>
+                <div class="ew-toolbar">
+                    <input id="manager-search-input" class="ew-input ew-search-input" type="search" placeholder="Search event managers by city or specialty...">
+                </div>
+                <div id="managers-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 7. My Bookings -->
+            <section class="ew-view" data-view-panel="bookings">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>My Bookings</h1>
+                        <p class="ew-page-subtitle">Track movie bookings, event pass bookings, event management enquiries, and refunds</p>
+                    </div>
+                </div>
+                <div class="ew-subtabs" id="bookings-subtabs">
+                    <button type="button" class="ew-subtab active" data-booking-tab="all">All Bookings</button>
+                    <button type="button" class="ew-subtab" data-booking-tab="movie">Movie Bookings</button>
+                    <button type="button" class="ew-subtab" data-booking-tab="event">Event Pass Bookings</button>
+                    <button type="button" class="ew-subtab" data-booking-tab="enquiry">Event Enquiries</button>
+                    <button type="button" class="ew-subtab" data-booking-tab="refund">Cancellation &amp; Refund History</button>
+                </div>
+                <div id="bookings-list" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 8. My Wishlist -->
+            <section class="ew-view" data-view-panel="wishlist">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>My Wishlist</h1>
+                        <p class="ew-page-subtitle">Your saved movies, events, promotions, actors, influencers, and event managers</p>
+                    </div>
+                </div>
+                <div class="ew-subtabs" id="wishlist-subtabs">
+                    <button type="button" class="ew-subtab active" data-wish-tab="movies">Saved Movies</button>
+                    <button type="button" class="ew-subtab" data-wish-tab="events">Saved Events</button>
+                    <button type="button" class="ew-subtab" data-wish-tab="promotions">Saved Promotions</button>
+                    <button type="button" class="ew-subtab" data-wish-tab="talent">Saved Actors &amp; Influencers</button>
+                    <button type="button" class="ew-subtab" data-wish-tab="managers">Saved Event Managers</button>
+                </div>
+                <div id="wishlist-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 9. My Following -->
+            <section class="ew-view" data-view-panel="following">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>My Following</h1>
+                        <p class="ew-page-subtitle">Manage the actors, influencers, brands, and event managers you follow</p>
+                    </div>
+                </div>
+                <div class="ew-subtabs" id="following-subtabs">
+                    <button type="button" class="ew-subtab active" data-follow-tab="actors">Followed Actors</button>
+                    <button type="button" class="ew-subtab" data-follow-tab="influencers">Followed Influencers</button>
+                    <button type="button" class="ew-subtab" data-follow-tab="brands">Followed Brands</button>
+                    <button type="button" class="ew-subtab" data-follow-tab="managers">Followed Event Managers</button>
+                </div>
+                <div id="following-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 10. Notifications -->
+            <section class="ew-view" data-view-panel="notifications">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Notifications</h1>
+                        <p class="ew-page-subtitle">Movie releases, brand updates, event reminders, followed profile posts, and booking confirmations</p>
+                    </div>
+                    <button type="button" id="notifs-page-mark-read" class="ew-btn ew-btn-outline ew-btn-sm">Mark All Read</button>
+                </div>
+                <div class="ew-subtabs" id="notif-subtabs">
+                    <button type="button" class="ew-subtab active" data-notif-tab="all">All</button>
+                    <button type="button" class="ew-subtab" data-notif-tab="movie">New Movie Releases</button>
+                    <button type="button" class="ew-subtab" data-notif-tab="brand">Brand Promotion Updates</button>
+                    <button type="button" class="ew-subtab" data-notif-tab="event">Upcoming Event Reminders</button>
+                    <button type="button" class="ew-subtab" data-notif-tab="post">Posts from Followed Profiles</button>
+                    <button type="button" class="ew-subtab" data-notif-tab="booking">Booking Confirmations</button>
+                </div>
+                <div id="notifications-page-list" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 11. My Profile & Settings -->
+            <section class="ew-view" data-view-panel="profile">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>My Profile &amp; Settings</h1>
+                        <p class="ew-page-subtitle">Manage your personal info, profile photo, preferred languages, location, privacy, and account settings</p>
+                    </div>
+                </div>
+
+                <div class="ew-panel">
+                    <div class="ew-profile-photo-bar">
+                        <img id="profile-view-photo" class="ew-profile-large-avatar ew-photo-clickable" alt="Profile photo" hidden>
+                        <span id="profile-view-photo-fallback" class="ew-profile-avatar-placeholder">US</span>
+                        <div class="ew-profile-photo-meta">
+                            <h3 id="profile-view-name">User</h3>
+                            <p id="profile-view-email">user@entertainmentworld.com</p>
+                            <label class="ew-file-upload-label" for="profile-photo-upload">
+                                Change Profile Photo
+                                <input id="profile-photo-upload" type="file" accept=".jpg,.jpeg,.png,.webp" hidden>
+                            </label>
+                        </div>
+                    </div>
+
+                    <form id="user-profile-form" class="ew-form-grid">
+                        <div class="ew-field">
+                            <label for="up-full-name">Full Name</label>
+                            <input id="up-full-name" class="ew-input" type="text" required>
+                        </div>
+                        <div class="ew-field">
+                            <label for="up-email">Email</label>
+                            <input id="up-email" class="ew-input" type="email" disabled>
+                        </div>
+                        <div class="ew-field">
+                            <label for="up-phone">Phone Number</label>
+                            <input id="up-phone" class="ew-input" type="text">
+                        </div>
+                        <div class="ew-field">
+                            <label for="up-dob">Date of Birth</label>
+                            <input id="up-dob" class="ew-input" type="date">
+                        </div>
+                        <div class="ew-field">
+                            <label for="up-gender">Gender</label>
+                            <select id="up-gender" class="ew-select">
+                                <option value="">Select</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Non-Binary">Non-Binary</option>
+                                <option value="Prefer not to say">Prefer not to say</option>
+                            </select>
+                        </div>
+                        <div class="ew-field">
+                            <label for="up-city">Location Preference (Primary City)</label>
+                            <input id="up-city" class="ew-input" type="text" placeholder="e.g., Mumbai, Bengaluru, Delhi">
+                        </div>
+                        <div class="ew-field full">
+                            <label for="up-languages">Preferred Languages</label>
+                            <input id="up-languages" class="ew-input" type="text" placeholder="e.g., English, Hindi, Marathi, Tamil">
+                        </div>
+                        <div class="ew-field full">
+                            <label for="up-bio">Personal Bio / Interests</label>
+                            <textarea id="up-bio" class="ew-textarea" rows="3" placeholder="Genres, live events, or creators you enjoy..."></textarea>
+                        </div>
+                        <div class="ew-field full" style="flex-direction: row; justify-content: flex-end;">
+                            <button type="submit" class="ew-btn ew-btn-primary">Save Personal &amp; Contact Details</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="ew-panel ew-section-divider">
+                    <h3>Privacy Settings</h3>
+                    <div class="ew-settings-list" style="margin-top: 12px;">
+                        <label class="ew-switch-row">
+                            <span><strong>Public Profile Visibility</strong><small>Allow followed creators and event organizers to view your basic profile.</small></span>
+                            <input type="checkbox" id="priv-public-profile">
+                        </label>
+                        <label class="ew-switch-row">
+                            <span><strong>Show Watch History for Recommendations</strong><small>Personalize movie &amp; trailer suggestions based on your watch history.</small></span>
+                            <input type="checkbox" id="priv-recommendations">
+                        </label>
+                        <label class="ew-switch-row">
+                            <span><strong>Share Location for Local Events</strong><small>Highlight concerts, premieres, and event managers in your city.</small></span>
+                            <input type="checkbox" id="priv-location">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="ew-panel ew-section-divider">
+                    <h3>Account Settings</h3>
+                    <div class="ew-settings-list" style="margin-top: 12px;">
+                        <label class="ew-switch-row">
+                            <span><strong>New Movie &amp; Trailer Alerts</strong><small>Receive alerts for premieres in your preferred languages.</small></span>
+                            <input type="checkbox" id="acc-movie-alerts">
+                        </label>
+                        <label class="ew-switch-row">
+                            <span><strong>Event &amp; Booking Reminders</strong><small>Get timely reminders before your booked events and shows.</small></span>
+                            <input type="checkbox" id="acc-event-reminders">
+                        </label>
+                        <label class="ew-switch-row">
+                            <span><strong>Brand Offers &amp; Deals</strong><small>Receive exclusive promo codes from brands you follow.</small></span>
+                            <input type="checkbox" id="acc-promo-alerts">
+                        </label>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Right Floating Navigation Menu (11 User Modules) -->
+        <aside id="ew-sidebar" class="ew-sidebar" aria-label="User navigation">
+            <h2 class="ew-sidebar-title">USER MENU</h2>
+            <nav class="ew-nav">
+                <button type="button" class="ew-nav-item active" data-view="home">1. Home Dashboard</button>
+                <button type="button" class="ew-nav-item" data-view="movies">2. Movies &amp; Streaming</button>
+                <button type="button" class="ew-nav-item" data-view="promotions">3. Brand Promotions</button>
+                <button type="button" class="ew-nav-item" data-view="events">4. Events &amp; Passes</button>
+                <button type="button" class="ew-nav-item" data-view="talent">5. Influencers &amp; Actors</button>
+                <button type="button" class="ew-nav-item" data-view="event-managers">6. Event Managers</button>
+                <button type="button" class="ew-nav-item" data-view="bookings">7. My Bookings</button>
+                <button type="button" class="ew-nav-item" data-view="wishlist">8. My Wishlist</button>
+                <button type="button" class="ew-nav-item" data-view="following">9. My Following</button>
+                <button type="button" class="ew-nav-item" data-view="notifications">10. Notifications <span id="notif-nav-badge" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="profile">11. My Profile &amp; Settings</button>
+            </nav>
+            <div class="ew-sidebar-footer">
+                <span class="ew-category-pill">Audience &amp; User</span>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Reusable Detail / Player / Booking Modal -->
+    <div id="user-modal-backdrop" class="ew-modal-backdrop" hidden>
+        <div class="ew-modal" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+            <div class="ew-modal-header">
+                <h2 id="user-modal-title">Details</h2>
+                <button type="button" id="user-modal-close" class="ew-icon-btn" aria-label="Close">&times;</button>
+            </div>
+            <div id="user-modal-body" class="ew-modal-body"></div>
+        </div>
+    </div>
+
+    <div id="ew-toast" class="ew-toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="/js/users-dashboard.js"></script>
+</body>
+</html>

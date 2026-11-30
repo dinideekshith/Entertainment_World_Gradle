@@ -1,0 +1,144 @@
+package com.example.demo.controller;
+
+import com.example.demo.model.UserAccount;
+import com.example.demo.model.UserRole;
+import com.example.demo.service.AdminMonitoringService;
+import com.example.demo.service.PlatformContractService;
+import com.example.demo.service.PlatformPaymentService;
+import com.example.demo.service.SessionAuthService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/admin/monitoring")
+public class AdminMonitoringController {
+
+    private final AdminMonitoringService monitoringService;
+    private final PlatformContractService contractService;
+    private final PlatformPaymentService paymentService;
+    private final SessionAuthService sessionAuthService;
+
+    public AdminMonitoringController(
+            AdminMonitoringService monitoringService,
+            PlatformContractService contractService,
+            PlatformPaymentService paymentService,
+            SessionAuthService sessionAuthService
+    ) {
+        this.monitoringService = monitoringService;
+        this.contractService = contractService;
+        this.paymentService = paymentService;
+        this.sessionAuthService = sessionAuthService;
+    }
+
+    @GetMapping("/overview")
+    public Map<String, Object> overview(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.getOverview();
+    }
+
+    @GetMapping("/users")
+    public List<Map<String, Object>> users(
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String verificationStatus,
+            @RequestParam(required = false) String accountStatus,
+            @RequestParam(required = false) String q,
+            HttpServletRequest request
+    ) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.listUsers(role, verificationStatus, accountStatus, q);
+    }
+
+    @PostMapping("/users/{id}/status")
+    public Map<String, Object> updateUserStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.updateUserStatus(admin, id, body.get("action"), body.get("reason"));
+    }
+
+    @GetMapping("/events")
+    public List<Map<String, Object>> events(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String eventType,
+            @RequestParam(required = false) String q,
+            HttpServletRequest request
+    ) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.listEvents(status, eventType, q);
+    }
+
+    @PostMapping("/events/{id}/suspend")
+    public Map<String, Object> suspendEvent(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.suspendEvent(admin, id, body != null ? body.get("reason") : null);
+    }
+
+    @GetMapping("/casting")
+    public Map<String, Object> casting(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.getCastingMonitoring();
+    }
+
+    @GetMapping("/brands")
+    public Map<String, Object> brands(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.getBrandsMonitoring();
+    }
+
+    @GetMapping("/vendors")
+    public Map<String, Object> vendors(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.getVendorsMonitoring();
+    }
+
+    @GetMapping("/enquiries")
+    public List<Map<String, Object>> enquiries(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.listEnquiries();
+    }
+
+    @GetMapping("/quotations")
+    public List<Map<String, Object>> quotations(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.listQuotations();
+    }
+
+    @GetMapping("/bookings")
+    public List<Map<String, Object>> bookings(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.listBookings();
+    }
+
+    @GetMapping("/contracts")
+    public List<Map<String, Object>> contracts(HttpServletRequest request) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return contractService.listForUser(admin, null, null);
+    }
+
+    @GetMapping("/payments")
+    public List<Map<String, Object>> payments(HttpServletRequest request) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return paymentService.listForUser(admin, null, null);
+    }
+
+    @GetMapping("/notifications")
+    public List<Map<String, Object>> notifications(HttpServletRequest request) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.listNotifications(admin);
+    }
+
+    @GetMapping("/reports")
+    public Map<String, Object> reports(@RequestParam(required = false) String role, HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.getReports(role);
+    }
+}
