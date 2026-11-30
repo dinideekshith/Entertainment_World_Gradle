@@ -106,6 +106,7 @@
                     </div>
                 </div>
 
+                <div id="admin-live-overview-bar"></div>
                 <section class="ew-section">
                     <div class="ew-section-head">
                         <h2 class="ew-section-title">Document Verification Queue</h2>
@@ -140,6 +141,22 @@
                     </select>
                 </div>
                 <div id="admin-users-list" class="ew-card-stack"></div>
+                <div class="ew-panel" style="margin-top:16px;">
+                    <h2 class="ew-section-title">Live Database Users (Approve / Reject / Suspend / Reactivate)</h2>
+                    <div class="ew-form-grid" style="margin:10px 0;">
+                        <div class="ew-field"><label for="adm-u-role">Role</label><select id="adm-u-role" class="ew-select"><option value="">All Roles</option><option value="ACTOR">Professionals</option><option value="VENDOR">Vendors</option><option value="EVENT_MANAGEMENT">Event Management</option><option value="CASTING">Casting</option><option value="BRAND">Brands</option><option value="ADMIN">Admin</option></select></div>
+                        <div class="ew-field"><label for="adm-u-ver">Verification</label><select id="adm-u-ver" class="ew-select"><option value="">All</option><option value="PENDING">PENDING</option><option value="APPROVED">APPROVED</option><option value="REJECTED">REJECTED</option></select></div>
+                        <div class="ew-field"><label for="adm-u-stat">Account Status</label><select id="adm-u-stat" class="ew-select"><option value="">All</option><option value="ACTIVE">ACTIVE</option><option value="SUSPENDED">SUSPENDED</option></select></div>
+                        <div class="ew-field"><label for="adm-u-q">Search</label><input id="adm-u-q" class="ew-input" placeholder="Name, email, phone"></div>
+                        <div class="ew-field" style="justify-content:flex-end;"><button type="button" id="adm-u-filter-btn" class="ew-btn ew-btn-primary ew-btn-sm">Filter Live Users</button></div>
+                    </div>
+                    <div class="ew-table-wrap">
+                        <table class="ew-table">
+                            <thead><tr><th>ID</th><th>Name</th><th>Email / Phone</th><th>Role</th><th>Verification</th><th>Account</th><th>Actions</th></tr></thead>
+                            <tbody id="adm-live-users-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
 
             <!-- 3. Plans & Revenue -->
@@ -244,6 +261,7 @@
                         <p class="ew-page-subtitle">Review and resolve complaints raised by users across the platform</p>
                     </div>
                 </div>
+                <div id="adm-live-tickets" style="margin-bottom:16px;"></div>
                 <div id="admin-complaints-list" class="ew-card-stack"></div>
             </section>
 
@@ -314,6 +332,41 @@
                     </div>
                 </div>
             </section>
+
+            <section class="ew-view" data-view-panel="events-monitor">
+                <div class="ew-panel">
+                    <h2 class="ew-section-title">Events Monitoring</h2>
+                    <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>ID</th><th>Event</th><th>Organizer</th><th>Location / Date</th><th>Budget</th><th>Status</th><th>Action</th></tr></thead><tbody id="adm-ev-tbody"></tbody></table></div>
+                </div>
+            </section>
+
+            <section class="ew-view" data-view-panel="casting-monitor">
+                <div class="ew-panel"><h2 class="ew-section-title">Casting Productions Monitoring</h2><div id="adm-casting-box"></div></div>
+            </section>
+
+            <section class="ew-view" data-view-panel="brands-monitor">
+                <div class="ew-panel"><h2 class="ew-section-title">Brand Promotions Monitoring</h2><div id="adm-brands-box"></div></div>
+            </section>
+
+            <section class="ew-view" data-view-panel="vendors-monitor">
+                <div class="ew-panel" style="margin-bottom:16px;"><h2 class="ew-section-title">Vendors &amp; Venues Monitoring</h2><div id="adm-ven-box"></div></div>
+                <div class="ew-panel"><h2 class="ew-section-title">Unified Enquiries, Quotations &amp; Bookings</h2><div id="adm-eqb-box"></div></div>
+            </section>
+
+            <section class="ew-view" data-view-panel="contracts-payments">
+                <div class="ew-panel"><h2 class="ew-section-title">Contracts &amp; Payment Tracking Monitoring</h2><div id="adm-cp-box"></div></div>
+            </section>
+
+            <section class="ew-view" data-view-panel="audit-logs">
+                <div class="ew-panel">
+                    <div class="ew-section-head"><h2 class="ew-section-title">Platform Audit Logs</h2><div style="display:flex;gap:8px;"><input id="adm-audit-mod" class="ew-input" placeholder="Filter module (e.g. ADMIN_USERS)"><button type="button" id="adm-audit-btn" class="ew-btn ew-btn-primary ew-btn-sm">Filter</button></div></div>
+                    <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Module / Record</th><th>Transition</th><th>Description</th></tr></thead><tbody id="adm-audit-tbody"></tbody></table></div>
+                </div>
+            </section>
+
+            <section class="ew-view" data-view-panel="reports-monitor">
+                <div class="ew-panel"><h2 class="ew-section-title">Live Platform Reports &amp; Admin Notifications</h2><div id="adm-reports-box"></div></div>
+            </section>
         </main>
 
         <!-- Right Floating Navigation Card (Matches Professional Dashboard) -->
@@ -375,6 +428,13 @@
                     </svg>
                     <span>Settings &amp; Security</span>
                 </button>
+                <button type="button" class="ew-nav-item" data-view="events-monitor"><span>Events Monitor</span></button>
+                <button type="button" class="ew-nav-item" data-view="casting-monitor"><span>Casting Monitor</span></button>
+                <button type="button" class="ew-nav-item" data-view="brands-monitor"><span>Brands Monitor</span></button>
+                <button type="button" class="ew-nav-item" data-view="vendors-monitor"><span>Vendors &amp; Bookings</span></button>
+                <button type="button" class="ew-nav-item" data-view="contracts-payments"><span>Contracts &amp; Payments</span></button>
+                <button type="button" class="ew-nav-item" data-view="audit-logs"><span>Audit Logs</span></button>
+                <button type="button" class="ew-nav-item" data-view="reports-monitor"><span>Live Reports</span></button>
             </nav>
 
             <div class="ew-sidebar-footer">
@@ -460,5 +520,7 @@
 
     <script src="/js/dashboard.js"></script>
     <script src="/js/admin-dashboard.js"></script>
+    <script src="/js/admin-monitoring.js?v=1"></script>
+<script src="/js/shared-platform-hub.js?v=1"></script>
 </body>
 </html>

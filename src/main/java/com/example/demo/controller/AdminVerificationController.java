@@ -5,6 +5,7 @@ import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.service.AuditLogService;
 import com.example.demo.service.RoleAuthService;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.repository.CastingCompanyRepository;
@@ -37,13 +38,16 @@ public class AdminVerificationController {
     private final UserAccountRepository userAccountRepository;
     private final CastingCompanyRepository castingCompanyRepository;
     private final NotificationService notificationService;
+    private final AuditLogService auditLogService;
 
     public AdminVerificationController(UserAccountRepository userAccountRepository,
                                        CastingCompanyRepository castingCompanyRepository,
-                                       NotificationService notificationService) {
+                                       NotificationService notificationService,
+                                       AuditLogService auditLogService) {
         this.userAccountRepository = userAccountRepository;
         this.castingCompanyRepository = castingCompanyRepository;
         this.notificationService = notificationService;
+        this.auditLogService = auditLogService;
     }
 
     @GetMapping
@@ -105,8 +109,12 @@ public class AdminVerificationController {
     private ResponseEntity<Map<String, String>> updateStatus(Long id, VerificationStatus status, String message) {
         return userAccountRepository.findById(id)
                 .map(user -> {
+                    String prev = user.getVerificationStatus() == null ? "PENDING" : user.getVerificationStatus().name();
                     user.setVerificationStatus(status);
                     userAccountRepository.save(user);
+                    auditLogService.record(null, "VERIFICATION_" + status.name(), "ADMIN_VERIFICATION",
+                            user.getId(), prev, status.name(),
+                            "Admin updated verification for " + user.getEmail() + " (" + user.getRole() + ")");
                     if (user.getRole() == UserRole.CASTING && user.getEmail() != null) {
                         castingCompanyRepository.findByCompanyEmailIgnoreCase(user.getEmail()).ifPresent(company -> {
                             boolean approved = status == VerificationStatus.APPROVED;

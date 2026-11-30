@@ -14,4 +14,6 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     List<ChatMessage> findConversation(@Param("u1") UserAccount u1, @Param("u2") UserAccount u2);
 
     List<ChatMessage> findByRecipientAndReadFlagFalse(UserAccount recipient);
+
+    List<ChatMessage> findByContextTypeAndContextIdOrderBySentAtAsc(String contextType, Long contextId);
 }

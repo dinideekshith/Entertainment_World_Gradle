@@ -45,6 +45,7 @@
         if (view === 'prof-bookings') loadProfBookings();
         if (view === 'shortlist') loadShortlist();
         if (view === 'venues') loadVenuesWorkflow();
+        if (view === 'service-vendors') loadServiceVendorsWorkflow();
         if (view === 'wishlist') loadWishlist();
         if (view === 'team-builder') loadTeamBuilder();
         if (view === 'budget') loadBudgetView();
@@ -233,12 +234,19 @@
                 </div>
             `;
             c.querySelector('.ev-det').addEventListener('click', async () => {
-                const det = await api(`/api/events/${ev.id}`);
+                const [det, vs] = await Promise.all([
+                    api(`/api/events/${ev.id}`),
+                    api(`/api/organizer/events/${ev.id}/vendor-summary`).catch(() => null)
+                ]);
                 const vbHtml = (det.venueBookings || []).map((b) => `<li>${esc(b.bookingCode)} — ${esc(b.venueName)} (${esc(b.eventDate)}) <strong>${esc(b.status)}</strong> ₹${b.totalAmount}</li>`).join('') || '<li>No venue bookings yet.</li>';
+                const svbHtml = (det.serviceVendorBookings || []).map((b) => `<li>${esc(b.bookingCode)} — ${esc(b.vendorName)} (${esc(b.vendorCategory)} / ${esc(b.serviceName)}) (${esc(b.eventDate)}) <strong>${esc(b.status)}</strong> ₹${b.quotedAmount || 0}</li>`).join('') || '<li>No service vendor bookings yet.</li>';
                 const pbHtml = (det.professionalBookings || []).map((b) => `<li>${esc(b.bookingCode)} — ${esc(b.professionalName)} (${esc(b.requiredCategory)}) <strong>${esc(b.status)}</strong></li>`).join('') || '<li>No professional bookings yet.</li>';
+                const sumHtml = vs ? `<div style="background:#faf8f5;border:1px solid #e7e2d9;border-radius:10px;padding:0.75rem;margin:0.75rem 0;"><strong>Event Vendor Summary:</strong> Enquiries: ${vs.totalVendorEnquiries} | Pending Quotes: ${vs.pendingQuotations} | Accepted: ${vs.acceptedQuotations} | Confirmed: ${vs.confirmedVendorBookings} | Completed: ${vs.completedVendorServices} | Pending Pay: ₹${Number(vs.pendingPayments || 0).toLocaleString('en-IN')}</div>` : '';
                 openModal(det.eventName, `
                     <p><strong>Date:</strong> ${esc(det.eventDate)} | <strong>City:</strong> ${esc(det.city)} | <strong>Budget:</strong> ₹${det.budget}</p>
+                    ${sumHtml}
                     <h4>Venue Bookings</h4><ul>${vbHtml}</ul>
+                    <h4>Service Vendor Bookings</h4><ul>${svbHtml}</ul>
                     <h4>Professional Bookings</h4><ul>${pbHtml}</ul>
                 `);
             });
@@ -618,6 +626,217 @@
             loadSettings();
         } catch (err) { notify(err.message, 'error'); }
     });
+
+    // 9B. SERVICE VENDORS DISCOVERY, ENQUIRIES, QUOTATIONS & BOOKINGS
+    async function openServiceChatModal(booking) {
+        const renderMessages = async () => {
+            const msgs = await api(`/api/organizer/service-vendors/bookings/${booking.id}/messages`);
+            openModal(`Messages — ${booking.bookingCode} (${booking.vendorName})`, `
+                <div style="max-height:260px;overflow-y:auto;border:1px solid #e7e2d9;border-radius:10px;padding:0.75rem;margin-bottom:0.75rem;background:#faf8f5;">
+                    ${msgs.length ? msgs.map((m) => `<p style="margin:0.35rem 0;"><strong>${esc(m.senderName)}:</strong> ${esc(m.messageText)}</p>`).join('') : '<p class="brand-subtitle">No messages yet. Start the conversation below.</p>'}
+                </div>
+                <form id="org-sv-chat-form" style="display:flex;gap:0.5rem;">
+                    <input type="text" id="org-sv-chat-input" placeholder="Write message to vendor..." required style="flex:1;padding:0.55rem;border:1px solid #d6d3cd;border-radius:8px;">
+                    <button type="submit" class="btn-sm btn-primary">Send</button>
+                </form>
+            `);
+            document.getElementById('org-sv-chat-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await api(`/api/organizer/service-vendors/bookings/${booking.id}/messages`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: document.getElementById('org-sv-chat-input').value })
+                });
+                renderMessages();
+            });
+        };
+        await renderMessages();
+    }
+
+    async function loadServiceVendorsWorkflow() {
+        await refreshEventsCache();
+        const params = new URLSearchParams();
+        const cat = document.getElementById('sv-cat')?.value || '';
+        const city = document.getElementById('sv-city')?.value.trim() || '';
+        const max = document.getElementById('sv-max')?.value || '';
+        const q = document.getElementById('sv-q')?.value.trim() || '';
+        if (cat) params.set('category', cat);
+        if (city) params.set('city', city);
+        if (max) params.set('maxPrice', max);
+        if (q) params.set('q', q);
+
+        const [vendors, quotations, bookings] = await Promise.all([
+            api(`/api/organizer/service-vendors/search?${params.toString()}`),
+            api('/api/organizer/service-vendors/quotations'),
+            api('/api/organizer/service-vendors/bookings')
+        ]);
+
+        const grid = document.getElementById('org-sv-grid');
+        grid.innerHTML = '';
+        if (!vendors.length) grid.innerHTML = '<p class="brand-subtitle">No service vendors match your filters.</p>';
+        const today = new Date().toISOString().slice(0, 10);
+
+        vendors.forEach((v) => {
+            const card = document.createElement('article');
+            card.className = 'studio-work-card';
+            const svcList = (v.services || []).slice(0, 3).map((s) => `${esc(s.serviceName)} (₹${Number(s.price || 0).toLocaleString('en-IN')})`).join(' • ') || 'Custom Packages';
+            card.innerHTML = `
+                ${v.logoUrl ? `<img class="work-card-img" src="${v.logoUrl}" alt="${esc(v.businessName)}">` : ''}
+                <span class="module-tag">${esc(v.vendorCategory)}</span>
+                <h3>${esc(v.businessName)}</h3>
+                <p>${esc(v.areaLocality ? v.areaLocality + ', ' : '')}${esc(v.city || '')} ${v.reviewCount ? `• ★ ${v.avgRating} (${v.reviewCount})` : ''}</p>
+                <p><small>${svcList}</small></p>
+                <p><strong>Starting ₹${Number(v.startingPrice || 0).toLocaleString('en-IN')}</strong></p>
+                <div class="btn-row">
+                    <button type="button" class="btn-sm btn-primary sv-enq">Send Enquiry</button>
+                    <button type="button" class="btn-sm btn-secondary sv-wish">Wishlist</button>
+                </div>
+            `;
+            card.querySelector('.sv-enq').addEventListener('click', () => {
+                const evOpts = eventsCache.map((ev) => `<option value="${ev.id}" data-date="${ev.eventDate}" data-city="${esc(ev.city || '')}">${esc(ev.eventName)} (${esc(ev.eventDate)})</option>`).join('');
+                const svcOpts = `<option value="">Custom Package / General</option>` + (v.services || []).map((s) => `<option value="${s.id}">${esc(s.serviceName)} — ₹${s.price}</option>`).join('');
+                const defEv = eventsCache[0];
+                openModal(`Send Enquiry — ${v.businessName}`, `
+                    <form id="sv-enq-modal-form" class="form-grid">
+                        <div class="field-group"><label for="m-sv-ev">Select Event</label><select id="m-sv-ev">${evOpts || '<option value="">General Event</option>'}</select></div>
+                        <div class="field-group"><label for="m-sv-svc">Requested Service</label><select id="m-sv-svc">${svcOpts}</select></div>
+                        <div class="field-group"><label for="m-sv-date">Event Date *</label><input type="date" id="m-sv-date" min="${today}" value="${defEv?.eventDate || today}" required></div>
+                        <div class="field-group"><label for="m-sv-loc">Event Location</label><input type="text" id="m-sv-loc" value="${esc(defEv?.city || v.city || '')}"></div>
+                        <div class="field-group"><label for="m-sv-qty">Quantity</label><input type="number" id="m-sv-qty" min="1" value="1"></div>
+                        <div class="field-group"><label for="m-sv-budget">Expected Budget (₹)</label><input type="number" id="m-sv-budget" min="0" value="${v.startingPrice || 25000}"></div>
+                        <div class="field-group" style="grid-column:1/-1;"><label for="m-sv-req">Requirements / Notes *</label><textarea id="m-sv-req" rows="2" required placeholder="Describe your service requirements..."></textarea></div>
+                        <div style="grid-column:1/-1;"><button type="submit" class="btn-sm btn-primary">Submit Enquiry</button></div>
+                    </form>
+                `);
+                document.getElementById('sv-enq-modal-form').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    try {
+                        const evSel = document.getElementById('m-sv-ev');
+                        const res = await api(`/api/organizer/service-vendors/${v.vendorId}/enquiries`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                eventId: evSel.value ? Number(evSel.value) : null,
+                                eventName: evSel.value ? evSel.options[evSel.selectedIndex].text.split(' (')[0] : 'Event',
+                                serviceItemId: document.getElementById('m-sv-svc').value ? Number(document.getElementById('m-sv-svc').value) : null,
+                                eventDate: document.getElementById('m-sv-date').value,
+                                eventLocation: document.getElementById('m-sv-loc').value,
+                                requiredQuantity: Number(document.getElementById('m-sv-qty').value || 1),
+                                expectedBudget: Number(document.getElementById('m-sv-budget').value || 0),
+                                requirements: document.getElementById('m-sv-req').value
+                            })
+                        });
+                        document.getElementById('org-modal').hidden = true;
+                        notify(`Enquiry ${res.bookingCode} sent to ${v.businessName}!`);
+                        loadServiceVendorsWorkflow();
+                    } catch (err) { notify(err.message, 'error'); }
+                });
+            });
+            card.querySelector('.sv-wish').addEventListener('click', async () => {
+                try {
+                    await api('/api/organizer/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemType: 'SERVICE_VENDOR', targetId: v.vendorId, title: v.businessName, subtitle: `${v.vendorCategory} • ${v.city || ''}` }) });
+                    notify('Service vendor added to wishlist.');
+                } catch (err) { notify(err.message, 'error'); }
+            });
+            grid.appendChild(card);
+        });
+
+        const qBody = document.getElementById('org-sv-qtn-tbody');
+        qBody.innerHTML = quotations.length ? '' : '<tr><td colspan="8">No service vendor quotations received yet.</td></tr>';
+        quotations.forEach((q) => {
+            const tr = document.createElement('tr');
+            const canRespond = q.status === 'SENT' || q.status === 'VIEWED' || q.status === 'REVISION_REQUESTED';
+            tr.innerHTML = `
+                <td><strong>${esc(q.quotationCode)}</strong></td>
+                <td>${esc(q.vendorName)}</td>
+                <td>${esc(q.serviceName)} (x${q.quantity})</td>
+                <td><small>Unit ₹${q.unitPrice} + Add ₹${q.additionalCharges || 0} - Disc ₹${q.discount || 0} + Tax ₹${q.taxAmount || 0}</small></td>
+                <td><strong>₹${q.grandTotal}</strong><br><small>Adv ₹${q.advanceAmount || 0}</small></td>
+                <td><small>${esc(q.deliveryTimeline || 'Standard')}<br>${esc(q.termsAndConditions || '')}</small></td>
+                <td><span class="pill">${esc(q.status)}</span></td>
+                <td class="btn-row">
+                    ${canRespond ? '<button type="button" class="btn-sm btn-primary svq-acc">Accept</button><button type="button" class="btn-sm btn-secondary svq-rev">Revision</button><button type="button" class="btn-sm btn-danger svq-rej">Reject</button>' : ''}
+                    <a href="${q.pdfUrl}" target="_blank" class="btn-sm btn-secondary">PDF</a>
+                </td>
+            `;
+            tr.querySelector('.svq-acc')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
+                    notify(`Quotation ${q.quotationCode} accepted! Booking confirmed and added to Event Budget.`);
+                    loadServiceVendorsWorkflow();
+                } catch (err) { notify(err.message, 'error'); }
+            });
+            tr.querySelector('.svq-rev')?.addEventListener('click', async () => {
+                const note = prompt('Enter revision note for vendor:', 'Please review pricing / delivery terms');
+                if (note === null) return;
+                await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REVISION', note }) });
+                notify('Revision request sent.');
+                loadServiceVendorsWorkflow();
+            });
+            tr.querySelector('.svq-rej')?.addEventListener('click', async () => {
+                await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
+                notify('Quotation rejected.');
+                loadServiceVendorsWorkflow();
+            });
+            qBody.appendChild(tr);
+        });
+
+        const bBody = document.getElementById('org-sv-bk-tbody');
+        bBody.innerHTML = bookings.length ? '' : '<tr><td colspan="8">No service vendor enquiries or bookings yet.</td></tr>';
+        bookings.forEach((b) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${esc(b.bookingCode)}</strong></td>
+                <td>${esc(b.vendorName)}<br><small>${esc(b.vendorCategory)}</small></td>
+                <td>${esc(b.serviceName)}</td>
+                <td>${esc(b.eventName)}</td>
+                <td>${esc(b.eventDate)}</td>
+                <td>₹${b.quotedAmount || 0}<br><small>${esc(b.paymentStatus || 'NOT_PAID')}</small></td>
+                <td><span class="pill">${esc(b.status)}</span></td>
+                <td class="btn-row">
+                    <button type="button" class="btn-sm btn-secondary svb-msg">Message</button>
+                    ${b.status === 'COMPLETED' ? '<button type="button" class="btn-sm btn-primary svb-rev">Review</button>' : ''}
+                </td>
+            `;
+            tr.querySelector('.svb-msg').addEventListener('click', () => openServiceChatModal(b));
+            tr.querySelector('.svb-rev')?.addEventListener('click', () => {
+                openModal(`Review ${b.vendorName}`, `
+                    <form id="sv-rev-form" class="form-grid">
+                        <div class="field-group"><label for="m-rv-r">Rating (1-5)</label><input type="number" id="m-rv-r" min="1" max="5" value="5" required></div>
+                        <div class="field-group"><label for="m-rv-t">Title *</label><input type="text" id="m-rv-t" required placeholder="Excellent service"></div>
+                        <div class="field-group" style="grid-column:1/-1;"><label for="m-rv-d">Review</label><textarea id="m-rv-d" rows="3"></textarea></div>
+                        <div style="grid-column:1/-1;"><button type="submit" class="btn-sm btn-primary">Submit Review</button></div>
+                    </form>
+                `);
+                document.getElementById('sv-rev-form').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    try {
+                        await api(`/api/organizer/service-vendors/bookings/${b.id}/review`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ rating: Number(document.getElementById('m-rv-r').value), title: document.getElementById('m-rv-t').value, description: document.getElementById('m-rv-d').value })
+                        });
+                        document.getElementById('org-modal').hidden = true;
+                        notify('Review submitted!');
+                    } catch (err) { notify(err.message, 'error'); }
+                });
+            });
+            bBody.appendChild(tr);
+        });
+    }
+    document.getElementById('sv-btn')?.addEventListener('click', loadServiceVendorsWorkflow);
+    document.getElementById('sv-clear')?.addEventListener('click', () => { ['sv-cat', 'sv-city', 'sv-max', 'sv-q'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; }); loadServiceVendorsWorkflow(); });
+
+    (() => {
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        ['ev-date', 'sc-date'].forEach((id) => { const el = document.getElementById(id); if (el) el.min = today; });
+        setInterval(() => {
+            if (document.hidden) return;
+            const active = document.querySelector('.nav-item.active')?.dataset?.view;
+            if (active === 'overview') loadOverview();
+            else if (active === 'venues') loadVenuesWorkflow();
+            else if (active === 'service-vendors') loadServiceVendorsWorkflow();
+            else if (active === 'settings') loadSettings();
+        }, 15000);
+    })();
 
     loadOverview();
 })();

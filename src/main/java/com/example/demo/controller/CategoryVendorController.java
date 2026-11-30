@@ -238,4 +238,31 @@ public class CategoryVendorController {
         return categoryVendorService.setAvailability(sessionAuthService.requireUser(request, UserRole.VENDOR),
                 LocalDate.parse(body.get("date")), body.get("status"), body.get("note"));
     }
+
+    @GetMapping("/notifications")
+    public List<Map<String, Object>> notifications(HttpServletRequest request) {
+        return categoryVendorService.listVendorNotifications(sessionAuthService.requireUser(request, UserRole.VENDOR));
+    }
+
+    @PostMapping("/notifications/{id}/read")
+    public Map<String, Boolean> markNotificationRead(@PathVariable Long id, HttpServletRequest request) {
+        categoryVendorService.markVendorNotificationRead(sessionAuthService.requireUser(request, UserRole.VENDOR), id);
+        return Map.of("read", true);
+    }
+
+    @GetMapping("/reviews")
+    public List<Map<String, Object>> reviews(HttpServletRequest request) {
+        return categoryVendorService.listVendorReviews(sessionAuthService.requireUser(request, UserRole.VENDOR));
+    }
+
+    @GetMapping("/bookings/{bookingId}/messages")
+    public List<Map<String, Object>> bookingMessages(@PathVariable Long bookingId, HttpServletRequest request) {
+        return categoryVendorService.listBookingMessages(sessionAuthService.requireUser(request, UserRole.VENDOR), bookingId);
+    }
+
+    @PostMapping("/bookings/{bookingId}/messages")
+    public ResponseEntity<Map<String, Object>> sendBookingMessage(@PathVariable Long bookingId, @RequestBody Map<String, String> body, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                categoryVendorService.sendBookingMessage(sessionAuthService.requireUser(request, UserRole.VENDOR), bookingId, body.get("message")));
+    }
 }

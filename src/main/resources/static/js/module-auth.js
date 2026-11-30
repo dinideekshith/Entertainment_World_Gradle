@@ -234,8 +234,9 @@
         }
 
         const registerTerms = document.getElementById('register-terms');
-        if (registerTerms && !registerTerms.checked) {
-            showStatus('Please accept the Terms & Conditions to continue.', 'error');
+        const registerPrivacy = document.getElementById('register-privacy');
+        if ((registerTerms && !registerTerms.checked) || (registerPrivacy && !registerPrivacy.checked)) {
+            showStatus('Please accept Terms & Conditions and Privacy Policy.', 'error');
             return;
         }
 
@@ -357,6 +358,12 @@
             formData.append('documentType', documentType);
             formData.append('documentNumber', documentNumber);
             formData.append('documentFile', fileInput.files[0]);
+            if (registerTerms) {
+                formData.append('acceptedTerms', String(registerTerms.checked));
+            }
+            if (registerPrivacy) {
+                formData.append('acceptedPrivacyPolicy', String(registerPrivacy.checked));
+            }
 
             sendRequest(
                 `${apiBase}/register`,

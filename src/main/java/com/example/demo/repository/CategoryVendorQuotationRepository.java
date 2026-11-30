@@ -10,4 +10,7 @@ import java.util.Optional;
 public interface CategoryVendorQuotationRepository extends JpaRepository<CategoryVendorQuotation, Long> {
     List<CategoryVendorQuotation> findByVendorOrderByIdDesc(UserAccount vendor);
     Optional<CategoryVendorQuotation> findByIdAndVendor(Long id, UserAccount vendor);
+    List<CategoryVendorQuotation> findByOrganizerIdOrderByIdDesc(Long organizerId);
+    Optional<CategoryVendorQuotation> findByIdAndOrganizerId(Long id, Long organizerId);
+    List<CategoryVendorQuotation> findByBookingId(Long bookingId);
 }

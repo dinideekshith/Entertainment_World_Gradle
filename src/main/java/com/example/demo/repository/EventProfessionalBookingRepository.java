@@ -11,6 +11,8 @@ import java.util.Optional;
 public interface EventProfessionalBookingRepository extends JpaRepository<EventProfessionalBooking, Long> {
     List<EventProfessionalBooking> findByOrganizerOrderByIdDesc(UserAccount organizer);
     List<EventProfessionalBooking> findByEventOrderByIdDesc(Event event);
+    List<EventProfessionalBooking> findByProfessionalOrderByIdDesc(UserAccount professional);
     Optional<EventProfessionalBooking> findByIdAndOrganizer(Long id, UserAccount organizer);
+    Optional<EventProfessionalBooking> findByIdAndProfessional(Long id, UserAccount professional);
     boolean existsByEventAndProfessionalAndStatusNotIn(Event event, UserAccount professional, List<String> closedStatuses);
 }

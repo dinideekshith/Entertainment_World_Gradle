@@ -298,9 +298,10 @@
                     <td><strong>${esc(b.bookingCode)}</strong></td><td>${esc(b.customerName)}</td><td>${esc(b.eventName)}</td>
                     <td>${esc(b.eventDate)}</td><td>₹${b.quotedAmount}</td><td><span class="pill">${esc(b.status)}</span></td>
                     <td class="btn-row">
-                        <button type="button" class="btn-sm btn-secondary cb-q">Quote</button>
+                        <button type="button" class="btn-sm btn-secondary cb-q">Send Quote</button>
                         <button type="button" class="btn-sm btn-primary cb-c">Confirm</button>
                         <button type="button" class="btn-sm btn-secondary cb-d">Complete</button>
+                        <button type="button" class="btn-sm btn-secondary cb-msg">Message</button>
                         <button type="button" class="btn-sm btn-danger cb-x">Cancel</button>
                     </td>
                 `;
@@ -311,9 +312,38 @@
                         loadBookings();
                     } catch (err) { notify(err.message, 'error'); }
                 };
-                tr.querySelector('.cb-q').addEventListener('click', () => upd('QUOTATION_SENT'));
+                tr.querySelector('.cb-q').addEventListener('click', () => {
+                    openSection('quotations');
+                    const bidEl = document.getElementById('cq-booking-id');
+                    if (bidEl) bidEl.value = b.id;
+                    document.getElementById('cq-cust').value = b.customerName || '';
+                    document.getElementById('cq-email').value = b.customerEmail || '';
+                    document.getElementById('cq-svc').value = b.serviceName || b.vendorCategory || '';
+                    document.getElementById('cq-price').value = b.expectedBudget || b.quotedAmount || 25000;
+                });
                 tr.querySelector('.cb-c').addEventListener('click', () => upd('CONFIRMED'));
                 tr.querySelector('.cb-d').addEventListener('click', () => upd('COMPLETED'));
+                tr.querySelector('.cb-msg').addEventListener('click', async () => {
+                    const renderChat = async () => {
+                        const msgs = await api(`/api/category-vendors/bookings/${b.id}/messages`);
+                        document.getElementById('cv-modal-title').textContent = `Messages — ${b.bookingCode} (${b.customerName})`;
+                        document.getElementById('cv-modal-body').innerHTML = `
+                            <div style="max-height:240px;overflow-y:auto;border:1px solid #e7e2d9;border-radius:10px;padding:0.75rem;margin-bottom:0.75rem;background:#faf8f5;">
+                                ${msgs.length ? msgs.map((m) => `<p style="margin:0.35rem 0;"><strong>${esc(m.senderName)}:</strong> ${esc(m.messageText)}</p>`).join('') : '<p class="brand-subtitle">No messages yet.</p>'}
+                            </div>
+                            <form id="cv-chat-form" style="display:flex;gap:0.5rem;">
+                                <input type="text" id="cv-chat-input" required placeholder="Reply to organizer..." style="flex:1;padding:0.55rem;border:1px solid #d6d3cd;border-radius:8px;">
+                                <button type="submit" class="btn-sm btn-primary">Send</button>
+                            </form>`;
+                        document.getElementById('cv-modal').hidden = false;
+                        document.getElementById('cv-chat-form').addEventListener('submit', async (ev) => {
+                            ev.preventDefault();
+                            await api(`/api/category-vendors/bookings/${b.id}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: document.getElementById('cv-chat-input').value }) });
+                            renderChat();
+                        });
+                    };
+                    renderChat();
+                });
                 tr.querySelector('.cb-x').addEventListener('click', () => upd('CANCELLED'));
                 return tr;
             };
@@ -340,12 +370,25 @@
     }
     document.getElementById('cv-qt-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const bookingIdVal = document.getElementById('cq-booking-id')?.value;
         await api('/api/category-vendors/quotations', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customerName: document.getElementById('cq-cust').value, customerEmail: document.getElementById('cq-email').value, serviceName: document.getElementById('cq-svc').value, quantity: Number(document.getElementById('cq-qty').value), unitPrice: Number(document.getElementById('cq-price').value), taxAmount: Number(document.getElementById('cq-tax').value), discount: Number(document.getElementById('cq-disc').value), validUntil: document.getElementById('cq-valid').value || null, status: 'SENT' })
+            body: JSON.stringify({
+                bookingId: bookingIdVal ? Number(bookingIdVal) : null,
+                customerName: document.getElementById('cq-cust').value,
+                customerEmail: document.getElementById('cq-email').value,
+                serviceName: document.getElementById('cq-svc').value,
+                quantity: Number(document.getElementById('cq-qty').value),
+                unitPrice: Number(document.getElementById('cq-price').value),
+                taxAmount: Number(document.getElementById('cq-tax').value),
+                discount: Number(document.getElementById('cq-disc').value),
+                validUntil: document.getElementById('cq-valid').value || null,
+                status: 'SENT'
+            })
         });
         notify('Quotation sent.');
         document.getElementById('cv-qt-form').reset();
+        if (document.getElementById('cq-booking-id')) document.getElementById('cq-booking-id').value = '';
         loadQuotations();
     });
 
@@ -469,6 +512,13 @@
             const el = document.getElementById(id);
             if (el) el.min = today;
         });
+        setInterval(() => {
+            if (document.hidden) return;
+            const active = document.querySelector('.nav-item.active')?.dataset?.view;
+            if (active === 'overview') loadDashboard();
+            else if (active === 'enquiries' || active === 'bookings') loadBookings();
+            else if (active === 'quotations') loadQuotations();
+        }, 15000);
     })();
 
     loadDashboard();

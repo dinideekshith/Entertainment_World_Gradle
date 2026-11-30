@@ -49,6 +49,7 @@
                 <button type="button" class="nav-item" data-view="prof-bookings"><span class="nav-item-label">🤝 Hire &amp; Responses</span></button>
                 <button type="button" class="nav-item" data-view="shortlist"><span class="nav-item-label">⭐ Shortlist &amp; Compare</span></button>
                 <button type="button" class="nav-item" data-view="venues"><span class="nav-item-label">🏛️ Venue Search &amp; Booking</span></button>
+                <button type="button" class="nav-item" data-view="service-vendors"><span class="nav-item-label">🎬 Service Vendors &amp; Quotes</span></button>
                 <button type="button" class="nav-item" data-view="wishlist"><span class="nav-item-label">❤️ Wishlist</span></button>
                 <button type="button" class="nav-item" data-view="team-builder"><span class="nav-item-label">👥 Event Team Builder</span></button>
                 <button type="button" class="nav-item" data-view="budget"><span class="nav-item-label">💰 Event Budget Planner</span></button>
@@ -259,6 +260,42 @@
                 </div>
             </section>
 
+            <!-- 9B. SERVICE VENDORS DISCOVERY, ENQUIRIES, QUOTATIONS & BOOKINGS -->
+            <section id="view-service-vendors" class="view-section" hidden>
+                <div class="panel-card">
+                    <div class="panel-header"><h2>Search &amp; Hire Entertainment Service Vendors</h2></div>
+                    <div class="form-grid" style="margin-bottom:1rem;">
+                        <div class="field-group">
+                            <label for="sv-cat">Vendor Category</label>
+                            <select id="sv-cat">
+                                <option value="">All Categories</option>
+                                <option value="Production &amp; Camera Services">Production &amp; Camera Services</option>
+                                <option value="Video Editing &amp; Post-Production">Video Editing &amp; Post-Production</option>
+                                <option value="Audio &amp; Music Production">Audio &amp; Music Production</option>
+                                <option value="Lighting &amp; Equipment Rental">Lighting &amp; Equipment Rental</option>
+                                <option value="Art, Set, Costume &amp; Makeup">Art, Set, Costume &amp; Makeup</option>
+                                <option value="Event &amp; Logistics Services">Event &amp; Logistics Services</option>
+                                <option value="Marketing &amp; Promotion Services">Marketing &amp; Promotion Services</option>
+                                <option value="Other Entertainment Services">Other Entertainment Services</option>
+                            </select>
+                        </div>
+                        <div class="field-group"><label for="sv-city">City</label><input type="text" id="sv-city" placeholder="Hyderabad"></div>
+                        <div class="field-group"><label for="sv-max">Max Starting Price (₹)</label><input type="number" id="sv-max" min="0" placeholder="100000"></div>
+                        <div class="field-group"><label for="sv-q">Keyword / Service</label><input type="text" id="sv-q" placeholder="Camera, Drone, LED..."></div>
+                        <div style="display:flex;align-items:flex-end;gap:0.5rem;"><button type="button" id="sv-btn" class="btn-sm btn-primary">Search Vendors</button><button type="button" id="sv-clear" class="btn-sm btn-secondary">Clear</button></div>
+                    </div>
+                    <div id="org-sv-grid" class="dashboard-grid"></div>
+                </div>
+                <div class="panel-card">
+                    <div class="panel-header"><h2>Service Vendor Quotations Comparison</h2></div>
+                    <div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Vendor</th><th>Service</th><th>Breakdown</th><th>Total / Advance</th><th>Terms</th><th>Status</th><th>Actions</th></tr></thead><tbody id="org-sv-qtn-tbody"></tbody></table></div>
+                </div>
+                <div class="panel-card">
+                    <div class="panel-header"><h2>My Service Vendor Enquiries &amp; Bookings</h2></div>
+                    <div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Vendor</th><th>Service</th><th>Event</th><th>Date</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody id="org-sv-bk-tbody"></tbody></table></div>
+                </div>
+            </section>
+
             <!-- 10. WISHLIST -->
             <section id="view-wishlist" class="view-section" hidden>
                 <div class="panel-card">
@@ -383,6 +420,8 @@
 
     <script src="/js/dashboard.js?v=4"></script>
     <script src="/js/subscription-widget.js?v=4"></script>
-    <script src="/js/events-dashboard.js?v=4"></script>
+    <script src="/js/events-dashboard.js?v=5"></script>
+    <script src="/js/organizer-professionals-bridge.js?v=1"></script>
+<script src="/js/shared-platform-hub.js?v=1"></script>
 </body>
 </html>

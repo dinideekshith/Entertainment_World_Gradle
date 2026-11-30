@@ -1,7 +1,9 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.VendorDtos.ServiceDto;
+import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.service.AuditLogService;
 import com.example.demo.service.SessionAuthService;
 import com.example.demo.service.VendorPortalService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,15 +19,18 @@ public class AdminVendorController {
     private final SessionAuthService sessionAuthService;
     private final VendorPortalService vendorPortalService;
     private final com.example.demo.repository.VenueRepository venueRepository;
+    private final AuditLogService auditLogService;
 
     public AdminVendorController(
             SessionAuthService sessionAuthService,
             VendorPortalService vendorPortalService,
-            com.example.demo.repository.VenueRepository venueRepository
+            com.example.demo.repository.VenueRepository venueRepository,
+            AuditLogService auditLogService
     ) {
         this.sessionAuthService = sessionAuthService;
         this.vendorPortalService = vendorPortalService;
         this.venueRepository = venueRepository;
+        this.auditLogService = auditLogService;
     }
 
     @GetMapping
@@ -42,14 +47,20 @@ public class AdminVendorController {
 
     @PostMapping("/{id}/suspend")
     public Map<String, Object> suspendVendor(@PathVariable Long id, HttpServletRequest request) {
-        sessionAuthService.requireUser(request, UserRole.ADMIN);
-        return vendorPortalService.setVendorSuspended(id, true);
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        Map<String, Object> res = vendorPortalService.setVendorSuspended(id, true);
+        auditLogService.record(admin, "ACCOUNT_SUSPENDED", "ADMIN_VENDORS", id, "ACTIVE", "SUSPENDED",
+                "Admin suspended vendor account #" + id);
+        return res;
     }
 
     @PostMapping("/{id}/reactivate")
     public Map<String, Object> reactivateVendor(@PathVariable Long id, HttpServletRequest request) {
-        sessionAuthService.requireUser(request, UserRole.ADMIN);
-        return vendorPortalService.setVendorSuspended(id, false);
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        Map<String, Object> res = vendorPortalService.setVendorSuspended(id, false);
+        auditLogService.record(admin, "ACCOUNT_REACTIVATED", "ADMIN_VENDORS", id, "SUSPENDED", "ACTIVE",
+                "Admin reactivated vendor account #" + id);
+        return res;
     }
 
     @GetMapping("/services")

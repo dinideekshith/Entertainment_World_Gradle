@@ -13,5 +13,6 @@ public interface EventScheduleItemRepository extends JpaRepository<EventSchedule
     List<EventScheduleItem> findByEventAndOrganizerOrderByScheduleDateAscSortOrderAscStartTimeAsc(Event event, UserAccount organizer);
     List<EventScheduleItem> findByOrganizerOrderByScheduleDateAscStartTimeAsc(UserAccount organizer);
     List<EventScheduleItem> findByAssignedProfessionalIdAndScheduleDate(Long professionalId, LocalDate scheduleDate);
+    List<EventScheduleItem> findByAssignedProfessionalIdOrderByScheduleDateAscStartTimeAsc(Long professionalId);
     Optional<EventScheduleItem> findByIdAndOrganizer(Long id, UserAccount organizer);
 }

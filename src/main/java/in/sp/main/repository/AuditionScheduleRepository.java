@@ -8,5 +8,7 @@ import java.util.Optional;
 public interface AuditionScheduleRepository extends JpaRepository<AuditionSchedule, Long> {
     List<AuditionSchedule> findByCompanyIdOrderByAuditionDateAscIdDesc(Long companyId);
     Optional<AuditionSchedule> findByIdAndCompanyId(Long id, Long companyId);
+    List<AuditionSchedule> findByArtistIdOrderByAuditionDateAscIdDesc(Long artistId);
+    Optional<AuditionSchedule> findByIdAndArtistId(Long id, Long artistId);
     void deleteByProjectIdAndCompanyId(Long projectId, Long companyId);
 }

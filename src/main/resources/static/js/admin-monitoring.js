@@ -1,0 +1,285 @@
+(() => {
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    async function api(url, options = {}) {
+        const res = await fetch(url, options);
+        const ct = res.headers.get('content-type') || '';
+        const data = ct.includes('application/json') ? await res.json().catch(() => ({})) : null;
+        if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
+        return data ?? res;
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('ew-toast');
+        if (!t) return;
+        t.textContent = msg;
+        t.hidden = false;
+        setTimeout(() => { t.hidden = true; }, 3200);
+    }
+
+    async function loadLiveOverview() {
+        const box = document.getElementById('admin-live-overview-bar');
+        if (!box) return;
+        try {
+            const d = await api('/api/admin/monitoring/overview');
+            box.innerHTML = `
+                <div class="ew-panel" style="margin-bottom:16px;">
+                    <div class="ew-section-head">
+                        <div>
+                            <h2 class="ew-section-title">Live Database Platform Overview</h2>
+                            <p class="ew-app-meta">${esc(d.paymentTrackingNote || '')}</p>
+                        </div>
+                        <button type="button" id="adm-ov-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh Live Stats</button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px;">
+                        <div class="ew-panel" style="padding:12px;"><small>Total Users</small><div style="font-size:1.35rem;font-weight:700;">${d.totalUsers}</div><small>Active ${d.activeUsers} • Susp ${d.suspendedUsers}</small></div>
+                        <div class="ew-panel" style="padding:12px;"><small>By Role</small><div style="font-size:0.86rem;margin-top:4px;">Pro: ${d.professionalsCount} | Ven: ${d.vendorsCount}<br>Evt: ${d.organizersCount} | Cast: ${d.castingCount} | Brd: ${d.brandsCount}</div></div>
+                        <div class="ew-panel" style="padding:12px;"><small>Verifications</small><div style="font-size:1.35rem;font-weight:700;">${d.pendingVerifications} Pending</div><small>App ${d.approvedUsers} • Rej ${d.rejectedUsers}</small></div>
+                        <div class="ew-panel" style="padding:12px;"><small>Events &amp; Casting</small><div style="font-size:1.35rem;font-weight:700;">${d.totalEvents} Events</div><small>Active ${d.activeEvents} • Casting Prj ${d.totalCastingProjects}</small></div>
+                        <div class="ew-panel" style="padding:12px;"><small>Enquiries / Quotes / Bookings</small><div style="font-size:1.35rem;font-weight:700;">${d.totalBookings} Bookings</div><small>Enq ${d.totalEnquiries} • Qtn ${d.totalQuotations} • Conf ${d.confirmedBookings}</small></div>
+                        <div class="ew-panel" style="padding:12px;"><small>Recorded Payments &amp; Subs</small><div style="font-size:1.2rem;font-weight:700;">₹${Number(d.recordedPaidAmount || 0).toLocaleString('en-IN')}</div><small>Pend ₹${Number(d.recordedPendingAmount || 0).toLocaleString('en-IN')} • Sub ₹${Number(d.subscriptionRevenue || 0).toLocaleString('en-IN')}</small></div>
+                    </div>
+                </div>`;
+            document.getElementById('adm-ov-refresh')?.addEventListener('click', loadLiveOverview);
+        } catch (err) {
+            box.innerHTML = `<div class="ew-panel"><p class="ew-app-meta">${esc(err.message)}</p></div>`;
+        }
+    }
+
+    async function loadLiveUsers() {
+        const tbody = document.getElementById('adm-live-users-tbody');
+        if (!tbody) return;
+        const params = new URLSearchParams();
+        const r = document.getElementById('adm-u-role')?.value || '';
+        const v = document.getElementById('adm-u-ver')?.value || '';
+        const s = document.getElementById('adm-u-stat')?.value || '';
+        const q = document.getElementById('adm-u-q')?.value.trim() || '';
+        if (r) params.set('role', r);
+        if (v) params.set('verificationStatus', v);
+        if (s) params.set('accountStatus', s);
+        if (q) params.set('q', q);
+
+        const rows = await api(`/api/admin/monitoring/users?${params.toString()}`);
+        tbody.innerHTML = rows.length ? '' : '<tr><td colspan="7">No matching users.</td></tr>';
+        rows.forEach((u) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>#${u.id}</td>
+                <td><strong>${esc(u.fullName)}</strong><br><small>${esc(u.organizationName || '')}</small></td>
+                <td>${esc(u.email)}<br><small>${esc(u.phone || '')}</small></td>
+                <td>${esc(u.roleLabel)}</td>
+                <td>${esc(u.verificationStatus)}</td>
+                <td>${esc(u.accountStatus)}</td>
+                <td style="display:flex;flex-wrap:wrap;gap:4px;">
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm au-app">Approve</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm au-rej">Reject</button>
+                    ${u.suspended
+                        ? '<button type="button" class="ew-btn ew-btn-primary ew-btn-sm au-act">Reactivate</button>'
+                        : '<button type="button" class="ew-btn ew-btn-outline ew-btn-sm au-susp">Suspend</button>'}
+                </td>
+            `;
+            const act = async (action, needReason) => {
+                let reason = '';
+                if (needReason) {
+                    reason = prompt(`Enter ${action} reason for ${u.email}:`, '');
+                    if (!reason || !reason.trim()) return;
+                }
+                try {
+                    await api(`/api/admin/monitoring/users/${u.id}/status`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action, reason })
+                    });
+                    showToast(`User ${u.email} updated (${action}).`);
+                    loadLiveUsers();
+                    loadLiveOverview();
+                } catch (err) { showToast(err.message); }
+            };
+            tr.querySelector('.au-app').addEventListener('click', () => act('APPROVE', false));
+            tr.querySelector('.au-rej').addEventListener('click', () => act('REJECT', true));
+            tr.querySelector('.au-susp')?.addEventListener('click', () => act('SUSPEND', true));
+            tr.querySelector('.au-act')?.addEventListener('click', () => act('REACTIVATE', false));
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function loadEventsMonitor() {
+        const tbody = document.getElementById('adm-ev-tbody');
+        if (!tbody) return;
+        const rows = await api('/api/admin/monitoring/events');
+        tbody.innerHTML = rows.length ? '' : '<tr><td colspan="7">No events recorded yet.</td></tr>';
+        rows.forEach((e) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>#${e.id}</td>
+                <td><strong>${esc(e.eventName)}</strong><br><small>${esc(e.eventType)}</small></td>
+                <td>${esc(e.organizerName)}<br><small>${esc(e.organizerEmail)}</small></td>
+                <td>${esc(e.city)} • ${esc(e.eventDate)}</td>
+                <td>₹${Number(e.budget || 0).toLocaleString('en-IN')}</td>
+                <td>${esc(e.status)} (SV: ${e.serviceVendorBookingsCount})</td>
+                <td>${e.status !== 'CANCELLED' ? '<button type="button" class="ew-btn ew-btn-outline ew-btn-sm ev-susp">Suspend</button>' : '-'}</td>
+            `;
+            tr.querySelector('.ev-susp')?.addEventListener('click', async () => {
+                const reason = prompt(`Reason to deactivate '${e.eventName}':`, 'Policy compliance review');
+                if (reason === null) return;
+                await api(`/api/admin/monitoring/events/${e.id}/suspend`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) });
+                showToast('Event deactivated.');
+                loadEventsMonitor();
+            });
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function loadCastingMonitor() {
+        const box = document.getElementById('adm-casting-box');
+        if (!box) return;
+        const d = await api('/api/admin/monitoring/casting');
+        box.innerHTML = `
+            <p class="ew-app-meta">${esc(d.syncNote)}</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0;">
+                <div class="ew-panel" style="padding:10px;"><small>Production Houses</small><div style="font-size:1.2rem;font-weight:700;">${d.productionHousesCount}</div></div>
+                <div class="ew-panel" style="padding:10px;"><small>Projects</small><div style="font-size:1.2rem;font-weight:700;">${d.projectsCount}</div></div>
+                <div class="ew-panel" style="padding:10px;"><small>Applications</small><div style="font-size:1.2rem;font-weight:700;">${d.applicationsCount}</div></div>
+                <div class="ew-panel" style="padding:10px;"><small>Auditions</small><div style="font-size:1.2rem;font-weight:700;">${d.auditionsCount}</div></div>
+                <div class="ew-panel" style="padding:10px;"><small>Artist Contracts</small><div style="font-size:1.2rem;font-weight:700;">${d.contractsCount}</div></div>
+            </div>
+            <h3>Casting Projects</h3>
+            <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>ID</th><th>Title</th><th>Type</th><th>Location</th><th>Status</th></tr></thead><tbody>
+                ${(d.projects || []).map((p) => `<tr><td>#${p.id}</td><td>${esc(p.title)}</td><td>${esc(p.type)}</td><td>${esc(p.city)}</td><td>${esc(p.status)}</td></tr>`).join('') || '<tr><td colspan="5">No casting projects yet.</td></tr>'}
+            </tbody></table></div>`;
+    }
+
+    async function loadBrandsMonitor() {
+        const box = document.getElementById('adm-brands-box');
+        if (!box) return;
+        const d = await api('/api/admin/monitoring/brands');
+        box.innerHTML = `
+            <p class="ew-app-meta">${esc(d.implementationGapNote)}</p>
+            <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>ID</th><th>Brand / Name</th><th>Email</th><th>Verification</th><th>Status</th></tr></thead><tbody>
+                ${(d.brands || []).map((b) => `<tr><td>#${b.id}</td><td>${esc(b.organizationName || b.fullName)}</td><td>${esc(b.email)}</td><td>${esc(b.verificationStatus)}</td><td>${esc(b.accountStatus)}</td></tr>`).join('') || '<tr><td colspan="5">No Brand accounts registered yet.</td></tr>'}
+            </tbody></table></div>`;
+    }
+
+    async function loadVendorsAndBookingsMonitor() {
+        const [v, enq, qtn, bk] = await Promise.all([
+            api('/api/admin/monitoring/vendors'),
+            api('/api/admin/monitoring/enquiries'),
+            api('/api/admin/monitoring/quotations'),
+            api('/api/admin/monitoring/bookings')
+        ]);
+        const venBox = document.getElementById('adm-ven-box');
+        if (venBox) {
+            venBox.innerHTML = `
+                <h3>Venue Providers (${(v.venues || []).length})</h3>
+                <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Venue</th><th>Type</th><th>City</th><th>Price/Day</th><th>Status</th></tr></thead><tbody>
+                    ${(v.venues || []).map((x) => `<tr><td>${esc(x.venueName)}</td><td>${esc(x.venueType)}</td><td>${esc(x.city)}</td><td>₹${x.pricePerDay}</td><td>${esc(x.status)}</td></tr>`).join('') || '<tr><td colspan="5">No venues.</td></tr>'}
+                </tbody></table></div>
+                <h3 style="margin-top:16px;">Service Vendors (${(v.serviceVendors || []).length})</h3>
+                <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Business</th><th>Category</th><th>City</th><th>Services</th><th>Verified</th></tr></thead><tbody>
+                    ${(v.serviceVendors || []).map((x) => `<tr><td>${esc(x.businessName)}</td><td>${esc(x.vendorCategory)}</td><td>${esc(x.city)}</td><td>${x.servicesCount}</td><td>${esc(x.verified)}</td></tr>`).join('') || '<tr><td colspan="5">No service vendors.</td></tr>'}
+                </tbody></table></div>`;
+        }
+        const eqbBox = document.getElementById('adm-eqb-box');
+        if (eqbBox) {
+            eqbBox.innerHTML = `
+                <h3>Unified Enquiries (${enq.length})</h3>
+                <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Code</th><th>Module</th><th>Sender</th><th>Receiver</th><th>Date</th><th>Status</th></tr></thead><tbody>
+                    ${enq.map((x) => `<tr><td><strong>${esc(x.code)}</strong></td><td>${esc(x.module)}</td><td>${esc(x.sender)}</td><td>${esc(x.receiver)}</td><td>${esc(x.eventDate)}</td><td>${esc(x.status)}</td></tr>`).join('') || '<tr><td colspan="6">No enquiries.</td></tr>'}
+                </tbody></table></div>
+                <h3 style="margin-top:16px;">Unified Quotations (${qtn.length})</h3>
+                <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Code</th><th>Module</th><th>Customer</th><th>Provider</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+                    ${qtn.map((x) => `<tr><td><strong>${esc(x.code)}</strong></td><td>${esc(x.module)}</td><td>${esc(x.customer)}</td><td>${esc(x.provider)}</td><td>₹${x.amount}</td><td>${esc(x.status)}</td></tr>`).join('') || '<tr><td colspan="6">No quotations.</td></tr>'}
+                </tbody></table></div>
+                <h3 style="margin-top:16px;">Unified Bookings (${bk.length})</h3>
+                <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Code</th><th>Module</th><th>Customer</th><th>Provider</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+                    ${bk.map((x) => `<tr><td><strong>${esc(x.code)}</strong></td><td>${esc(x.module)}</td><td>${esc(x.customer)}</td><td>${esc(x.provider)}</td><td>${esc(x.date)}</td><td>₹${x.amount}</td><td>${esc(x.status)}</td></tr>`).join('') || '<tr><td colspan="7">No bookings.</td></tr>'}
+                </tbody></table></div>`;
+        }
+    }
+
+    async function loadContractsAndPaymentsMonitor() {
+        const [ctrs, pays] = await Promise.all([
+            api('/api/admin/monitoring/contracts'),
+            api('/api/admin/monitoring/payments')
+        ]);
+        const box = document.getElementById('adm-cp-box');
+        if (!box) return;
+        box.innerHTML = `
+            <h3>Platform Contracts (${ctrs.length})</h3>
+            <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Number</th><th>Module</th><th>Parties</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+                ${ctrs.map((c) => `<tr><td><strong>${esc(c.contractNumber)}</strong></td><td>${esc(c.relatedModule)} #${c.relatedRecordId}</td><td>${esc(c.firstPartyName)} ↔ ${esc(c.secondPartyName)}</td><td>₹${c.agreedAmount}</td><td>${esc(c.contractStatus)}</td></tr>`).join('') || '<tr><td colspan="5">No contracts yet.</td></tr>'}
+            </tbody></table></div>
+            <h3 style="margin-top:16px;">Platform Payment Tracking (${pays.length})</h3>
+            <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Reference</th><th>Module</th><th>Payer → Receiver</th><th>Total</th><th>Paid</th><th>Pending</th><th>Status</th></tr></thead><tbody>
+                ${pays.map((p) => `<tr><td><strong>${esc(p.transactionReference)}</strong></td><td>${esc(p.relatedModule)}</td><td>${esc(p.payerName)} → ${esc(p.receiverName)}</td><td>₹${p.totalAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.pendingAmount}</td><td>${esc(p.paymentStatus)}</td></tr>`).join('') || '<tr><td colspan="7">No payment records yet.</td></tr>'}
+            </tbody></table></div>`;
+    }
+
+    async function loadAuditLogs() {
+        const tbody = document.getElementById('adm-audit-tbody');
+        if (!tbody) return;
+        const mod = document.getElementById('adm-audit-mod')?.value.trim() || '';
+        const rows = await api(`/api/admin/audit-logs${mod ? `?moduleName=${encodeURIComponent(mod)}` : ''}`);
+        tbody.innerHTML = rows.length ? '' : '<tr><td colspan="7">No audit logs yet.</td></tr>';
+        rows.forEach((l) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${esc(l.timestamp)}</td><td>#${l.userId || '-'} (${esc(l.userRole)})</td><td><strong>${esc(l.actionType)}</strong></td><td>${esc(l.moduleName)} #${l.relatedRecordId || '-'}</td><td>${esc(l.previousStatus || '-')} → ${esc(l.newStatus || '-')}</td><td>${esc(l.actionDescription)}</td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function loadLiveSupportTickets() {
+        const box = document.getElementById('adm-live-tickets');
+        if (!box) return;
+        try {
+            const rows = await api('/api/admin/support-tickets');
+            box.innerHTML = rows.length ? rows.map((t) => `
+                <div class="ew-panel" style="padding:10px;margin-bottom:8px;">
+                    <strong>#${t.id} — ${esc(t.subject)}</strong> (${esc(t.status)})
+                    <div class="ew-app-meta">${esc(t.userEmail || '')} • ${esc(t.category || '')}</div>
+                    <p style="margin:4px 0;">${esc(t.message || '')}</p>
+                    ${t.status !== 'RESOLVED' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm tkt-res" data-id="${t.id}">Mark Resolved</button>` : `<small>Admin Note: ${esc(t.adminResponse || '')}</small>`}
+                </div>`).join('') : '<p class="ew-app-meta">No support tickets in database.</p>';
+            box.querySelectorAll('.tkt-res').forEach((b) => {
+                b.addEventListener('click', async () => {
+                    const note = prompt('Resolution response:', 'Resolved by Admin');
+                    if (note === null) return;
+                    await api(`/api/admin/support-tickets/${b.dataset.id}/resolve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ response: note }) });
+                    showToast('Ticket resolved.');
+                    loadLiveSupportTickets();
+                });
+            });
+        } catch (err) { box.innerHTML = `<p class="ew-app-meta">${esc(err.message)}</p>`; }
+    }
+
+    async function loadLiveReports() {
+        const box = document.getElementById('adm-reports-box');
+        if (!box) return;
+        const [rep, notifs] = await Promise.all([api('/api/admin/monitoring/reports'), api('/api/admin/monitoring/notifications')]);
+        box.innerHTML = `
+            <h3>Platform Activity Summary</h3>
+            <p>Total Users: <strong>${rep.totalUsers}</strong> | Events: <strong>${rep.totalEvents}</strong> | Bookings: <strong>${rep.totalBookings}</strong> | Recorded Paid: <strong>₹${Number(rep.recordedPaidAmount || 0).toLocaleString('en-IN')}</strong></p>
+            <h3 style="margin-top:16px;">Admin Notifications (${notifs.length})</h3>
+            ${notifs.map((n) => `<div class="ew-panel" style="padding:10px;margin-bottom:6px;"><strong>${esc(n.title)}</strong><div class="ew-app-meta">${esc(n.message)}</div></div>`).join('') || '<p class="ew-app-meta">No notifications.</p>'}`;
+    }
+
+    document.querySelectorAll('.ew-nav-item[data-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const view = btn.dataset.view;
+            if (view === 'overview') loadLiveOverview();
+            if (view === 'users') loadLiveUsers();
+            if (view === 'complaints') loadLiveSupportTickets();
+            if (view === 'events-monitor') loadEventsMonitor();
+            if (view === 'casting-monitor') loadCastingMonitor();
+            if (view === 'brands-monitor') loadBrandsMonitor();
+            if (view === 'vendors-monitor') loadVendorsAndBookingsMonitor();
+            if (view === 'contracts-payments') loadContractsAndPaymentsMonitor();
+            if (view === 'audit-logs') loadAuditLogs();
+            if (view === 'reports-monitor') loadLiveReports();
+        });
+    });
+
+    document.getElementById('adm-u-filter-btn')?.addEventListener('click', loadLiveUsers);
+    document.getElementById('adm-audit-btn')?.addEventListener('click', loadAuditLogs);
+
+    loadLiveOverview();
+})();
