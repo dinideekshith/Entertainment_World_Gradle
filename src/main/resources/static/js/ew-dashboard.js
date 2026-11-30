@@ -129,6 +129,7 @@
       else if (sec === 'search') await renderSearchArtists();
       else if (sec === 'recommended') await renderRecommended();
       else if (sec === 'messages') await EW_OPS.renderMessages();
+      else if (sec === 'investors') await renderInvestorsSection();
       else if (sec === 'reports') await EW_OPS.renderReports();
       else if (sec === 'team') await EW_OPS.renderTeam();
       else if (sec === 'contracts') await EW_OPS.renderContractsAndExpenses();
@@ -909,6 +910,43 @@
                 <label class="form-label">Audition script PDF <span class="opt">(PDF or DOC)</span></label>
                 <input type="file" class="form-control" name="auditionScriptPdf" accept=".pdf,.doc,.docx,image/*">
               </div>
+
+              ${secHead(9, 'Open for Investment & Funding', 'Publish to Investor Marketplace')}
+              <div style="grid-column:span 2; padding:10px 14px; background:#FFFDF8; border:1px solid #EADCC5; border-radius:12px;">
+                <label style="display:flex; align-items:center; gap:10px; font-weight:700; cursor:pointer;">
+                  <input type="checkbox" id="pp-open-inv" name="openForInvestment" value="true">
+                  <span>Open for Investment — Automatically reflect this project on the Investor Live Marketplace</span>
+                </label>
+              </div>
+              <div>
+                <label class="form-label">Funding Goal (INR)</label>
+                <input type="number" min="0" class="form-control" name="fundingGoal" placeholder="e.g. 5000000">
+              </div>
+              <div>
+                <label class="form-label">Production Stage (Funding)</label>
+                <select class="form-select" name="productionStage">
+                  <option value="Pre-production">Pre-production</option>
+                  <option value="Casting Open">Casting Open</option>
+                  <option value="Production">Production</option>
+                  <option value="Post-production">Post-production</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Equity / Revenue Share Terms</label>
+                <input class="form-control" name="equityOrRevShareTerms" placeholder="e.g. 15% Equity / Pro-rata Revenue Share">
+              </div>
+              <div>
+                <label class="form-label">Expected Release / ROI Timeline</label>
+                <input class="form-control" name="expectedTimeline" placeholder="e.g. Q4 2026 OTT + Theatrical">
+              </div>
+              <div style="grid-column:span 2;">
+                <label class="form-label">Investor Logline / Hook</label>
+                <input class="form-control" name="logline" placeholder="Concise 1-2 line commercial pitch for investors">
+              </div>
+              <div style="grid-column:span 2;">
+                <label class="form-label">Pitch Deck URL</label>
+                <input type="url" class="form-control" name="pitchDeckUrl" placeholder="https://...">
+              </div>
             </div>
 
             <div style="display:flex; justify-content:flex-end; margin-top:22px;">
@@ -937,6 +975,7 @@
         if (!fd.has('onlineAuditionEnabled')) {
           fd.set('onlineAuditionEnabled', 'false');
         }
+        fd.set('openForInvestment', document.getElementById('pp-open-inv')?.checked ? 'true' : 'false');
         await EW.api('/api/dashboard/projects', {
           method: 'POST',
           body: fd
@@ -990,6 +1029,7 @@
                 ${p.projectStage ? `<span class="badge badge-pending">${EW.esc(p.projectStage)}</span>` : ''}
                 ${p.promoted ? '<span class="badge badge-showcase">★ PROMOTED</span>' : ''}
                 ${p.onlineAuditionEnabled ? '<span class="badge badge-approved">Online Auditions</span>' : ''}
+                ${p.openForInvestment ? `<span class="badge badge-showcase">Open for Investment · ${EW.formatInr(p.amountRaised)} / ${EW.formatInr(p.fundingGoal)}</span>` : ''}
               </div>
               <h3 style="font-size:1.3rem; margin-bottom:6px;">${EW.esc(p.projectTitle)}</h3>
               <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">
@@ -1021,6 +1061,7 @@
               ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'CLOSED')" class="btn btn-outline-dark btn-sm">Close Call</button>` : ''}
             <button type="button" onclick="promoteProject(${p.id})" class="btn btn-outline-dark btn-sm">${p.promoted ? '✓ Promoted' : '★ Promote'}</button>
             <button type="button" onclick="openShareModal(${p.id}, '${EW.esc(p.projectTitle)}')" class="btn btn-outline-dark btn-sm">Share</button>
+            <button type="button" onclick="openInvestorPitchFromProject(${p.id})" class="btn btn-outline-dark btn-sm">💰 Pitch Investors</button>
             <button type="button" onclick="deleteProjectById(${p.id})" class="btn btn-outline-dark btn-sm" style="color:#9B1C1C; margin-left:auto;">🗑 Delete</button>
           </div>
         </div>`).join('') || '<div class="card" style="padding:36px; text-align:center;">No projects found in this filter. Click + Post Casting Call to launch a new one.</div>'}`;
@@ -1113,6 +1154,38 @@
           <label class="form-label">Project Description *</label>
           <textarea name="projectDetails" class="form-textarea" required>${EW.esc(p.projectDetails)}</textarea>
         </div>
+        <div style="grid-column:span 2; padding:10px 12px; background:#FFFDF8; border:1px solid #EADCC5; border-radius:10px;">
+          <label style="display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" id="edit-open-inv" name="openForInvestment" value="true" ${p.openForInvestment ? 'checked' : ''}>
+            <span>Open for Investment (Auto-publish to Investor Marketplace)</span>
+          </label>
+        </div>
+        <div>
+          <label class="form-label">Funding Goal (INR)</label>
+          <input type="number" min="0" name="fundingGoal" class="form-control" value="${p.fundingGoal || ''}">
+        </div>
+        <div>
+          <label class="form-label">Production Stage (Funding)</label>
+          <select name="productionStage" class="form-select">
+            ${['Pre-production', 'Casting Open', 'Production', 'Post-production'].map(s => `<option ${(p.productionStage || p.projectStage) === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Equity / Rev-Share Terms</label>
+          <input name="equityOrRevShareTerms" class="form-control" value="${EW.esc(p.equityOrRevShareTerms || '')}">
+        </div>
+        <div>
+          <label class="form-label">Expected Timeline</label>
+          <input name="expectedTimeline" class="form-control" value="${EW.esc(p.expectedTimeline || '')}">
+        </div>
+        <div style="grid-column:span 2;">
+          <label class="form-label">Investor Logline</label>
+          <input name="logline" class="form-control" value="${EW.esc(p.logline || '')}">
+        </div>
+        <div style="grid-column:span 2;">
+          <label class="form-label">Pitch Deck URL</label>
+          <input type="url" name="pitchDeckUrl" class="form-control" value="${EW.esc(p.pitchDeckUrl || '')}">
+        </div>
         <div style="grid-column:span 2; display:flex; justify-content:flex-end; gap:10px;">
           <button type="button" onclick="closeArtistModal()" class="btn btn-outline-dark btn-sm">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Project Changes</button>
@@ -1124,10 +1197,12 @@
       ev.preventDefault();
       try {
         const fd = new FormData(ev.target);
+        const payload = Object.fromEntries(fd.entries());
+        payload.openForInvestment = document.getElementById('edit-open-inv')?.checked ? true : false;
         await EW.api(`/api/dashboard/projects/${pid}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(Object.fromEntries(fd.entries()))
+          body: JSON.stringify(payload)
         });
         closeArtistModal();
         EW.toast('Project updated successfully!');
@@ -1968,6 +2043,213 @@
     document.getElementById('artist-modal').classList.add('open');
   }
 
+  // ================= 10. FIND & PITCH INVESTORS + OUTGOING REQUESTS + DEAL ROOM =================
+  let preselectedPitchProjectId = null;
+  window.openInvestorPitchFromProject = (pid) => {
+    preselectedPitchProjectId = pid;
+    switchSection('investors');
+  };
+
+  async function loadInvestorsList(filters = {}) {
+    const qs = new URLSearchParams();
+    if (filters.q) qs.set('q', filters.q);
+    if (filters.genre) qs.set('genre', filters.genre);
+    if (filters.investmentModel) qs.set('investmentModel', filters.investmentModel);
+    if (filters.minTicket) qs.set('minTicket', filters.minTicket);
+    if (filters.maxTicket) qs.set('maxTicket', filters.maxTicket);
+    return EW.api(`/api/dashboard/investments/investors?${qs.toString()}`);
+  }
+
+  window.openPitchInvestorModal = async (investorUserId, investorLabel) => {
+    const projects = await EW.api('/api/dashboard/projects?filter=ALL');
+    if (!projects.length) {
+      EW.toast('Post at least one project before pitching an investor.', 'error');
+      return;
+    }
+    const defProj = projects.find(p => Number(p.id) === Number(preselectedPitchProjectId)) || projects[0];
+    document.getElementById('am-title').textContent = `Pitch ${investorLabel}`;
+    document.getElementById('am-body').innerHTML = `
+      <form id="studio-pitch-form" style="display:grid; gap:12px;">
+        <div>
+          <label class="form-label">Select Studio Project *</label>
+          <select id="sp-project" class="form-select" required>
+            ${projects.map(p => `<option value="${p.id}" ${Number(p.id) === Number(defProj.id) ? 'selected' : ''}>${EW.esc(p.projectTitle)} (${EW.esc(p.projectType)} · Goal: ${EW.formatInr(p.fundingGoal || 0)})</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Investment Ask Amount (INR) *</label>
+          <input id="sp-ask" type="number" min="1" required class="form-control" value="${Number(defProj.fundingGoal || 500000)}">
+        </div>
+        <div>
+          <label class="form-label">Proposed Equity / Rev-Share Terms *</label>
+          <input id="sp-terms" required class="form-control" value="${EW.esc(defProj.equityOrRevShareTerms || 'Equity / Revenue Share')}" placeholder="e.g. 12% Equity with streaming recoupment priority">
+        </div>
+        <div>
+          <label class="form-label">Pitch Message *</label>
+          <textarea id="sp-msg" rows="4" required class="form-textarea" placeholder="Share script status, cast commitments, distribution plan, and ROI thesis..."></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" onclick="closeArtistModal()" class="btn btn-outline-dark btn-sm">Cancel</button>
+          <button type="submit" class="btn btn-primary">Send Investment Request →</button>
+        </div>
+      </form>`;
+    document.getElementById('artist-modal').classList.add('open');
+    document.getElementById('studio-pitch-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      try {
+        await EW.api('/api/dashboard/investments/requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            investorUserId,
+            projectId: Number(document.getElementById('sp-project').value),
+            askAmount: Number(document.getElementById('sp-ask').value),
+            proposedTerms: document.getElementById('sp-terms').value,
+            pitchMessage: document.getElementById('sp-msg').value
+          })
+        });
+        closeArtistModal();
+        EW.toast('Direct investment pitch sent!');
+        await renderInvestorsSection();
+      } catch (err) { EW.toast(err.message, 'error'); }
+    });
+  };
+
+  window.openStudioDealRoom = async (dealId, dealLabel) => {
+    const msgs = await EW.api(`/api/dashboard/investments/deals/${dealId}/messages`);
+    document.getElementById('am-title').textContent = `Deal Room — ${dealLabel}`;
+    document.getElementById('am-body').innerHTML = `
+      <div id="studio-deal-thread" style="max-height:280px; overflow-y:auto; padding:12px; background:#FAF7F2; border:1px solid var(--border-light); border-radius:12px; margin-bottom:12px;">
+        ${msgs.length ? msgs.map(m => `
+          <div style="padding:8px 10px; background:#fff; border:1px solid var(--border-light); border-radius:8px; margin-bottom:8px; font-size:0.86rem;">
+            <strong>${EW.esc(m.senderName)} <span class="badge badge-neutral">${EW.esc(m.senderRoleLabel)}</span></strong>
+            <div style="margin-top:4px;">${EW.esc(m.messageText)}</div>
+          </div>`).join('') : '<div style="color:var(--text-muted); font-size:0.86rem;">No notes yet. Send the first message below.</div>'}
+      </div>
+      <form id="studio-deal-msg-form" style="display:flex; gap:8px;">
+        <input id="studio-deal-msg-inp" class="form-control" required placeholder="Reply to investor in Deal Room...">
+        <button type="submit" class="btn btn-primary btn-sm">Send</button>
+      </form>`;
+    document.getElementById('artist-modal').classList.add('open');
+    document.getElementById('studio-deal-msg-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const inp = document.getElementById('studio-deal-msg-inp');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      await EW.api(`/api/dashboard/investments/deals/${dealId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageText: txt })
+      });
+      await openStudioDealRoom(dealId, dealLabel);
+    });
+  };
+
+  async function renderInvestorsSection() {
+    showDashLoading('Loading investor directory & deal tracker...');
+    const [investors, outgoingRequests, deals] = await Promise.all([
+      loadInvestorsList({}),
+      EW.api('/api/dashboard/investments/requests'),
+      EW.api('/api/dashboard/investments/deals')
+    ]);
+
+    const renderDirectoryCards = (list) => list.length ? list.map(inv => `
+      <div class="card" style="padding:18px; display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <div>
+            <strong>${EW.esc(inv.investorName)}</strong>
+            ${inv.firmName ? `<div style="font-size:0.82rem; color:var(--text-muted);">${EW.esc(inv.firmName)}</div>` : ''}
+          </div>
+          ${inv.verified ? '<span class="badge badge-approved">✓ Verified</span>' : '<span class="badge badge-neutral">Registered</span>'}
+        </div>
+        <div style="font-size:0.82rem;"><strong>Model:</strong> ${EW.esc(inv.investmentModel)} · <strong>City:</strong> ${EW.esc(inv.city || 'India')}</div>
+        <div style="font-size:0.82rem;"><strong>Ticket Range:</strong> ${EW.formatInr(inv.minTicketSize)} – ${inv.maxTicketSize > 0 ? EW.formatInr(inv.maxTicketSize) : 'Flexible'}</div>
+        <div style="font-size:0.82rem; color:var(--text-muted);"><strong>Genres:</strong> ${EW.esc(inv.preferredGenres || 'All')}</div>
+        <div style="font-size:0.82rem;">${EW.esc(inv.bio || '')}</div>
+        <button type="button" onclick="openPitchInvestorModal(${inv.investorUserId}, '${EW.esc(inv.firmName || inv.investorName)}')" class="btn btn-primary btn-sm" style="margin-top:auto;">Approach &amp; Pitch Project →</button>
+      </div>`).join('') : '<div class="card" style="padding:24px; grid-column:1/-1; text-align:center; color:var(--text-muted);">No registered investors matched your filters yet.</div>';
+
+    document.getElementById('dash-view').innerHTML = `
+      <div class="dash-page-head">
+        <div>
+          <h2>Find &amp; Pitch Investors</h2>
+          <p class="dash-sub">Browse verified investors by ticket size &amp; preferred genres, send project-linked pitches, and collaborate inside Deal Rooms.</p>
+        </div>
+      </div>
+
+      <div class="card" style="padding:18px; margin-bottom:18px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:14px;">
+          <input id="inv-dir-q" class="form-control" placeholder="Search name, firm, bio...">
+          <input id="inv-dir-genre" class="form-control" placeholder="Preferred Genre (e.g. Thriller)">
+          <select id="inv-dir-model" class="form-select">
+            <option value="">All Models</option>
+            <option value="Equity">Equity</option>
+            <option value="Revenue Share">Revenue Share</option>
+            <option value="Co-Production">Co-Production</option>
+            <option value="Debt">Debt</option>
+          </select>
+          <input id="inv-dir-min" type="number" min="0" class="form-control" placeholder="Min Ticket (INR)">
+          <input id="inv-dir-max" type="number" min="0" class="form-control" placeholder="Max Ticket (INR)">
+          <button type="button" id="inv-dir-filter-btn" class="btn btn-primary btn-sm">Filter Investors</button>
+        </div>
+        <div id="inv-dir-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px;">
+          ${renderDirectoryCards(investors)}
+        </div>
+      </div>
+
+      <div class="card" style="padding:18px; margin-bottom:18px;">
+        <h3 style="margin-bottom:12px;">Outgoing Investment Requests (${outgoingRequests.length})</h3>
+        ${outgoingRequests.length ? `
+          <div style="overflow-x:auto;">
+            <table class="ew-table">
+              <thead><tr><th>Code</th><th>Project</th><th>Investor</th><th>Ask Amount</th><th>Status</th><th>Response Note</th></tr></thead>
+              <tbody>
+                ${outgoingRequests.map(r => `
+                  <tr>
+                    <td class="mono">${EW.esc(r.requestCode)}</td>
+                    <td><strong>${EW.esc(r.projectTitle)}</strong></td>
+                    <td>${EW.esc(r.investorName)} ${r.investorFirm ? `<small>(${EW.esc(r.investorFirm)})</small>` : ''}</td>
+                    <td>${EW.formatInr(r.askAmount)}</td>
+                    <td><span class="badge ${EW_OPS.opBadge(r.status)}">${EW.esc(r.status)}</span></td>
+                    <td>${EW.esc(r.investorResponseNote || r.proposedTerms || '—')}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>` : '<p style="color:var(--text-muted);">No outgoing investment requests sent yet.</p>'}
+      </div>
+
+      <div class="card" style="padding:18px;">
+        <h3 style="margin-bottom:12px;">Active Investor Deals &amp; Deal Rooms (${deals.length})</h3>
+        ${deals.length ? `
+          <div style="display:grid; gap:10px;">
+            ${deals.map(d => `
+              <div style="padding:12px; border:1px solid var(--border-light); border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                  <strong>${EW.esc(d.projectTitle)}</strong> — ${EW.esc(d.investorName)} ${d.investorFirm ? `(${EW.esc(d.investorFirm)})` : ''}
+                  <div style="font-size:0.82rem; color:var(--text-muted);">Stage: <strong>${EW.esc(d.dealStage.replace('_', ' '))}</strong> · Committed: <strong>${EW.formatInr(d.committedAmount)}</strong> / Goal: ${EW.formatInr(d.fundingGoal)}</div>
+                </div>
+                <button type="button" onclick="openStudioDealRoom(${d.dealId}, '${EW.esc(d.projectTitle)} · ${EW.esc(d.investorName)}')" class="btn btn-dark btn-sm">Open Deal Room (${d.messagesCount})</button>
+              </div>`).join('')}
+          </div>` : '<p style="color:var(--text-muted);">No active investor deals yet.</p>'}
+      </div>`;
+
+    document.getElementById('inv-dir-filter-btn')?.addEventListener('click', async () => {
+      const filtered = await loadInvestorsList({
+        q: document.getElementById('inv-dir-q').value.trim(),
+        genre: document.getElementById('inv-dir-genre').value.trim(),
+        investmentModel: document.getElementById('inv-dir-model').value,
+        minTicket: document.getElementById('inv-dir-min').value,
+        maxTicket: document.getElementById('inv-dir-max').value
+      });
+      document.getElementById('inv-dir-grid').innerHTML = renderDirectoryCards(filtered);
+    });
+  }
+
   // Init
   switchSection('dashboard');
+  setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      refreshOverview().catch(() => {});
+    }
+  }, 25000);
 })();

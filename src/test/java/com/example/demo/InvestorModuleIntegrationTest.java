@@ -1,0 +1,263 @@
+package com.example.demo;
+
+import com.example.demo.model.UserAccount;
+import com.example.demo.model.UserRole;
+import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.UserAccountRepository;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.CastingProject;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.service.PasswordService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(classes = EntertainmentWorldApplication.class)
+@Transactional
+class InvestorModuleIntegrationTest {
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private CastingCompanyRepository castingCompanyRepository;
+
+    @Autowired
+    private CastingProjectRepository castingProjectRepository;
+
+    @Autowired
+    private PasswordService passwordService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Test
+    void fullInvestorAndCastingIntegrationWorkflowAndUserDashboardPersistence() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        // 1. Unauthenticated guards
+        mockMvc.perform(get("/api/investor/dashboard")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/dashboard/investments/investors")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/users/dashboard/overview")).andExpect(status().isUnauthorized());
+
+        // 2. Register and log in Investor
+        String invEmail = "inv-" + suffix + "@example.org";
+        MockMultipartFile doc = new MockMultipartFile("documentFile", "kyc.pdf", "application/pdf", "PDF".getBytes());
+        mockMvc.perform(multipart("/api/auth/investors/register")
+                        .file(doc)
+                        .param("fullName", "Vikramaditya Rao " + suffix)
+                        .param("email", invEmail)
+                        .param("password", "Secret123!")
+                        .param("firmName", "Deccan Film Capital " + suffix)
+                        .param("minTicketSize", "500000")
+                        .param("maxTicketSize", "5000000")
+                        .param("preferredGenres", "Thriller, Feature Film")
+                        .param("investmentModel", "Co-Production")
+                        .param("bio", "Backing regional & Hindi theatrical + OTT slate.")
+                        .param("city", "Bengaluru")
+                        .param("documentType", "PAN / Entity Registration")
+                        .param("documentNumber", "INV-" + suffix))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.role").value("INVESTOR"));
+
+        MvcResult invLogin = mockMvc.perform(post("/api/auth/investors/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + invEmail + "\",\"password\":\"Secret123!\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.redirectUrl").value("/dashboards/investor.html"))
+                .andReturn();
+        MockHttpSession invSession = (MockHttpSession) invLogin.getRequest().getSession(false);
+        assertNotNull(invSession);
+
+        UserAccount investorAccount = userAccountRepository.findByEmailAndRole(invEmail, UserRole.INVESTOR).orElseThrow();
+
+        // Update Investor profile
+        mockMvc.perform(put("/api/investor/profile")
+                        .session(invSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"investorName\":\"Vikramaditya Rao\",\"firmName\":\"Deccan Film Capital " + suffix + "\",\"minTicketSize\":400000,\"maxTicketSize\":6000000,\"preferredGenres\":[\"Thriller\",\"Drama\"],\"investmentModel\":\"Equity\",\"bio\":\"Updated bio\",\"city\":\"Bengaluru\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.investmentModel").value("Equity"))
+                .andExpect(jsonPath("$.verified").value(false));
+
+        // Admin approves Investor KYC -> verified badge becomes true
+        UserAccount admin = new UserAccount("Super Admin " + suffix, "adm-inv-" + suffix + "@example.org", "Secret123!", UserRole.ADMIN);
+        admin.setVerificationStatus(VerificationStatus.APPROVED);
+        userAccountRepository.save(admin);
+
+        MvcResult admLogin = mockMvc.perform(post("/api/auth/admin/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + admin.getEmail() + "\",\"password\":\"Secret123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession admSession = (MockHttpSession) admLogin.getRequest().getSession(false);
+        mockMvc.perform(post("/api/admin/verifications/" + investorAccount.getId() + "/approve").session(admSession))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/investor/profile").session(invSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true));
+
+        // 3. Approved Casting Studio with active subscription posts an Open-for-Investment project
+        String castEmail = "cast-inv-" + suffix + "@example.org";
+        CastingCompany studio = new CastingCompany();
+        studio.setRepresentativeName("Studio Head " + suffix);
+        studio.setOrganizationType("Production House");
+        studio.setCompanyName("Kaveri Pictures " + suffix);
+        studio.setCompanyLogoPath("/uploads/logos/test.png");
+        studio.setCompanyEmail(castEmail);
+        studio.setContactNumber("+91 9845000001");
+        studio.setPasswordHash(passwordService.hash("Secret123!"));
+        studio.setCompanyAddress("Indiranagar");
+        studio.setCity("Bengaluru");
+        studio.setState("Karnataka");
+        studio.setCountry("India");
+        studio.setCompanyDescription("Feature productions");
+        studio.setAccountStatus("Approved");
+        studio.setVerifiedBadge(true);
+        studio.setSubscriptionActive(true);
+        studio.setSubscriptionExpiry(LocalDate.now().plusDays(30));
+        studio.setActivePassCode("PASS_3_SUBSCRIPTION");
+        studio.setActivePassName("Subscription Pass");
+        studio = castingCompanyRepository.save(studio);
+
+        MvcResult castLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + castEmail + "\",\"password\":\"Secret123!\",\"portal\":\"COMPANY\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession castSession = (MockHttpSession) castLogin.getRequest().getSession(false);
+        assertNotNull(castSession);
+
+        MvcResult postProj = mockMvc.perform(multipart("/api/dashboard/projects")
+                        .session(castSession)
+                        .param("projectTitle", "Bengaluru Nocturne " + suffix)
+                        .param("projectType", "Thriller")
+                        .param("productionHouseName", studio.getCompanyName())
+                        .param("castingCompanyName", studio.getCompanyName())
+                        .param("projectDetails", "Neo-noir thriller shooting across Bengaluru.")
+                        .param("projectLanguage", "Kannada")
+                        .param("projectStage", "Pre-production")
+                        .param("targetCategory", "Actor")
+                        .param("openForInvestment", "true")
+                        .param("fundingGoal", "5000000")
+                        .param("equityOrRevShareTerms", "18% Equity + Streaming Rev Share")
+                        .param("productionStage", "Pre-production")
+                        .param("expectedTimeline", "Q1 2027")
+                        .param("logline", "One night in Bengaluru unlocks a generational conspiracy."))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.openForInvestment").value(true))
+                .andExpect(jsonPath("$.fundingGoal").value(5000000))
+                .andReturn();
+        Long projectId = objectMapper.readTree(postProj.getResponse().getContentAsString()).get("id").asLong();
+
+        // Auto-reflected in Investor Marketplace & Notification sent
+        mockMvc.perform(get("/api/investor/marketplace").session(invSession).param("genre", "Thriller"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.projectId==" + projectId + ")].projectTitle").value("Bengaluru Nocturne " + suffix));
+
+        // 4. Casting Company browses registered Investors & sends direct InvestmentRequest
+        mockMvc.perform(get("/api/dashboard/investments/investors").session(castSession).param("genre", "Thriller"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.investorUserId==" + investorAccount.getId() + ")].firmName")
+                        .value("Deccan Film Capital " + suffix));
+
+        MvcResult pitchRes = mockMvc.perform(post("/api/dashboard/investments/requests")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectId + ",\"investorUserId\":" + investorAccount.getId()
+                                + ",\"askAmount\":1500000,\"proposedTerms\":\"12% Equity\",\"pitchMessage\":\"Lead cast attached.\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn();
+        Long requestId = objectMapper.readTree(pitchRes.getResponse().getContentAsString()).get("requestId").asLong();
+
+        // 5. Investor accepts request -> Deal Room opened & outgoing status synced
+        MvcResult accRes = mockMvc.perform(post("/api/investor/requests/" + requestId + "/respond")
+                        .session(invSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"ACCEPT\",\"note\":\"Strong logline, opening diligence.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.request.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.deal.dealStage").value("DUE_DILIGENCE"))
+                .andReturn();
+        Long dealId = objectMapper.readTree(accRes.getResponse().getContentAsString()).get("deal").get("dealId").asLong();
+
+        mockMvc.perform(get("/api/dashboard/investments/requests").session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("ACCEPTED"));
+
+        // Shared Deal Room thread: Investor -> Casting Company -> Investor
+        mockMvc.perform(post("/api/dashboard/investments/deals/" + dealId + "/messages")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"messageText\":\"Budget sheet uploaded for review.\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/investor/deals/" + dealId + "/messages").session(invSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        // 6. Investor advances stage to COMMITTED (1,500,000 / 5,000,000 = 30%)
+        mockMvc.perform(patch("/api/investor/deals/" + dealId + "/stage")
+                        .session(invSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dealStage\":\"COMMITTED\",\"committedAmount\":1500000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dealStage").value("COMMITTED"))
+                .andExpect(jsonPath("$.committedAmount").value(1500000));
+
+        CastingProject updatedProj = castingProjectRepository.findById(projectId).orElseThrow();
+        assertEquals(0, updatedProj.getAmountRaised().compareTo(new java.math.BigDecimal("1500000")));
+
+        MvcResult invDash = mockMvc.perform(get("/api/investor/dashboard").session(invSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpis.directRequestsReceived").value(1))
+                .andExpect(jsonPath("$.kpis.activeDeals").value(1))
+                .andExpect(jsonPath("$.kpis.totalCommittedCapital").value(1500000))
+                .andReturn();
+        JsonNode dashJson = objectMapper.readTree(invDash.getResponse().getContentAsString());
+        assertTrue(dashJson.get("notifications").size() >= 1);
+
+        // 7. Audience User Dashboard loads real empty/DB state with zero hardcoded demo records
+        String audienceEmail = "aud-" + suffix + "@example.org";
+        mockMvc.perform(post("/api/auth/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Audience Member " + suffix + "\",\"email\":\"" + audienceEmail + "\",\"password\":\"Secret123!\",\"city\":\"Mumbai\"}"))
+                .andExpect(status().isCreated());
+
+        MvcResult usrLogin = mockMvc.perform(post("/api/auth/users/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + audienceEmail + "\",\"password\":\"Secret123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession usrSession = (MockHttpSession) usrLogin.getRequest().getSession(false);
+
+        mockMvc.perform(get("/api/users/dashboard/overview").session(usrSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.email").value(audienceEmail))
+                .andExpect(jsonPath("$.bookings.length()").value(0));
+    }
+}

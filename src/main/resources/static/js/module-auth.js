@@ -450,6 +450,37 @@
             return;
         }
 
+        if (mode === 'investor') {
+            const formData = new FormData();
+            formData.append('fullName', fullName);
+            formData.append('email', email);
+            formData.append('password', password);
+            formData.append('firmName', document.getElementById('register-firm')?.value.trim() || '');
+            formData.append('city', document.getElementById('register-city')?.value.trim() || '');
+            formData.append('minTicketSize', document.getElementById('register-min-ticket')?.value.trim() || '0');
+            formData.append('maxTicketSize', document.getElementById('register-max-ticket')?.value.trim() || '0');
+            formData.append('investmentModel', document.getElementById('register-model')?.value || 'Equity');
+            formData.append('preferredGenres', document.getElementById('register-genres')?.value.trim() || '');
+            formData.append('bio', document.getElementById('register-bio')?.value.trim() || '');
+            formData.append('documentType', document.getElementById('register-doc-type')?.value || '');
+            formData.append('documentNumber', document.getElementById('register-doc-number')?.value.trim() || '');
+            const docFile = document.getElementById('register-doc-file')?.files?.[0];
+            if (docFile) formData.append('documentFile', docFile);
+
+            sendRequest(
+                `${apiBase}/register`,
+                { method: 'POST', body: formData },
+                submitBtn,
+                (data) => {
+                    registerForm.reset();
+                    switchTab('login');
+                    document.getElementById('login-email').value = data.email;
+                    showStatus(`${data.message} You can now sign in.`, 'success');
+                }
+            );
+            return;
+        }
+
         if (mode === 'user' || mode === 'influencer') {
             const phone = document.getElementById('register-phone')?.value.trim() || '';
             const city = document.getElementById('register-city')?.value.trim() || '';
@@ -780,13 +811,66 @@
         }
     ];
 
+    const INVESTOR_TOUR_CHAPTERS = [
+        {
+            tag: 'STEP 01 • DIRECT PITCH INBOX',
+            imageUrl: '/images/tour/tour-step1.jpg',
+            title: 'Receive Vetted Studio Investment Pitches',
+            subtitle: 'Review direct requests from Casting Studios with ask amount, proposed equity/revenue-share terms, and pitch decks.',
+            narration: 'Step one: Receive vetted investment pitches directly from Casting Studios with ask amounts, proposed terms, and pitch decks.',
+            cards: [
+                { label: 'Direct Inbox', desc: 'Project-linked pitches' },
+                { label: 'Ask & Terms', desc: 'Equity, Rev-Share & Debt' },
+                { label: 'Quick Actions', desc: 'Accept, Info, or Decline' }
+            ]
+        },
+        {
+            tag: 'STEP 02 • PROJECT MARKETPLACE',
+            imageUrl: '/images/tour/tour-step2.jpg',
+            title: 'Browse Live Funding-Open Productions',
+            subtitle: 'Explore films and web series open for investment with live funding progress bars and production timelines.',
+            narration: 'Step two: Browse live funding-open productions by genre, production stage, and ticket size.',
+            cards: [
+                { label: 'Funding Progress', desc: 'Live raised vs goal bar' },
+                { label: 'Smart Filters', desc: 'Genre, stage & ticket size' },
+                { label: 'Express Interest', desc: 'Instant deal creation' }
+            ]
+        },
+        {
+            tag: 'STEP 03 • DEAL STAGE TRACKER',
+            imageUrl: '/images/tour/tour-step3.jpg',
+            title: '4-Stage Deal Flow Transparency',
+            subtitle: 'Advance opportunities cleanly across Interest Expressed, Due Diligence, Term Sheet, and Committed Capital.',
+            narration: 'Step three: Track every deal across Interest Expressed, Due Diligence, Term Sheet, and Committed stages.',
+            cards: [
+                { label: 'Due Diligence', desc: 'Structured deal pipeline' },
+                { label: 'Term Sheet', desc: 'Transparent deal terms' },
+                { label: 'Commit Funds', desc: 'Real-time progress sync' }
+            ]
+        },
+        {
+            tag: 'STEP 04 • SHARED DEAL ROOM',
+            imageUrl: '/images/tour/tour-step4.jpg',
+            title: 'Collaborate Directly With Studios',
+            subtitle: 'Discuss budgets, schedules, and release rights inside your project-linked Deal Room with instant alerts.',
+            narration: 'Step four: Collaborate directly with studios inside shared project Deal Rooms.',
+            cards: [
+                { label: 'Deal Room Chat', desc: 'Shared studio-investor thread' },
+                { label: 'Verified Badge', desc: 'Admin KYC trust badge' },
+                { label: 'Live KPIs', desc: 'Committed capital metrics' }
+            ]
+        }
+    ];
+
     const TOUR_CHAPTERS = role === 'VENDOR'
         ? VENDOR_TOUR_CHAPTERS
         : (role === 'BRAND'
             ? BRAND_TOUR_CHAPTERS
             : (role === 'USER'
                 ? USER_TOUR_CHAPTERS
-                : (role === 'EVENT_MANAGEMENT' ? EVENT_TOUR_CHAPTERS : ACTOR_TOUR_CHAPTERS)));
+                : (role === 'INVESTOR'
+                    ? INVESTOR_TOUR_CHAPTERS
+                    : (role === 'EVENT_MANAGEMENT' ? EVENT_TOUR_CHAPTERS : ACTOR_TOUR_CHAPTERS))));
 
     const tourLoadedImages = TOUR_CHAPTERS.map((ch) => {
         const img = new Image();

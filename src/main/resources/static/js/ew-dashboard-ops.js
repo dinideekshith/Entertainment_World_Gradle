@@ -10,9 +10,9 @@
 window.EW_OPS = (() => {
   function opBadge(val) {
     const v = String(val || '').toLowerCase();
-    if (['selected', 'completed', 'signed', 'reimbursed', 'verified'].includes(v)) return 'badge-approved';
-    if (['scheduled', 'rescheduled', 'sent', 'draft', 'in_progress', 'paused'].includes(v)) return 'badge-pending';
-    if (['cancelled', 'terminated', 'closed'].includes(v)) return 'badge-rejected';
+    if (['selected', 'completed', 'signed', 'reimbursed', 'verified', 'accepted', 'committed'].includes(v)) return 'badge-approved';
+    if (['scheduled', 'rescheduled', 'sent', 'draft', 'in_progress', 'paused', 'more_info_requested', 'due_diligence', 'term_sheet'].includes(v)) return 'badge-pending';
+    if (['cancelled', 'terminated', 'closed', 'declined'].includes(v)) return 'badge-rejected';
     return EW.badgeClass(val);
   }
 

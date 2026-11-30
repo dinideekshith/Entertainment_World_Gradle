@@ -81,7 +81,13 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
                 new PlanSeed(UserRole.EVENT_MANAGEMENT, "PREMIUM", "Event Management Premium", 799, 5, 3,
                         "5 Active Events|Event Team Builder|AI Professional Matching (20/mo)|Event Budget Planner|Multiple Event Management|3 Team Accounts"),
                 new PlanSeed(UserRole.EVENT_MANAGEMENT, "PRO", "Event Management Pro", 1999, 20, 10,
-                        "20 Active Events|AI Professional Matching (100/mo)|Detailed Event Reports|10 Team Accounts")
+                        "20 Active Events|AI Professional Matching (100/mo)|Detailed Event Reports|10 Team Accounts"),
+
+                // 7. Investor
+                new PlanSeed(UserRole.INVESTOR, "FREE", "Investor Starter", 0, 5, 1,
+                        "Investor Profile|Direct Pitch Inbox|Live Project Marketplace|Deal Room Messaging"),
+                new PlanSeed(UserRole.INVESTOR, "PRO", "Investor Syndicate Pro", 2999, 100, 5,
+                        "Unlimited Direct Pitches|Priority Deal Flow|Verified Syndicate Badge|5 Team Seats")
         );
 
         for (PlanSeed seed : seeds) {

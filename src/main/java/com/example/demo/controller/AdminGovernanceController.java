@@ -80,7 +80,7 @@ public class AdminGovernanceController {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         List<UserRole> roles = List.of(
                 UserRole.ACTOR, UserRole.INFLUENCER, UserRole.CASTING,
-                UserRole.BRAND, UserRole.EVENT_MANAGEMENT, UserRole.VENDOR
+                UserRole.BRAND, UserRole.EVENT_MANAGEMENT, UserRole.VENDOR, UserRole.USER, UserRole.INVESTOR
         );
         return userAccountRepository.findByRoleInOrderByIdDesc(roles).stream()
                 .map(u -> {

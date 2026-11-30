@@ -1,8 +1,10 @@
 package com.example.demo.service;
 
+import com.example.demo.model.InvestorProfile;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.InvestorProfileRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.talentplatform.brand.enums.PlanType;
 import com.talentplatform.brand.model.BrandProfile;
@@ -48,6 +50,7 @@ public class PortalBridgeService {
     private final SessionAuthService sessionAuthService;
     private final BrandProfileRepository brandRepo;
     private final TalentProfileRepository talentRepo;
+    private final InvestorProfileRepository investorProfileRepo;
 
     public PortalBridgeService(
             UserAccountRepository userAccountRepository,
@@ -59,7 +62,8 @@ public class PortalBridgeService {
             SessionAuthHelper authHelper,
             SessionAuthService sessionAuthService,
             BrandProfileRepository brandRepo,
-            TalentProfileRepository talentRepo
+            TalentProfileRepository talentRepo,
+            InvestorProfileRepository investorProfileRepo
     ) {
         this.userAccountRepository = userAccountRepository;
         this.artistRepo = artistRepo;
@@ -71,6 +75,7 @@ public class PortalBridgeService {
         this.sessionAuthService = sessionAuthService;
         this.brandRepo = brandRepo;
         this.talentRepo = talentRepo;
+        this.investorProfileRepo = investorProfileRepo;
     }
 
     @Transactional
@@ -96,6 +101,10 @@ public class PortalBridgeService {
             case ACTOR, INFLUENCER -> {
                 syncProfessionalProfiles(user);
                 yield user.getRole().getDashboardUrl();
+            }
+            case INVESTOR -> {
+                ensureInvestorProfileForUser(user);
+                yield UserRole.INVESTOR.getDashboardUrl();
             }
             case VENDOR, EVENT_MANAGEMENT, USER -> user.getRole().getDashboardUrl();
         };
@@ -291,6 +300,33 @@ public class PortalBridgeService {
         CastingCompany saved = companyRepo.save(c);
         seedService.createDefaultFolders(saved.getId());
         return saved;
+    }
+
+    @Transactional
+    public InvestorProfile ensureInvestorProfileForUser(UserAccount investorUser) {
+        return investorProfileRepo.findByUserAccount(investorUser).orElseGet(() -> {
+            InvestorProfile profile = new InvestorProfile();
+            profile.setUserAccount(investorUser);
+            profile.setInvestorName(nonBlank(investorUser.getFullName(), "Investor"));
+            profile.setFirmName(nonBlank(investorUser.getOrganizationName(), ""));
+            profile.setCity(nonBlank(investorUser.getCity(), ""));
+            profile.setBio(nonBlank(investorUser.getPortfolioOrBio(), ""));
+            profile.setInvestmentModel("Equity");
+            profile.setMinTicketSize(BigDecimal.ZERO);
+            profile.setMaxTicketSize(BigDecimal.ZERO);
+            profile.setVerified(investorUser.getVerificationStatus() == VerificationStatus.APPROVED && !investorUser.isSuspended());
+            profile.setUpdatedAt(java.time.LocalDateTime.now());
+            return investorProfileRepo.save(profile);
+        });
+    }
+
+    @Transactional
+    public void syncInvestorVerification(UserAccount investorUser) {
+        if (investorUser == null || investorUser.getRole() != UserRole.INVESTOR) return;
+        InvestorProfile profile = ensureInvestorProfileForUser(investorUser);
+        profile.setVerified(investorUser.getVerificationStatus() == VerificationStatus.APPROVED && !investorUser.isSuspended());
+        profile.setUpdatedAt(java.time.LocalDateTime.now());
+        investorProfileRepo.save(profile);
     }
 
     public Map<String, Object> toSessionUserMap(UserAccount user) {

@@ -75,20 +75,36 @@ public class AuthAndPublicController {
         for (ArtistProfile a : artists) {
             categoryCounts.merge(a.getCategory(), 1L, Long::sum);
         }
-        return ResponseEntity.ok(Map.of(
-                "passes", passRepo.findAllByOrderByDisplayOrderAsc(),
-                "categoryCounts", categoryCounts,
-                "featuredArtists", artists.stream().limit(8).map(a -> Map.of(
-                        "id", a.getId(),
-                        "fullName", a.getFullName(),
-                        "category", a.getCategory(),
-                        "city", a.getCity(),
-                        "avatarUrl", a.getAvatarUrl(),
-                        "hasVideo", a.isHasVideo(),
-                        "videoTitle", a.getVideoTitle() == null ? "" : a.getVideoTitle(),
-                        "videoUrl", a.getVideoUrl() == null ? "" : a.getVideoUrl()
-                )).toList()
-        ));
+        List<Map<String, Object>> approvedStudios = companyRepo.findAll().stream()
+                .filter(c -> "Approved".equalsIgnoreCase(c.getAccountStatus())
+                        && !"Suspended".equalsIgnoreCase(c.getAccountSuspension()))
+                .limit(12)
+                .map(c -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", c.getId());
+                    m.put("companyName", c.getCompanyName());
+                    m.put("organizationType", c.getOrganizationType() == null ? "Casting Studio" : c.getOrganizationType());
+                    m.put("city", c.getCity() == null ? "" : c.getCity());
+                    m.put("verifiedBadge", c.isVerifiedBadge());
+                    return m;
+                }).toList();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("passes", passRepo.findAllByOrderByDisplayOrderAsc());
+        out.put("categoryCounts", categoryCounts);
+        out.put("artistsCount", artists.size());
+        out.put("approvedStudiosCount", companyRepo.count());
+        out.put("approvedStudios", approvedStudios);
+        out.put("featuredArtists", artists.stream().limit(8).map(a -> Map.of(
+                "id", a.getId(),
+                "fullName", a.getFullName(),
+                "category", a.getCategory(),
+                "city", a.getCity(),
+                "avatarUrl", a.getAvatarUrl() == null ? "" : a.getAvatarUrl(),
+                "hasVideo", a.isHasVideo(),
+                "videoTitle", a.getVideoTitle() == null ? "" : a.getVideoTitle(),
+                "videoUrl", a.getVideoUrl() == null ? "" : a.getVideoUrl()
+        )).toList());
+        return ResponseEntity.ok(out);
     }
 
     @PostMapping(value = "/auth/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

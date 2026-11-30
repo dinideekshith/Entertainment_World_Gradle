@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Investor Dashboard — Entertainment World</title>
+    <link rel="stylesheet" href="/css/professional-dashboard.css">
+    <style>
+        .ew-progress-bar { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+        .ew-progress-fill { height: 100%; background: linear-gradient(90deg, #be123c, #f59e0b); border-radius: 999px; transition: width 0.3s ease; }
+        .ew-stage-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
+        .ew-stage-step { padding: 8px 10px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; }
+        .ew-stage-step.done { background: #ecfdf5; border-color: #10b981; color: #065f46; }
+        .ew-stage-step.active { background: #be123c; border-color: #be123c; color: #fff; }
+        .ew-genre-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+        .ew-genre-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; font-size: 13px; cursor: pointer; }
+        .ew-deal-thread { max-height: 280px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; background: #faf8f5; margin: 10px 0; }
+        .ew-thread-msg { padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #e7e2d9; margin-bottom: 8px; font-size: 13px; }
+        .ew-badge-verified { display: inline-flex; align-items: center; gap: 4px; background: #dbeafe; color: #1d4ed8; font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+        .ew-badge-unverified { display: inline-flex; align-items: center; gap: 4px; background: #fef3c7; color: #92400e; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+    </style>
+</head>
+<body data-role="INVESTOR" data-login="/investor-login.html">
+    <header class="ew-topbar">
+        <div class="ew-topbar-left">
+            <button type="button" id="ew-menu-toggle" class="ew-menu-toggle" aria-label="Toggle navigation">&#9776;</button>
+            <div class="ew-brand-lockup">
+                <span class="ew-brand-logo" aria-hidden="true">★</span>
+                <div class="ew-brand-stack">
+                    <span class="ew-brand">Entertainment World</span>
+                    <span class="ew-brand-sub">INVESTOR &amp; DEAL ROOM</span>
+                </div>
+            </div>
+        </div>
+
+        <nav class="ew-topbar-nav" aria-label="Investor views">
+            <button type="button" class="ew-topbar-link" data-goto-view="requests">Direct Inbox</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="marketplace">Project Marketplace</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="deals">Active Deals</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="profile">Investor Profile</button>
+        </nav>
+
+        <div class="ew-topbar-right">
+            <button type="button" id="notif-btn" class="ew-icon-btn" aria-label="Notifications">
+                🔔 <span id="notif-dot" class="ew-notif-dot"></span>
+            </button>
+            <button type="button" id="user-menu-btn" class="ew-avatar-btn">
+                <span id="topbar-avatar-fallback" class="ew-avatar-fallback">IN</span>
+                <span id="topbar-user-name" class="ew-avatar-name">Investor</span>
+            </button>
+            <button type="button" class="ew-topbar-signout" id="topbar-signout-btn">Sign Out</button>
+
+            <div id="notif-popover" class="ew-popover" hidden>
+                <div class="ew-popover-header">
+                    <span>Investor Alerts</span>
+                    <button type="button" id="mark-notifs-read" class="ew-link-btn">Mark all read</button>
+                </div>
+                <div id="notif-list" class="ew-notif-list"></div>
+            </div>
+
+            <div id="user-menu-popover" class="ew-popover" hidden>
+                <div class="ew-user-menu-head">
+                    <strong id="user-name">Investor</strong>
+                    <span id="user-email"></span>
+                </div>
+                <div class="ew-user-menu-actions">
+                    <button type="button" class="ew-menu-action" data-goto-view="profile">Investor Profile</button>
+                    <button type="button" id="signout-btn" class="ew-menu-action danger">Sign Out</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="ew-shell">
+        <div id="ew-sidebar-backdrop" class="ew-sidebar-backdrop"></div>
+
+        <main class="ew-main">
+            <!-- Hero + KPI Strip (Always visible header band) -->
+            <div class="ew-hero-card" style="margin-bottom: 18px;">
+                <div class="ew-hero-left">
+                    <div class="ew-hero-avatar-box">
+                        <span id="hero-avatar-fallback" class="ew-hero-avatar-fallback">IN</span>
+                    </div>
+                    <div class="ew-hero-info">
+                        <div class="ew-hero-title-row">
+                            <h1 id="hero-investor-name">Welcome</h1>
+                            <span id="hero-verified-badge" class="ew-badge-unverified">Pending KYC Verification</span>
+                        </div>
+                        <p id="hero-investor-meta" class="ew-hero-meta">Manage incoming studio pitches, open rounds, and active production deals.</p>
+                    </div>
+                </div>
+                <div class="ew-hero-right">
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="profile">Edit Investor Profile</button>
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" id="inv-refresh-btn">Refresh Live Data</button>
+                </div>
+            </div>
+
+            <div id="investor-kpi-strip" class="ew-stats-grid" style="margin-bottom: 22px;"></div>
+
+            <!-- Tab 1: Direct Requests Inbox -->
+            <section class="ew-view active" data-view-panel="requests">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Direct Requests Inbox</h1>
+                        <p class="ew-page-subtitle">Direct investment requests pitched specifically to your profile by verified Casting Companies</p>
+                    </div>
+                </div>
+                <div id="inv-requests-list" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- Tab 2: Live Project Marketplace -->
+            <section class="ew-view" data-view-panel="marketplace">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Live Project Marketplace</h1>
+                        <p class="ew-page-subtitle">Browse open productions raising capital, inspect funding progress, and commit funds</p>
+                    </div>
+                </div>
+                <div class="ew-toolbar">
+                    <input id="mp-search" class="ew-input ew-search-input" type="search" placeholder="Search title, logline, studio, language...">
+                    <input id="mp-genre" class="ew-input" style="max-width:160px;" placeholder="Genre / Type">
+                    <select id="mp-stage" class="ew-select" style="max-width:190px;">
+                        <option value="">All Production Stages</option>
+                        <option value="Pre-production">Pre-production</option>
+                        <option value="Casting Open">Casting Open</option>
+                        <option value="Production">Production</option>
+                        <option value="Shooting Started">Shooting Started</option>
+                        <option value="Post-production">Post-production</option>
+                    </select>
+                    <input id="mp-min-ticket" class="ew-input" type="number" min="0" style="max-width:150px;" placeholder="Min Goal (INR)">
+                    <input id="mp-max-ticket" class="ew-input" type="number" min="0" style="max-width:150px;" placeholder="Max Goal (INR)">
+                    <button type="button" id="mp-filter-btn" class="ew-btn ew-btn-primary ew-btn-sm">Filter</button>
+                </div>
+                <div id="inv-marketplace-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- Tab 3: Active Deals & Deal Room -->
+            <section class="ew-view" data-view-panel="deals">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Active Deals &amp; Deal Room</h1>
+                        <p class="ew-page-subtitle">Track Interest Expressed &rarr; Due Diligence &rarr; Term Sheet &rarr; Committed and collaborate directly with Casting Companies</p>
+                    </div>
+                </div>
+                <div id="inv-deals-grid" style="display:grid; gap:16px;"></div>
+            </section>
+
+            <!-- Tab 4: Investor Profile Setup -->
+            <section class="ew-view" data-view-panel="profile">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Investor Profile &amp; Preferences</h1>
+                        <p class="ew-page-subtitle">Keep your ticket range, preferred genres, and investment model up to date so Casting Studios can match and pitch you</p>
+                    </div>
+                </div>
+                <div class="ew-panel">
+                    <form id="investor-profile-form" class="ew-form-grid">
+                        <div class="ew-field">
+                            <label for="ip-name">Investor Name *</label>
+                            <input id="ip-name" class="ew-input" required>
+                        </div>
+                        <div class="ew-field">
+                            <label for="ip-firm">Firm / Fund / Angel Syndicate</label>
+                            <input id="ip-firm" class="ew-input" placeholder="e.g., Horizon Film Ventures">
+                        </div>
+                        <div class="ew-field">
+                            <label for="ip-min-ticket">Min Ticket Size (INR)</label>
+                            <input id="ip-min-ticket" type="number" min="0" class="ew-input">
+                        </div>
+                        <div class="ew-field">
+                            <label for="ip-max-ticket">Max Ticket Size (INR)</label>
+                            <input id="ip-max-ticket" type="number" min="0" class="ew-input">
+                        </div>
+                        <div class="ew-field">
+                            <label for="ip-model">Investment Model *</label>
+                            <select id="ip-model" class="ew-select" required>
+                                <option value="Equity">Equity</option>
+                                <option value="Revenue Share">Revenue Share</option>
+                                <option value="Co-Production">Co-Production</option>
+                                <option value="Debt">Debt</option>
+                            </select>
+                        </div>
+                        <div class="ew-field">
+                            <label for="ip-city">City</label>
+                            <input id="ip-city" class="ew-input">
+                        </div>
+                        <div class="ew-field full">
+                            <label>Preferred Genres (Select any &amp; customize below)</label>
+                            <div class="ew-genre-chips" id="ip-genre-chips">
+                                <label class="ew-genre-chip"><input type="checkbox" value="Feature Film"> Feature Film</label>
+                                <label class="ew-genre-chip"><input type="checkbox" value="Web Series"> Web Series</label>
+                                <label class="ew-genre-chip"><input type="checkbox" value="Thriller"> Thriller</label>
+                                <label class="ew-genre-chip"><input type="checkbox" value="Drama"> Drama</label>
+                                <label class="ew-genre-chip"><input type="checkbox" value="Comedy"> Comedy</label>
+                                <label class="ew-genre-chip"><input type="checkbox" value="Documentary"> Documentary</label>
+                                <label class="ew-genre-chip"><input type="checkbox" value="Sci-Fi"> Sci-Fi</label>
+                                <label class="ew-genre-chip"><input type="checkbox" value="Music Video"> Music Video</label>
+                            </div>
+                            <input id="ip-genres-text" class="ew-input" style="margin-top:8px;" placeholder="Comma-separated genres (e.g., Feature Film, Thriller, Web Series)">
+                        </div>
+                        <div class="ew-field full">
+                            <label for="ip-website">Website / LinkedIn / AngelList</label>
+                            <input id="ip-website" type="url" class="ew-input" placeholder="https://...">
+                        </div>
+                        <div class="ew-field full">
+                            <label for="ip-bio">Investment Bio &amp; Thesis</label>
+                            <textarea id="ip-bio" class="ew-textarea" rows="3"></textarea>
+                        </div>
+                        <div class="ew-field full" style="flex-direction:row;justify-content:flex-end;">
+                            <button type="submit" class="ew-btn ew-btn-primary">Save Investor Profile</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </main>
+
+        <aside id="ew-sidebar" class="ew-sidebar" aria-label="Investor navigation">
+            <h2 class="ew-sidebar-title">INVESTOR DESK</h2>
+            <nav class="ew-nav">
+                <button type="button" class="ew-nav-item active" data-view="requests">1. Direct Requests Inbox <span id="badge-requests" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="marketplace">2. Live Project Marketplace <span id="badge-marketplace" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="deals">3. Active Deals &amp; Deal Room <span id="badge-deals" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="profile">4. My Investor Profile</button>
+            </nav>
+            <div class="ew-sidebar-footer">
+                <span class="ew-category-pill" id="side-model-pill">Investor</span>
+            </div>
+        </aside>
+    </div>
+
+    <div id="inv-modal-backdrop" class="ew-modal-backdrop" hidden>
+        <div class="ew-modal" role="dialog" aria-modal="true" aria-labelledby="inv-modal-title">
+            <div class="ew-modal-header">
+                <h2 id="inv-modal-title">Details</h2>
+                <button type="button" id="inv-modal-close" class="ew-icon-btn">&times;</button>
+            </div>
+            <div id="inv-modal-body" class="ew-modal-body"></div>
+        </div>
+    </div>
+
+    <div id="ew-toast" class="ew-toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="/js/dashboard.js?v=5"></script>
+    <script src="/js/investor-dashboard.js?v=1"></script>
+    <script src="/js/shared-platform-hub.js?v=1"></script>
+</body>
+</html>

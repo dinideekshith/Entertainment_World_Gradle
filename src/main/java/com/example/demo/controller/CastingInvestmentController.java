@@ -1,0 +1,106 @@
+package com.example.demo.controller;
+
+import com.example.demo.model.UserAccount;
+import com.example.demo.model.UserRole;
+import com.example.demo.service.CastingPortalBridgeService;
+import com.example.demo.service.InvestorWorkspaceService;
+import com.example.demo.service.SessionAuthService;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.service.SessionAuthHelper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/dashboard/investments")
+public class CastingInvestmentController {
+
+    private final SessionAuthHelper authHelper;
+    private final SessionAuthService sessionAuthService;
+    private final CastingPortalBridgeService castingPortalBridgeService;
+    private final InvestorWorkspaceService investorWorkspaceService;
+
+    public CastingInvestmentController(
+            SessionAuthHelper authHelper,
+            SessionAuthService sessionAuthService,
+            CastingPortalBridgeService castingPortalBridgeService,
+            InvestorWorkspaceService investorWorkspaceService
+    ) {
+        this.authHelper = authHelper;
+        this.sessionAuthService = sessionAuthService;
+        this.castingPortalBridgeService = castingPortalBridgeService;
+        this.investorWorkspaceService = investorWorkspaceService;
+    }
+
+    @GetMapping("/investors")
+    public List<Map<String, Object>> browseInvestors(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String genre,
+            @RequestParam(required = false) String investmentModel,
+            @RequestParam(required = false) BigDecimal minTicket,
+            @RequestParam(required = false) BigDecimal maxTicket,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        return investorWorkspaceService.browseInvestors(q, genre, investmentModel, minTicket, maxTicket);
+    }
+
+    @GetMapping("/requests")
+    public List<Map<String, Object>> myOutgoingRequests(HttpServletRequest request, HttpSession session) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.listCompanyRequests(company);
+    }
+
+    @PostMapping("/requests")
+    public ResponseEntity<Map<String, Object>> sendDirectPitch(
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(investorWorkspaceService.sendDirectPitch(company, body));
+    }
+
+    @GetMapping("/deals")
+    public List<Map<String, Object>> myProjectDeals(HttpServletRequest request, HttpSession session) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.listCompanyDeals(company);
+    }
+
+    @GetMapping("/deals/{dealId}/messages")
+    public List<Map<String, Object>> dealMessages(
+            @PathVariable Long dealId,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.listDealMessagesForCompany(company, dealId);
+    }
+
+    @PostMapping("/deals/{dealId}/messages")
+    public Map<String, Object> postDealMessage(
+            @PathVariable Long dealId,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.postDealMessageAsCompany(company, dealId, body.get("messageText"));
+    }
+
+    private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
+        if (session != null && SessionAuthHelper.ROLE_COMPANY.equals(session.getAttribute(SessionAuthHelper.SESSION_ROLE))) {
+            return authHelper.requirePaidDashboardCompany(session);
+        }
+        UserAccount castingUser = sessionAuthService.requireUser(request, UserRole.CASTING);
+        return castingPortalBridgeService.resolveOrCreateCastingCompany(castingUser);
+    }
+}

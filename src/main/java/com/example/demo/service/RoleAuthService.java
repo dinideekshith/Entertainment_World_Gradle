@@ -3,11 +3,13 @@ package com.example.demo.service;
 import com.example.demo.dto.AuthResponse;
 import com.example.demo.dto.LoginRequest;
 import com.example.demo.model.CategoryVendorProfile;
+import com.example.demo.model.InvestorProfile;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VendorProfile;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.CategoryVendorProfileRepository;
+import com.example.demo.repository.InvestorProfileRepository;
 import com.example.demo.repository.PlatformSettingRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorProfileRepository;
@@ -59,6 +61,7 @@ public class RoleAuthService {
     private final VendorProfileRepository vendorProfileRepository;
     private final CategoryVendorProfileRepository categoryVendorProfileRepository;
     private final PlatformSettingRepository platformSettingRepository;
+    private final InvestorProfileRepository investorProfileRepository;
     private final SessionAuthService sessionAuthService;
     private final PortalBridgeService portalBridgeService;
 
@@ -67,12 +70,14 @@ public class RoleAuthService {
             VendorProfileRepository vendorProfileRepository,
             CategoryVendorProfileRepository categoryVendorProfileRepository,
             PlatformSettingRepository platformSettingRepository,
+            InvestorProfileRepository investorProfileRepository,
             SessionAuthService sessionAuthService,
             PortalBridgeService portalBridgeService) {
         this.userAccountRepository = userAccountRepository;
         this.vendorProfileRepository = vendorProfileRepository;
         this.categoryVendorProfileRepository = categoryVendorProfileRepository;
         this.platformSettingRepository = platformSettingRepository;
+        this.investorProfileRepository = investorProfileRepository;
         this.sessionAuthService = sessionAuthService;
         this.portalBridgeService = portalBridgeService;
     }
@@ -237,6 +242,95 @@ public class RoleAuthService {
                 null,
                 UserRole.USER.getDashboardUrl()
         ));
+    }
+
+    @Transactional
+    public ResponseEntity<AuthResponse> registerInvestor(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String firmNameRaw,
+            String minTicketRaw,
+            String maxTicketRaw,
+            String preferredGenresRaw,
+            String investmentModelRaw,
+            String bioRaw,
+            String cityRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile
+    ) {
+        String fullName = trimOrEmpty(fullNameRaw);
+        String email = trimOrEmpty(emailRaw).toLowerCase();
+        String password = passwordRaw == null ? "" : passwordRaw;
+        String firmName = trimOrEmpty(firmNameRaw);
+        String investmentModel = trimOrEmpty(investmentModelRaw);
+        if (investmentModel.isEmpty()) investmentModel = "Equity";
+
+        ResponseEntity<AuthResponse> validationError = validateBaseCredentials(fullName, email, password, UserRole.INVESTOR);
+        if (validationError != null) {
+            return validationError;
+        }
+
+        String storedDoc = null;
+        if (documentFile != null && !documentFile.isEmpty()) {
+            try {
+                storedDoc = storeFile(documentFile, UPLOAD_DIR);
+            } catch (IOException ex) {
+                return error(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store verification document.");
+            }
+        }
+
+        UserAccount account = new UserAccount(fullName, email, password, UserRole.INVESTOR);
+        account.setOrganizationName(firmName.isEmpty() ? fullName : firmName);
+        account.setProfessionalCategory(investmentModel);
+        account.setCity(trimOrNull(cityRaw));
+        account.setPortfolioOrBio(trimOrNull(bioRaw));
+        account.setDocumentType(trimOrNull(documentTypeRaw));
+        account.setDocumentNumber(trimOrNull(documentNumberRaw));
+        account.setDocumentFileName(storedDoc);
+        account.setVerificationStatus(VerificationStatus.PENDING);
+
+        UserAccount saved = userAccountRepository.save(account);
+
+        InvestorProfile profile = new InvestorProfile();
+        profile.setUserAccount(saved);
+        profile.setInvestorName(fullName);
+        profile.setFirmName(firmName);
+        profile.setMinTicketSize(parseBigDecimalOrZero(minTicketRaw));
+        profile.setMaxTicketSize(parseBigDecimalOrZero(maxTicketRaw));
+        profile.setPreferredGenres(trimOrEmpty(preferredGenresRaw));
+        profile.setInvestmentModel(investmentModel);
+        profile.setBio(trimOrNull(bioRaw));
+        profile.setCity(trimOrNull(cityRaw));
+        profile.setVerified(false);
+        profile.setUpdatedAt(java.time.LocalDateTime.now());
+        investorProfileRepository.save(profile);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
+                true,
+                "Investor account registered! Sign in to set up deals (Admin verification unlocks your Verified badge).",
+                saved.getFullName(),
+                saved.getEmail(),
+                UserRole.INVESTOR.name(),
+                investmentModel,
+                null,
+                null,
+                null,
+                null,
+                null,
+                UserRole.INVESTOR.getDashboardUrl()
+        ));
+    }
+
+    private static java.math.BigDecimal parseBigDecimalOrZero(String raw) {
+        if (raw == null || raw.isBlank()) return java.math.BigDecimal.ZERO;
+        try {
+            java.math.BigDecimal v = new java.math.BigDecimal(raw.trim().replace(",", ""));
+            return v.compareTo(java.math.BigDecimal.ZERO) < 0 ? java.math.BigDecimal.ZERO : v;
+        } catch (NumberFormatException ex) {
+            return java.math.BigDecimal.ZERO;
+        }
     }
 
     public ResponseEntity<AuthResponse> registerWithDocuments(
@@ -443,7 +537,7 @@ public class RoleAuthService {
         boolean docGateEnabled = platformSettingRepository.findById("docGateEnabled")
                 .map(s -> !"false".equalsIgnoreCase(s.getSettingValue()))
                 .orElse(true);
-        if (docGateEnabled && role != UserRole.VENDOR) {
+        if (docGateEnabled && role != UserRole.VENDOR && role != UserRole.USER && role != UserRole.INVESTOR) {
             if (status == VerificationStatus.PENDING) {
                 return error(HttpStatus.FORBIDDEN,
                         "Your account and documents are pending Admin verification. You can log in once approved.");
@@ -452,6 +546,8 @@ public class RoleAuthService {
                 return error(HttpStatus.FORBIDDEN,
                         "Your verification request was rejected by Admin.");
             }
+        } else if (status == VerificationStatus.REJECTED) {
+            return error(HttpStatus.FORBIDDEN, "Your verification request was rejected by Admin.");
         }
 
         String redirectUrl = role.getDashboardUrl();

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Investors Portal Login — Entertainment World</title>
+    <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body data-role="INVESTOR" data-endpoint="/api/auth/investors" data-mode="investor">
+    <main class="pro-auth-shell">
+        <aside class="pro-showcase" aria-label="Investors portal overview">
+            <div class="pro-showcase-bg" aria-hidden="true"></div>
+            <div class="pro-showcase-inner">
+                <div class="pro-showcase-top">
+                    <a href="/index.html" class="pro-back-pill">&larr; All Modules</a>
+                    <div class="pro-brand-lockup">
+                        <span class="pro-brand-logo" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="#fbbf24">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                        </span>
+                        <div>
+                            <span class="pro-brand-name">Entertainment World</span>
+                            <span class="pro-brand-sub">FILM &amp; PRODUCTION INVESTORS</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pro-showcase-copy">
+                    <span class="pro-eyebrow">CAPITAL &amp; CO-PRODUCTION NETWORK</span>
+                    <h1>Back vetted <em>productions</em> with direct deal flow.</h1>
+                    <p>Receive curated investment pitches from verified Casting &amp; Production Studios, evaluate live funding rounds, and manage Deal Rooms transparently.</p>
+
+                    <div class="pro-highlights">
+                        <div class="pro-highlight-item">
+                            <span class="pro-hl-num">01</span>
+                            <div>
+                                <strong>Direct Studio Pitch Inbox</strong>
+                                <span>Review direct investment requests linked to verified projects &amp; pitch decks</span>
+                            </div>
+                        </div>
+                        <div class="pro-highlight-item">
+                            <span class="pro-hl-num">02</span>
+                            <div>
+                                <strong>Live Project Marketplace</strong>
+                                <span>Filter funding-open films &amp; series by genre, stage, and ticket size</span>
+                            </div>
+                        </div>
+                        <div class="pro-highlight-item">
+                            <span class="pro-hl-num">03</span>
+                            <div>
+                                <strong>4-Stage Deal Room &amp; Commitment</strong>
+                                <span>Track Interest, Due Diligence, Term Sheet &amp; Committed Capital in real time</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" id="open-video-tour" class="pro-tour-card">
+                    <img src="/images/tour/tour-step3.jpg" alt="Investors Portal Tour preview" class="pro-tour-thumb">
+                    <div class="pro-tour-card-text">
+                        <span class="pro-tour-badge">VIDEO TOUR • 0:28</span>
+                        <strong>Watch Investor Portal Tour</strong>
+                        <span>See deal flow, marketplace &amp; studio pitches</span>
+                    </div>
+                    <span class="pro-tour-play" aria-hidden="true">&#9654;</span>
+                </button>
+            </div>
+        </aside>
+
+        <section class="pro-auth-pane">
+            <section class="auth-card pro-auth-card" aria-labelledby="module-title">
+                <header class="pro-card-header">
+                    <span class="pro-portal-pill">Equity &bull; Revenue Share &bull; Co-Production</span>
+                    <h2 id="module-title">Investor Sign In &amp; Onboarding</h2>
+                    <p>Access your Investor Dashboard or create your syndicate/angel profile.</p>
+                </header>
+
+                <div class="tab-bar" role="tablist" aria-label="Investor authentication">
+                    <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-login" data-tab="login">Sign In</button>
+                    <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-register" data-tab="register">Sign Up</button>
+                </div>
+
+                <div id="status-banner" class="status-banner" role="alert" hidden></div>
+
+                <form id="panel-login" class="auth-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+                    <div class="field-group">
+                        <label for="login-email">Investor Email</label>
+                        <input type="email" id="login-email" placeholder="partner@fund.com" autocomplete="email" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="login-password">Password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="login-password" placeholder="Enter password" autocomplete="current-password" required>
+                            <button type="button" class="toggle-password" data-target="login-password" aria-label="Show password">Show</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="submit-btn" id="login-submit">Sign In to Investor Dashboard</button>
+                </form>
+
+                <form id="panel-register" class="auth-form" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label for="register-name">Investor Full Name *</label>
+                            <input type="text" id="register-name" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="register-firm">Firm / Syndicate Name</label>
+                            <input type="text" id="register-firm" placeholder="Angel / Fund Name">
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label for="register-email">Email *</label>
+                            <input type="email" id="register-email" autocomplete="email" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="register-city">Primary City</label>
+                            <input type="text" id="register-city" placeholder="Mumbai / Bengaluru">
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label for="register-min-ticket">Min Ticket Size (INR)</label>
+                            <input type="number" id="register-min-ticket" min="0" placeholder="500000">
+                        </div>
+                        <div class="field-group">
+                            <label for="register-max-ticket">Max Ticket Size (INR)</label>
+                            <input type="number" id="register-max-ticket" min="0" placeholder="5000000">
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label for="register-model">Investment Model *</label>
+                            <select id="register-model" required>
+                                <option value="Equity">Equity</option>
+                                <option value="Revenue Share">Revenue Share</option>
+                                <option value="Co-Production">Co-Production</option>
+                                <option value="Debt">Debt</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label for="register-genres">Preferred Genres</label>
+                            <input type="text" id="register-genres" placeholder="Thriller, Drama, Web Series">
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label for="register-bio">Investment Thesis / Bio</label>
+                        <textarea id="register-bio" rows="2" placeholder="Describe stage focus, target genres, and co-production interest..."></textarea>
+                    </div>
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label for="register-doc-type">KYC / Accreditation Doc (Optional)</label>
+                            <select id="register-doc-type">
+                                <option value="">Skip for now</option>
+                                <option value="PAN / Entity Registration">PAN / Entity Registration</option>
+                                <option value="SEBI Accredited Investor Proof">SEBI Accredited Investor Proof</option>
+                                <option value="Incorporation Certificate">Incorporation Certificate</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label for="register-doc-number">Document ID Number</label>
+                            <input type="text" id="register-doc-number" placeholder="Optional ID">
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label for="register-doc-file">Upload KYC Document (Optional for Verified Badge)</label>
+                        <input type="file" id="register-doc-file" accept=".pdf,.jpg,.jpeg,.png,.webp">
+                    </div>
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label for="register-password">Password *</label>
+                            <div class="password-wrapper">
+                                <input type="password" id="register-password" minlength="6" required>
+                                <button type="button" class="toggle-password" data-target="register-password" aria-label="Show password">Show</button>
+                            </div>
+                        </div>
+                        <div class="field-group">
+                            <label for="register-confirm">Confirm Password *</label>
+                            <div class="password-wrapper">
+                                <input type="password" id="register-confirm" minlength="6" required>
+                                <button type="button" class="toggle-password" data-target="register-confirm" aria-label="Show password">Show</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="submit-btn" id="register-submit">Create Investor Account</button>
+                </form>
+            </section>
+        </section>
+    </main>
+
+    <div id="tour-modal" class="terms-modal" role="dialog" aria-modal="true" aria-labelledby="tour-modal-title" hidden>
+        <div class="terms-modal-card tour-modal-card">
+            <div class="terms-modal-header">
+                <div>
+                    <span class="tour-eyebrow">INTERACTIVE WALKTHROUGH</span>
+                    <h2 id="tour-modal-title">Investor Portal Video Tour</h2>
+                </div>
+                <button type="button" id="tour-modal-close" class="terms-modal-close" aria-label="Close Video Tour">&times;</button>
+            </div>
+            <div class="tour-player-stage">
+                <div class="tour-stage-top">
+                    <span id="tour-chapter-pill" class="tour-chapter-pill">Chapter 1 of 4</span>
+                    <span id="tour-time-label" class="tour-time-label">00:00 / 00:28</span>
+                </div>
+                <div class="tour-video-wrap">
+                    <canvas id="tour-canvas" width="1280" height="720" hidden></canvas>
+                    <video id="tour-video" class="tour-video" autoplay muted playsinline></video>
+                </div>
+                <div id="tour-progress-track" class="tour-progress-track"><div id="tour-progress-bar" class="tour-progress-bar" style="width:0%;"></div></div>
+                <div class="tour-controls">
+                    <div class="tour-controls-left">
+                        <button type="button" id="tour-prev-btn" class="tour-ctrl-btn">&larr; Prev</button>
+                        <button type="button" id="tour-play-btn" class="tour-ctrl-btn primary">Pause</button>
+                        <button type="button" id="tour-next-btn" class="tour-ctrl-btn">Next &rarr;</button>
+                        <button type="button" id="tour-sound-btn" class="tour-ctrl-btn">Sound: On</button>
+                        <button type="button" id="tour-fullscreen-btn" class="tour-ctrl-btn">Fullscreen</button>
+                    </div>
+                    <button type="button" id="tour-try-demo" class="tour-demo-btn">Go to Sign In</button>
+                </div>
+            </div>
+            <div id="tour-chapters" class="tour-chapters"></div>
+        </div>
+    </div>
+
+    <script src="/js/module-auth.js?v=4"></script>
+</body>
+</html>

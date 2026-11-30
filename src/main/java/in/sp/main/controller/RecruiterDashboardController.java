@@ -1,5 +1,6 @@
 package in.sp.main.controller;
 
+import com.example.demo.service.InvestorWorkspaceService;
 import in.sp.main.entity.*;
 import in.sp.main.repository.*;
 import in.sp.main.service.CastingMediaJsonHelper;
@@ -14,6 +15,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.math.BigDecimal;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -52,6 +55,7 @@ public class RecruiterDashboardController {
     private final NotificationService notificationService;
     private final SessionAuthHelper authHelper;
     private final CastingMediaJsonHelper mediaJsonHelper;
+    private final InvestorWorkspaceService investorWorkspaceService;
 
     public RecruiterDashboardController(CastingCompanyRepository companyRepo,
                                       CastingProjectRepository projectRepo,
@@ -71,7 +75,8 @@ public class RecruiterDashboardController {
                                       FileStorageService fileStorage,
                                       NotificationService notificationService,
                                       SessionAuthHelper authHelper,
-                                      CastingMediaJsonHelper mediaJsonHelper) {
+                                      CastingMediaJsonHelper mediaJsonHelper,
+                                      InvestorWorkspaceService investorWorkspaceService) {
         this.companyRepo = companyRepo;
         this.projectRepo = projectRepo;
         this.appRepo = appRepo;
@@ -91,6 +96,7 @@ public class RecruiterDashboardController {
         this.notificationService = notificationService;
         this.authHelper = authHelper;
         this.mediaJsonHelper = mediaJsonHelper;
+        this.investorWorkspaceService = investorWorkspaceService;
     }
 
     @GetMapping("/overview")
@@ -401,6 +407,14 @@ public class RecruiterDashboardController {
             @RequestParam(value = "auditionScriptPdf", required = false) MultipartFile auditionScriptPdf,
             @RequestParam(value = "projectPromotionalImage", required = false) MultipartFile projectPromotionalImage,
             @RequestParam(value = "tags", required = false) String tags,
+            // 9. Investment metadata
+            @RequestParam(value = "openForInvestment", defaultValue = "false") boolean openForInvestment,
+            @RequestParam(value = "fundingGoal", required = false) String fundingGoal,
+            @RequestParam(value = "equityOrRevShareTerms", required = false) String equityOrRevShareTerms,
+            @RequestParam(value = "productionStage", required = false) String productionStage,
+            @RequestParam(value = "expectedTimeline", required = false) String expectedTimeline,
+            @RequestParam(value = "logline", required = false) String logline,
+            @RequestParam(value = "pitchDeckUrl", required = false) String pitchDeckUrl,
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
@@ -481,11 +495,22 @@ public class RecruiterDashboardController {
         }
 
         p.setTags(trimOrNull(tags));
+        p.setOpenForInvestment(openForInvestment);
+        p.setFundingGoal(parseBigDecimalOrNull(fundingGoal));
+        p.setAmountRaised(BigDecimal.ZERO);
+        p.setEquityOrRevShareTerms(trimOrNull(equityOrRevShareTerms));
+        p.setProductionStage(trimOrNull(productionStage));
+        p.setExpectedTimeline(trimOrNull(expectedTimeline));
+        p.setLogline(trimOrNull(logline));
+        p.setPitchDeckUrl(trimOrNull(pitchDeckUrl));
         p.setPostedDate(LocalDate.now());
         p.setExpiryDate(applyDeadline != null ? applyDeadline : LocalDate.now().plusDays(30));
         p.setLastViewedDate(LocalDate.now());
 
         CastingProject saved = projectRepo.save(p);
+        if (saved.isOpenForInvestment()) {
+            investorWorkspaceService.notifyInvestorsOfOpenProject(saved, company);
+        }
 
         notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
                 "Casting Project Published",
@@ -564,9 +589,23 @@ public class RecruiterDashboardController {
         if (body.containsKey("paymentBasis")) p.setPaymentBasis(String.valueOf(body.get("paymentBasis")).trim());
         if (body.containsKey("auditionInstructions")) p.setAuditionInstructions(trimOrNull(String.valueOf(body.get("auditionInstructions"))));
         if (body.containsKey("status")) p.setStatus(String.valueOf(body.get("status")).trim().toUpperCase(Locale.ROOT));
+        boolean wasOpen = p.isOpenForInvestment();
         if (body.containsKey("tags")) p.setTags(trimOrNull(String.valueOf(body.get("tags"))));
+        if (body.containsKey("openForInvestment")) {
+            p.setOpenForInvestment(Boolean.TRUE.equals(body.get("openForInvestment"))
+                    || "true".equalsIgnoreCase(String.valueOf(body.get("openForInvestment"))));
+        }
+        if (body.containsKey("fundingGoal")) p.setFundingGoal(parseBigDecimalOrNull(body.get("fundingGoal") == null ? null : String.valueOf(body.get("fundingGoal"))));
+        if (body.containsKey("equityOrRevShareTerms")) p.setEquityOrRevShareTerms(trimOrNull(body.get("equityOrRevShareTerms") == null ? null : String.valueOf(body.get("equityOrRevShareTerms"))));
+        if (body.containsKey("productionStage")) p.setProductionStage(trimOrNull(body.get("productionStage") == null ? null : String.valueOf(body.get("productionStage"))));
+        if (body.containsKey("expectedTimeline")) p.setExpectedTimeline(trimOrNull(body.get("expectedTimeline") == null ? null : String.valueOf(body.get("expectedTimeline"))));
+        if (body.containsKey("logline")) p.setLogline(trimOrNull(body.get("logline") == null ? null : String.valueOf(body.get("logline"))));
+        if (body.containsKey("pitchDeckUrl")) p.setPitchDeckUrl(trimOrNull(body.get("pitchDeckUrl") == null ? null : String.valueOf(body.get("pitchDeckUrl"))));
 
         CastingProject saved = projectRepo.save(p);
+        if (!wasOpen && saved.isOpenForInvestment()) {
+            investorWorkspaceService.notifyInvestorsOfOpenProject(saved, company);
+        }
         notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
                 "Project Updated", "'" + saved.getProjectTitle() + "' details were updated.");
         return ResponseEntity.ok(Map.of("message", "Project updated successfully.", "project", toProjectSummary(saved, company)));
@@ -1343,6 +1382,14 @@ public class RecruiterDashboardController {
         m.put("projectPromotionalImagePath", p.getProjectPromotionalImagePath());
 
         m.put("tags", p.getTags());
+        m.put("openForInvestment", p.isOpenForInvestment());
+        m.put("fundingGoal", p.getFundingGoal());
+        m.put("amountRaised", p.getAmountRaised() != null ? p.getAmountRaised() : BigDecimal.ZERO);
+        m.put("equityOrRevShareTerms", p.getEquityOrRevShareTerms());
+        m.put("productionStage", p.getProductionStage());
+        m.put("expectedTimeline", p.getExpectedTimeline());
+        m.put("logline", p.getLogline());
+        m.put("pitchDeckUrl", p.getPitchDeckUrl());
         m.put("promoted", p.isPromoted());
         m.put("status", p.getStatus());
         m.put("postedDate", p.getPostedDate());
@@ -1361,6 +1408,15 @@ public class RecruiterDashboardController {
     private LocalDate parseDateOrNull(String val) {
         if (val == null || val.isBlank()) return null;
         return LocalDate.parse(val.trim());
+    }
+
+    private BigDecimal parseBigDecimalOrNull(String val) {
+        if (val == null || val.isBlank()) return null;
+        try {
+            return new BigDecimal(val.trim().replace(",", ""));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private String storeMultiPathsJson(MultipartFile[] files, String subFolder) {

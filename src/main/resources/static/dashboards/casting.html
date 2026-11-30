@@ -627,28 +627,11 @@
           <div class="phone-screen">
             <div class="phone-topbar">
               <span>Entertainment World</span>
-              <span id="phone-badge">Gallery</span>
+              <span id="phone-badge">Live Roster</span>
             </div>
-            <div class="phone-grid">
-              <div class="phone-clip" onclick="previewSampleAudition('/assets/video/audition-1.mp4', 'Dramatic Monologue Showcase')">
-                <img src="/assets/images/cat-actor.jpg" alt="Monologue 1">
-                <div class="phone-clip-play">▶</div>
-                <div class="phone-clip-cap">Monologue 1</div>
-              </div>
-              <div class="phone-clip" onclick="previewSampleAudition('/assets/video/audition-2.mp4', 'Commercial Voiceover Showcase')">
-                <img src="/assets/images/cat-voiceover.jpg" alt="Monologue 2">
-                <div class="phone-clip-play">▶</div>
-                <div class="phone-clip-cap">Voice Reel</div>
-              </div>
-              <div class="phone-clip" onclick="previewSampleAudition('/assets/video/audition-3.mp4', 'Commercial Lookbook Showcase')">
-                <img src="/assets/images/cat-model.jpg" alt="Self Tape 3">
-                <div class="phone-clip-play">▶</div>
-                <div class="phone-clip-cap">Commercial Tape</div>
-              </div>
-              <div class="phone-clip" onclick="previewSampleAudition('/assets/video/audition-2.mp4', 'Vocal Performance Showcase')">
-                <img src="/assets/images/cat-singer.jpg" alt="Self Tape 4">
-                <div class="phone-clip-play">▶</div>
-                <div class="phone-clip-cap">Vocal Tape</div>
+            <div class="phone-grid" id="landing-artist-clips">
+              <div style="grid-column:span 2; padding:18px; color:rgba(255,255,255,0.75); font-size:0.82rem; text-align:center;">
+                Loading verified artist portfolios from platform registry...
               </div>
             </div>
           </div>
@@ -672,8 +655,8 @@
       <div class="pillars-grid">
         <div class="pillar-card">
           <div class="pillar-icon">🎭</div>
-          <h4 style="margin-bottom:6px;">Access to 7 lakh+ artists pan-India</h4>
-          <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">Verified talent across metro hubs and regional circuits.</p>
+          <h4 style="margin-bottom:6px;">Verified artists pan-India</h4>
+          <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">Registered talent across metro hubs and regional circuits.</p>
         </div>
         <div class="pillar-card">
           <div class="pillar-icon">📞</div>
@@ -721,72 +704,19 @@
     </div>
   </section>
 
-  <!-- Testimonials -->
-  <section class="sec" style="padding-top:20px;">
-    <div class="container">
-      <div class="sec-head">
-        <div>
-          <div class="sec-eyebrow">TRUSTED BY PRODUCTION TEAMS</div>
-          <h2 class="sec-title">What Casting Directors Say</h2>
-        </div>
-      </div>
-      <div class="testi-grid">
-        <div class="testi-card">
-          <div class="testi-emblem" style="background:#9B1C1C; color:#FDE68A;">BOLLYWOOD<br>SPY</div>
-          <div style="text-align:center;">
-            <h4 style="font-size:1.05rem;">BOLLYWOOD SPY</h4>
-            <div style="font-size:0.84rem; color:var(--text-muted);">Palak Srivastava</div>
-          </div>
-          <p style="margin:0; font-size:0.93rem; color:var(--text-body); text-align:center;">
-            "Thank you Entertainment World for helping us in finding the most suitable voice-over artists for our channel - Bollywood Spy. We have received more than 75 applications within a week of posting requirement and that too without any hassle."
-          </p>
-        </div>
-        <div class="testi-card">
-          <div class="testi-emblem" style="background:#14131B; color:#E5A93C; border:2px solid #E5A93C;">THE<br>MERAKI</div>
-          <div style="text-align:center;">
-            <h4 style="font-size:1.05rem;">THE MERAKI WEB</h4>
-            <div style="font-size:0.84rem; color:var(--text-muted);">Mark Benson</div>
-          </div>
-          <p style="margin:0; font-size:0.93rem; color:var(--text-body); text-align:center;">
-            "Entertainment World is very efficient and fruitful portal to find versatile and quality talent. The Entertainment World team is very cooperative, goal-oriented and understanding. Hope to work more in collaboration with Entertainment World."
-          </p>
-        </div>
-        <div class="testi-card">
-          <div class="testi-emblem" style="background:#EEF2FF; color:#1E293B; border:2px solid #CBD5E1;">METHILLS<br>2.0</div>
-          <div style="text-align:center;">
-            <h4 style="font-size:1.05rem;">METHILLS</h4>
-            <div style="font-size:0.84rem; color:var(--text-muted);">Vipin Sharma</div>
-          </div>
-          <p style="margin:0; font-size:0.93rem; color:var(--text-body); text-align:center;">
-            "This is one of the best websites which actually gives fair chance to connect with various artists. I got amazing response from the models after posting my requirement and I highly recommend Entertainment World."
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Popular Recruiters -->
+  <!-- Verified Studios Registry (Live Database) -->
   <section class="sec" style="padding-top:10px;">
     <div class="container">
-      <h2 class="sec-title" style="margin-bottom:24px;">Popular recruiters, who cast with us</h2>
-      <div class="recruiter-grid">
-        <div class="recruiter-tile"><span style="color:#B91C1C;">4 LIONS</span><small style="color:var(--text-muted);">FILMS</small></div>
-        <div class="recruiter-tile"><span style="color:#334155;">TJ CASTING</span><small style="color:var(--text-muted);">STUDIO</small></div>
-        <div class="recruiter-tile"><span style="color:#0284C7;">SUNSHINE</span><small style="color:var(--text-muted);">PRODUCTIONS</small></div>
-        <div class="recruiter-tile"><span style="color:#D97706;">SOL</span><small style="color:var(--text-muted);">MEDIA LABS</small></div>
-        <div class="recruiter-tile"><span style="color:#16A34A;">NAAPTOL</span><small style="color:var(--text-muted);">COMMERCIALS</small></div>
-        <div class="recruiter-tile"><span style="color:#DC2626;">CIRCUS</span><small style="color:var(--text-muted);">ELEPHANTS</small></div>
-        <div class="recruiter-tile"><span style="color:#9D174D;">KALAA</span><small style="color:var(--text-muted);">MANCH</small></div>
-        <div class="recruiter-tile"><span style="color:#DC2626;">98.3 FM</span><small style="color:var(--text-muted);">RADIO MIRCHI</small></div>
-        <div class="recruiter-tile"><span style="color:#18181B;">ENDEMOL</span><small style="color:var(--text-muted);">SHINE INDIA</small></div>
-        <div class="recruiter-tile"><span style="color:#0F172A; font-size:1.15rem;">Arré</span><small style="color:var(--text-muted);">ORIGINALS</small></div>
-        <div class="recruiter-tile"><span style="color:#0EA5E9;">FRAMES</span><small style="color:var(--text-muted);">PRODUCTION</small></div>
-        <div class="recruiter-tile"><span style="color:#7C3AED;">CASTING</span><small style="color:var(--text-muted);">BAY</small></div>
+      <h2 class="sec-title" style="margin-bottom:24px;">Verified Casting Studios &amp; Production Houses</h2>
+      <div class="recruiter-grid" id="landing-approved-studios">
+        <div style="grid-column:1 / -1; color:var(--text-muted); font-size:0.9rem;">
+          Loading verified casting studios from database...
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- India Reach & Numbers -->
+  <!-- Live Platform Reach & Numbers -->
   <section class="sec" style="padding-top:10px;">
     <div class="container">
       <div class="scale-grid">
@@ -794,16 +724,16 @@
           <svg viewBox="0 0 320 360" style="position:absolute; width:280px; opacity:0.15;" fill="#A98B7C">
             <path d="M135 12 L175 28 L195 62 L238 82 L288 76 L296 118 L254 148 L244 188 L198 214 L170 278 L142 346 L112 288 L92 222 L56 176 L32 132 L78 106 L108 62 Z"/>
           </svg>
-          <div class="scale-map-text">India's largest casting, content &amp; creator platform.</div>
+          <div class="scale-map-text">Unified casting, production, talent &amp; investor platform.</div>
         </div>
         <div>
           <div class="stat-gold-box">
-            <div class="num">7,00,000+</div>
-            <div style="font-weight:700; letter-spacing:0.06em; font-size:0.9rem;">ARTISTS &amp; CREATORS</div>
+            <div class="num" id="landing-artists-count">—</div>
+            <div style="font-weight:700; letter-spacing:0.06em; font-size:0.9rem;">REGISTERED ARTISTS &amp; CREATORS</div>
           </div>
           <div class="stat-gold-box" style="margin-bottom:0;">
-            <div class="num">15,000+</div>
-            <div style="font-weight:700; letter-spacing:0.05em; font-size:0.88rem;">CASTING DIRECTORS, AD-AGENCIES &amp; PRODUCTION HOUSES</div>
+            <div class="num" id="landing-studios-count">—</div>
+            <div style="font-weight:700; letter-spacing:0.05em; font-size:0.88rem;">REGISTERED CASTING STUDIOS &amp; PRODUCTION HOUSES</div>
           </div>
         </div>
       </div>
@@ -849,7 +779,7 @@
 
             <div>
               <label class="form-label">Representative Full Name <span class="req">*</span></label>
-              <input class="form-control" name="representativeName" required placeholder="e.g. Rajesh Kulkarni">
+              <input class="form-control" name="representativeName" required placeholder="Full legal name of representative">
             </div>
             <div>
               <label class="form-label">Organisation Type <span class="opt">(Optional)</span></label>
@@ -1042,7 +972,7 @@
     </div>
   </div>
 
-  <!-- Sample Self-Tape Video Preview Modal -->
+  <!-- Video Preview Modal -->
   <div id="sample-video-modal" class="modal-backdrop">
     <div class="modal-box" style="max-width:740px; background:#121118; color:#FFFFFF;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
@@ -1053,10 +983,7 @@
     </div>
   </div>
 
-  <div id="casting-live-workspace" hidden></div>
-
   <script src="/js/ew-core.js"></script>
-  <script src="/js/casting-portal.js?v=1"></script>
   <script>
     const FEATURES = {
       auditions: {
@@ -1128,7 +1055,7 @@
     }
 
     function previewSampleAudition(url, title) {
-      document.getElementById('sample-video-title').textContent = title;
+      document.getElementById('sample-video-title').textContent = title || 'Artist Self-Tape';
       const vid = document.getElementById('sample-video-player');
       vid.src = url;
       document.getElementById('sample-video-modal').classList.add('open');
@@ -1142,9 +1069,10 @@
       closeModal('sample-video-modal');
     }
 
-    async function loadPublicPasses() {
+    async function loadLandingData() {
       try {
-        const passes = await EW.api('/api/public/passes');
+        const data = await EW.api('/api/public/landing-data');
+        const passes = data.passes || [];
         const grid = document.getElementById('public-passes-grid');
         grid.innerHTML = passes.map(p => {
           const rec = Boolean(p.badgeText);
@@ -1166,6 +1094,34 @@
               <a href="#register-section" class="btn ${rec ? 'btn-primary' : 'btn-dark'}" style="width:100%;">Unlock After Approval</a>
             </div>`;
         }).join('');
+
+        const acEl = document.getElementById('landing-artists-count');
+        const scEl = document.getElementById('landing-studios-count');
+        if (acEl) acEl.textContent = Number(data.artistsCount || 0).toLocaleString('en-IN');
+        if (scEl) scEl.textContent = Number(data.approvedStudiosCount || 0).toLocaleString('en-IN');
+
+        const clipsEl = document.getElementById('landing-artist-clips');
+        if (clipsEl) {
+          const artists = (data.featuredArtists || []).slice(0, 4);
+          clipsEl.innerHTML = artists.length ? artists.map(a => `
+            <div class="phone-clip" ${a.videoUrl ? `onclick="previewSampleAudition('${EW.esc(a.videoUrl)}', '${EW.esc(a.videoTitle || a.fullName)}')"` : ''}>
+              <img src="${EW.safeImg(a.avatarUrl, a.fullName)}" alt="${EW.esc(a.fullName)}">
+              ${a.videoUrl ? '<div class="phone-clip-play">▶</div>' : ''}
+              <div class="phone-clip-cap">${EW.esc(a.fullName)}</div>
+            </div>`).join('')
+            : '<div style="grid-column:span 2; padding:18px; color:rgba(255,255,255,0.78); font-size:0.82rem; text-align:center;">No artist reels uploaded yet. Register as a Casting Studio to discover talent as they join.</div>';
+        }
+
+        const studiosEl = document.getElementById('landing-approved-studios');
+        if (studiosEl) {
+          const studios = data.approvedStudios || [];
+          studiosEl.innerHTML = studios.length ? studios.map(s => `
+            <div class="recruiter-tile">
+              <span style="color:#18181B;">${EW.esc(s.companyName)}${s.verifiedBadge ? ' ✓' : ''}</span>
+              <small style="color:var(--text-muted);">${EW.esc([s.organizationType, s.city].filter(Boolean).join(' · '))}</small>
+            </div>`).join('')
+            : '<div style="grid-column:1 / -1; color:var(--text-muted); font-size:0.9rem;">No approved casting studios yet. Register below to become one of our first verified studios.</div>';
+        }
       } catch (e) {
         console.error(e);
       }
@@ -1189,7 +1145,7 @@
       }
     });
 
-    loadPublicPasses();
+    loadLandingData();
   </script>
 <script src="/js/shared-platform-hub.js?v=1"></script>
 </body>

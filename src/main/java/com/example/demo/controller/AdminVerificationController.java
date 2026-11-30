@@ -32,7 +32,7 @@ import java.util.Map;
 public class AdminVerificationController {
 
     private static final List<UserRole> VERIFIABLE_ROLES =
-            List.of(UserRole.VENDOR, UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND);
+            List.of(UserRole.VENDOR, UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND, UserRole.INVESTOR);
 
     private final SessionAuthService sessionAuthService;
     private final UserAccountRepository userAccountRepository;
@@ -122,6 +122,8 @@ public class AdminVerificationController {
                             "Admin updated verification for " + saved.getEmail() + " (" + saved.getRole() + ")");
                     if (saved.getRole() == UserRole.CASTING) {
                         portalBridgeService.syncCastingCompanyApproval(saved, status, admin.getFullName());
+                    } else if (saved.getRole() == UserRole.INVESTOR) {
+                        portalBridgeService.syncInvestorVerification(saved);
                     }
                     return ResponseEntity.ok(Map.of("message", message, "status", status.name()));
                 })

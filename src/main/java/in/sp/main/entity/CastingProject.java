@@ -207,6 +207,31 @@ public class CastingProject {
     @Column(nullable = false)
     private LocalDate lastViewedDate = LocalDate.now();
 
+    // 9. Investor / Funding Metadata
+    @Column(nullable = false)
+    private boolean openForInvestment = false;
+
+    @Column(precision = 15, scale = 2)
+    private java.math.BigDecimal fundingGoal;
+
+    @Column(precision = 15, scale = 2)
+    private java.math.BigDecimal amountRaised = java.math.BigDecimal.ZERO;
+
+    @Column(length = 1000)
+    private String equityOrRevShareTerms;
+
+    @Column(length = 120)
+    private String productionStage;
+
+    @Column(length = 200)
+    private String expectedTimeline;
+
+    @Column(length = 1000)
+    private String logline;
+
+    @Column(length = 500)
+    private String pitchDeckUrl;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -395,4 +420,28 @@ public class CastingProject {
 
     public LocalDate getLastViewedDate() { return lastViewedDate; }
     public void setLastViewedDate(LocalDate lastViewedDate) { this.lastViewedDate = lastViewedDate; }
+
+    public boolean isOpenForInvestment() { return openForInvestment; }
+    public void setOpenForInvestment(boolean openForInvestment) { this.openForInvestment = openForInvestment; }
+
+    public java.math.BigDecimal getFundingGoal() { return fundingGoal; }
+    public void setFundingGoal(java.math.BigDecimal fundingGoal) { this.fundingGoal = fundingGoal; }
+
+    public java.math.BigDecimal getAmountRaised() { return amountRaised; }
+    public void setAmountRaised(java.math.BigDecimal amountRaised) { this.amountRaised = amountRaised; }
+
+    public String getEquityOrRevShareTerms() { return equityOrRevShareTerms; }
+    public void setEquityOrRevShareTerms(String equityOrRevShareTerms) { this.equityOrRevShareTerms = equityOrRevShareTerms; }
+
+    public String getProductionStage() { return productionStage; }
+    public void setProductionStage(String productionStage) { this.productionStage = productionStage; }
+
+    public String getExpectedTimeline() { return expectedTimeline; }
+    public void setExpectedTimeline(String expectedTimeline) { this.expectedTimeline = expectedTimeline; }
+
+    public String getLogline() { return logline; }
+    public void setLogline(String logline) { this.logline = logline; }
+
+    public String getPitchDeckUrl() { return pitchDeckUrl; }
+    public void setPitchDeckUrl(String pitchDeckUrl) { this.pitchDeckUrl = pitchDeckUrl; }
 }

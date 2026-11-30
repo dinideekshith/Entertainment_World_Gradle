@@ -50,6 +50,7 @@ public class AdminMonitoringService {
     private final BrandCampaignRepository brandCampaignRepository;
     private final CampaignParticipantRepository campaignParticipantRepository;
     private final CampaignDeliverableRepository campaignDeliverableRepository;
+    private final PortalBridgeService portalBridgeService;
 
     public AdminMonitoringService(
             UserAccountRepository userAccountRepository,
@@ -79,7 +80,8 @@ public class AdminMonitoringService {
             ProductionExpenseRepository productionExpenseRepository,
             BrandCampaignRepository brandCampaignRepository,
             CampaignParticipantRepository campaignParticipantRepository,
-            CampaignDeliverableRepository campaignDeliverableRepository
+            CampaignDeliverableRepository campaignDeliverableRepository,
+            PortalBridgeService portalBridgeService
     ) {
         this.userAccountRepository = userAccountRepository;
         this.eventRepository = eventRepository;
@@ -109,6 +111,7 @@ public class AdminMonitoringService {
         this.brandCampaignRepository = brandCampaignRepository;
         this.campaignParticipantRepository = campaignParticipantRepository;
         this.campaignDeliverableRepository = campaignDeliverableRepository;
+        this.portalBridgeService = portalBridgeService;
     }
 
     public Map<String, Object> getOverview() {
@@ -125,6 +128,7 @@ public class AdminMonitoringService {
         long organizers = users.stream().filter(u -> u.getRole() == UserRole.EVENT_MANAGEMENT).count();
         long casting = users.stream().filter(u -> u.getRole() == UserRole.CASTING).count();
         long brands = users.stream().filter(u -> u.getRole() == UserRole.BRAND).count();
+        long investors = users.stream().filter(u -> u.getRole() == UserRole.INVESTOR).count();
         long suspended = users.stream().filter(UserAccount::isSuspended).count();
         long active = totalUsers - suspended;
         long pendingVer = users.stream().filter(u -> u.getVerificationStatus() == VerificationStatus.PENDING).count();
@@ -163,6 +167,7 @@ public class AdminMonitoringService {
         out.put("organizersCount", organizers);
         out.put("castingCount", casting);
         out.put("brandsCount", brands);
+        out.put("investorsCount", investors);
         out.put("activeUsers", active);
         out.put("suspendedUsers", suspended);
         out.put("pendingVerifications", pendingVer);
@@ -175,7 +180,7 @@ public class AdminMonitoringService {
         out.put("totalCastingProjects", castingProjectRepository.count());
         out.put("totalCastingApplications", castingApplicationRepository.count());
         out.put("totalBrandAccounts", brands);
-        out.put("brandCampaignsNote", "Brand campaign persistence is scheduled for Phase 7.");
+        out.put("brandCampaignsCount", brandCampaignRepository.count());
         out.put("totalEnquiries", venueEnquiryRepository.count() + catBookings.stream().filter(b -> "ENQUIRY".equalsIgnoreCase(b.getStatus())).count());
         out.put("totalQuotations", venueQuotationRepository.count() + catQuotationRepository.count());
         out.put("totalBookings", totalBookings);
@@ -252,6 +257,7 @@ public class AdminMonitoringService {
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported action: " + action);
         }
         userAccountRepository.save(u);
+        portalBridgeService.syncInvestorVerification(u);
         return toSafeUserMap(u);
     }
 

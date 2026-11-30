@@ -44,6 +44,7 @@ public class CastingPortalBridgeService {
     private final PlatformContractService contractService;
     private final PlatformContractRepository contractRepo;
     private final AuditLogService auditLogService;
+    private final InvestorWorkspaceService investorWorkspaceService;
 
     public CastingPortalBridgeService(
             CastingCompanyRepository companyRepo,
@@ -56,7 +57,8 @@ public class CastingPortalBridgeService {
             NotificationService companyNotificationService,
             PlatformContractService contractService,
             PlatformContractRepository contractRepo,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            InvestorWorkspaceService investorWorkspaceService
     ) {
         this.companyRepo = companyRepo;
         this.projectRepo = projectRepo;
@@ -69,6 +71,7 @@ public class CastingPortalBridgeService {
         this.contractService = contractService;
         this.contractRepo = contractRepo;
         this.auditLogService = auditLogService;
+        this.investorWorkspaceService = investorWorkspaceService;
     }
 
     // ==================== IDENTITY BRIDGE ====================
@@ -197,7 +200,21 @@ public class CastingPortalBridgeService {
         String st = strOr(body.get("status"), "ACTIVE").toUpperCase();
         if ("PUBLISHED".equals(st)) st = "ACTIVE";
         p.setStatus(st);
+        boolean openInv = Boolean.TRUE.equals(body.get("openForInvestment"))
+                || "true".equalsIgnoreCase(String.valueOf(body.get("openForInvestment")));
+        p.setOpenForInvestment(openInv);
+        if (body.containsKey("fundingGoal") && body.get("fundingGoal") != null && !String.valueOf(body.get("fundingGoal")).isBlank()) {
+            p.setFundingGoal(new BigDecimal(String.valueOf(body.get("fundingGoal")).trim().replace(",", "")));
+        }
+        if (body.containsKey("equityOrRevShareTerms")) p.setEquityOrRevShareTerms(strOr(body.get("equityOrRevShareTerms"), null));
+        if (body.containsKey("productionStage")) p.setProductionStage(strOr(body.get("productionStage"), null));
+        if (body.containsKey("expectedTimeline")) p.setExpectedTimeline(strOr(body.get("expectedTimeline"), null));
+        if (body.containsKey("logline")) p.setLogline(strOr(body.get("logline"), null));
+        if (body.containsKey("pitchDeckUrl")) p.setPitchDeckUrl(strOr(body.get("pitchDeckUrl"), null));
         CastingProject saved = projectRepo.save(p);
+        if (saved.isOpenForInvestment()) {
+            investorWorkspaceService.notifyInvestorsOfOpenProject(saved, company);
+        }
 
         auditLogService.record(castingUser, id == null ? "CASTING_PROJECT_CREATED" : "CASTING_PROJECT_UPDATED",
                 "CASTING_PROJECTS", saved.getId(), null, saved.getStatus(),
@@ -218,6 +235,9 @@ public class CastingPortalBridgeService {
         }
         p.setStatus(next);
         CastingProject saved = projectRepo.save(p);
+        if (saved.isOpenForInvestment()) {
+            investorWorkspaceService.notifyInvestorsOfOpenProject(saved, company);
+        }
         auditLogService.record(castingUser, "CASTING_PROJECT_STATUS", "CASTING_PROJECTS", saved.getId(), prev, next,
                 "Project " + saved.getProjectTitle() + " status changed to " + next);
         return toProjectMap(saved);
@@ -591,6 +611,14 @@ public class CastingPortalBridgeService {
         m.put("lastDateToApply", p.getLastDateToApply() == null ? "" : p.getLastDateToApply().toString());
         m.put("projectDetails", p.getProjectDetails());
         m.put("status", p.getStatus());
+        m.put("openForInvestment", p.isOpenForInvestment());
+        m.put("fundingGoal", p.getFundingGoal());
+        m.put("amountRaised", p.getAmountRaised() != null ? p.getAmountRaised() : BigDecimal.ZERO);
+        m.put("equityOrRevShareTerms", p.getEquityOrRevShareTerms());
+        m.put("productionStage", p.getProductionStage());
+        m.put("expectedTimeline", p.getExpectedTimeline());
+        m.put("logline", p.getLogline());
+        m.put("pitchDeckUrl", p.getPitchDeckUrl());
         return m;
     }
 
