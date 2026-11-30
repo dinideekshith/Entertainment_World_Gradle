@@ -88,7 +88,7 @@
             <form id="panel-login" class="auth-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
                 <div class="field-group">
                     <label for="login-email">Email</label>
-                    <input type="email" id="login-email" placeholder="actor@entertainmentworld.com" autocomplete="email" required>
+                    <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email" required>
                 </div>
                 <div class="field-group">
                     <label for="login-password">Password</label>
@@ -97,7 +97,6 @@
                         <button type="button" class="toggle-password" data-target="login-password" aria-label="Show password">Show</button>
                     </div>
                 </div>
-                <span class="demo-hint">Demo: <code>actor@entertainmentworld.com</code> / <code>actor123</code></span>
                 <button type="submit" class="submit-btn" id="login-submit">Sign In to Dashboard</button>
                 <p class="terms-note">
                     By signing in, you agree to Entertainment World's
@@ -134,7 +133,7 @@
                 </div>
                 <div class="field-group">
                     <label for="register-name">Full / Stage Name <span style="color: #e11d48;">*</span></label>
-                    <input type="text" id="register-name" placeholder="Alex Rivera" autocomplete="name" required>
+                    <input type="text" id="register-name" placeholder="Enter your full name" autocomplete="name" required>
                 </div>
                 <div class="field-row">
                     <div class="field-group">
@@ -260,7 +259,7 @@
                         <button type="button" id="tour-sound-btn" class="tour-ctrl-btn" aria-label="Toggle voiceover sound" aria-pressed="true">Sound: On</button>
                         <button type="button" id="tour-fullscreen-btn" class="tour-ctrl-btn" aria-label="Fullscreen video">Fullscreen</button>
                     </div>
-                    <button type="button" id="tour-try-demo" class="tour-demo-btn">Fill Demo Login &amp; Sign In</button>
+                    <button type="button" id="tour-try-demo" class="tour-demo-btn">Go to Sign In</button>
                 </div>
             </div>
 
@@ -268,6 +267,6 @@
         </div>
     </div>
 
-    <script src="/js/module-auth.js"></script>
+    <script src="/js/module-auth.js?v=3"></script>
 </body>
 </html>

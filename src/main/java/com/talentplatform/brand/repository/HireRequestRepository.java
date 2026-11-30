@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 public interface HireRequestRepository extends JpaRepository<HireRequest, Long> {
     List<HireRequest> findByBrandId(Long brandId);
+    List<HireRequest> findByTalentIdOrderBySentAtDesc(Long talentId);
     List<HireRequest> findByStatusAndSentAtBefore(HireRequestStatus status, LocalDateTime before);
     List<HireRequest> findByStatusAndSentAtBetween(HireRequestStatus status, LocalDateTime from, LocalDateTime to);
     long countByBrandIdAndStatus(Long brandId, HireRequestStatus status);

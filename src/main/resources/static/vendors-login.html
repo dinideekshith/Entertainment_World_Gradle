@@ -83,12 +83,17 @@
                     <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-register" data-tab="register">Sign Up</button>
                 </div>
 
+                <div id="vendor-reg-mode-bar" style="display:none; gap:6px; background:#faf7f4; border:1px solid #ece6de; padding:4px; border-radius:10px; margin-bottom:0.9rem;">
+                    <button type="button" id="btn-mode-venue" class="tab-btn active" data-open-venue-vendor style="flex:1; font-size:0.82rem; padding:0.5rem 0.65rem;">Venue &amp; Studio Vendor</button>
+                    <button type="button" id="btn-mode-service" class="tab-btn" data-open-service-vendor style="flex:1; font-size:0.82rem; padding:0.5rem 0.65rem;">Service Vendor</button>
+                </div>
+
                 <div id="status-banner" class="status-banner" role="alert" hidden></div>
 
                 <form id="panel-login" class="auth-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
                     <div class="field-group">
                         <label for="login-email">Vendor Email</label>
-                        <input type="email" id="login-email" placeholder="vendor@entertainmentworld.com" autocomplete="email" required>
+                        <input type="email" id="login-email" placeholder="vendor@company.com" autocomplete="email" required>
                     </div>
                     <div class="field-group">
                         <label for="login-password">Password</label>
@@ -97,7 +102,6 @@
                             <button type="button" class="toggle-password" data-target="login-password" aria-label="Show password">Show</button>
                         </div>
                     </div>
-                    <span class="demo-hint">Demo: <code>vendor@entertainmentworld.com</code> / <code>vendor123</code></span>
                     <button type="submit" class="submit-btn" id="login-submit">Sign In to Vendor Dashboard</button>
                     <p class="terms-note">
                         Need Service Vendor registration?
@@ -283,7 +287,13 @@
                     <div class="field-group"><label for="cr-addr">Complete Address <span style="color: #e11d48;">*</span></label><textarea id="cr-addr" rows="2" placeholder="Street, building, landmark" required></textarea></div>
                     <div class="field-row">
                         <div class="field-group"><label for="cr-pin">PIN Code <span style="color: #e11d48;">*</span></label><input type="text" id="cr-pin" placeholder="500081" required></div>
-                        <div class="field-group"><label for="cr-map">Google Maps Location URL <span style="color: #e11d48;">*</span></label><input type="url" id="cr-map" placeholder="https://maps.google.com/?q=..." required></div>
+                        <div class="field-group">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:0.35rem;">
+                                <label for="cr-map" style="margin:0;">Google Maps Location URL <span style="color: #e11d48;">*</span></label>
+                                <button type="button" id="cr-map-gen" class="terms-link" style="font-size:0.74rem; padding:0;">Auto-fill from Address</button>
+                            </div>
+                            <input type="url" id="cr-map" placeholder="https://maps.google.com/?q=..." required>
+                        </div>
                     </div>
                     <div class="field-group"><label for="cr-about">About Business <span style="color: #e11d48;">*</span></label><textarea id="cr-about" rows="3" placeholder="Services, experience, and equipment highlights" required></textarea></div>
                     <div id="cat-specific-fields" style="background:#faf7f4;border:1px solid #ece6de;border-radius:12px;padding:1rem;" hidden></div>
@@ -324,7 +334,7 @@
                         <button type="button" id="tour-sound-btn" class="tour-ctrl-btn" aria-label="Toggle voiceover sound" aria-pressed="true">Sound: On</button>
                         <button type="button" id="tour-fullscreen-btn" class="tour-ctrl-btn" aria-label="Fullscreen video">Fullscreen</button>
                     </div>
-                    <button type="button" id="tour-try-demo" class="tour-demo-btn">Fill Demo Login &amp; Sign In</button>
+                    <button type="button" id="tour-try-demo" class="tour-demo-btn">Go to Sign In</button>
                 </div>
             </div>
 
@@ -332,46 +342,68 @@
         </div>
     </div>
 
-    <script src="/js/module-auth.js?v=2"></script>
-    <script src="/js/service-vendor-register.js?v=2"></script>
+    <script src="/js/module-auth.js?v=3"></script>
+    <script src="/js/service-vendor-register.js?v=3"></script>
     <script>
         (() => {
             const tabLogin = document.getElementById('tab-login');
             const tabRegister = document.getElementById('tab-register');
             const venueForm = document.getElementById('panel-register');
             const serviceForm = document.getElementById('cat-reg-form');
+            const modeBar = document.getElementById('vendor-reg-mode-bar');
+            const btnVenue = document.getElementById('btn-mode-venue');
+            const btnService = document.getElementById('btn-mode-service');
+            const banner = document.getElementById('status-banner');
             let regType = 'venue';
+            let switchingViaModeBtn = false;
 
             function applyRegType() {
-                if (tabRegister?.classList.contains('active')) {
+                const isSignup = Boolean(tabRegister?.classList.contains('active'));
+                if (modeBar) modeBar.style.display = isSignup ? 'flex' : 'none';
+                btnVenue?.classList.toggle('active', regType === 'venue');
+                btnService?.classList.toggle('active', regType === 'service');
+                if (isSignup) {
                     if (venueForm) venueForm.hidden = regType !== 'venue';
                     if (serviceForm) serviceForm.hidden = regType !== 'service';
                 } else {
+                    if (venueForm) venueForm.hidden = true;
                     if (serviceForm) serviceForm.hidden = true;
                 }
             }
 
-            tabLogin?.addEventListener('click', () => setTimeout(applyRegType, 0));
+            tabLogin?.addEventListener('click', () => applyRegType());
             tabRegister?.addEventListener('click', () => {
-                regType = 'venue';
-                setTimeout(applyRegType, 0);
+                if (!switchingViaModeBtn) regType = 'venue';
+                applyRegType();
             });
+            document.addEventListener('ew:tabchange', () => applyRegType());
             document.querySelectorAll('[data-open-service-vendor]').forEach((el) => {
                 el.addEventListener('click', () => {
                     regType = 'service';
-                    tabRegister?.click();
-                    setTimeout(() => {
-                        regType = 'service';
-                        applyRegType();
-                    }, 0);
+                    if (banner) { banner.hidden = true; banner.textContent = ''; }
+                    if (!tabRegister?.classList.contains('active')) {
+                        switchingViaModeBtn = true;
+                        tabRegister?.click();
+                        switchingViaModeBtn = false;
+                    }
+                    regType = 'service';
+                    applyRegType();
                 });
             });
             document.querySelectorAll('[data-open-venue-vendor]').forEach((el) => {
                 el.addEventListener('click', () => {
                     regType = 'venue';
+                    if (banner) { banner.hidden = true; banner.textContent = ''; }
+                    if (!tabRegister?.classList.contains('active')) {
+                        switchingViaModeBtn = true;
+                        tabRegister?.click();
+                        switchingViaModeBtn = false;
+                    }
+                    regType = 'venue';
                     applyRegType();
                 });
             });
+            applyRegType();
         })();
     </script>
 </body>

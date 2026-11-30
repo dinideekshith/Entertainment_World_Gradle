@@ -119,7 +119,7 @@ public class CastingCompany {
     private boolean verifiedBadge = false;
 
     @Column(nullable = false)
-    private int followersCount = 46;
+    private int followersCount = 0;
 
     @Column(length = 60)
     private String activePassCode;

@@ -27,7 +27,11 @@
     }
 
     async function api(url, options = {}) {
-        const res = await fetch(url, options);
+        const res = await fetch(url, { credentials: 'same-origin', ...options });
+        if (res.status === 401 || res.status === 403) {
+            window.location.href = document.body.dataset.login || '/vendors-login.html';
+            throw new Error('Authentication required');
+        }
         const ct = res.headers.get('content-type') || '';
         const data = ct.includes('application/json') ? await res.json().catch(() => ({})) : null;
         if (!res.ok) {
@@ -68,6 +72,7 @@
         if (view === 'analytics') loadAnalytics('30d');
         if (view === 'team') loadTeam();
         if (view === 'settings') loadNotifications();
+        if (view === 'casting-studios') loadVendorCastingStudios(true);
     }
 
     navItems.forEach((btn) => btn.addEventListener('click', () => openSection(btn.dataset.view)));
@@ -208,10 +213,30 @@
 
             renderBarChart('ov-revenue-chart', d.monthlyRevenueChart, 'month', 'revenue', '₹');
             renderBarChart('ov-performance-chart', d.venuePerformanceChart, 'venueName', 'bookings');
+            loadVendorCastingStudiosOverview();
         } catch (err) {
             notify(err.message, 'error');
         }
     }
+
+    function loadVendorCastingStudiosOverview() {
+        const box = document.getElementById('ov-ven-casting-studios');
+        if (box && window.EWCastingShowcase) {
+            window.EWCastingShowcase.renderStudiosGrid(box, { limit: 3, forceRefresh: true });
+        }
+    }
+
+    function loadVendorCastingStudios(forceRefresh = false) {
+        const box = document.getElementById('ven-casting-studios-list');
+        if (box && window.EWCastingShowcase) {
+            window.EWCastingShowcase.renderStudiosGrid(box, {
+                forceRefresh,
+                searchQuery: document.getElementById('ven-studio-search')?.value || ''
+            });
+        }
+    }
+    document.getElementById('ven-studio-refresh')?.addEventListener('click', () => loadVendorCastingStudios(true));
+    document.getElementById('ven-studio-search')?.addEventListener('input', () => loadVendorCastingStudios(false));
 
     // ==================== 2. PROFILE ====================
     async function loadProfile() {

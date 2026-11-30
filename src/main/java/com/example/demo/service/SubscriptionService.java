@@ -44,7 +44,8 @@ public class SubscriptionService {
     @Transactional
     public Map<String, Object> getMySubscriptionDashboard(UserAccount user) {
         UserSubscription active = ensureActiveOrDefaultFree(user);
-        List<Map<String, Object>> available = getPublicPlans(user.getRole());
+        UserRole effectiveRole = effectivePlanRole(user.getRole());
+        List<Map<String, Object>> available = getPublicPlans(effectiveRole);
         List<Map<String, Object>> history = subscriptionRepository.findByUserOrderByIdDesc(user).stream()
                 .map(this::toSubscriptionMap)
                 .toList();
@@ -62,7 +63,7 @@ public class SubscriptionService {
     public Map<String, Object> subscribe(UserAccount user, Long planId, String billingCycleRaw, String paymentRefRaw) {
         SubscriptionPlan plan = planRepository.findById(planId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subscription plan not found."));
-        if (plan.getDashboardRole() != user.getRole()) {
+        if (plan.getDashboardRole() != effectivePlanRole(user.getRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Selected plan does not match your dashboard role.");
         }
         if (!plan.isActive()) {
@@ -230,7 +231,7 @@ public class SubscriptionService {
         if (existing.isPresent()) {
             return existing.get();
         }
-        return planRepository.findByDashboardRoleAndTier(user.getRole(), "FREE")
+        return planRepository.findByDashboardRoleAndTier(effectivePlanRole(user.getRole()), "FREE")
                 .map(freePlan -> {
                     UserSubscription sub = new UserSubscription();
                     sub.setUser(user);
@@ -248,6 +249,10 @@ public class SubscriptionService {
                     return subscriptionRepository.save(sub);
                 })
                 .orElse(null);
+    }
+
+    private static UserRole effectivePlanRole(UserRole role) {
+        return role == UserRole.INFLUENCER ? UserRole.ACTOR : role;
     }
 
     private Map<String, Object> toPlanMap(SubscriptionPlan p) {

@@ -1,0 +1,333 @@
+package com.example.demo.service;
+
+import com.example.demo.model.UserAccount;
+import com.example.demo.model.UserRole;
+import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.UserAccountRepository;
+import com.talentplatform.brand.enums.PlanType;
+import com.talentplatform.brand.model.BrandProfile;
+import com.talentplatform.brand.model.TalentProfile;
+import com.talentplatform.brand.repository.BrandProfileRepository;
+import com.talentplatform.brand.repository.TalentProfileRepository;
+import in.sp.main.entity.ArtistProfile;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.SuperAdmin;
+import in.sp.main.repository.ArtistProfileRepository;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.SuperAdminRepository;
+import in.sp.main.service.DataSeedService;
+import in.sp.main.service.PasswordService;
+import in.sp.main.service.SessionAuthHelper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Bridges UserAccount authentication/profiles across the core demo portal,
+ * Casting Productions / Super Admin (in.sp.main), and Brand Promotions modules.
+ */
+@Service
+public class PortalBridgeService {
+
+    private final UserAccountRepository userAccountRepository;
+    private final ArtistProfileRepository artistRepo;
+    private final CastingCompanyRepository companyRepo;
+    private final SuperAdminRepository adminRepo;
+    private final DataSeedService seedService;
+    private final PasswordService passwordService;
+    private final SessionAuthHelper authHelper;
+    private final SessionAuthService sessionAuthService;
+    private final BrandProfileRepository brandRepo;
+    private final TalentProfileRepository talentRepo;
+
+    public PortalBridgeService(
+            UserAccountRepository userAccountRepository,
+            ArtistProfileRepository artistRepo,
+            CastingCompanyRepository companyRepo,
+            SuperAdminRepository adminRepo,
+            DataSeedService seedService,
+            PasswordService passwordService,
+            SessionAuthHelper authHelper,
+            SessionAuthService sessionAuthService,
+            BrandProfileRepository brandRepo,
+            TalentProfileRepository talentRepo
+    ) {
+        this.userAccountRepository = userAccountRepository;
+        this.artistRepo = artistRepo;
+        this.companyRepo = companyRepo;
+        this.adminRepo = adminRepo;
+        this.seedService = seedService;
+        this.passwordService = passwordService;
+        this.authHelper = authHelper;
+        this.sessionAuthService = sessionAuthService;
+        this.brandRepo = brandRepo;
+        this.talentRepo = talentRepo;
+    }
+
+    @Transactional
+    public String establishUnifiedSession(HttpServletRequest request, UserAccount user, String rawPassword) {
+        sessionAuthService.establishSession(request, user);
+        HttpSession session = request.getSession(true);
+
+        return switch (user.getRole()) {
+            case ADMIN -> {
+                SuperAdmin admin = ensureSuperAdminForUser(user, rawPassword);
+                authHelper.establishAdminSession(session, admin);
+                yield UserRole.ADMIN.getDashboardUrl();
+            }
+            case CASTING -> {
+                CastingCompany company = ensureCastingCompanyForUser(user, rawPassword);
+                authHelper.establishCompanySession(session, company);
+                yield authHelper.computeRedirectTarget(company);
+            }
+            case BRAND -> {
+                ensureBrandProfileForUser(user);
+                yield UserRole.BRAND.getDashboardUrl();
+            }
+            case ACTOR, INFLUENCER -> {
+                syncProfessionalProfiles(user);
+                yield user.getRole().getDashboardUrl();
+            }
+            case VENDOR, EVENT_MANAGEMENT -> user.getRole().getDashboardUrl();
+        };
+    }
+
+    @Transactional
+    public void establishUnifiedSessionFromAdmin(HttpServletRequest request, SuperAdmin admin, String rawPassword) {
+        HttpSession session = request.getSession(true);
+        authHelper.establishAdminSession(session, admin);
+        String email = normalizeEmail(admin.getEmail());
+        if (email.isBlank()) return;
+
+        UserAccount adminUser = userAccountRepository.findByEmailAndRole(email, UserRole.ADMIN)
+                .orElseGet(() -> {
+                    String pwd = (rawPassword != null && !rawPassword.isBlank()) ? rawPassword : UUID.randomUUID().toString();
+                    UserAccount acc = new UserAccount(admin.getFullName(), email, pwd, UserRole.ADMIN);
+                    acc.setVerificationStatus(VerificationStatus.APPROVED);
+                    return userAccountRepository.save(acc);
+                });
+        if (!adminUser.isSuspended()) {
+            sessionAuthService.establishSession(request, adminUser);
+        }
+    }
+
+    @Transactional
+    public void establishUnifiedSessionFromCompany(HttpServletRequest request, CastingCompany company, String rawPassword) {
+        HttpSession session = request.getSession(true);
+        authHelper.establishCompanySession(session, company);
+        UserAccount castingUser = syncUserAccountFromCastingCompany(company, rawPassword);
+        if (!castingUser.isSuspended()) {
+            sessionAuthService.establishSession(request, castingUser);
+        }
+    }
+
+    @Transactional
+    public UserAccount syncUserAccountFromCastingCompany(CastingCompany company, String rawPassword) {
+        String email = normalizeEmail(company.getCompanyEmail());
+        UserAccount user = userAccountRepository.findByEmailAndRole(email, UserRole.CASTING)
+                .orElseGet(() -> {
+                    String pwd = (rawPassword != null && !rawPassword.isBlank()) ? rawPassword : UUID.randomUUID().toString();
+                    return new UserAccount(company.getRepresentativeName(), email, pwd, UserRole.CASTING);
+                });
+        user.setFullName(nonBlank(company.getRepresentativeName(), user.getFullName()));
+        user.setOrganizationName(company.getCompanyName());
+        user.setPhone(company.getContactNumber());
+        user.setCity(company.getCity());
+        user.setPortfolioOrBio(company.getCompanyDescription());
+        if (user.getDocumentType() == null) user.setDocumentType("Company KYC");
+        if (user.getDocumentNumber() == null) {
+            user.setDocumentNumber(nonBlank(company.getGstNumber(), nonBlank(company.getPanNumber(), "KYC-" + company.getId())));
+        }
+        if ("Approved".equalsIgnoreCase(company.getAccountStatus())) {
+            user.setVerificationStatus(VerificationStatus.APPROVED);
+        } else if ("Rejected".equalsIgnoreCase(company.getAccountStatus())) {
+            user.setVerificationStatus(VerificationStatus.REJECTED);
+        } else {
+            user.setVerificationStatus(VerificationStatus.PENDING);
+        }
+        user.setSuspended("Suspended".equalsIgnoreCase(company.getAccountSuspension()));
+        return userAccountRepository.save(user);
+    }
+
+    @Transactional
+    public void syncCastingCompanyApproval(UserAccount castingUser, VerificationStatus status, String verifiedBy) {
+        if (castingUser == null || castingUser.getEmail() == null) return;
+        companyRepo.findByCompanyEmailIgnoreCase(castingUser.getEmail()).ifPresent(company -> {
+            boolean approved = status == VerificationStatus.APPROVED;
+            company.setAccountStatus(approved ? "Approved" : (status == VerificationStatus.REJECTED ? "Rejected" : "Pending"));
+            company.setDocumentVerification(approved ? "Verified" : (status == VerificationStatus.REJECTED ? "Rejected" : "Pending"));
+            company.setEmailVerification(approved ? "Verified" : "Not verified");
+            if (company.getAccountSuspension() == null || company.getAccountSuspension().isBlank()) {
+                company.setAccountSuspension("Active");
+            }
+            company.setVerifiedBadge(approved && !"Suspended".equalsIgnoreCase(company.getAccountSuspension()));
+            company.setVerificationDate(LocalDate.now());
+            company.setVerifiedBy(nonBlank(verifiedBy, "Platform Admin"));
+            companyRepo.save(company);
+        });
+    }
+
+    @Transactional
+    public void syncCastingCompanySuspension(UserAccount castingUser, boolean suspended) {
+        if (castingUser == null || castingUser.getEmail() == null) return;
+        companyRepo.findByCompanyEmailIgnoreCase(castingUser.getEmail()).ifPresent(company -> {
+            company.setAccountSuspension(suspended ? "Suspended" : "Active");
+            company.setVerifiedBadge("Approved".equalsIgnoreCase(company.getAccountStatus()) && !suspended);
+            companyRepo.save(company);
+        });
+    }
+
+    @Transactional
+    public BrandProfile ensureBrandProfileForUser(UserAccount brandUser) {
+        String email = normalizeEmail(brandUser.getEmail());
+        return brandRepo.findByAccountEmailIgnoreCase(email).orElseGet(() -> {
+            BrandProfile profile = new BrandProfile();
+            profile.setAccountEmail(email);
+            profile.setBrandName(nonBlank(brandUser.getOrganizationName(), brandUser.getFullName()));
+            profile.setIndustryCategory("Entertainment & Media");
+            profile.setAboutCompany(brandUser.getPortfolioOrBio());
+            profile.setPlanType(PlanType.FREE);
+            return brandRepo.save(profile);
+        });
+    }
+
+    @Transactional
+    public void syncProfessionalProfiles(UserAccount user) {
+        if (user == null || user.getEmail() == null || (user.getRole() != UserRole.ACTOR && user.getRole() != UserRole.INFLUENCER)) {
+            return;
+        }
+        String email = normalizeEmail(user.getEmail());
+        String photoUrl = buildPhotoUrl(user.getProfilePhotoFileName());
+        String category = nonBlank(user.getProfessionalCategory(), user.getRole() == UserRole.INFLUENCER ? "Influencer" : "Actor");
+        String city = nonBlank(user.getCity(), "Not specified");
+        String phone = nonBlank(user.getPhone(), "Not provided");
+
+        ArtistProfile artist = artistRepo.findByEmailIgnoreCase(email).orElseGet(ArtistProfile::new);
+        artist.setEmail(email);
+        artist.setFullName(user.getFullName());
+        artist.setCategory(category);
+        artist.setGender(nonBlank(user.getGender(), "Not specified"));
+        artist.setAge(user.getActingStartAge() != null && user.getActingStartAge() > 0 ? user.getActingStartAge() : 18);
+        artist.setCity(city);
+        artist.setPhone(phone);
+        if (artist.getAgencyName() == null || artist.getAgencyName().isBlank()) artist.setAgencyName("Independent");
+        artist.setExpertise(nonBlank(user.getExperienceCategory(), "Standard"));
+        if (artist.getLanguages() == null || artist.getLanguages().isBlank()) artist.setLanguages("English, Hindi");
+        if (artist.getSkills() == null || artist.getSkills().isBlank()) artist.setSkills(category + ", Camera Facing, Auditions");
+        if (user.getPortfolioOrBio() != null) artist.setBio(user.getPortfolioOrBio());
+        artist.setAvatarUrl(photoUrl);
+        artist.setProfileVerified(user.getVerificationStatus() == VerificationStatus.APPROVED);
+        artist.setVerificationStatus(user.getVerificationStatus() == VerificationStatus.APPROVED ? "Verified" : "Pending");
+        artistRepo.save(artist);
+
+        TalentProfile talent = talentRepo.findByAccountEmailIgnoreCase(email).orElseGet(TalentProfile::new);
+        talent.setAccountEmail(email);
+        talent.setFullName(user.getFullName());
+        talent.setCategory(category);
+        if (talent.getSpecialty() == null || talent.getSpecialty().isBlank()) talent.setSpecialty(category);
+        talent.setGender(nonBlank(user.getGender(), "Not specified"));
+        talent.setCity(city);
+        if (talent.getLanguages() == null || talent.getLanguages().isBlank()) talent.setLanguages("English, Hindi");
+        if (talent.getContractTypes() == null || talent.getContractTypes().isBlank()) talent.setContractTypes("Per-Shoot, Campaign, Event");
+        if (talent.getBaseRate() == null) talent.setBaseRate(BigDecimal.ZERO);
+        talent.setVerified(user.getVerificationStatus() == VerificationStatus.APPROVED);
+        talent.setPhotoUrl(photoUrl);
+        if (user.getPortfolioOrBio() != null) talent.setBio(user.getPortfolioOrBio());
+        talentRepo.save(talent);
+    }
+
+    public SuperAdmin ensureSuperAdminForUser(UserAccount adminUser, String rawPassword) {
+        String email = normalizeEmail(adminUser.getEmail());
+        return adminRepo.findByEmailIgnoreCase(email).orElseGet(() -> {
+            SuperAdmin sa = new SuperAdmin();
+            sa.setAdminCode("EW-ADM-" + adminUser.getId());
+            sa.setFullName(adminUser.getFullName());
+            sa.setEmail(email);
+            String pwd = (rawPassword != null && !rawPassword.isBlank()) ? rawPassword : UUID.randomUUID().toString();
+            sa.setPasswordHash(passwordService.hash(pwd));
+            sa.setRoleTitle("Super Admin");
+            sa.setActive(!adminUser.isSuspended());
+            return adminRepo.save(sa);
+        });
+    }
+
+    public CastingCompany ensureCastingCompanyForUser(UserAccount user, String rawPassword) {
+        String email = normalizeEmail(user.getEmail());
+        Optional<CastingCompany> existing = companyRepo.findByCompanyEmailIgnoreCase(email);
+        if (existing.isPresent()) {
+            seedService.createDefaultFolders(existing.get().getId());
+            return existing.get();
+        }
+        CastingCompany c = new CastingCompany();
+        c.setRepresentativeName(nonBlank(user.getFullName(), "Casting Director"));
+        c.setCompanyName(nonBlank(user.getOrganizationName(), user.getFullName()));
+        c.setCompanyEmail(email);
+        c.setContactNumber(nonBlank(user.getPhone(), "Not provided"));
+        String pwd = (rawPassword != null && !rawPassword.isBlank()) ? rawPassword : UUID.randomUUID().toString();
+        c.setPasswordHash(passwordService.hash(pwd));
+        c.setCompanyLogoPath("");
+        c.setCompanyAddress("Not provided");
+        c.setCity(nonBlank(user.getCity(), "Not specified"));
+        c.setState("India");
+        c.setCountry("India");
+        c.setCompanyDescription(nonBlank(user.getPortfolioOrBio(), "Registered casting studio"));
+        boolean approved = user.getVerificationStatus() == VerificationStatus.APPROVED;
+        c.setAccountStatus(approved ? "Approved" : (user.getVerificationStatus() == VerificationStatus.REJECTED ? "Rejected" : "Pending"));
+        c.setDocumentVerification(approved ? "Verified" : "Pending");
+        c.setEmailVerification(approved ? "Verified" : "Not verified");
+        c.setMobileVerification("Not verified");
+        c.setAccountSuspension(user.isSuspended() ? "Suspended" : "Active");
+        c.setVerifiedBadge(approved && !user.isSuspended());
+        c.setSubscriptionActive(false);
+        CastingCompany saved = companyRepo.save(c);
+        seedService.createDefaultFolders(saved.getId());
+        return saved;
+    }
+
+    public Map<String, Object> toSessionUserMap(UserAccount user) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", user.getId());
+        m.put("fullName", user.getFullName());
+        m.put("email", user.getEmail());
+        m.put("role", user.getRole().name());
+        m.put("displayName", user.getRole().getDisplayName());
+        m.put("dashboardUrl", user.getRole().getDashboardUrl());
+        m.put("organizationName", user.getOrganizationName() == null ? "" : user.getOrganizationName());
+        m.put("professionalCategory", user.getProfessionalCategory() == null ? "" : user.getProfessionalCategory());
+        m.put("actingStartAge", user.getActingStartAge());
+        m.put("dateOfBirth", user.getDateOfBirth() == null ? "" : user.getDateOfBirth());
+        m.put("experienceCategory", user.getExperienceCategory() == null ? "" : user.getExperienceCategory());
+        m.put("gender", user.getGender() == null ? "" : user.getGender());
+        m.put("phone", user.getPhone() == null ? "" : user.getPhone());
+        m.put("city", user.getCity() == null ? "" : user.getCity());
+        m.put("portfolioOrBio", user.getPortfolioOrBio() == null ? "" : user.getPortfolioOrBio());
+        m.put("profilePhotoUrl", buildPhotoUrl(user.getProfilePhotoFileName()));
+        m.put("verificationStatus", user.getVerificationStatus() == null ? VerificationStatus.APPROVED.name() : user.getVerificationStatus().name());
+        m.put("publicProfile", user.isPublicProfile());
+        m.put("emailAlerts", user.isEmailAlerts());
+        m.put("auditionReminders", user.isAuditionReminders());
+        m.put("availabilityLabel", user.getAvailabilityLabel());
+        return m;
+    }
+
+    public static String buildPhotoUrl(String fileName) {
+        return fileName == null || fileName.isBlank() ? "" : "/api/auth/actors/photo/" + fileName;
+    }
+
+    private static String normalizeEmail(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String nonBlank(String candidate, String fallback) {
+        return (candidate != null && !candidate.isBlank()) ? candidate.trim() : fallback;
+    }
+}

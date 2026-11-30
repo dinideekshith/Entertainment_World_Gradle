@@ -11,6 +11,9 @@ public class HireRequest {
     private Long brandId;
     private Long talentId;
     private Long campaignId;
+    private String campaignTitle;
+    @Column(length = 1000)
+    private String message;
     private LocalDateTime sentAt = LocalDateTime.now();
     private LocalDateTime expiresAt = LocalDateTime.now().plusDays(15);
     private String draftUrl;
@@ -22,6 +25,10 @@ public class HireRequest {
     public void setTalentId(Long talentId) { this.talentId = talentId; }
     public Long getCampaignId() { return campaignId; }
     public void setCampaignId(Long campaignId) { this.campaignId = campaignId; }
+    public String getCampaignTitle() { return campaignTitle; }
+    public void setCampaignTitle(String campaignTitle) { this.campaignTitle = campaignTitle; }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
     public LocalDateTime getSentAt() { return sentAt; }
     public LocalDateTime getExpiresAt() { return expiresAt; }
     public String getDraftUrl() { return draftUrl; }

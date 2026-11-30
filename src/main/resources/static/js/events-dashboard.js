@@ -15,7 +15,11 @@
         return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
     async function api(url, options = {}) {
-        const res = await fetch(url, options);
+        const res = await fetch(url, { credentials: 'same-origin', ...options });
+        if (res.status === 401 || res.status === 403) {
+            window.location.href = document.body.dataset.login || '/events-login.html';
+            throw new Error('Authentication required');
+        }
         const ct = res.headers.get('content-type') || '';
         const data = ct.includes('application/json') ? await res.json().catch(() => ({})) : null;
         if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
@@ -42,6 +46,7 @@
         if (view === 'posts') loadPosts();
         if (view === 'manage-events') loadEvents();
         if (view === 'professionals') loadProfessionals();
+        if (view === 'casting-studios') loadCastingStudios(true);
         if (view === 'prof-bookings') loadProfBookings();
         if (view === 'shortlist') loadShortlist();
         if (view === 'venues') loadVenuesWorkflow();
@@ -90,8 +95,28 @@
             document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)} <span class="pill">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
             document.getElementById('ov-schedule').innerHTML = (d.upcomingSchedule || []).map((s) => `<p><strong>${esc(s.scheduleDate)} ${esc(s.startTime)}</strong> — ${esc(s.title)}</p>`).join('') || '<p class="brand-subtitle">No schedule entries.</p>';
             document.getElementById('ov-payments').innerHTML = (d.recentPayments || []).map((p) => `<p><strong>${esc(p.bookingReference)}</strong> — ${esc(p.payeeName)} (₹${p.bookingAmount}) <span class="pill">${esc(p.paymentStatus)}</span></p>`).join('') || '<p class="brand-subtitle">No payment records.</p>';
+            loadCastingStudiosOverview();
         } catch (err) { notify(err.message, 'error'); }
     }
+
+    function loadCastingStudiosOverview() {
+        const box = document.getElementById('ov-casting-studios');
+        if (box && window.EWCastingShowcase) {
+            window.EWCastingShowcase.renderStudiosGrid(box, { limit: 3, forceRefresh: true });
+        }
+    }
+
+    function loadCastingStudios(forceRefresh = false) {
+        const box = document.getElementById('org-casting-studios-list');
+        if (box && window.EWCastingShowcase) {
+            window.EWCastingShowcase.renderStudiosGrid(box, {
+                forceRefresh,
+                searchQuery: document.getElementById('org-studio-search')?.value || ''
+            });
+        }
+    }
+    document.getElementById('org-studio-refresh')?.addEventListener('click', () => loadCastingStudios(true));
+    document.getElementById('org-studio-search')?.addEventListener('input', () => loadCastingStudios(false));
 
     // 2. PROFILE
     async function loadProfile() {

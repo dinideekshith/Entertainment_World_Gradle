@@ -5,6 +5,8 @@ import in.sp.main.entity.ArtistProfile;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.repository.ArtistProfileRepository;
 import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.service.DataSeedService;
+import in.sp.main.service.PasswordService;
 import in.sp.main.service.SessionAuthHelper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Optional;
+import java.time.LocalDate;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,10 +41,17 @@ class CastingDashboardEndpointsTest {
     @Autowired
     private ArtistProfileRepository artistRepo;
 
+    @Autowired
+    private PasswordService passwordService;
+
+    @Autowired
+    private DataSeedService seedService;
+
     @Test
     @Transactional
     void verifyStaticAssetsAndDashboardEndpoints() throws Exception {
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
 
         // 1. Static dashboard resources resolve cleanly
         mockMvc.perform(get("/dashboard.html"))
@@ -51,27 +60,57 @@ class CastingDashboardEndpointsTest {
         mockMvc.perform(get("/js/ew-dashboard-ops.js")).andExpect(status().isOk());
         mockMvc.perform(get("/js/ew-dashboard.js")).andExpect(status().isOk());
 
-        // 2. Authenticate seeded Casting Company session
-        MockHttpSession session = new MockHttpSession();
-        Optional<CastingCompany> demoCompany = companyRepo.findByCompanyEmailIgnoreCase("studio@moonlightcinema.in");
-        if (demoCompany.isPresent()) {
-            MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
-                            .session(session)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"email\":\"studio@moonlightcinema.in\",\"password\":\"Demo@123\",\"portal\":\"COMPANY\"}"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.role").value(SessionAuthHelper.ROLE_COMPANY))
-                    .andReturn();
-            session = (MockHttpSession) loginRes.getRequest().getSession(false);
-            assertNotNull(session);
-        } else {
-            CastingCompany activeCompany = companyRepo.findAll().stream()
-                    .filter(CastingCompany::isSubscriptionActive)
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalStateException("No active paid CastingCompany found in database"));
-            session.setAttribute(SessionAuthHelper.SESSION_ROLE, SessionAuthHelper.ROLE_COMPANY);
-            session.setAttribute(SessionAuthHelper.SESSION_USER_ID, activeCompany.getId());
-        }
+        // 2. Create isolated transactional Casting Company & Artist fixtures and authenticate
+        CastingCompany company = new CastingCompany();
+        company.setRepresentativeName("Test Casting Director " + suffix);
+        company.setCompanyName("Test Casting Studio " + suffix);
+        company.setCompanyLogoPath("/assets/images/hero-spotlight.jpg");
+        company.setCompanyEmail("casting-" + suffix + "@example.org");
+        company.setContactNumber("+91 9820000001");
+        company.setPasswordHash(passwordService.hash("Test@1234"));
+        company.setCompanyAddress("Plot 10, Test Road");
+        company.setCity("Mumbai");
+        company.setState("Maharashtra");
+        company.setCountry("India");
+        company.setCompanyDescription("Isolated test casting studio");
+        company.setAccountStatus("Approved");
+        company.setAccountSuspension("Active");
+        company.setVerifiedBadge(true);
+        company.setActivePassCode("PASS_3_SUBSCRIPTION");
+        company.setActivePassName("Subscription Pass");
+        company.setSubscriptionActive(true);
+        company.setSubscriptionExpiry(LocalDate.now().plusMonths(3));
+        company.setContactViewsTotal(500);
+        company.setPortfolioViewsTotal(1000);
+        company.setAuditionInvitesTotal(500);
+        company = companyRepo.save(company);
+        seedService.createDefaultFolders(company.getId());
+
+        ArtistProfile testArtist = new ArtistProfile();
+        testArtist.setFullName("Test Performer " + suffix);
+        testArtist.setCategory("Actor");
+        testArtist.setGender("Any");
+        testArtist.setAge(25);
+        testArtist.setCity("Mumbai");
+        testArtist.setAgencyName("Independent");
+        testArtist.setExpertise("Professional");
+        testArtist.setLanguages("Hindi, English");
+        testArtist.setBio("Transactional test performer");
+        testArtist.setEmail("artist-" + suffix + "@example.org");
+        testArtist.setPhone("+91 9820000002");
+        testArtist.setAvatarUrl("");
+        testArtist.setSkills("Acting, Screen Test");
+        testArtist.setHasVideo(false);
+        testArtist = artistRepo.save(testArtist);
+
+        MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + company.getCompanyEmail() + "\",\"password\":\"Test@1234\",\"portal\":\"COMPANY\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value(SessionAuthHelper.ROLE_COMPANY))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) loginRes.getRequest().getSession(false);
+        assertNotNull(session);
 
         // 3. Verify RecruiterDashboardController endpoints
         mockMvc.perform(get("/api/dashboard/overview").session(session))
@@ -166,8 +205,8 @@ class CastingDashboardEndpointsTest {
                         .session(session)
                         .param("projectTitle", "Integration Verification Call")
                         .param("projectType", "Feature Film")
-                        .param("productionHouseName", "Moonlight Pictures")
-                        .param("castingCompanyName", "Moonlight Cinema Casting")
+                        .param("productionHouseName", "Test Banner Productions")
+                        .param("castingCompanyName", company.getCompanyName())
                         .param("projectDetails", "Automated endpoint verification call")
                         .param("projectLanguage", "Hindi")
                         .param("projectStage", "Casting Open")
@@ -191,9 +230,7 @@ class CastingDashboardEndpointsTest {
                 .andExpect(jsonPath("$.project.status").value("PAUSED"));
 
         // Verify audition schedule + team CRUD + expense + verification roundtrips against temporary project
-        List<ArtistProfile> artists = artistRepo.findAll();
-        assertFalse(artists.isEmpty(), "Seeded artists must exist");
-        long sampleArtistId = artists.get(0).getId();
+        long sampleArtistId = testArtist.getId();
 
         MvcResult audCreateRes = mockMvc.perform(post("/api/dashboard/ops/auditions")
                         .session(session)

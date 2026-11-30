@@ -45,30 +45,6 @@
       padding: 36px;
       box-shadow: var(--shadow-md);
     }
-    .portal-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      background: var(--bg-ivory);
-      padding: 6px;
-      border-radius: 14px;
-      margin-bottom: 24px;
-    }
-    .portal-tab {
-      border: none;
-      background: transparent;
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-family: inherit;
-      font-weight: 700;
-      font-size: 0.88rem;
-      color: var(--text-muted);
-      cursor: pointer;
-    }
-    .portal-tab.active {
-      background: var(--bg-obsidian);
-      color: #FFFFFF;
-    }
     .demo-accounts {
       margin-top: 22px;
       padding: 16px;
@@ -104,7 +80,7 @@
         </div>
       </a>
       <div class="ew-nav-actions">
-        <a href="/#register-section" class="btn btn-primary btn-sm">Register Casting Company</a>
+        <a href="/dashboards/casting.html#register-section" class="btn btn-primary btn-sm">Register Casting Company</a>
       </div>
     </div>
   </header>
@@ -113,35 +89,30 @@
     <section class="login-visual">
       <img src="/assets/images/hero-spotlight.jpg" alt="Entertainment World Studio">
       <div style="position:relative; z-index:2;">
-        <span class="badge badge-showcase">CASTING &amp; VERIFICATION PORTAL</span>
+        <span class="badge badge-showcase">CASTING COMPANY PORTAL</span>
         <h1 style="font-size:2.6rem; margin-top:18px; max-width:460px;">
           Verified Studios. <span class="serif-accent" style="color:var(--gold);">Extraordinary</span> Talent.
         </h1>
         <p style="color:rgba(255,255,255,0.78); max-width:440px; margin-top:14px;">
-          Sign in to track your Super Admin approval status, activate 1 of 3 Subscription Passes, or access the complete Casting Recruiter Dashboard.
+          Sign in to track your company verification status, activate 1 of 3 Subscription Passes, or access the complete Casting Recruiter Dashboard.
         </p>
       </div>
       <div style="position:relative; z-index:2; display:flex; gap:24px; font-size:0.86rem; color:rgba(255,255,255,0.75);">
         <div><strong style="color:#FFFFFF; display:block; font-size:1.2rem;">3 Passes</strong>Flexible Subscriptions</div>
-        <div><strong style="color:#FFFFFF; display:block; font-size:1.2rem;">Blue Tick</strong>Super Admin Verified</div>
+        <div><strong style="color:#FFFFFF; display:block; font-size:1.2rem;">Blue Tick</strong>Verified Studios</div>
         <div><strong style="color:#FFFFFF; display:block; font-size:1.2rem;">7L+ Artists</strong>Pan-India Access</div>
       </div>
     </section>
 
     <section class="login-form-pane">
       <div class="login-box">
-        <h2 style="font-size:1.6rem; margin-bottom:6px;">Welcome Back</h2>
-        <p style="margin:0 0 20px; color:var(--text-muted); font-size:0.9rem;">Sign in as a Casting Company or Super Admin</p>
-
-        <div class="portal-tabs">
-          <button type="button" id="tab-company" class="portal-tab active" onclick="setPortal('COMPANY')">Casting Company</button>
-          <button type="button" id="tab-admin" class="portal-tab" onclick="setPortal('ADMIN')">Super Admin</button>
-        </div>
+        <h2 style="font-size:1.6rem; margin-bottom:6px;">Casting Company Sign In</h2>
+        <p style="margin:0 0 20px; color:var(--text-muted); font-size:0.9rem;">Sign in with your Casting Company credentials</p>
 
         <form id="login-form">
           <div style="margin-bottom:16px;">
-            <label class="form-label">Email Address</label>
-            <input type="email" id="login-email" class="form-control" required placeholder="casting@yourstudio.in">
+            <label class="form-label">Company Email Address</label>
+            <input type="email" id="login-email" class="form-control" required placeholder="studio@company.com">
           </div>
           <div style="margin-bottom:20px;">
             <label class="form-label">Password</label>
@@ -149,48 +120,15 @@
           </div>
           <button type="submit" id="login-btn" class="btn btn-primary" style="width:100%; padding:13px;">Sign In →</button>
         </form>
-
-        <div class="demo-accounts">
-          <div style="font-weight:800; margin-bottom:6px; color:var(--bg-obsidian);">Quick Demo Sign-In Presets</div>
-          <div class="demo-row">
-            <div><strong>Super Admin</strong><br><span class="mono">admin@entertainmentworld.in</span></div>
-            <button type="button" class="btn btn-dark btn-sm" onclick="fillDemo('ADMIN', 'admin@entertainmentworld.in', 'Admin@123')">Fill</button>
-          </div>
-          <div class="demo-row">
-            <div><strong>Pending Company</strong><br><span class="mono">pending@aetherprism.in</span></div>
-            <button type="button" class="btn btn-outline-dark btn-sm" onclick="fillDemo('COMPANY', 'pending@aetherprism.in', 'Demo@123')">Fill</button>
-          </div>
-          <div class="demo-row">
-            <div><strong>Paid Active Studio</strong><br><span class="mono">studio@moonlightcinema.in</span></div>
-            <button type="button" class="btn btn-outline-dark btn-sm" onclick="fillDemo('COMPANY', 'studio@moonlightcinema.in', 'Demo@123')">Fill</button>
-          </div>
-        </div>
+        <p style="margin:14px 0 0; font-size:0.84rem; color:var(--text-muted); text-align:center;">
+          New Casting Studio? <a href="/dashboards/casting.html" style="color:var(--crimson); font-weight:700; text-decoration:underline;">Complete KYC Studio Registration</a>
+        </p>
       </div>
     </section>
   </main>
 
   <script src="/js/ew-core.js"></script>
   <script>
-    let activePortal = 'COMPANY';
-
-    function setPortal(portal) {
-      activePortal = portal;
-      document.getElementById('tab-company').classList.toggle('active', portal === 'COMPANY');
-      document.getElementById('tab-admin').classList.toggle('active', portal === 'ADMIN');
-      document.getElementById('login-email').placeholder = portal === 'ADMIN' ? 'admin@entertainmentworld.in' : 'casting@yourstudio.in';
-    }
-
-    function fillDemo(portal, email, pass) {
-      setPortal(portal);
-      document.getElementById('login-email').value = email;
-      document.getElementById('login-password').value = pass;
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('portal') === 'ADMIN') {
-      setPortal('ADMIN');
-    }
-
     document.getElementById('login-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const btn = document.getElementById('login-btn');
@@ -203,7 +141,7 @@
           body: JSON.stringify({
             email: document.getElementById('login-email').value,
             password: document.getElementById('login-password').value,
-            portal: activePortal
+            portal: 'COMPANY'
           })
         });
         window.location.href = res.redirectTarget;

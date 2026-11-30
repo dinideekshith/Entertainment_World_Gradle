@@ -108,8 +108,22 @@ public class CategoryVendorService {
         if (!isNotBlank(country) || !isNotBlank(state) || !isNotBlank(city) || !isNotBlank(areaLocality) || !isNotBlank(address) || !isNotBlank(pincode)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "All address fields are required.");
         }
-        if (!isNotBlank(mapLink) || !mapLink.trim().matches("^https?://.+")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valid Google Maps Location URL is required.");
+        String normalizedPhone = phone.trim();
+        String normalizedPincode = pincode.trim();
+        if (normalizedPhone.length() > 30) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mobile Number cannot exceed 30 characters.");
+        }
+        if (normalizedPincode.length() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "PIN Code cannot exceed 20 characters.");
+        }
+        String normalizedMapLink = mapLink == null ? "" : mapLink.trim();
+        if (!normalizedMapLink.isEmpty() && !normalizedMapLink.matches("^(?i)https?://.+")) {
+            if (normalizedMapLink.matches("^(?i)(www\\.|maps\\.|goo\\.gl/|maps\\.app\\.goo\\.gl/).+")) {
+                normalizedMapLink = "https://" + normalizedMapLink;
+            }
+        }
+        if (!isNotBlank(normalizedMapLink) || !normalizedMapLink.matches("^(?i)https?://.+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valid Google Maps Location URL (starting with https:// or http://) is required.");
         }
         if (!isNotBlank(aboutBusiness)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "About Business is required.");
@@ -119,28 +133,28 @@ public class CategoryVendorService {
         }
 
         UserAccount account = new UserAccount(contactPerson.trim(), email, password, UserRole.VENDOR);
-        account.setOrganizationName(businessName.trim());
-        account.setPhone(phone.trim());
-        account.setCity(city.trim());
-        account.setPortfolioOrBio(aboutBusiness.trim().substring(0, Math.min(aboutBusiness.trim().length(), 480)));
+        account.setOrganizationName(truncate(businessName.trim(), 150));
+        account.setPhone(normalizedPhone);
+        account.setCity(truncate(city.trim(), 80));
+        account.setPortfolioOrBio(truncate(aboutBusiness.trim(), 480));
         account.setVerificationStatus(VerificationStatus.APPROVED);
         UserAccount savedAccount = userAccountRepository.save(account);
 
         CategoryVendorProfile profile = new CategoryVendorProfile();
         profile.setUserAccount(savedAccount);
         profile.setVendorCategory(vendorCategory.trim());
-        profile.setBusinessName(businessName.trim());
-        profile.setContactPerson(contactPerson.trim());
+        profile.setBusinessName(truncate(businessName.trim(), 150));
+        profile.setContactPerson(truncate(contactPerson.trim(), 120));
         profile.setEmail(email);
-        profile.setPhone(phone.trim());
-        profile.setCountry(country.trim());
-        profile.setState(state.trim());
-        profile.setCity(city.trim());
-        profile.setAreaLocality(areaLocality.trim());
-        profile.setAddress(address.trim());
-        profile.setPincode(pincode.trim());
-        profile.setMapLink(mapLink.trim());
-        profile.setAboutBusiness(aboutBusiness.trim());
+        profile.setPhone(normalizedPhone);
+        profile.setCountry(truncate(country.trim(), 80));
+        profile.setState(truncate(state.trim(), 80));
+        profile.setCity(truncate(city.trim(), 80));
+        profile.setAreaLocality(truncate(areaLocality.trim(), 120));
+        profile.setAddress(truncate(address.trim(), 500));
+        profile.setPincode(normalizedPincode);
+        profile.setMapLink(truncate(normalizedMapLink, 500));
+        profile.setAboutBusiness(truncate(aboutBusiness.trim(), 2000));
         profile.setCategoryDetailsJson(isNotBlank(categoryDetailsJson) ? categoryDetailsJson : "{}");
         profile.setCreatedAt(LocalDateTime.now());
         profile.setUpdatedAt(LocalDateTime.now());
@@ -860,6 +874,7 @@ public class CategoryVendorService {
 
     private static String str(Object o) { return o == null ? null : String.valueOf(o); }
     private static boolean isNotBlank(String s) { return s != null && !s.trim().isEmpty(); }
+    private static String truncate(String s, int maxLen) { return (s == null || s.length() <= maxLen) ? s : s.substring(0, maxLen); }
     private static Integer toInt(Object o, Integer def) { return (o == null || String.valueOf(o).isBlank()) ? def : Integer.parseInt(String.valueOf(o).trim()); }
     private static Long toLong(Object o) { return (o == null || String.valueOf(o).isBlank()) ? null : Long.parseLong(String.valueOf(o).trim()); }
     private static BigDecimal toDecimal(Object o, BigDecimal def) { return (o == null || String.valueOf(o).isBlank()) ? def : new BigDecimal(String.valueOf(o).trim()); }

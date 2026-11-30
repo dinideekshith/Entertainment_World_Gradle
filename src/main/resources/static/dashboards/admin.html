@@ -53,7 +53,7 @@
 
             <div id="user-menu-popover" class="ew-popover" hidden>
                 <div class="ew-user-menu-head">
-                    <strong id="user-name">System Admin</strong>
+                    <strong id="user-name">Super Admin</strong>
                     <span id="user-email"></span>
                 </div>
                 <div class="ew-user-menu-actions">
@@ -95,12 +95,13 @@
                             <div class="ew-hero-stats">
                                 <span><strong id="admin-kpi-pending">0</strong> Pending Verifications</span>
                                 <span><strong id="admin-kpi-approved">0</strong> Approved Partners</span>
-                                <span><strong>₹1.42L</strong> Monthly Revenue</span>
+                                <span><strong id="admin-kpi-revenue">₹0</strong> Monthly Revenue</span>
                                 <span><strong id="admin-kpi-complaints">0</strong> Open Complaints</span>
                             </div>
                         </div>
                     </div>
                     <div class="ew-hero-actions">
+                        <a href="/admin/dashboard.html" class="ew-btn ew-btn-outline ew-btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;">Studio KYC Console</a>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="settings">SETTINGS &amp; SECURITY</button>
                         <button type="button" id="refresh-verifications" class="ew-btn ew-btn-primary ew-btn-sm">Refresh Queue</button>
                     </div>
@@ -149,7 +150,7 @@
                         <h1>Plans &amp; Revenue</h1>
                         <p class="ew-page-subtitle">Subscription plans, revenue across all login portals, and complete payment history</p>
                     </div>
-                    <span id="admin-total-revenue-pill" class="ew-meta-note">₹4,75,200 / month</span>
+                    <span id="admin-total-revenue-pill" class="ew-meta-note">₹0 / month</span>
                 </div>
 
                 <div id="admin-revenue-summary" class="ew-inv-summary-strip"></div>
@@ -219,7 +220,7 @@
                         <p class="ew-page-subtitle">Edit pricing, quotas, features, or add new plans for Professionals, Casting Productions, Brands, Events, and Vendors</p>
                     </div>
                     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                        <button type="button" id="admin-reset-plans-btn" class="ew-btn ew-btn-outline ew-btn-sm">Reset Defaults</button>
+                        <button type="button" id="admin-reset-plans-btn" class="ew-btn ew-btn-outline ew-btn-sm">Refresh Catalog</button>
                         <button type="button" id="admin-add-plan-btn" class="ew-btn ew-btn-primary ew-btn-sm">+ Add New Plan</button>
                     </div>
                 </div>
@@ -405,11 +406,11 @@
                 <div class="ew-field">
                     <label for="sub-plan-portal">Portal / Role</label>
                     <select id="sub-plan-portal" class="ew-select" required>
-                        <option value="Professionals">Professionals (Actors &amp; Talent)</option>
-                        <option value="Casting">Casting Productions</option>
-                        <option value="Brands">Brand Promotions</option>
-                        <option value="Events">Event Management</option>
-                        <option value="Vendors">Vendors Management</option>
+                        <option value="ACTOR">Professionals (Actors &amp; Talent)</option>
+                        <option value="CASTING">Casting Productions</option>
+                        <option value="BRAND">Brand Promotions</option>
+                        <option value="EVENT_MANAGEMENT">Event Management</option>
+                        <option value="VENDOR">Vendors Management</option>
                     </select>
                 </div>
                 <div class="ew-field">
@@ -417,16 +418,15 @@
                     <input id="sub-plan-name" class="ew-input" type="text" placeholder="e.g., Studio Pro" required>
                 </div>
                 <div class="ew-field">
-                    <label for="sub-plan-price">Price (₹)</label>
+                    <label for="sub-plan-price">Monthly Price (₹)</label>
                     <input id="sub-plan-price" class="ew-input" type="number" min="0" step="1" placeholder="e.g., 1499" required>
                 </div>
                 <div class="ew-field">
-                    <label for="sub-plan-cycle">Billing Cycle</label>
+                    <label for="sub-plan-cycle">Tier Key</label>
                     <select id="sub-plan-cycle" class="ew-select">
-                        <option value="Monthly">Monthly</option>
-                        <option value="Quarterly">Quarterly</option>
-                        <option value="Yearly">Yearly</option>
-                        <option value="One-time">One-time</option>
+                        <option value="FREE">FREE</option>
+                        <option value="PREMIUM">PREMIUM</option>
+                        <option value="PRO">PRO</option>
                     </select>
                 </div>
                 <div class="ew-field">
@@ -437,12 +437,12 @@
                     </select>
                 </div>
                 <div class="ew-field">
-                    <label for="sub-plan-badge">Highlight Badge (Optional)</label>
-                    <input id="sub-plan-badge" class="ew-input" type="text" placeholder="e.g., Popular, Best Value">
+                    <label for="sub-plan-badge">Team Accounts Limit</label>
+                    <input id="sub-plan-badge" class="ew-input" type="number" min="1" step="1" value="1">
                 </div>
                 <div class="ew-field full">
-                    <label for="sub-plan-quota">Quota / Limit Summary</label>
-                    <input id="sub-plan-quota" class="ew-input" type="text" placeholder="e.g., 250 contact views • 30 audition invites">
+                    <label for="sub-plan-quota">Usage Limit</label>
+                    <input id="sub-plan-quota" class="ew-input" type="number" min="1" step="1" value="5">
                 </div>
                 <div class="ew-field full">
                     <label for="sub-plan-features">Plan Features (one per line)</label>
@@ -458,7 +458,7 @@
 
     <div id="ew-toast" class="ew-toast" hidden></div>
 
-    <script src="/js/dashboard.js"></script>
-    <script src="/js/admin-dashboard.js"></script>
+    <script src="/js/dashboard.js?v=5"></script>
+    <script src="/js/admin-dashboard.js?v=2"></script>
 </body>
 </html>

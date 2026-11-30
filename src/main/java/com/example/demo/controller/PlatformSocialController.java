@@ -86,14 +86,19 @@ public class PlatformSocialController {
         UserAccount me = sessionAuthService.requireUser(request);
         return userAccountRepository.findAll().stream()
                 .filter(u -> !u.getId().equals(me.getId()))
-                .filter(u -> u.getRole() != UserRole.ADMIN && u.getRole() != UserRole.INFLUENCER)
+                .filter(u -> u.getRole() != UserRole.ADMIN && !u.isSuspended())
                 .map(u -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", u.getId());
                     m.put("fullName", u.getFullName());
-                    m.put("organizationName", u.getOrganizationName());
+                    m.put("organizationName", u.getOrganizationName() == null ? "" : u.getOrganizationName());
                     m.put("role", u.getRole().name());
                     m.put("roleDisplayName", u.getRole().getDisplayName());
+                    m.put("professionalCategory", u.getProfessionalCategory() == null ? "" : u.getProfessionalCategory());
+                    m.put("city", u.getCity() == null ? "" : u.getCity());
+                    m.put("bio", u.getPortfolioOrBio() == null ? "" : u.getPortfolioOrBio());
+                    m.put("profilePhotoUrl", com.example.demo.service.PortalBridgeService.buildPhotoUrl(u.getProfilePhotoFileName()));
+                    m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
                     m.put("followersCount", followRepository.countByFollowing(u));
                     m.put("following", followRepository.findByFollowerAndFollowing(me, u).isPresent());
                     return m;

@@ -1,5 +1,6 @@
 package in.sp.main.controller;
 
+import com.example.demo.service.PortalBridgeService;
 import in.sp.main.entity.ArtistProfile;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.SuperAdmin;
@@ -8,6 +9,7 @@ import in.sp.main.repository.CastingCompanyRepository;
 import in.sp.main.repository.SubscriptionPassRepository;
 import in.sp.main.repository.SuperAdminRepository;
 import in.sp.main.service.*;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -34,6 +36,8 @@ public class AuthAndPublicController {
     private final NotificationService notificationService;
     private final DataSeedService seedService;
     private final SessionAuthHelper authHelper;
+    private final PortalBridgeService portalBridgeService;
+    private final CastingMediaJsonHelper mediaJsonHelper;
 
     public AuthAndPublicController(CastingCompanyRepository companyRepo,
                                    SuperAdminRepository adminRepo,
@@ -43,7 +47,9 @@ public class AuthAndPublicController {
                                    PasswordService passwordService,
                                    NotificationService notificationService,
                                    DataSeedService seedService,
-                                   SessionAuthHelper authHelper) {
+                                   SessionAuthHelper authHelper,
+                                   PortalBridgeService portalBridgeService,
+                                   CastingMediaJsonHelper mediaJsonHelper) {
         this.companyRepo = companyRepo;
         this.adminRepo = adminRepo;
         this.passRepo = passRepo;
@@ -53,6 +59,8 @@ public class AuthAndPublicController {
         this.notificationService = notificationService;
         this.seedService = seedService;
         this.authHelper = authHelper;
+        this.portalBridgeService = portalBridgeService;
+        this.mediaJsonHelper = mediaJsonHelper;
     }
 
     @GetMapping("/public/passes")
@@ -175,28 +183,29 @@ public class AuthAndPublicController {
         c.setAccountSuspension("Active");
         c.setVerifiedBadge(false);
         c.setSubscriptionActive(false);
-        c.setShowreelVideosJson("[{\"title\":\"Company Introduction\",\"thumb\":\"" + c.getCompanyLogoPath() + "\",\"url\":\"/assets/video/entertainment-world-intro.mp4\"}]");
-        c.setPortfolioPhotosJson("[\"" + c.getCompanyLogoPath() + "\"]");
+        c.setShowreelVideosJson("[]");
+        c.setPortfolioPhotosJson(mediaJsonHelper.toPhotosJson(
+                c.getCompanyLogoPath() != null && !c.getCompanyLogoPath().isBlank() ? List.of(c.getCompanyLogoPath()) : List.of()));
 
         CastingCompany saved = companyRepo.save(c);
         seedService.createDefaultFolders(saved.getId());
+        portalBridgeService.syncUserAccountFromCastingCompany(saved, password);
         notificationService.notifyCompany(saved.getId(), saved.getCompanyEmail(),
-                "Registration Submitted to Super Admin",
-                "Welcome to Entertainment World! Your casting company request has been forwarded to Super Admin for verification.");
+                "Registration Submitted for Verification",
+                "Welcome to Entertainment World! Your casting company request has been submitted for verification.");
 
         // Sign the newly registered company into the Status Portal session
-        session.setAttribute(SessionAuthHelper.SESSION_ROLE, SessionAuthHelper.ROLE_COMPANY);
-        session.setAttribute(SessionAuthHelper.SESSION_USER_ID, saved.getId());
+        authHelper.establishCompanySession(session, saved);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
-                "message", "Registration submitted! Your request has reached the Super Admin for verification.",
+                "message", "Registration submitted! Your company details are under verification review.",
                 "company", authHelper.toSafeCompanyMap(saved),
                 "redirectTarget", "/company-status.html"
         ));
     }
 
     @PostMapping("/auth/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> body, HttpSession session) {
+    public ResponseEntity<?> login(@RequestBody Map<String, String> body, HttpSession session, HttpServletRequest request) {
         String email = body.getOrDefault("email", "").trim();
         String password = body.getOrDefault("password", "");
         String portal = body.getOrDefault("portal", "AUTO"); // AUTO, ADMIN, COMPANY
@@ -213,8 +222,7 @@ public class AuthAndPublicController {
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("error", "Invalid Super Admin credentials."));
                 }
-                session.setAttribute(SessionAuthHelper.SESSION_ROLE, SessionAuthHelper.ROLE_ADMIN);
-                session.setAttribute(SessionAuthHelper.SESSION_USER_ID, admin.getId());
+                portalBridgeService.establishUnifiedSessionFromAdmin(request, admin, password);
                 return ResponseEntity.ok(Map.of(
                         "role", SessionAuthHelper.ROLE_ADMIN,
                         "admin", authHelper.toSafeAdminMap(admin),
@@ -234,8 +242,7 @@ public class AuthAndPublicController {
         }
 
         CastingCompany company = companyOpt.get();
-        session.setAttribute(SessionAuthHelper.SESSION_ROLE, SessionAuthHelper.ROLE_COMPANY);
-        session.setAttribute(SessionAuthHelper.SESSION_USER_ID, company.getId());
+        portalBridgeService.establishUnifiedSessionFromCompany(request, company, password);
 
         return ResponseEntity.ok(Map.of(
                 "role", SessionAuthHelper.ROLE_COMPANY,

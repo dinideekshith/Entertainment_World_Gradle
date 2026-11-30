@@ -19,9 +19,17 @@ public class TalentProfile {
     private Double averageRating = 0.0;
     private Integer totalReviews = 0;
     private boolean verified;
+    @Column(unique = true)
+    private String accountEmail;
+    @Column(length = 2000)
+    private String bio;
     private String photoUrl;
 
     public Long getId() { return id; }
+    public String getAccountEmail() { return accountEmail; }
+    public void setAccountEmail(String accountEmail) { this.accountEmail = accountEmail; }
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
     public String getCategory() { return category; }

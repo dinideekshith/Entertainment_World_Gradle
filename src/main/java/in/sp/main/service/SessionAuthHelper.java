@@ -18,8 +18,8 @@ import java.util.Map;
 @Component
 public class SessionAuthHelper {
 
-    public static final String SESSION_ROLE = "EW_ROLE";
-    public static final String SESSION_USER_ID = "EW_USER_ID";
+    public static final String SESSION_ROLE = "EW_CASTING_PORTAL_ROLE";
+    public static final String SESSION_USER_ID = "EW_CASTING_PORTAL_ID";
     public static final String ROLE_ADMIN = "SUPER_ADMIN";
     public static final String ROLE_COMPANY = "CASTING_COMPANY";
 
@@ -29,6 +29,16 @@ public class SessionAuthHelper {
     public SessionAuthHelper(CastingCompanyRepository companyRepo, SuperAdminRepository adminRepo) {
         this.companyRepo = companyRepo;
         this.adminRepo = adminRepo;
+    }
+
+    public void establishAdminSession(HttpSession session, SuperAdmin admin) {
+        session.setAttribute(SESSION_ROLE, ROLE_ADMIN);
+        session.setAttribute(SESSION_USER_ID, admin.getId());
+    }
+
+    public void establishCompanySession(HttpSession session, CastingCompany company) {
+        session.setAttribute(SESSION_ROLE, ROLE_COMPANY);
+        session.setAttribute(SESSION_USER_ID, company.getId());
     }
 
     public SuperAdmin requireAdmin(HttpSession session) {

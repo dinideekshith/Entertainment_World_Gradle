@@ -47,6 +47,7 @@
                 <button type="button" class="nav-item" data-view="services"><span class="nav-item-label">🎬 My &amp; Add Services</span></button>
                 <button type="button" class="nav-item" data-view="pricing"><span class="nav-item-label">💰 Pricing &amp; Packages</span></button>
                 <button type="button" class="nav-item" data-view="portfolio"><span class="nav-item-label">🖼️ Portfolio &amp; Media</span></button>
+                <button type="button" class="nav-item" data-view="casting-studios"><span class="nav-item-label">🎬 Casting Studios &amp; Reels</span></button>
                 <button type="button" class="nav-item" data-view="availability"><span class="nav-item-label">📅 Availability Calendar</span></button>
                 <button type="button" class="nav-item" data-view="enquiries"><span class="nav-item-label">📩 Enquiries &amp; Leads</span></button>
                 <button type="button" class="nav-item" data-view="quotations"><span class="nav-item-label">📄 Quotations</span></button>
@@ -110,6 +111,10 @@
                     <article class="panel-card" style="margin-bottom:0;"><div class="panel-header"><h3>Recent Enquiries &amp; Bookings</h3></div><div id="cv-recent-bookings"></div></article>
                     <article class="panel-card" style="margin-bottom:0;"><div class="panel-header"><h3>Top Performing Services</h3></div><div id="cv-top-services"></div></article>
                 </div>
+                <article class="panel-card" style="margin-top:1.25rem;">
+                    <div class="panel-header"><h3>Casting Studios, Movies &amp; Open Requirements</h3><button type="button" class="btn-sm btn-secondary" data-jump="casting-studios">View All Studios</button></div>
+                    <div id="ov-cv-casting-studios"></div>
+                </article>
             </section>
 
             <!-- 2. PROFILE -->
@@ -349,6 +354,19 @@
                 </div>
             </section>
 
+            <section id="view-casting-studios" class="view-section" hidden>
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div><h2>Casting Studios, Movies &amp; Requirements</h2><span class="brand-subtitle">Browse casting company profiles, uploaded movies/reels, and active production requirements</span></div>
+                        <button type="button" id="cv-studio-refresh" class="btn-sm btn-secondary">Refresh</button>
+                    </div>
+                    <div class="btn-row" style="margin-bottom:1rem;">
+                        <input type="search" id="cv-studio-search" placeholder="Search casting studio, city, movie, reel, or requirement..." style="flex:1;padding:0.5rem 0.75rem;border-radius:10px;border:1px solid #d6d0c4;">
+                    </div>
+                    <div id="cv-casting-studios-list"></div>
+                </div>
+            </section>
+
             <section id="view-settings" class="view-section" hidden>
                 <div class="panel-card">
                     <div class="panel-header"><h2>Account Settings &amp; Security</h2></div>
@@ -369,8 +387,9 @@
         </div>
     </div>
 
-    <script src="/js/dashboard.js?v=4"></script>
+    <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/subscription-widget.js?v=4"></script>
-    <script src="/js/service-vendor-dashboard.js?v=2"></script>
+    <script src="/js/casting-showcase-widget.js?v=1"></script>
+    <script src="/js/service-vendor-dashboard.js?v=3"></script>
 </body>
 </html>

@@ -107,8 +107,9 @@
         </div>
       </a>
       <div class="ew-nav-actions">
+        <a href="/dashboards/admin.html" class="btn btn-outline-light btn-sm">Platform Console</a>
         <span id="admin-identity" class="badge badge-showcase"></span>
-        <button type="button" onclick="EW.logout('/login.html?portal=ADMIN')" class="btn btn-outline-light btn-sm">Sign Out</button>
+        <button type="button" onclick="EW.logout('/admin-login.html')" class="btn btn-outline-light btn-sm">Sign Out</button>
       </div>
     </div>
   </header>
@@ -275,7 +276,7 @@
         <tr>
           <td>
             <div style="display:flex; align-items:center; gap:10px;">
-              <img src="${EW.esc(c.companyLogoPath)}" alt="" style="width:42px; height:42px; border-radius:10px; object-fit:cover; border:1px solid var(--border-light);">
+              <img src="${EW.safeImg(c.companyLogoPath, c.companyName)}" alt="" style="width:42px; height:42px; border-radius:10px; object-fit:cover; border:1px solid var(--border-light);">
               <div>
                 <div style="font-weight:800; display:flex; align-items:center; gap:5px;">
                   ${EW.esc(c.companyName)}
@@ -315,7 +316,7 @@
       document.getElementById('vm-company-title').textContent = c.companyName;
       document.getElementById('vm-company-details').innerHTML = `
         <div style="display:flex; gap:14px; align-items:center; margin-bottom:12px;">
-          <img src="${EW.esc(c.companyLogoPath)}" style="width:62px; height:62px; border-radius:12px; object-fit:cover; border:1px solid var(--border-light);">
+          <img src="${EW.safeImg(c.companyLogoPath, c.companyName)}" style="width:62px; height:62px; border-radius:12px; object-fit:cover; border:1px solid var(--border-light);">
           <div>
             <div style="font-weight:800; font-size:1.05rem;">${EW.esc(c.companyName)}</div>
             <div style="font-size:0.84rem; color:var(--text-muted);">Rep: ${EW.esc(c.representativeName)} · Est: ${EW.esc(c.yearEstablished || '—')}</div>
@@ -405,7 +406,7 @@
         await loadStats();
         await loadCompanies();
       } catch (err) {
-        if (err.status === 401) window.location.href = '/login.html?portal=ADMIN';
+        if (err.status === 401) window.location.href = '/admin-login.html';
         else EW.toast(err.message, 'error');
       }
     }

@@ -385,7 +385,7 @@ public class EventManagementService {
     // ==================== PROFESSIONALS SEARCH, SHORTLIST & BOOKINGS ====================
 
     public List<Map<String, Object>> searchProfessionals(String category, String city, String query) {
-        return userAccountRepository.findByRoleInOrderByIdDesc(List.of(UserRole.ACTOR)).stream()
+        return userAccountRepository.findByRoleInOrderByIdDesc(List.of(UserRole.ACTOR, UserRole.INFLUENCER)).stream()
                 .filter(u -> u.getVerificationStatus() == VerificationStatus.APPROVED && !u.isSuspended())
                 .filter(u -> !isNotBlank(category) || (u.getProfessionalCategory() != null && u.getProfessionalCategory().equalsIgnoreCase(category.trim())))
                 .filter(u -> !isNotBlank(city) || (u.getCity() != null && u.getCity().toLowerCase().contains(city.trim().toLowerCase())))
@@ -418,7 +418,7 @@ public class EventManagementService {
         Long profId = toLong(body.get("professionalId"));
         Long eventId = toLong(body.get("eventId"));
         UserAccount prof = userAccountRepository.findById(profId)
-                .filter(u -> u.getRole() == UserRole.ACTOR)
+                .filter(u -> u.getRole() == UserRole.ACTOR || u.getRole() == UserRole.INFLUENCER)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Professional not found."));
         Event ev = eventId != null ? eventRepository.findByIdAndOrganizer(eventId, org).orElse(null) : null;
         if (ev != null && shortlistRepository.existsByOrganizerAndEventAndProfessional(org, ev, prof)) {
@@ -453,7 +453,7 @@ public class EventManagementService {
         Event ev = eventRepository.findByIdAndOrganizer(eventId, org)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
         UserAccount prof = userAccountRepository.findById(profId)
-                .filter(u -> u.getRole() == UserRole.ACTOR)
+                .filter(u -> u.getRole() == UserRole.ACTOR || u.getRole() == UserRole.INFLUENCER)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Professional not found."));
 
         if (profBookingRepository.existsByEventAndProfessionalAndStatusNotIn(ev, prof, List.of("CANCELLED", "REJECTED", "COMPLETED"))) {

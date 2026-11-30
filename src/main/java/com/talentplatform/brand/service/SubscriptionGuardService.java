@@ -20,9 +20,8 @@ public class SubscriptionGuardService {
         this.brands = brands; this.campaigns = campaigns; this.members = members;
     }
     public BrandProfile profile(Long brandId) {
-        return brands.findById(brandId).orElseGet(() -> {
-            BrandProfile profile = new BrandProfile(); profile.setBrandName("Your Brand"); return brands.save(profile);
-        });
+        return brands.findById(brandId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand profile not found."));
     }
     public PlanType plan(Long brandId) { return profile(brandId).getPlanType(); }
     public void requireAdvancedSearch(Long brandId) {

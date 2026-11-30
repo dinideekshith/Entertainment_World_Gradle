@@ -80,6 +80,15 @@ public class UserAccount {
 
     private Boolean suspended = false;
 
+    private Boolean publicProfile = true;
+
+    private Boolean emailAlerts = true;
+
+    private Boolean auditionReminders = true;
+
+    @Column(length = 40)
+    private String availabilityLabel = "Available Now";
+
     protected UserAccount() {
     }
 
@@ -97,6 +106,10 @@ public class UserAccount {
 
     public String getFullName() {
         return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
     }
 
     public String getEmail() {
@@ -233,5 +246,37 @@ public class UserAccount {
 
     public void setSuspended(boolean suspended) {
         this.suspended = suspended;
+    }
+
+    public boolean isPublicProfile() {
+        return !Boolean.FALSE.equals(publicProfile);
+    }
+
+    public void setPublicProfile(boolean publicProfile) {
+        this.publicProfile = publicProfile;
+    }
+
+    public boolean isEmailAlerts() {
+        return !Boolean.FALSE.equals(emailAlerts);
+    }
+
+    public void setEmailAlerts(boolean emailAlerts) {
+        this.emailAlerts = emailAlerts;
+    }
+
+    public boolean isAuditionReminders() {
+        return !Boolean.FALSE.equals(auditionReminders);
+    }
+
+    public void setAuditionReminders(boolean auditionReminders) {
+        this.auditionReminders = auditionReminders;
+    }
+
+    public String getAvailabilityLabel() {
+        return availabilityLabel == null || availabilityLabel.isBlank() ? "Available Now" : availabilityLabel;
+    }
+
+    public void setAvailabilityLabel(String availabilityLabel) {
+        this.availabilityLabel = availabilityLabel;
     }
 }

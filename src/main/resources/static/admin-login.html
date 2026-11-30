@@ -61,9 +61,9 @@
         <section class="pro-auth-pane">
             <section class="auth-card pro-auth-card" aria-labelledby="module-title">
                 <header class="pro-card-header">
-                    <span class="pro-portal-pill">Predefined Login &bull; Super Admin</span>
+                    <span class="pro-portal-pill">Restricted Access &bull; Super Admin</span>
                     <h2 id="module-title">Admin Portal</h2>
-                    <p>Sign in with predefined administrator credentials to access the Super Admin Panel.</p>
+                    <p>Sign in with your administrator credentials to access the Super Admin Panel.</p>
                 </header>
 
                 <div id="status-banner" class="status-banner" role="alert" hidden></div>
@@ -71,7 +71,7 @@
                 <form id="panel-login" class="auth-form" novalidate>
                     <div class="field-group">
                         <label for="login-email">Admin Email</label>
-                        <input type="email" id="login-email" placeholder="admin@entertainmentworld.com" autocomplete="email" required>
+                        <input type="email" id="login-email" placeholder="admin@company.com" autocomplete="email" required>
                     </div>
                     <div class="field-group">
                         <label for="login-password">Password</label>
@@ -80,12 +80,11 @@
                             <button type="button" class="toggle-password" data-target="login-password" aria-label="Show password">Show</button>
                         </div>
                     </div>
-                    <span class="demo-hint">Predefined Admin: <code>admin@entertainmentworld.com</code> / <code>admin123</code></span>
                     <button type="submit" class="submit-btn" id="login-submit">Sign In to Admin</button>
                 </form>
             </section>
         </section>
     </main>
-    <script src="/js/module-auth.js"></script>
+    <script src="/js/module-auth.js?v=3"></script>
 </body>
 </html>

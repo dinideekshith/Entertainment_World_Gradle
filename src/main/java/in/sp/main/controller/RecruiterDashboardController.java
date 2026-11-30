@@ -2,6 +2,7 @@ package in.sp.main.controller;
 
 import in.sp.main.entity.*;
 import in.sp.main.repository.*;
+import in.sp.main.service.CastingMediaJsonHelper;
 import in.sp.main.service.FileStorageService;
 import in.sp.main.service.NotificationService;
 import in.sp.main.service.SessionAuthHelper;
@@ -50,6 +51,7 @@ public class RecruiterDashboardController {
     private final FileStorageService fileStorage;
     private final NotificationService notificationService;
     private final SessionAuthHelper authHelper;
+    private final CastingMediaJsonHelper mediaJsonHelper;
 
     public RecruiterDashboardController(CastingCompanyRepository companyRepo,
                                       CastingProjectRepository projectRepo,
@@ -68,7 +70,8 @@ public class RecruiterDashboardController {
                                       ProductionExpenseRepository expenseRepo,
                                       FileStorageService fileStorage,
                                       NotificationService notificationService,
-                                      SessionAuthHelper authHelper) {
+                                      SessionAuthHelper authHelper,
+                                      CastingMediaJsonHelper mediaJsonHelper) {
         this.companyRepo = companyRepo;
         this.projectRepo = projectRepo;
         this.appRepo = appRepo;
@@ -87,6 +90,7 @@ public class RecruiterDashboardController {
         this.fileStorage = fileStorage;
         this.notificationService = notificationService;
         this.authHelper = authHelper;
+        this.mediaJsonHelper = mediaJsonHelper;
     }
 
     @GetMapping("/overview")
@@ -216,6 +220,105 @@ public class RecruiterDashboardController {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         String url = fileStorage.store(file, "portfolio");
         return ResponseEntity.ok(Map.of("url", url));
+    }
+
+    @PostMapping(value = "/profile/movies-reels", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> addMovieOrReel(
+            @RequestParam("title") String title,
+            @RequestParam(value = "category", defaultValue = "Movie") String category,
+            @RequestParam(value = "releaseYear", required = false) String releaseYear,
+            @RequestParam(value = "description", required = false) String description,
+            @RequestParam(value = "videoUrl", required = false) String externalVideoUrl,
+            @RequestParam(value = "videoFile", required = false) MultipartFile videoFile,
+            @RequestParam(value = "posterFile", required = false) MultipartFile posterFile,
+            HttpSession session
+    ) {
+        CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        String cleanTitle = title == null ? "" : title.trim();
+        if (cleanTitle.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Title is required."));
+        }
+
+        String storedVideoUrl = null;
+        if (videoFile != null && !videoFile.isEmpty()) {
+            storedVideoUrl = fileStorage.store(videoFile, "reels");
+        } else if (externalVideoUrl != null && !externalVideoUrl.isBlank()) {
+            String trimmedUrl = externalVideoUrl.trim();
+            String lower = trimmedUrl.toLowerCase(Locale.ROOT);
+            if (!lower.startsWith("http://") && !lower.startsWith("https://") && !lower.startsWith("/")) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Video URL must start with http://, https://, or /."));
+            }
+            storedVideoUrl = trimmedUrl;
+        }
+
+        String storedPosterUrl = null;
+        if (posterFile != null && !posterFile.isEmpty()) {
+            storedPosterUrl = fileStorage.store(posterFile, "posters");
+        }
+
+        if ((storedVideoUrl == null || storedVideoUrl.isBlank()) && (storedPosterUrl == null || storedPosterUrl.isBlank())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Upload a video file, paste a video/reel link, or upload a movie poster."));
+        }
+
+        List<Map<String, Object>> current = mediaJsonHelper.parseVideos(company.getShowreelVideosJson());
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("id", UUID.randomUUID().toString().substring(0, 8));
+        entry.put("title", cleanTitle);
+        entry.put("category", category == null || category.isBlank() ? "Movie" : category.trim());
+        entry.put("releaseYear", releaseYear == null ? "" : releaseYear.trim());
+        entry.put("description", description == null ? "" : description.trim());
+        entry.put("thumb", storedPosterUrl != null ? storedPosterUrl : (company.getCompanyLogoPath() != null ? company.getCompanyLogoPath() : ""));
+        entry.put("url", storedVideoUrl != null ? storedVideoUrl : "");
+        entry.put("createdAt", LocalDate.now().toString());
+        current.add(0, entry);
+        company.setShowreelVideosJson(mediaJsonHelper.toJson(current));
+
+        if (storedPosterUrl != null) {
+            List<String> photos = mediaJsonHelper.parsePhotos(company.getPortfolioPhotosJson());
+            if (!photos.contains(storedPosterUrl)) {
+                photos.add(0, storedPosterUrl);
+                company.setPortfolioPhotosJson(mediaJsonHelper.toPhotosJson(photos));
+            }
+        }
+
+        CastingCompany saved = companyRepo.save(company);
+        notificationService.notifyCompany(saved.getId(), saved.getCompanyEmail(),
+                "Movie / Reel Published to Profile",
+                "'" + cleanTitle + "' (" + entry.get("category") + ") is now live on your studio profile across all dashboards.");
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "message", "'" + cleanTitle + "' added to your Studio Profile!",
+                "movieReel", entry,
+                "moviesAndReels", current,
+                "company", authHelper.toSafeCompanyMap(saved)
+        ));
+    }
+
+    @DeleteMapping("/profile/movies-reels/{itemId}")
+    public ResponseEntity<?> deleteMovieOrReel(@PathVariable("itemId") String itemId, HttpSession session) {
+        CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        List<Map<String, Object>> current = mediaJsonHelper.parseVideos(company.getShowreelVideosJson());
+        List<Map<String, Object>> remaining = new ArrayList<>();
+        boolean removed = false;
+        for (int i = 0; i < current.size(); i++) {
+            Map<String, Object> item = current.get(i);
+            String id = String.valueOf(item.getOrDefault("id", "idx-" + i));
+            if (!removed && (id.equals(itemId) || ("idx-" + i).equals(itemId))) {
+                removed = true;
+                continue;
+            }
+            remaining.add(item);
+        }
+        if (!removed) {
+            return ResponseEntity.notFound().build();
+        }
+        company.setShowreelVideosJson(mediaJsonHelper.toJson(remaining));
+        CastingCompany saved = companyRepo.save(company);
+        return ResponseEntity.ok(Map.of(
+                "message", "Removed from your Movies & Reels profile showcase.",
+                "moviesAndReels", remaining,
+                "company", authHelper.toSafeCompanyMap(saved)
+        ));
     }
 
     @GetMapping("/projects")
@@ -384,31 +487,9 @@ public class RecruiterDashboardController {
 
         CastingProject saved = projectRepo.save(p);
 
-        // Attach matching Suggested/Applicant talent so View Applications is immediately actionable
-        List<ArtistProfile> matching = artistRepo.findAll().stream()
-                .filter(a -> "All".equalsIgnoreCase(saved.getTargetCategory())
-                        || a.getCategory().equalsIgnoreCase(saved.getTargetCategory()))
-                .limit(4)
-                .toList();
-        if (matching.isEmpty()) {
-            matching = artistRepo.findAll().stream().limit(4).toList();
-        }
-        int idx = 0;
-        for (ArtistProfile a : matching) {
-            ProjectApplication pa = new ProjectApplication();
-            pa.setProjectId(saved.getId());
-            pa.setArtistId(a.getId());
-            pa.setRoleName(saved.getTargetCategory());
-            pa.setStatus(idx < 2 ? "APPLIED" : "SUGGESTED");
-            pa.setAuditionSubmissionTitle(a.isHasVideo() ? a.getVideoTitle() : "Portfolio Match");
-            pa.setAuditionVideoUrl(a.getVideoUrl() != null ? a.getVideoUrl() : "/assets/video/audition-1.mp4");
-            appRepo.save(pa);
-            idx++;
-        }
-
         notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
                 "Casting Project Published",
-                "'" + saved.getProjectTitle() + "' is live and receiving online auditions.");
+                "'" + saved.getProjectTitle() + "' is live on the Professional Opportunities board and accepting real talent applications.");
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toProjectSummary(saved, company));
     }
@@ -856,7 +937,8 @@ public class RecruiterDashboardController {
             return cmp != 0 ? cmp : Integer.compare(y.artist().getViewsCount(), x.artist().getViewsCount());
         }).toList();
 
-        ArtistProfile rising = all.stream().filter(ArtistProfile::isRisingStar).findFirst().orElse(all.get(0));
+        ArtistProfile rising = all.stream().filter(ArtistProfile::isRisingStar).findFirst()
+                .orElse(all.isEmpty() ? null : all.get(0));
         List<Map<String, Object>> artistViews = scored.stream().map(sa -> {
             Map<String, Object> v = toArtistView(sa.artist(), unlockedIds.contains(sa.artist().getId()), savedIds.contains(sa.artist().getId()));
             v.put("matchScore", sa.score());
@@ -866,7 +948,7 @@ public class RecruiterDashboardController {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tier", tier);
-        result.put("risingStar", toArtistView(rising, unlockedIds.contains(rising.getId()), savedIds.contains(rising.getId())));
+        result.put("risingStar", rising != null ? toArtistView(rising, unlockedIds.contains(rising.getId()), savedIds.contains(rising.getId())) : null);
         result.put("searchSignals", history);
         result.put("projects", projects.stream().map(p -> Map.of("id", p.getId(), "projectTitle", p.getProjectTitle())).toList());
         result.put("activeProjectId", refProject != null ? refProject.getId() : null);
@@ -915,7 +997,7 @@ public class RecruiterDashboardController {
 
         if ("TAG_FOLDER".equalsIgnoreCase(action)) {
             Long folderId = body.get("folderId") != null ? Long.valueOf(String.valueOf(body.get("folderId"))) : null;
-            List<ArtistFolder> folders = folderRepo.findByCompanyIdOrderByIdAsc(company.getId());
+            List<ArtistFolder> folders = ensureFoldersForCompany(company.getId());
             ArtistFolder targetFolder = (folderId != null)
                     ? folderRepo.findByIdAndCompanyId(folderId, company.getId()).orElse(folders.get(0))
                     : folders.get(0);
@@ -1113,7 +1195,7 @@ public class RecruiterDashboardController {
                                               @RequestParam(value = "folderId", required = false) Long folderId,
                                               HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
-        List<ArtistFolder> folders = folderRepo.findByCompanyIdOrderByIdAsc(company.getId());
+        List<ArtistFolder> folders = ensureFoldersForCompany(company.getId());
         ArtistFolder target = (folderId != null)
                 ? folderRepo.findByIdAndCompanyId(folderId, company.getId()).orElse(folders.get(0))
                 : folders.get(0);
@@ -1334,8 +1416,19 @@ public class RecruiterDashboardController {
         return phone.substring(0, 6) + "*****";
     }
 
+    private List<ArtistFolder> ensureFoldersForCompany(Long companyId) {
+        List<ArtistFolder> folders = folderRepo.findByCompanyIdOrderByIdAsc(companyId);
+        if (!folders.isEmpty()) {
+            return folders;
+        }
+        ArtistFolder fallback = new ArtistFolder();
+        fallback.setCompanyId(companyId);
+        fallback.setFolderName("Saved Artists");
+        return List.of(folderRepo.save(fallback));
+    }
+
     private String maskEmail(String email) {
-        if (email == null || !email.contains("@")) return "****@artists.ew.in";
+        if (email == null || !email.contains("@")) return "****@hidden";
         int idx = email.indexOf('@');
         return email.substring(0, Math.min(3, idx)) + "****" + email.substring(idx);
     }

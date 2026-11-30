@@ -99,13 +99,13 @@
           bannerHtml = `
             <div style="background:var(--crimson-soft); border:1.5px solid var(--crimson); border-radius:16px; padding:22px; margin-bottom:24px;">
               <h2 style="color:var(--crimson-dark); margin-bottom:6px;">Account Suspended</h2>
-              <p style="margin:0;">Your casting company account has been suspended by Super Admin. Remarks: <strong>${EW.esc(c.adminRemarks || 'Contact Entertainment World compliance team.')}</strong></p>
+              <p style="margin:0;">Your casting company account has been suspended. Remarks: <strong>${EW.esc(c.adminRemarks || 'Contact Entertainment World compliance team.')}</strong></p>
             </div>`;
         } else if (isApproved) {
           bannerHtml = `
             <div style="background:var(--emerald-soft); border:1.5px solid var(--emerald); border-radius:16px; padding:24px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
               <div>
-                <h2 style="color:var(--emerald); margin-bottom:6px;">Super Admin Approved! Verified Blue Tick Ready</h2>
+                <h2 style="color:var(--emerald); margin-bottom:6px;">Company Approved! Verified Blue Tick Ready</h2>
                 <p style="margin:0;">Select 1 of our 3 Subscription Passes to activate your Entertainment World Recruiter Dashboard.</p>
               </div>
               <a href="/passes.html" class="btn btn-primary">Choose 1 of 3 Subscription Passes →</a>
@@ -114,13 +114,13 @@
           bannerHtml = `
             <div style="background:var(--crimson-soft); border:1.5px solid var(--crimson); border-radius:16px; padding:22px; margin-bottom:24px;">
               <h2 style="color:var(--crimson-dark); margin-bottom:6px;">Verification Rejected</h2>
-              <p style="margin:0;">Admin Remarks: <strong>${EW.esc(c.adminRemarks || 'Please contact support with updated corporate verification documents.')}</strong></p>
+              <p style="margin:0;">Review Remarks: <strong>${EW.esc(c.adminRemarks || 'Please contact support with updated corporate verification documents.')}</strong></p>
             </div>`;
         } else {
           bannerHtml = `
             <div style="background:var(--gold-soft); border:1.5px solid var(--gold); border-radius:16px; padding:22px; margin-bottom:24px;">
-              <h2 style="color:#8F5E06; margin-bottom:6px;">Pending Super Admin Confirmation</h2>
-              <p style="margin:0;">Your registration form &amp; business verification documents have reached the Super Admin. Once confirmed, you can pay for your Subscription Pass and enter the Recruiter Dashboard.</p>
+              <h2 style="color:#8F5E06; margin-bottom:6px;">Pending Verification Confirmation</h2>
+              <p style="margin:0;">Your registration form &amp; business verification documents have been submitted for review. Once confirmed, you can pay for your Subscription Pass and enter the Recruiter Dashboard.</p>
             </div>`;
         }
 
@@ -128,14 +128,14 @@
           ${bannerHtml}
           <div class="pipeline">
             <div class="pipe-step done"><strong>1. Form Submitted</strong><div style="color:var(--text-muted); margin-top:4px;">Company details &amp; KYC received</div></div>
-            <div class="pipe-step ${isApproved ? 'done' : 'current'}"><strong>2. Super Admin Review</strong><div style="color:var(--text-muted); margin-top:4px;">Status: ${EW.esc(c.accountStatus)}</div></div>
+            <div class="pipe-step ${isApproved ? 'done' : 'current'}"><strong>2. Verification Review</strong><div style="color:var(--text-muted); margin-top:4px;">Status: ${EW.esc(c.accountStatus)}</div></div>
             <div class="pipe-step ${isApproved ? 'current' : ''}"><strong>3. 3 Subscription Passes</strong><div style="color:var(--text-muted); margin-top:4px;">${isApproved ? 'Ready for Payment' : 'Unlocks after approval'}</div></div>
             <div class="pipe-step"><strong>4. Recruiter Dashboard</strong><div style="color:var(--text-muted); margin-top:4px;">Post calls &amp; cast talent</div></div>
           </div>
 
           <div class="card" style="padding:30px;">
             <div style="display:flex; align-items:center; gap:18px; margin-bottom:24px; flex-wrap:wrap;">
-              <img src="${EW.esc(c.companyLogoPath)}" alt="Logo" style="width:72px; height:72px; border-radius:16px; object-fit:cover; border:1px solid var(--border-light);">
+              <img src="${EW.safeImg(c.companyLogoPath, c.companyName)}" alt="Logo" style="width:72px; height:72px; border-radius:16px; object-fit:cover; border:1px solid var(--border-light);">
               <div>
                 <h2 style="display:flex; align-items:center; gap:8px;">
                   ${EW.esc(c.companyName)}

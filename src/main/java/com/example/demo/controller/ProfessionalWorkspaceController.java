@@ -1,0 +1,477 @@
+package com.example.demo.controller;
+
+import com.example.demo.model.*;
+import com.example.demo.repository.*;
+import com.example.demo.service.PortalBridgeService;
+import com.example.demo.service.RoleAuthService;
+import com.example.demo.service.SessionAuthService;
+import com.talentplatform.brand.enums.HireRequestStatus;
+import com.talentplatform.brand.model.BrandProfile;
+import com.talentplatform.brand.model.Campaign;
+import com.talentplatform.brand.model.HireRequest;
+import com.talentplatform.brand.model.TalentProfile;
+import com.talentplatform.brand.repository.BrandProfileRepository;
+import com.talentplatform.brand.repository.CampaignRepository;
+import com.talentplatform.brand.repository.HireRequestRepository;
+import com.talentplatform.brand.repository.TalentProfileRepository;
+import in.sp.main.entity.ArtistProfile;
+import in.sp.main.entity.AuditionSchedule;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.CastingProject;
+import in.sp.main.entity.ProjectApplication;
+import in.sp.main.repository.ArtistProfileRepository;
+import in.sp.main.repository.AuditionScheduleRepository;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.repository.ProjectApplicationRepository;
+import in.sp.main.service.NotificationService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/professional")
+public class ProfessionalWorkspaceController {
+
+    private static final Path VIDEO_DIR = Paths.get("uploads", "profile-videos").toAbsolutePath().normalize();
+
+    private final SessionAuthService sessionAuthService;
+    private final UserAccountRepository userAccountRepository;
+    private final PortalBridgeService portalBridgeService;
+    private final ProfessionalVideoRepository videoRepository;
+    private final ProfessionalAvailabilityRepository availabilityRepository;
+    private final EventProfessionalBookingRepository eventBookingRepository;
+    private final VendorNotificationRepository vendorNotificationRepository;
+    private final ArtistProfileRepository artistRepo;
+    private final ProjectApplicationRepository applicationRepo;
+    private final AuditionScheduleRepository auditionRepo;
+    private final CastingProjectRepository castingProjectRepo;
+    private final CastingCompanyRepository castingCompanyRepo;
+    private final TalentProfileRepository talentRepo;
+    private final HireRequestRepository hireRequestRepo;
+    private final BrandProfileRepository brandProfileRepo;
+    private final CampaignRepository campaignRepo;
+    private final NotificationService notificationService;
+
+    public ProfessionalWorkspaceController(
+            SessionAuthService sessionAuthService,
+            UserAccountRepository userAccountRepository,
+            PortalBridgeService portalBridgeService,
+            ProfessionalVideoRepository videoRepository,
+            ProfessionalAvailabilityRepository availabilityRepository,
+            EventProfessionalBookingRepository eventBookingRepository,
+            VendorNotificationRepository vendorNotificationRepository,
+            ArtistProfileRepository artistRepo,
+            ProjectApplicationRepository applicationRepo,
+            AuditionScheduleRepository auditionRepo,
+            CastingProjectRepository castingProjectRepo,
+            CastingCompanyRepository castingCompanyRepo,
+            TalentProfileRepository talentRepo,
+            HireRequestRepository hireRequestRepo,
+            BrandProfileRepository brandProfileRepo,
+            CampaignRepository campaignRepo,
+            NotificationService notificationService
+    ) {
+        this.sessionAuthService = sessionAuthService;
+        this.userAccountRepository = userAccountRepository;
+        this.portalBridgeService = portalBridgeService;
+        this.videoRepository = videoRepository;
+        this.availabilityRepository = availabilityRepository;
+        this.eventBookingRepository = eventBookingRepository;
+        this.vendorNotificationRepository = vendorNotificationRepository;
+        this.artistRepo = artistRepo;
+        this.applicationRepo = applicationRepo;
+        this.auditionRepo = auditionRepo;
+        this.castingProjectRepo = castingProjectRepo;
+        this.castingCompanyRepo = castingCompanyRepo;
+        this.talentRepo = talentRepo;
+        this.hireRequestRepo = hireRequestRepo;
+        this.brandProfileRepo = brandProfileRepo;
+        this.campaignRepo = campaignRepo;
+        this.notificationService = notificationService;
+    }
+
+    @GetMapping("/overview")
+    public Map<String, Object> overview(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        Optional<ArtistProfile> artistOpt = artistRepo.findByEmailIgnoreCase(me.getEmail());
+
+        long applicationsCount = artistOpt.map(a -> (long) applicationRepo.findByArtistIdOrderByAppliedAtDesc(a.getId()).size()).orElse(0L);
+        long shortlistedCount = artistOpt.map(a -> applicationRepo.findByArtistIdOrderByAppliedAtDesc(a.getId()).stream()
+                .filter(app -> "SHORTLISTED".equalsIgnoreCase(app.getStatus()) || "SELECTED".equalsIgnoreCase(app.getStatus()) || "ACCEPTED".equalsIgnoreCase(app.getStatus()))
+                .count()).orElse(0L);
+        long auditionsCount = artistOpt.map(a -> (long) auditionRepo.findByArtistIdOrderByAuditionDateAscIdDesc(a.getId()).size()).orElse(0L);
+
+        List<EventProfessionalBooking> eventBookings = eventBookingRepository.findByProfessionalOrderByIdDesc(me);
+        BigDecimal confirmedEarnings = eventBookings.stream()
+                .filter(b -> "CONFIRMED".equalsIgnoreCase(b.getStatus()) || "COMPLETED".equalsIgnoreCase(b.getStatus()))
+                .map(b -> b.getCounterOfferFee() != null ? b.getCounterOfferFee() : b.getOfferedFee())
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("profile", portalBridgeService.toSessionUserMap(me));
+        res.put("applicationsCount", applicationsCount);
+        res.put("shortlistedCount", shortlistedCount);
+        res.put("auditionsCount", auditionsCount);
+        res.put("earningsInr", confirmedEarnings);
+        res.put("videosCount", videoRepository.countByUser(me));
+        return res;
+    }
+
+    @GetMapping("/profile")
+    public Map<String, Object> getProfile(HttpServletRequest request) {
+        return portalBridgeService.toSessionUserMap(requireProfessional(request));
+    }
+
+    @PutMapping("/profile")
+    public Map<String, Object> updateProfile(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        String fullName = str(body.get("fullName"));
+        if (!fullName.isBlank()) me.setFullName(fullName);
+        String category = str(body.get("professionalCategory"));
+        if (!category.isBlank()) me.setProfessionalCategory(category);
+        if (body.containsKey("dateOfBirth")) me.setDateOfBirth(strOrNull(body.get("dateOfBirth")));
+        if (body.containsKey("experienceCategory")) me.setExperienceCategory(strOrNull(body.get("experienceCategory")));
+        if (body.containsKey("gender")) me.setGender(strOrNull(body.get("gender")));
+        if (body.containsKey("phone")) me.setPhone(strOrNull(body.get("phone")));
+        if (body.containsKey("city")) me.setCity(strOrNull(body.get("city")));
+        if (body.containsKey("portfolioOrBio")) me.setPortfolioOrBio(strOrNull(body.get("portfolioOrBio")));
+        if (body.containsKey("availabilityLabel")) me.setAvailabilityLabel(str(body.get("availabilityLabel")));
+
+        UserAccount saved = userAccountRepository.save(me);
+        portalBridgeService.syncProfessionalProfiles(saved);
+        return portalBridgeService.toSessionUserMap(saved);
+    }
+
+    @PostMapping(value = "/profile/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadPhoto(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws IOException {
+        UserAccount me = requireProfessional(request);
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image file.");
+        }
+        Files.createDirectories(RoleAuthService.PHOTO_DIR);
+        String safeName = UUID.randomUUID() + "_" + sanitizeFilename(file.getOriginalFilename(), "photo.jpg");
+        Files.copy(file.getInputStream(), RoleAuthService.PHOTO_DIR.resolve(safeName), StandardCopyOption.REPLACE_EXISTING);
+        me.setProfilePhotoFileName(safeName);
+        UserAccount saved = userAccountRepository.save(me);
+        portalBridgeService.syncProfessionalProfiles(saved);
+        return Map.of("profilePhotoUrl", PortalBridgeService.buildPhotoUrl(safeName), "profile", portalBridgeService.toSessionUserMap(saved));
+    }
+
+    @GetMapping("/videos")
+    public List<Map<String, Object>> listVideos(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        return videoRepository.findByUserOrderByUploadedAtDescIdDesc(me).stream()
+                .map(this::toVideoMap)
+                .toList();
+    }
+
+    @PostMapping(value = "/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> uploadVideo(
+            @RequestParam("title") String title,
+            @RequestParam(value = "category", defaultValue = "Showreel") String category,
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request
+    ) throws IOException {
+        UserAccount me = requireProfessional(request);
+        if (title == null || title.isBlank() || file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Video title and file are required.");
+        }
+        Files.createDirectories(VIDEO_DIR);
+        String safeName = UUID.randomUUID() + "_" + sanitizeFilename(file.getOriginalFilename(), "reel.mp4");
+        Files.copy(file.getInputStream(), VIDEO_DIR.resolve(safeName), StandardCopyOption.REPLACE_EXISTING);
+
+        ProfessionalVideo video = new ProfessionalVideo();
+        video.setUser(me);
+        video.setTitle(title.trim());
+        video.setCategory(category.trim());
+        video.setFileName(safeName);
+        video.setVideoUrl("/api/professional/videos/file/" + safeName);
+        video.setMimeType(file.getContentType());
+        video.setSizeBytes(file.getSize());
+        video.setDurationLabel(Math.max(1, Math.round(file.getSize() / (1024.0 * 1024.0))) + " MB");
+        ProfessionalVideo saved = videoRepository.save(video);
+
+        artistRepo.findByEmailIgnoreCase(me.getEmail()).ifPresent(a -> {
+            a.setHasVideo(true);
+            a.setVideoTitle(saved.getTitle());
+            a.setVideoUrl(saved.getVideoUrl());
+            artistRepo.save(a);
+        });
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(toVideoMap(saved));
+    }
+
+    @GetMapping("/videos/file/{fileName}")
+    public ResponseEntity<Resource> serveVideo(@PathVariable String fileName) throws IOException {
+        Path path = VIDEO_DIR.resolve(fileName).normalize();
+        if (!path.startsWith(VIDEO_DIR) || !Files.exists(path)) {
+            return ResponseEntity.notFound().build();
+        }
+        Resource resource = new UrlResource(path.toUri());
+        String contentType = Files.probeContentType(path);
+        return ResponseEntity.ok()
+                .contentType(contentType != null ? MediaType.parseMediaType(contentType) : MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + fileName + "\"")
+                .body(resource);
+    }
+
+    @DeleteMapping("/videos/{id}")
+    public Map<String, Boolean> deleteVideo(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        ProfessionalVideo video = videoRepository.findByIdAndUser(id, me)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found."));
+        videoRepository.delete(video);
+        return Map.of("deleted", true);
+    }
+
+    @GetMapping("/availability")
+    public List<Map<String, Object>> listAvailability(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        return availabilityRepository.findByUserOrderByAvailableDateAsc(me).stream()
+                .map(a -> Map.<String, Object>of(
+                        "id", a.getId(),
+                        "date", a.getAvailableDate().toString(),
+                        "status", a.getStatus(),
+                        "note", a.getNote() == null ? "" : a.getNote()
+                ))
+                .toList();
+    }
+
+    @PutMapping("/availability")
+    public Map<String, Object> saveAvailability(@RequestBody Map<String, String> body, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        String dateStr = body.getOrDefault("date", "").trim();
+        if (dateStr.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date is required.");
+        LocalDate date = LocalDate.parse(dateStr);
+        String status = body.getOrDefault("status", "AVAILABLE").toUpperCase(Locale.ROOT);
+        ProfessionalAvailability item = availabilityRepository.findByUserAndAvailableDate(me, date)
+                .orElseGet(ProfessionalAvailability::new);
+        item.setUser(me);
+        item.setAvailableDate(date);
+        item.setStatus(status);
+        item.setNote(body.getOrDefault("note", "").trim());
+        ProfessionalAvailability saved = availabilityRepository.save(item);
+        return Map.of("id", saved.getId(), "date", saved.getAvailableDate().toString(), "status", saved.getStatus(), "note", saved.getNote());
+    }
+
+    @DeleteMapping("/availability/{date}")
+    public Map<String, Boolean> deleteAvailability(@PathVariable String date, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        availabilityRepository.findByUserAndAvailableDate(me, LocalDate.parse(date))
+                .ifPresent(availabilityRepository::delete);
+        return Map.of("deleted", true);
+    }
+
+    @GetMapping("/audition-invitations")
+    public List<Map<String, Object>> auditionInvitations(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        Optional<ArtistProfile> artistOpt = artistRepo.findByEmailIgnoreCase(me.getEmail());
+        if (artistOpt.isEmpty()) return List.of();
+        Long artistId = artistOpt.get().getId();
+
+        Map<Long, CastingProject> projects = castingProjectRepo.findAll().stream()
+                .collect(Collectors.toMap(CastingProject::getId, Function.identity()));
+        Map<Long, CastingCompany> companies = castingCompanyRepo.findAll().stream()
+                .collect(Collectors.toMap(CastingCompany::getId, Function.identity()));
+
+        return auditionRepo.findByArtistIdOrderByAuditionDateAscIdDesc(artistId).stream()
+                .map(s -> {
+                    CastingProject proj = projects.get(s.getProjectId());
+                    CastingCompany studio = companies.get(s.getCompanyId());
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", s.getId());
+                    m.put("projectId", s.getProjectId());
+                    m.put("title", proj != null ? proj.getProjectTitle() : "Studio Audition");
+                    m.put("roleName", s.getRoleName() != null ? s.getRoleName() : (proj != null ? proj.getTargetCategory() : "Cast"));
+                    m.put("studioName", studio != null ? studio.getCompanyName() : "Casting Studio");
+                    m.put("auditionMode", s.getAuditionMode());
+                    m.put("auditionDate", s.getAuditionDate() != null ? s.getAuditionDate().toString() : "");
+                    m.put("auditionTime", s.getAuditionTime());
+                    m.put("locationOrLink", s.getLocationOrLink() == null ? "" : s.getLocationOrLink());
+                    m.put("message", s.getInvitationMessage() == null ? "" : s.getInvitationMessage());
+                    m.put("status", s.getStatus());
+                    return m;
+                })
+                .toList();
+    }
+
+    @PostMapping("/audition-invitations/{id}/respond")
+    public Map<String, Object> respondAudition(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        ArtistProfile artist = artistRepo.findByEmailIgnoreCase(me.getEmail())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Artist profile not found."));
+        AuditionSchedule schedule = auditionRepo.findByIdAndArtistId(id, artist.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Audition invitation not found."));
+        String action = body.getOrDefault("status", "CONFIRMED").toUpperCase(Locale.ROOT);
+        schedule.setStatus(action);
+        schedule.setUpdatedAt(LocalDateTime.now());
+        AuditionSchedule saved = auditionRepo.save(schedule);
+
+        castingCompanyRepo.findById(saved.getCompanyId()).ifPresent(company ->
+                notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
+                        "Audition Response: " + me.getFullName(),
+                        me.getFullName() + " marked audition as " + action + " for " + saved.getRoleName() + "."));
+        return Map.of("id", saved.getId(), "status", saved.getStatus());
+    }
+
+    @GetMapping("/event-invitations")
+    public List<Map<String, Object>> eventInvitations(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        return eventBookingRepository.findByProfessionalOrderByIdDesc(me).stream()
+                .map(b -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", b.getId());
+                    m.put("bookingCode", b.getBookingCode());
+                    m.put("eventName", b.getEvent().getEventName());
+                    m.put("eventType", b.getEvent().getEventType());
+                    m.put("organizerName", b.getOrganizer().getOrganizationName() != null && !b.getOrganizer().getOrganizationName().isBlank()
+                            ? b.getOrganizer().getOrganizationName() : b.getOrganizer().getFullName());
+                    m.put("requiredCategory", b.getRequiredCategory());
+                    m.put("eventDate", b.getEventDate() != null ? b.getEventDate().toString() : "");
+                    m.put("startTime", b.getStartTime() == null ? "" : b.getStartTime());
+                    m.put("endTime", b.getEndTime() == null ? "" : b.getEndTime());
+                    m.put("location", b.getEventLocation() == null ? "" : b.getEventLocation());
+                    m.put("offeredFee", b.getOfferedFee());
+                    m.put("counterOfferFee", b.getCounterOfferFee());
+                    m.put("requirements", b.getRequirements() == null ? "" : b.getRequirements());
+                    m.put("message", b.getMessage() == null ? "" : b.getMessage());
+                    m.put("status", b.getStatus());
+                    return m;
+                })
+                .toList();
+    }
+
+    @PostMapping("/event-invitations/{id}/respond")
+    public Map<String, Object> respondEventInvitation(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        EventProfessionalBooking b = eventBookingRepository.findByIdAndProfessional(id, me)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event booking invitation not found."));
+        String status = str(body.get("status")).toUpperCase(Locale.ROOT);
+        if (!Set.of("ACCEPTED", "REJECTED", "COUNTEROFFER").contains(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported response status.");
+        }
+        if ("COUNTEROFFER".equals(status) && body.get("counterOfferFee") != null) {
+            b.setCounterOfferFee(new BigDecimal(String.valueOf(body.get("counterOfferFee"))));
+        }
+        String note = str(body.get("note"));
+        if (!note.isBlank()) b.setMessage(note);
+        b.setStatus(status);
+        b.setUpdatedAt(LocalDateTime.now());
+        EventProfessionalBooking saved = eventBookingRepository.save(b);
+
+        vendorNotificationRepository.save(new VendorNotification(
+                saved.getOrganizer(),
+                "Professional Response (" + saved.getBookingCode() + ")",
+                me.getFullName() + " responded " + status + " for " + saved.getEvent().getEventName() + ".",
+                "PROF_BOOKING_RESPONSE",
+                saved.getId()
+        ));
+        return Map.of("id", saved.getId(), "status", saved.getStatus());
+    }
+
+    @GetMapping("/brand-invitations")
+    public List<Map<String, Object>> brandInvitations(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        Optional<TalentProfile> talentOpt = talentRepo.findByAccountEmailIgnoreCase(me.getEmail());
+        if (talentOpt.isEmpty()) return List.of();
+
+        Map<Long, BrandProfile> brands = brandProfileRepo.findAll().stream()
+                .collect(Collectors.toMap(BrandProfile::getId, Function.identity()));
+        Map<Long, Campaign> campaigns = campaignRepo.findAll().stream()
+                .collect(Collectors.toMap(Campaign::getId, Function.identity()));
+
+        return hireRequestRepo.findByTalentIdOrderBySentAtDesc(talentOpt.get().getId()).stream()
+                .map(r -> {
+                    BrandProfile brand = brands.get(r.getBrandId());
+                    Campaign campaign = r.getCampaignId() != null ? campaigns.get(r.getCampaignId()) : null;
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", r.getId());
+                    m.put("brandId", r.getBrandId());
+                    m.put("brandName", brand != null && brand.getBrandName() != null ? brand.getBrandName() : "Brand Partner");
+                    m.put("campaignTitle", r.getCampaignTitle() != null ? r.getCampaignTitle() : (campaign != null ? campaign.getTitle() : "Brand Collaboration"));
+                    m.put("shootType", campaign != null && campaign.getShootType() != null ? campaign.getShootType() : "Brand Campaign");
+                    m.put("city", campaign != null && campaign.getShootCity() != null ? campaign.getShootCity() : "Remote");
+                    m.put("budgetPerTalent", campaign != null ? campaign.getBudgetPerTalent() : BigDecimal.ZERO);
+                    m.put("deliverables", campaign != null && campaign.getDeliverables() != null ? campaign.getDeliverables() : "");
+                    m.put("message", r.getMessage() == null ? "" : r.getMessage());
+                    m.put("status", r.getStatus().name());
+                    m.put("sentAt", r.getSentAt() != null ? r.getSentAt().toLocalDate().toString() : "");
+                    return m;
+                })
+                .toList();
+    }
+
+    @PostMapping("/brand-invitations/{id}/respond")
+    public Map<String, Object> respondBrandInvitation(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        TalentProfile talent = talentRepo.findByAccountEmailIgnoreCase(me.getEmail())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Creator profile not found."));
+        HireRequest hire = hireRequestRepo.findById(id)
+                .filter(r -> Objects.equals(r.getTalentId(), talent.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand invitation not found."));
+        String action = body.getOrDefault("status", "ACCEPTED").toUpperCase(Locale.ROOT);
+        hire.setStatus("DECLINED".equals(action) ? HireRequestStatus.DECLINED : HireRequestStatus.ACCEPTED);
+        HireRequest saved = hireRequestRepo.save(hire);
+        return Map.of("id", saved.getId(), "status", saved.getStatus().name());
+    }
+
+    @PutMapping("/settings")
+    public Map<String, Object> updateSettings(@RequestBody Map<String, Boolean> body, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        if (body.containsKey("publicProfile")) me.setPublicProfile(Boolean.TRUE.equals(body.get("publicProfile")));
+        if (body.containsKey("emailAlerts")) me.setEmailAlerts(Boolean.TRUE.equals(body.get("emailAlerts")));
+        if (body.containsKey("auditionReminders")) me.setAuditionReminders(Boolean.TRUE.equals(body.get("auditionReminders")));
+        UserAccount saved = userAccountRepository.save(me);
+        return portalBridgeService.toSessionUserMap(saved);
+    }
+
+    private UserAccount requireProfessional(HttpServletRequest request) {
+        return sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
+    }
+
+    private Map<String, Object> toVideoMap(ProfessionalVideo v) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", v.getId());
+        m.put("title", v.getTitle());
+        m.put("category", v.getCategory());
+        m.put("videoUrl", v.getVideoUrl());
+        m.put("durationLabel", v.getDurationLabel());
+        m.put("uploadedAt", v.getUploadedAt() != null ? v.getUploadedAt().toLocalDate().toString() : "");
+        return m;
+    }
+
+    private static String sanitizeFilename(String original, String fallback) {
+        String name = (original == null || original.isBlank()) ? fallback : Path.of(original).getFileName().toString();
+        return name.replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+
+    private static String str(Object o) {
+        return o == null ? "" : String.valueOf(o).trim();
+    }
+
+    private static String strOrNull(Object o) {
+        String s = str(o);
+        return s.isEmpty() ? null : s;
+    }
+}

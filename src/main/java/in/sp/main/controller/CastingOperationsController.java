@@ -161,8 +161,7 @@ public class CastingOperationsController {
                         + au.getAuditionDate() + " at " + au.getAuditionTime() + ".");
         au.setInvitationMessage(inviteMsg);
         au.setInvitationSent(true);
-        au.setAuditionVideoUrl(str(body.get("auditionVideoUrl"),
-                artist.getVideoUrl() != null ? artist.getVideoUrl() : "/assets/video/audition-1.mp4"));
+        au.setAuditionVideoUrl(str(body.get("auditionVideoUrl"), artist.getVideoUrl()));
         au.setStatus("SCHEDULED");
         au.setCreatedAt(LocalDateTime.now());
         AuditionSchedule saved = auditionRepo.save(au);
@@ -1245,7 +1244,7 @@ public class CastingOperationsController {
     }
 
     private String maskEmail(String email) {
-        if (email == null || !email.contains("@")) return "****@artists.ew.in";
+        if (email == null || !email.contains("@")) return "****@hidden";
         int idx = email.indexOf('@');
         return email.substring(0, Math.min(3, idx)) + "****" + email.substring(idx);
     }

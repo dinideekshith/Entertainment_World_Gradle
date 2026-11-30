@@ -387,7 +387,7 @@ window.EW_OPS = (() => {
               ${compared.map(c => `
                 <div style="border:1px solid var(--border-light); border-radius:14px; padding:14px; background:var(--bg-ivory); display:flex; flex-direction:column; gap:6px;">
                   <div style="display:flex; justify-content:space-between; align-items:start;">
-                    <img src="${EW.esc(c.avatarUrl)}" style="width:68px; height:68px; border-radius:12px; object-fit:cover;">
+                    <img src="${EW.safeImg(c.avatarUrl, c.fullName)}" style="width:68px; height:68px; border-radius:12px; object-fit:cover;">
                     <button type="button" class="btn btn-outline-dark btn-sm" style="padding:2px 7px;" onclick="EW_OPS.removeCompareId(${c.id})">✕</button>
                   </div>
                   <strong style="font-size:0.98rem; color:var(--crimson-dark); cursor:pointer;" onclick="viewArtistPortfolio(${c.id})">${EW.esc(c.fullName)}</strong>

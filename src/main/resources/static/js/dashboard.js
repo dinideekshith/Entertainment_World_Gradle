@@ -1,51 +1,90 @@
 (() => {
     const role = document.body.dataset.role;
-    const loginUrl = document.body.dataset.login;
-    const sessionKey = `ew_session_${role}`;
+    const loginUrl = document.body.dataset.login || '/index.html';
+    const sessionKey = role ? `ew_session_${role}` : null;
 
-    const raw = sessionStorage.getItem(sessionKey);
-    if (!raw) {
-        window.location.href = loginUrl;
-        return;
-    }
-
-    try {
-        const user = JSON.parse(raw);
-        if (user.role !== role) {
-            window.location.href = loginUrl;
-            return;
-        }
-        document.getElementById('user-name').textContent = user.fullName;
-        document.getElementById('user-email').textContent = user.email;
+    function applySessionToDom(user) {
+        if (!user) return;
+        const nameEl = document.getElementById('user-name');
+        const emailEl = document.getElementById('user-email');
+        if (nameEl) nameEl.textContent = user.fullName || '';
+        if (emailEl) emailEl.textContent = user.email || '';
 
         const categoryEl = document.getElementById('professional-category');
         if (categoryEl && user.professionalCategory) {
             categoryEl.textContent = user.professionalCategory;
         }
-
         const startAgeEl = document.getElementById('acting-start-age');
         if (startAgeEl && user.actingStartAge) {
             startAgeEl.textContent = `Started acting at age ${user.actingStartAge}`;
         }
-
         const photoEl = document.getElementById('profile-photo');
         if (photoEl && user.profilePhotoUrl) {
             photoEl.src = user.profilePhotoUrl;
             photoEl.hidden = false;
         }
-    } catch (err) {
-        sessionStorage.removeItem(sessionKey);
-        window.location.href = loginUrl;
-        return;
     }
 
-    document.getElementById('signout-btn').addEventListener('click', async () => {
+    function redirectToLogin() {
+        if (sessionKey) sessionStorage.removeItem(sessionKey);
+        window.location.href = loginUrl;
+    }
+
+    async function verifyServerSession() {
         try {
-            await fetch('/api/auth/logout', { method: 'POST' });
-        } catch (e) {
+            const res = await fetch('/api/auth/session', { credentials: 'same-origin' });
+            if (!res.ok) {
+                redirectToLogin();
+                return null;
+            }
+            const user = await res.json();
+            if (role && user.role !== role) {
+                const allowed = role === 'ACTOR' && user.role === 'INFLUENCER';
+                if (!allowed) {
+                    redirectToLogin();
+                    return null;
+                }
+            }
+            if (sessionKey) {
+                sessionStorage.setItem(sessionKey, JSON.stringify(user));
+            }
+            applySessionToDom(user);
+            window.dispatchEvent(new CustomEvent('ew:session-ready', { detail: user }));
+            return user;
+        } catch {
+            return null;
+        }
+    }
+
+    if (sessionKey) {
+        const raw = sessionStorage.getItem(sessionKey);
+        if (raw) {
+            try {
+                const cached = JSON.parse(raw);
+                applySessionToDom(cached);
+            } catch {
+                sessionStorage.removeItem(sessionKey);
+            }
+        }
+    }
+
+    const sessionPromise = verifyServerSession();
+
+    async function signOut() {
+        try {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        } catch {
             // ignore network errors on sign out
         }
-        sessionStorage.removeItem(sessionKey);
+        if (sessionKey) sessionStorage.removeItem(sessionKey);
         window.location.href = loginUrl;
-    });
+    }
+
+    document.getElementById('signout-btn')?.addEventListener('click', signOut);
+
+    window.EWAuth = {
+        getReadySession: () => sessionPromise,
+        refreshSession: verifyServerSession,
+        signOut
+    };
 })();

@@ -83,14 +83,14 @@ public class MarketplaceBookingController {
     @GetMapping("/module-notifications")
     public List<NotificationDto> moduleNotifications(HttpServletRequest request) {
         UserAccount user = sessionAuthService.requireUser(request,
-                UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND);
+                UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND, UserRole.ACTOR, UserRole.INFLUENCER, UserRole.VENDOR);
         return vendorPortalService.listNotifications(user);
     }
 
     @PostMapping("/module-notifications/{id}/read")
     public ResponseEntity<Map<String, Boolean>> markModuleNotificationRead(@PathVariable Long id, HttpServletRequest request) {
         UserAccount user = sessionAuthService.requireUser(request,
-                UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND);
+                UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND, UserRole.ACTOR, UserRole.INFLUENCER, UserRole.VENDOR);
         vendorPortalService.markNotificationRead(user, id);
         return ResponseEntity.ok(Map.of("read", true));
     }

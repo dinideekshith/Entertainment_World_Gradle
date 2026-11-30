@@ -8,11 +8,14 @@ import com.example.demo.model.UserRole;
 import com.example.demo.model.VendorProfile;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.CategoryVendorProfileRepository;
+import com.example.demo.repository.PlatformSettingRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorProfileRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MultipartFile;
@@ -55,17 +58,23 @@ public class RoleAuthService {
     private final UserAccountRepository userAccountRepository;
     private final VendorProfileRepository vendorProfileRepository;
     private final CategoryVendorProfileRepository categoryVendorProfileRepository;
+    private final PlatformSettingRepository platformSettingRepository;
     private final SessionAuthService sessionAuthService;
+    private final PortalBridgeService portalBridgeService;
 
     public RoleAuthService(
             UserAccountRepository userAccountRepository,
             VendorProfileRepository vendorProfileRepository,
             CategoryVendorProfileRepository categoryVendorProfileRepository,
-            SessionAuthService sessionAuthService) {
+            PlatformSettingRepository platformSettingRepository,
+            SessionAuthService sessionAuthService,
+            PortalBridgeService portalBridgeService) {
         this.userAccountRepository = userAccountRepository;
         this.vendorProfileRepository = vendorProfileRepository;
         this.categoryVendorProfileRepository = categoryVendorProfileRepository;
+        this.platformSettingRepository = platformSettingRepository;
         this.sessionAuthService = sessionAuthService;
+        this.portalBridgeService = portalBridgeService;
     }
 
     public ResponseEntity<AuthResponse> registerProfessional(
@@ -130,6 +139,7 @@ public class RoleAuthService {
         account.setVerificationStatus(VerificationStatus.APPROVED);
 
         UserAccount saved = userAccountRepository.save(account);
+        portalBridgeService.syncProfessionalProfiles(saved);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
                 category + " profile created successfully!",
@@ -171,6 +181,7 @@ public class RoleAuthService {
         account.setVerificationStatus(VerificationStatus.APPROVED);
 
         UserAccount saved = userAccountRepository.save(account);
+        portalBridgeService.syncProfessionalProfiles(saved);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
                 "Influencer profile created successfully!",
@@ -231,6 +242,9 @@ public class RoleAuthService {
         account.setVerificationStatus(autoApproveVendor ? VerificationStatus.APPROVED : VerificationStatus.PENDING);
 
         UserAccount saved = userAccountRepository.save(account);
+        if (role == UserRole.CASTING) {
+            portalBridgeService.ensureCastingCompanyForUser(saved, password);
+        }
         String msg = autoApproveVendor
                 ? "Vendor registration successful! You can now sign in to Vendors Management Dashboard."
                 : "Registration submitted! Your documents are pending Admin verification before you can log in.";
@@ -250,6 +264,7 @@ public class RoleAuthService {
         ));
     }
 
+    @Transactional
     public ResponseEntity<AuthResponse> registerVendorWithProfile(
             String fullNameRaw,
             String emailRaw,
@@ -279,6 +294,25 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, "Please accept Terms & Conditions and Privacy Policy.");
         }
 
+        String phone = trimOrNull(phoneRaw);
+        String alternatePhone = trimOrNull(alternatePhoneRaw);
+        String pincode = trimOrNull(pincodeRaw);
+        if (phone != null && phone.length() > 30) {
+            return error(HttpStatus.BAD_REQUEST, "Phone number cannot exceed 30 characters.");
+        }
+        if (alternatePhone != null && alternatePhone.length() > 30) {
+            return error(HttpStatus.BAD_REQUEST, "Alternate phone number cannot exceed 30 characters.");
+        }
+        if (pincode != null && pincode.length() > 20) {
+            return error(HttpStatus.BAD_REQUEST, "Pincode cannot exceed 20 characters.");
+        }
+        if (yearsInBusiness != null && yearsInBusiness < 0) {
+            return error(HttpStatus.BAD_REQUEST, "Years in business cannot be negative.");
+        }
+        if (venuesManaged != null && venuesManaged < 0) {
+            return error(HttpStatus.BAD_REQUEST, "Venues managed cannot be negative.");
+        }
+
         ResponseEntity<AuthResponse> baseRes = registerWithDocuments(
                 UserRole.VENDOR, fullNameRaw, emailRaw, passwordRaw,
                 organizationNameRaw, documentTypeRaw, documentNumberRaw, documentFile);
@@ -289,24 +323,28 @@ public class RoleAuthService {
         UserAccount savedVendor = userAccountRepository
                 .findByEmailAndRole(baseRes.getBody().email(), UserRole.VENDOR)
                 .orElseThrow();
+        if (phone != null) savedVendor.setPhone(phone);
+        String city = trimOrNull(cityRaw);
+        if (city != null) savedVendor.setCity(truncate(city, 80));
+        userAccountRepository.save(savedVendor);
 
         VendorProfile profile = new VendorProfile();
         profile.setUserAccount(savedVendor);
-        profile.setCompanyName(trimOrEmpty(organizationNameRaw));
-        profile.setContactPerson(trimOrEmpty(fullNameRaw));
-        profile.setBusinessEmail(savedVendor.getEmail());
-        profile.setDesignation(trimOrNull(designationRaw));
-        profile.setPhone(trimOrNull(phoneRaw));
-        profile.setAlternatePhone(trimOrNull(alternatePhoneRaw));
+        profile.setCompanyName(truncate(trimOrEmpty(organizationNameRaw), 150));
+        profile.setContactPerson(truncate(trimOrEmpty(fullNameRaw), 120));
+        profile.setBusinessEmail(truncate(savedVendor.getEmail(), 150));
+        profile.setDesignation(truncate(trimOrNull(designationRaw), 120));
+        profile.setPhone(phone);
+        profile.setAlternatePhone(alternatePhone);
         profile.setYearsInBusiness(yearsInBusiness);
         profile.setVenuesManaged(venuesManaged);
-        profile.setCountry(trimOrNull(countryRaw));
-        profile.setState(trimOrNull(stateRaw));
-        profile.setCity(trimOrNull(cityRaw));
-        profile.setPincode(trimOrNull(pincodeRaw));
-        profile.setWebsiteUrl(trimOrNull(websiteUrlRaw));
-        profile.setBio(trimOrNull(bioRaw));
-        profile.setAboutUs(trimOrNull(aboutUsRaw));
+        profile.setCountry(truncate(trimOrNull(countryRaw), 80));
+        profile.setState(truncate(trimOrNull(stateRaw), 80));
+        profile.setCity(truncate(city, 80));
+        profile.setPincode(pincode);
+        profile.setWebsiteUrl(truncate(trimOrNull(websiteUrlRaw), 255));
+        profile.setBio(truncate(trimOrNull(bioRaw), 500));
+        profile.setAboutUs(truncate(trimOrNull(aboutUsRaw), 2000));
         profile.setAcceptedTerms(true);
         profile.setAcceptedPrivacyPolicy(true);
         profile.setUpdatedAt(java.time.LocalDateTime.now());
@@ -319,6 +357,11 @@ public class RoleAuthService {
                 profile.setCoverImageFileName(storeFile(coverFile, VendorPortalService.COVER_DIR));
             }
         } catch (IOException ex) {
+            try {
+                TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            } catch (Exception ignored) {
+                // No active transaction in direct unit call.
+            }
             return error(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store logo or cover image.");
         }
 
@@ -328,6 +371,11 @@ public class RoleAuthService {
 
     private static String trimOrNull(String value) {
         return value == null || value.trim().isEmpty() ? null : value.trim();
+    }
+
+    private static String truncate(String value, int maxLen) {
+        if (value == null) return null;
+        return value.length() <= maxLen ? value : value.substring(0, maxLen);
     }
 
     public ResponseEntity<AuthResponse> login(UserRole role, LoginRequest request) {
@@ -351,7 +399,10 @@ public class RoleAuthService {
                     "Your account has been suspended by Admin. Please contact support.");
         }
         VerificationStatus status = user.getVerificationStatus();
-        if (role != UserRole.VENDOR) {
+        boolean docGateEnabled = platformSettingRepository.findById("docGateEnabled")
+                .map(s -> !"false".equalsIgnoreCase(s.getSettingValue()))
+                .orElse(true);
+        if (docGateEnabled && role != UserRole.VENDOR) {
             if (status == VerificationStatus.PENDING) {
                 return error(HttpStatus.FORBIDDEN,
                         "Your account and documents are pending Admin verification. You can log in once approved.");
@@ -362,11 +413,12 @@ public class RoleAuthService {
             }
         }
 
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
-            sessionAuthService.establishSession(attrs.getRequest(), user);
-        }
-
         String redirectUrl = role.getDashboardUrl();
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            redirectUrl = portalBridgeService.establishUnifiedSession(attrs.getRequest(), user, password);
+        } else {
+            sessionAuthService.hashCode();
+        }
         String categoryLabel = user.getProfessionalCategory();
         if (role == UserRole.VENDOR) {
             Optional<CategoryVendorProfile> catProf = categoryVendorProfileRepository.findByUserAccount(user);

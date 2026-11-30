@@ -57,12 +57,25 @@ window.EW = (() => {
     return '₹' + n.toLocaleString('en-IN');
   }
 
+  function initialsAvatar(name = 'EW') {
+    const letters = String(name || 'EW').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || 'EW';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="100%" height="100%" fill="#2b2735"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#fbbf24" font-family="sans-serif" font-size="52" font-weight="700">${letters}</text></svg>`;
+    return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+  }
+
+  function safeImg(url, label) {
+    return (url && String(url).trim()) ? esc(url) : initialsAvatar(label);
+  }
+
   async function logout(redirect = '/login.html') {
     try {
       await api('/api/auth/logout', { method: 'POST' });
     } catch (_) {}
+    Object.keys(sessionStorage).forEach((k) => {
+      if (k.startsWith('ew_session_')) sessionStorage.removeItem(k);
+    });
     window.location.href = redirect;
   }
 
-  return { toast, api, esc, badgeClass, formatInr, logout };
+  return { toast, api, esc, badgeClass, formatInr, safeImg, logout };
 })();

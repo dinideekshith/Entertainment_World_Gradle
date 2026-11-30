@@ -46,6 +46,7 @@
                 <button type="button" class="nav-item" data-view="create-event"><span class="nav-item-label">➕ Create Event</span></button>
                 <button type="button" class="nav-item" data-view="manage-events"><span class="nav-item-label">📅 Manage Events</span></button>
                 <button type="button" class="nav-item" data-view="professionals"><span class="nav-item-label">🎭 Professional Search</span></button>
+                <button type="button" class="nav-item" data-view="casting-studios"><span class="nav-item-label">🎬 Casting Studios &amp; Reels</span></button>
                 <button type="button" class="nav-item" data-view="prof-bookings"><span class="nav-item-label">🤝 Hire &amp; Responses</span></button>
                 <button type="button" class="nav-item" data-view="shortlist"><span class="nav-item-label">⭐ Shortlist &amp; Compare</span></button>
                 <button type="button" class="nav-item" data-view="venues"><span class="nav-item-label">🏛️ Venue Search &amp; Booking</span></button>
@@ -97,6 +98,7 @@
                     <article class="panel-card" style="margin-bottom:0;"><div class="panel-header"><h3>Pending Professional Requests</h3></div><div id="ov-requests"></div></article>
                     <article class="panel-card" style="margin-bottom:0;"><div class="panel-header"><h3>Upcoming Schedule</h3></div><div id="ov-schedule"></div></article>
                     <article class="panel-card" style="margin-bottom:0;"><div class="panel-header"><h3>Recent Payments</h3></div><div id="ov-payments"></div></article>
+                    <article class="panel-card" style="margin-bottom:0;grid-column:1/-1;"><div class="panel-header"><h3>Casting Studios, Movies &amp; Open Requirements</h3><button type="button" class="btn-sm btn-secondary" data-jump="casting-studios">View All Studios</button></div><div id="ov-casting-studios"></div></article>
                 </div>
             </section>
 
@@ -267,6 +269,20 @@
                 </div>
             </section>
 
+            <!-- 10B. CASTING STUDIOS & MOVIES -->
+            <section id="view-casting-studios" class="view-section" hidden>
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div><h2>Casting Studios, Movies &amp; Open Requirements</h2><span class="brand-subtitle">Browse casting company profiles, uploaded movies/reels, and active casting requirements</span></div>
+                        <button type="button" id="org-studio-refresh" class="btn-sm btn-secondary">Refresh</button>
+                    </div>
+                    <div class="btn-row" style="margin-bottom:1rem;">
+                        <input type="search" id="org-studio-search" placeholder="Search casting studio, city, movie, reel, or casting requirement..." style="flex:1;padding:0.5rem 0.75rem;border-radius:10px;border:1px solid #d6d0c4;">
+                    </div>
+                    <div id="org-casting-studios-list"></div>
+                </div>
+            </section>
+
             <!-- 11. EVENT TEAM BUILDER -->
             <section id="view-team-builder" class="view-section" hidden>
                 <div class="panel-card">
@@ -381,8 +397,9 @@
         </div>
     </div>
 
-    <script src="/js/dashboard.js?v=4"></script>
+    <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/subscription-widget.js?v=4"></script>
-    <script src="/js/events-dashboard.js?v=4"></script>
+    <script src="/js/casting-showcase-widget.js?v=1"></script>
+    <script src="/js/events-dashboard.js?v=5"></script>
 </body>
 </html>

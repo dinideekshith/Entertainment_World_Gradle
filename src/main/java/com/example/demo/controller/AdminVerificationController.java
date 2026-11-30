@@ -5,10 +5,10 @@ import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.service.PortalBridgeService;
 import com.example.demo.service.RoleAuthService;
-import in.sp.main.entity.CastingCompany;
-import in.sp.main.repository.CastingCompanyRepository;
-import in.sp.main.service.NotificationService;
+import com.example.demo.service.SessionAuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -34,20 +33,23 @@ public class AdminVerificationController {
     private static final List<UserRole> VERIFIABLE_ROLES =
             List.of(UserRole.VENDOR, UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND);
 
+    private final SessionAuthService sessionAuthService;
     private final UserAccountRepository userAccountRepository;
-    private final CastingCompanyRepository castingCompanyRepository;
-    private final NotificationService notificationService;
+    private final PortalBridgeService portalBridgeService;
 
-    public AdminVerificationController(UserAccountRepository userAccountRepository,
-                                       CastingCompanyRepository castingCompanyRepository,
-                                       NotificationService notificationService) {
+    public AdminVerificationController(
+            SessionAuthService sessionAuthService,
+            UserAccountRepository userAccountRepository,
+            PortalBridgeService portalBridgeService
+    ) {
+        this.sessionAuthService = sessionAuthService;
         this.userAccountRepository = userAccountRepository;
-        this.castingCompanyRepository = castingCompanyRepository;
-        this.notificationService = notificationService;
+        this.portalBridgeService = portalBridgeService;
     }
 
     @GetMapping
-    public List<VerificationItemDto> listVerifications() {
+    public List<VerificationItemDto> listVerifications(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
         return userAccountRepository.findByRoleInOrderByIdDesc(VERIFIABLE_ROLES)
                 .stream()
                 .map(user -> new VerificationItemDto(
@@ -71,17 +73,20 @@ public class AdminVerificationController {
     }
 
     @PostMapping("/{id}/approve")
-    public ResponseEntity<Map<String, String>> approve(@PathVariable Long id) {
-        return updateStatus(id, VerificationStatus.APPROVED, "Account approved. User can now log in.");
+    public ResponseEntity<Map<String, String>> approve(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return updateStatus(id, VerificationStatus.APPROVED, "Account approved. User can now log in.", admin.getFullName());
     }
 
     @PostMapping("/{id}/reject")
-    public ResponseEntity<Map<String, String>> reject(@PathVariable Long id) {
-        return updateStatus(id, VerificationStatus.REJECTED, "Account verification rejected.");
+    public ResponseEntity<Map<String, String>> reject(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return updateStatus(id, VerificationStatus.REJECTED, "Account verification rejected.", admin.getFullName());
     }
 
     @GetMapping("/{id}/document")
-    public ResponseEntity<Resource> viewDocument(@PathVariable Long id) throws IOException {
+    public ResponseEntity<Resource> viewDocument(@PathVariable Long id, HttpServletRequest request) throws IOException {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
         UserAccount user = userAccountRepository.findById(id).orElse(null);
         if (user == null || user.getDocumentFileName() == null) {
             return ResponseEntity.notFound().build();
@@ -102,28 +107,13 @@ public class AdminVerificationController {
                 .body(resource);
     }
 
-    private ResponseEntity<Map<String, String>> updateStatus(Long id, VerificationStatus status, String message) {
+    private ResponseEntity<Map<String, String>> updateStatus(Long id, VerificationStatus status, String message, String verifiedBy) {
         return userAccountRepository.findById(id)
                 .map(user -> {
                     user.setVerificationStatus(status);
-                    userAccountRepository.save(user);
-                    if (user.getRole() == UserRole.CASTING && user.getEmail() != null) {
-                        castingCompanyRepository.findByCompanyEmailIgnoreCase(user.getEmail()).ifPresent(company -> {
-                            boolean approved = status == VerificationStatus.APPROVED;
-                            company.setAccountStatus(approved ? "Approved" : "Rejected");
-                            company.setDocumentVerification(approved ? "Verified" : "Rejected");
-                            company.setEmailVerification("Verified");
-                            company.setVerifiedBadge(approved && "Active".equalsIgnoreCase(company.getAccountSuspension()));
-                            company.setVerificationDate(LocalDate.now());
-                            company.setVerifiedBy("Super Admin");
-                            CastingCompany savedCompany = castingCompanyRepository.save(company);
-                            notificationService.notifyCompany(
-                                    savedCompany.getId(),
-                                    savedCompany.getCompanyEmail(),
-                                    approved ? "Casting Studio Approved" : "Casting Studio Verification Rejected",
-                                    message
-                            );
-                        });
+                    UserAccount saved = userAccountRepository.save(user);
+                    if (saved.getRole() == UserRole.CASTING) {
+                        portalBridgeService.syncCastingCompanyApproval(saved, status, verifiedBy);
                     }
                     return ResponseEntity.ok(Map.of("message", message, "status", status.name()));
                 })

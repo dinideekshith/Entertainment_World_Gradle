@@ -6,7 +6,7 @@ public enum UserRole {
     INFLUENCER("Influencer", "/dashboards/influencer.html"),
     VENDOR("Vendors Management", "/dashboards/vendors.html"),
     EVENT_MANAGEMENT("Event Management", "/dashboards/events.html"),
-    CASTING("Casting Productions", "/dashboards/casting.html"),
+    CASTING("Casting Productions", "/dashboard.html"),
     BRAND("Brand Promotions", "/dashboards/brands.html");
 
     private final String displayName;

@@ -49,9 +49,15 @@
       const bp = document.getElementById('side-badge-projects');
       const ba = document.getElementById('side-badge-apps');
       const bau = document.getElementById('side-badge-auds');
+      const br = document.getElementById('side-badge-reels');
       if (bp) bp.textContent = ov.activeProjectsCount ?? 0;
       if (ba) ba.textContent = ov.totalApplicationsCount ?? 0;
       if (bau) bau.textContent = ov.upcomingAuditionsCount ?? 0;
+      if (br) {
+        let reelsCount = 0;
+        try { reelsCount = (JSON.parse(c.showreelVideosJson || '[]') || []).length; } catch (_) {}
+        br.textContent = reelsCount;
+      }
       renderNotificationsDropdown();
       return ov;
     } catch (err) {
@@ -116,6 +122,7 @@
       else if (sec === 'post-project') renderPostProject();
       else if (sec === 'projects') await renderProjects();
       else if (sec === 'applications') await renderApplications();
+      else if (sec === 'movies-reels') await renderMoviesReels();
       else if (sec === 'auditions') await EW_OPS.renderAuditions();
       else if (sec === 'selection') await EW_OPS.renderSelectionPipeline();
       else if (sec === 'my-artists') await renderMyArtists();
@@ -167,11 +174,11 @@
 
       <div class="profile-hero">
         <div style="display:flex; gap:20px; align-items:flex-start; flex:1; min-width:280px;">
-          <img src="${EW.esc(c.companyLogoPath)}" alt="Company Logo" class="profile-logo">
+          <img src="${EW.safeImg(c.companyLogoPath, c.companyName)}" alt="Company Logo" class="profile-logo">
           <div>
             <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
               <h1 style="font-size:1.7rem;">${EW.esc(c.companyName)}</h1>
-              ${c.verifiedBadge ? '<span class="blue-tick" title="Verified Blue Tick — Authenticated by Entertainment World Super Admin">✓</span><span class="badge badge-approved">Verified Casting Studio</span>' : ''}
+              ${c.verifiedBadge ? '<span class="blue-tick" title="Verified Blue Tick — Authenticated by Entertainment World">✓</span><span class="badge badge-approved">Verified Casting Studio</span>' : ''}
             </div>
             <div style="color:var(--text-muted); font-size:0.9rem; margin:4px 0 10px;">
               ${EW.esc(c.organizationType || 'Casting Director')} · 📍 ${EW.esc(c.city)}, ${EW.esc(c.state)}
@@ -187,6 +194,7 @@
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start;">
           <button type="button" onclick="openEditProfileModal()" class="btn btn-outline-dark btn-sm">✏️ Edit Profile</button>
+          <button type="button" onclick="switchSection('movies-reels')" class="btn btn-outline-dark btn-sm">🎬 Add Movies &amp; Reels</button>
           <button type="button" onclick="EW_OPS.openScheduleAuditionModal()" class="btn btn-dark btn-sm">+ Schedule Audition</button>
           <button type="button" onclick="switchSection('post-project')" class="btn btn-primary btn-sm">+ Post Casting Call</button>
         </div>
@@ -295,7 +303,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
           <div>
             <h3 style="font-size:1.05rem;">Studio KYC &amp; Document Verification</h3>
-            <div style="font-size:0.8rem; color:var(--text-muted);">Verified by ${EW.esc(c.verifiedBy || 'Super Admin')} ${c.verificationDate ? 'on ' + EW.esc(c.verificationDate) : ''}</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">Verified by ${EW.esc(c.verifiedBy || 'Platform Verification')} ${c.verificationDate ? 'on ' + EW.esc(c.verificationDate) : ''}</div>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <span class="badge ${EW.badgeClass(c.documentVerification)}">Docs: ${EW.esc(c.documentVerification || 'Pending')}</span>
@@ -316,26 +324,46 @@
       <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:20px;">
         <div>
           <div class="card" style="padding:22px; margin-bottom:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-              <h3>Videos &amp; Showreels</h3>
-              <span class="badge badge-neutral">${videos.length} Videos</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+              <div>
+                <h3 style="margin-bottom:2px;">Movies, Reels &amp; Showreels</h3>
+                <div style="font-size:0.78rem; color:var(--text-muted);">Visible on your studio profile across Professional, Event &amp; Vendor dashboards</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="badge badge-neutral">${videos.length} Added</span>
+                <button type="button" onclick="switchSection('movies-reels')" class="btn btn-primary btn-sm">+ Add Movies &amp; Reels</button>
+              </div>
             </div>
             <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:12px;">
-              ${videos.map(v => `
-                <div style="border-radius:14px; overflow:hidden; border:1px solid var(--border-light); cursor:pointer;" onclick="playVideoModal('${EW.esc(v.url)}', '${EW.esc(v.title)}')">
-                  <div style="position:relative; height:128px; background:#14131B;">
-                    <img src="${EW.esc(v.thumb || '/assets/images/welcome-poster.jpg')}" style="width:100%; height:100%; object-fit:cover; opacity:0.82;">
+              ${videos.length ? videos.map((v, idx) => {
+                const itemId = v.id || `idx-${idx}`;
+                return `
+                <div style="border-radius:14px; overflow:hidden; border:1px solid var(--border-light); background:#fff; display:flex; flex-direction:column;">
+                  <div style="position:relative; height:128px; background:#14131B; cursor:pointer;" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')">
+                    ${v.thumb ? `<img src="${EW.esc(v.thumb)}" style="width:100%; height:100%; object-fit:cover; opacity:0.84;">` : ''}
+                    <div style="position:absolute; top:8px; left:8px;"><span class="badge badge-showcase" style="font-size:0.68rem;">${EW.esc(v.category || 'Reel')}</span></div>
                     <div style="position:absolute; inset:0; display:grid; place-items:center;"><span style="width:42px; height:42px; border-radius:50%; background:var(--crimson); color:#FFF; display:grid; place-items:center;">▶</span></div>
                   </div>
-                  <div style="padding:8px 10px; font-weight:700; font-size:0.84rem;">${EW.esc(v.title)}</div>
-                </div>`).join('')}
+                  <div style="padding:10px 12px; display:flex; flex-direction:column; gap:4px; flex:1;">
+                    <div style="font-weight:700; font-size:0.86rem;">${EW.esc(v.title)}${v.releaseYear ? ` <span style="color:var(--text-muted); font-weight:500;">(${EW.esc(v.releaseYear)})</span>` : ''}</div>
+                    ${v.description ? `<div style="font-size:0.78rem; color:var(--text-muted);">${EW.esc(v.description)}</div>` : ''}
+                    <div style="display:flex; justify-content:flex-end; margin-top:auto; padding-top:6px;">
+                      <button type="button" onclick="removeMovieReel('${EW.esc(itemId)}', false)" class="btn btn-outline-dark btn-sm" style="padding:3px 9px; font-size:0.72rem;">Remove</button>
+                    </div>
+                  </div>
+                </div>`;
+              }).join('') : `
+                <div style="grid-column:span 2; padding:22px; border:1px dashed var(--border-light); border-radius:14px; text-align:center; background:var(--bg-ivory);">
+                  <p style="margin:0 0 10px; color:var(--text-muted);">No movies or reels added yet. Add your productions and reels so actors, event organizers, and vendors can view your portfolio.</p>
+                  <button type="button" onclick="switchSection('movies-reels')" class="btn btn-primary btn-sm">+ Add Your First Movie / Reel</button>
+                </div>`}
             </div>
           </div>
 
           <div class="card" style="padding:22px;">
-            <h3 style="margin-bottom:14px;">Studio Photos</h3>
+            <h3 style="margin-bottom:14px;">Studio Photos &amp; Posters</h3>
             <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
-              ${photos.map(ph => `<img src="${EW.esc(ph)}" style="width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:12px;">`).join('')}
+              ${photos.length ? photos.map(ph => `<img src="${EW.esc(ph)}" style="width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:12px;">`).join('') : '<div style="grid-column:span 4; color:var(--text-muted); font-size:0.85rem;">Upload movie posters or reels to populate your studio gallery.</div>'}
             </div>
           </div>
         </div>
@@ -361,11 +389,151 @@
       </div>`;
   }
 
-  window.playVideoModal = (url, title) => {
-    document.getElementById('am-title').textContent = title || 'Video Preview';
-    document.getElementById('am-body').innerHTML = `<video controls autoplay style="width:100%; border-radius:14px; background:#000;" src="${EW.esc(url)}"></video>`;
+  window.playVideoModal = (url, title, thumb = '', description = '') => {
+    document.getElementById('am-title').textContent = title || 'Movie / Reel Preview';
+    const body = document.getElementById('am-body');
+    const safeUrl = String(url || '').trim();
+    const isDirectVideo = /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(safeUrl) || safeUrl.startsWith('/uploads/');
+    let html = '';
+    if (safeUrl && isDirectVideo) {
+      html += `<video controls autoplay style="width:100%; max-height:420px; border-radius:14px; background:#000;" src="${EW.esc(safeUrl)}"></video>`;
+    } else if (safeUrl) {
+      html += `<div style="padding:18px; border-radius:14px; background:var(--bg-ivory); border:1px solid var(--border-light); margin-bottom:12px;">
+        ${thumb ? `<img src="${EW.esc(thumb)}" style="width:100%; max-height:280px; object-fit:cover; border-radius:10px; margin-bottom:10px;">` : ''}
+        <a href="${EW.esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Movie / Reel Link ↗</a>
+      </div>`;
+    } else if (thumb) {
+      html += `<img src="${EW.esc(thumb)}" style="width:100%; max-height:420px; object-fit:cover; border-radius:14px;">`;
+    } else {
+      html += `<p style="color:var(--text-muted);">No video or poster media attached for this entry.</p>`;
+    }
+    if (description) {
+      html += `<p style="margin:12px 0 0; color:var(--text-body);">${EW.esc(description)}</p>`;
+    }
+    body.innerHTML = html;
     document.getElementById('artist-modal').classList.add('open');
   };
+
+  window.removeMovieReel = async (itemId, stayOnMoviesSection = false) => {
+    if (!confirm('Remove this movie/reel from your studio profile?')) return;
+    try {
+      await EW.api(`/api/dashboard/profile/movies-reels/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+      EW.toast('Removed from Studio Profile');
+      await refreshOverview();
+      if (stayOnMoviesSection || state.activeSection === 'movies-reels') await renderMoviesReels();
+      else await renderDashboardHome();
+    } catch (err) {
+      EW.toast(err.message, 'error');
+    }
+  };
+
+  async function renderMoviesReels() {
+    const ov = await refreshOverview();
+    const c = ov.company;
+    let items = [];
+    try { items = JSON.parse(c.showreelVideosJson || '[]') || []; } catch (_) {}
+
+    document.getElementById('dash-view').innerHTML = `
+      <div class="dash-page-head">
+        <div>
+          <h2>Add Movies &amp; Reels to Studio Profile</h2>
+          <p class="dash-sub">Movies, web series, reels, and showreels added here appear directly on your Casting Profile and across Professional, Event Management, and Vendor dashboards.</p>
+        </div>
+        <button type="button" onclick="switchSection('dashboard')" class="btn btn-outline-dark btn-sm">Back to Profile</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1.45fr; gap:20px; align-items:start;">
+        <div class="card" style="padding:24px;">
+          <h3 style="margin-bottom:14px;">Upload Movie / Reel</h3>
+          <form id="add-movie-reel-form" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:12px;">
+            <div>
+              <label class="form-label">Movie / Reel Title <span class="req">*</span></label>
+              <input name="title" class="form-control" required placeholder="e.g. Coastal Noir Teaser / Studio Reel">
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+              <div>
+                <label class="form-label">Category <span class="req">*</span></label>
+                <select name="category" class="form-select" required>
+                  <option value="Movie">Movie</option>
+                  <option value="Reel">Reel / Short Video</option>
+                  <option value="Web Series">Web Series</option>
+                  <option value="Ad Film">Ad Film / Commercial</option>
+                  <option value="Music Video">Music Video</option>
+                  <option value="Showreel">Studio Showreel</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Release Year / Tag <span class="opt">(Optional)</span></label>
+                <input name="releaseYear" class="form-control" placeholder="e.g. 2026 · Hindi">
+              </div>
+            </div>
+            <div>
+              <label class="form-label">Description / Production Credits <span class="opt">(Optional)</span></label>
+              <textarea name="description" class="form-textarea" placeholder="Director, cast, synopsis, or highlight notes..."></textarea>
+            </div>
+            <div>
+              <label class="form-label">Upload Video / Reel File <span class="opt">(MP4 / WebM / MOV)</span></label>
+              <input type="file" name="videoFile" class="form-control" accept="video/*">
+            </div>
+            <div>
+              <label class="form-label">Or Video / Reel Link <span class="opt">(Optional URL)</span></label>
+              <input type="url" name="videoUrl" class="form-control" placeholder="https://youtube.com/... or https://.../video.mp4">
+            </div>
+            <div>
+              <label class="form-label">Poster / Thumbnail Image <span class="opt">(Optional JPG / PNG)</span></label>
+              <input type="file" name="posterFile" class="form-control" accept="image/*">
+            </div>
+            <button type="submit" id="save-reel-btn" class="btn btn-primary" style="margin-top:4px;">Save to Studio Profile →</button>
+          </form>
+        </div>
+
+        <div class="card" style="padding:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3>Your Studio Movies &amp; Reels (${items.length})</h3>
+            <span class="badge badge-approved">Synced Across Portals</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:14px;">
+            ${items.length ? items.map((v, idx) => {
+              const itemId = v.id || `idx-${idx}`;
+              return `
+                <div style="border:1px solid var(--border-light); border-radius:14px; overflow:hidden; display:flex; flex-direction:column;">
+                  <div style="position:relative; height:148px; background:#14131B; cursor:pointer;" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')">
+                    ${v.thumb ? `<img src="${EW.esc(v.thumb)}" style="width:100%; height:100%; object-fit:cover; opacity:0.84;">` : ''}
+                    <div style="position:absolute; top:8px; left:8px;"><span class="badge badge-showcase" style="font-size:0.7rem;">${EW.esc(v.category || 'Movie')}</span></div>
+                    <div style="position:absolute; inset:0; display:grid; place-items:center;"><span style="width:44px; height:44px; border-radius:50%; background:var(--crimson); color:#FFF; display:grid; place-items:center;">▶</span></div>
+                  </div>
+                  <div style="padding:12px; display:flex; flex-direction:column; gap:4px; flex:1;">
+                    <div style="font-weight:800; font-size:0.92rem;">${EW.esc(v.title)}${v.releaseYear ? ` <span style="font-weight:500; color:var(--text-muted);">(${EW.esc(v.releaseYear)})</span>` : ''}</div>
+                    ${v.description ? `<p style="margin:0; font-size:0.8rem; color:var(--text-body);">${EW.esc(v.description)}</p>` : ''}
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto; padding-top:8px;">
+                      <button type="button" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')" class="btn btn-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Preview</button>
+                      <button type="button" onclick="removeMovieReel('${EW.esc(itemId)}', true)" class="btn btn-outline-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Remove</button>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('') : '<p style="color:var(--text-muted); grid-column:span 2;">No movies or reels uploaded yet. Use the form on the left to showcase your movies, commercials, and reels on your studio profile.</p>'}
+          </div>
+        </div>
+      </div>`;
+
+    document.getElementById('add-movie-reel-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const btn = document.getElementById('save-reel-btn');
+      btn.disabled = true;
+      btn.textContent = 'Uploading to Profile...';
+      try {
+        const fd = new FormData(ev.target);
+        const res = await EW.api('/api/dashboard/profile/movies-reels', { method: 'POST', body: fd });
+        EW.toast(res.message || 'Added to Studio Profile!');
+        await refreshOverview();
+        await renderMoviesReels();
+      } catch (err) {
+        EW.toast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Save to Studio Profile →';
+      }
+    });
+  }
 
   window.openEditProfileModal = () => {
     const c = state.overview.company;
@@ -1305,7 +1473,7 @@
             </div>
             <div>
               <label class="form-label">Name / Keyword</label>
-              <input name="keyword" class="form-control" value="${EW.esc(filters.keyword)}" placeholder="e.g. Aarav, drama, dubbing">
+              <input name="keyword" class="form-control" value="${EW.esc(filters.keyword)}" placeholder="e.g. drama, dubbing, lead">
             </div>
             <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:600;">
               <input type="checkbox" name="videoOnly" ${filters.videoOnly ? 'checked' : ''}> Only with showreel video
@@ -1545,19 +1713,20 @@
       </div>
 
       <div class="split-2">
+        ${r.id ? `
         <div class="card" style="overflow:hidden;">
           <div style="background:var(--bg-obsidian); color:var(--gold); padding:10px 14px; font-weight:800; font-size:0.8rem; letter-spacing:0.08em;">★ RISING ARTIST</div>
-          <img src="${EW.esc(r.avatarUrl)}" style="width:100%; aspect-ratio:1/1; object-fit:cover;">
+          <img src="${EW.safeImg(r.avatarUrl, r.fullName)}" style="width:100%; aspect-ratio:1/1; object-fit:cover;">
           <div style="padding:16px;">
             <h3 style="color:var(--crimson);">${EW.esc(r.fullName)}</h3>
             <div style="font-size:0.84rem; color:var(--text-muted); margin-bottom:10px;">${EW.esc(r.category)} · ${EW.esc(r.city)}</div>
-            <p style="font-size:0.85rem; color:var(--text-body);">${EW.esc(r.bio)}</p>
+            <p style="font-size:0.85rem; color:var(--text-body);">${EW.esc(r.bio || '')}</p>
             <button type="button" onclick="viewArtistPortfolio(${r.id})" class="btn btn-primary btn-sm" style="width:100%;">Inspect Portfolio</button>
           </div>
-        </div>
+        </div>` : '<div class="card" style="padding:20px;"><p class="text-muted">Recommended talent appears here once professionals register.</p></div>'}
 
         <div class="artists-grid" style="grid-template-columns:repeat(3, 1fr);">
-          ${data.artists.map(a => renderArtistCard(a)).join('')}
+          ${data.artists.length ? data.artists.map(a => renderArtistCard(a)).join('') : '<div class="card" style="padding:20px; grid-column:span 3;"><p class="text-muted">No registered professionals available yet.</p></div>'}
         </div>
       </div>`;
     } catch (err) {
@@ -1688,7 +1857,7 @@
       <div class="artist-card">
         <div class="artist-img-wrap">
           <input type="checkbox" class="artist-check" data-id="${a.id}" ${checked} onchange="onArtistCheck(this)">
-          <img src="${EW.esc(a.avatarUrl)}" alt="${EW.esc(a.fullName)}">
+          <img src="${EW.safeImg(a.avatarUrl, a.fullName)}" alt="${EW.esc(a.fullName)}">
           ${a.profileVerified ? '<span class="verified-corner">✓ Verified</span>' : ''}
           ${a.matchScore ? `<span class="showcase-ribbon" style="bottom:auto; top:10px; right:${a.profileVerified ? '74px' : '8px'};">${a.matchScore}% MATCH</span>` : (a.showcaseBadge ? '<span class="showcase-ribbon">SHOWCASE</span>' : '')}
           ${a.hasVideo ? `<button type="button" class="video-pill" onclick="playVideoModal('${EW.esc(a.videoUrl)}', '${EW.esc(a.fullName)} — ${EW.esc(a.videoTitle || 'Audition')}')">▶ Video</button>` : ''}
@@ -1764,7 +1933,7 @@
     document.getElementById('am-title').textContent = `${a.fullName} — ${a.category}`;
     document.getElementById('am-body').innerHTML = `
       <div style="display:flex; gap:18px; flex-wrap:wrap; margin-bottom:16px;">
-        <img src="${EW.esc(a.avatarUrl)}" style="width:140px; height:140px; border-radius:16px; object-fit:cover;">
+        <img src="${EW.safeImg(a.avatarUrl, a.fullName)}" style="width:140px; height:140px; border-radius:16px; object-fit:cover;">
         <div style="flex:1; min-width:240px;">
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <span class="badge ${EW_OPS.opBadge(a.verificationStatus)}">${a.profileVerified ? '✓ Profile Verified' : 'Verification: ' + EW.esc(a.verificationStatus || 'Pending')}</span>

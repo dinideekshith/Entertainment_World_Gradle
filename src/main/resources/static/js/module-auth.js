@@ -14,6 +14,7 @@
         statusBanner.textContent = message;
         statusBanner.className = `status-banner ${type}`;
         statusBanner.hidden = false;
+        statusBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     function clearStatus() {
@@ -32,6 +33,7 @@
         });
         loginForm.hidden = !isLogin;
         registerForm.hidden = isLogin;
+        document.dispatchEvent(new CustomEvent('ew:tabchange', { detail: { tab: targetTab } }));
     }
 
     tabButtons.forEach((btn) => {
@@ -67,10 +69,18 @@
 
         try {
             const response = await fetch(url, options);
-            const data = await response.json();
+            const contentType = response.headers.get('content-type') || '';
+            let data = {};
+            if (contentType.includes('application/json')) {
+                data = await response.json().catch(() => ({}));
+            } else {
+                const rawText = await response.text().catch(() => '');
+                const cleaned = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                data = cleaned ? { message: cleaned.slice(0, 220) } : {};
+            }
 
-            if (!response.ok || !data.success) {
-                showStatus(data.message || 'Authentication failed.', 'error');
+            if (!response.ok || data.success === false) {
+                showStatus(data.message || data.error || `Request failed (${response.status}).`, 'error');
                 return;
             }
             onSuccess(data);
@@ -101,8 +111,7 @@
             },
             submitBtn,
             (data) => {
-                const photoStorageKey = `ew_profile_photo_${role}_${data.email}`;
-                const savedPhoto = data.profilePhotoUrl || localStorage.getItem(photoStorageKey) || '';
+                const savedPhoto = data.profilePhotoUrl || '';
 
                 sessionStorage.setItem(`ew_session_${role}`, JSON.stringify({
                     fullName: data.fullName,
@@ -224,18 +233,33 @@
             showStatus('Please fill in all required fields.', 'error');
             return;
         }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showStatus('Please enter a valid email address.', 'error');
+            document.getElementById('register-email')?.focus();
+            return;
+        }
         if (password.length < 6) {
             showStatus('Password must be at least 6 characters.', 'error');
+            document.getElementById('register-password')?.focus();
             return;
         }
         if (password !== confirmPassword) {
             showStatus('Passwords do not match.', 'error');
+            document.getElementById('register-confirm')?.focus();
             return;
         }
 
         const registerTerms = document.getElementById('register-terms');
         if (registerTerms && !registerTerms.checked) {
             showStatus('Please accept the Terms & Conditions to continue.', 'error');
+            registerTerms.focus();
+            return;
+        }
+
+        const registerPrivacy = document.getElementById('register-privacy');
+        if (registerPrivacy && !registerPrivacy.checked) {
+            showStatus('Please accept the Privacy Policy to continue.', 'error');
+            registerPrivacy.focus();
             return;
         }
 
@@ -340,12 +364,51 @@
             const documentNumber = document.getElementById('register-doc-number').value.trim();
             const fileInput = document.getElementById('register-doc-file');
 
+            const optionalProfileFields = [
+                { id: 'register-designation', param: 'designation', label: 'Designation' },
+                { id: 'register-phone', param: 'phone', label: 'Phone Number' },
+                { id: 'register-alt-phone', param: 'alternatePhone', label: 'Alternate Phone' },
+                { id: 'register-years', param: 'yearsInBusiness', label: 'Years in Business', type: 'int' },
+                { id: 'register-venues', param: 'venuesManaged', label: 'Venues Managed', type: 'int' },
+                { id: 'register-country', param: 'country', label: 'Country' },
+                { id: 'register-state', param: 'state', label: 'State' },
+                { id: 'register-city', param: 'city', label: 'City' },
+                { id: 'register-pincode', param: 'pincode', label: 'Pincode' },
+                { id: 'register-website', param: 'websiteUrl', label: 'Business Website URL', type: 'url' }
+            ];
+
+            const collectedProfileParams = [];
+            for (const field of optionalProfileFields) {
+                const el = document.getElementById(field.id);
+                if (!el) continue;
+                let val = el.value.trim();
+                if (el.hasAttribute('required') && !val) {
+                    showStatus(`Please enter ${field.label}.`, 'error');
+                    el.focus();
+                    return;
+                }
+                if (val && field.type === 'int') {
+                    if (!/^\d+$/.test(val)) {
+                        showStatus(`Please enter a valid whole number for ${field.label}.`, 'error');
+                        el.focus();
+                        return;
+                    }
+                }
+                if (val && field.type === 'url' && !/^https?:\/\//i.test(val)) {
+                    val = `https://${val}`;
+                }
+                if (val) {
+                    collectedProfileParams.push([field.param, val]);
+                }
+            }
+
             if (!organizationName || !documentType || !documentNumber) {
                 showStatus('Please enter organization name, document type, and document number.', 'error');
                 return;
             }
             if (!fileInput.files || fileInput.files.length === 0) {
                 showStatus('Please upload a verification document file.', 'error');
+                fileInput?.focus();
                 return;
             }
 
@@ -357,6 +420,18 @@
             formData.append('documentType', documentType);
             formData.append('documentNumber', documentNumber);
             formData.append('documentFile', fileInput.files[0]);
+
+            for (const [param, val] of collectedProfileParams) {
+                formData.append(param, val);
+            }
+
+            const logoFile = document.getElementById('register-logo-file')?.files?.[0];
+            if (logoFile) formData.append('logoFile', logoFile);
+            const coverFile = document.getElementById('register-cover-file')?.files?.[0];
+            if (coverFile) formData.append('coverFile', coverFile);
+
+            if (registerTerms) formData.append('acceptedTerms', String(registerTerms.checked));
+            if (registerPrivacy) formData.append('acceptedPrivacyPolicy', String(registerPrivacy.checked));
 
             sendRequest(
                 `${apiBase}/register`,
@@ -945,19 +1020,7 @@
     tourDemoBtn?.addEventListener('click', () => {
         closeTourModal();
         switchTab('login');
-        const emailInput = document.getElementById('login-email');
-        const passInput = document.getElementById('login-password');
-        if (role === 'VENDOR') {
-            if (emailInput) emailInput.value = 'vendor@entertainmentworld.com';
-            if (passInput) passInput.value = 'vendor123';
-        } else if (role === 'BRAND') {
-            if (emailInput) emailInput.value = 'brand@entertainmentworld.com';
-            if (passInput) passInput.value = 'brand123';
-        } else {
-            if (emailInput) emailInput.value = 'actor@entertainmentworld.com';
-            if (passInput) passInput.value = 'actor123';
-        }
-        loginForm?.requestSubmit();
+        document.getElementById('login-email')?.focus();
     });
 
     document.addEventListener('keydown', (e) => {

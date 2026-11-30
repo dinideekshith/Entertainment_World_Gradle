@@ -89,8 +89,24 @@
         banner.textContent = msg;
         banner.className = `status-banner ${type}`;
         banner.hidden = false;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+
+    document.getElementById('cr-map-gen')?.addEventListener('click', () => {
+        const parts = [
+            document.getElementById('cr-biz')?.value.trim(),
+            document.getElementById('cr-area')?.value.trim(),
+            document.getElementById('cr-city')?.value.trim(),
+            document.getElementById('cr-state')?.value.trim(),
+            document.getElementById('cr-pin')?.value.trim(),
+            document.getElementById('cr-country')?.value.trim()
+        ].filter(Boolean);
+        const query = parts.length ? parts.join(', ') : 'India';
+        const mapEl = document.getElementById('cr-map');
+        if (mapEl) {
+            mapEl.value = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+        }
+    });
 
     catSel.addEventListener('change', () => {
         const schema = CATEGORY_SCHEMAS[catSel.value];
@@ -115,42 +131,113 @@
         e.preventDefault();
         banner.hidden = true;
         const cat = catSel.value;
-        if (!cat) return showBanner('Please select a Vendor Type.');
+        if (!cat) {
+            catSel.focus();
+            return showBanner('Please select a Vendor Type (Category).');
+        }
+
+        const requiredFields = [
+            { id: 'cr-biz', label: 'Business / Company Name' },
+            { id: 'cr-person', label: 'Contact Person Name' },
+            { id: 'cr-email', label: 'Email Address' },
+            { id: 'cr-phone', label: 'Mobile Number' },
+            { id: 'cr-pass', label: 'Password' },
+            { id: 'cr-cpass', label: 'Confirm Password' },
+            { id: 'cr-country', label: 'Country' },
+            { id: 'cr-state', label: 'State' },
+            { id: 'cr-city', label: 'City' },
+            { id: 'cr-area', label: 'Area / Locality' },
+            { id: 'cr-addr', label: 'Complete Address' },
+            { id: 'cr-pin', label: 'PIN Code' },
+            { id: 'cr-map', label: 'Google Maps Location URL' },
+            { id: 'cr-about', label: 'About Business' }
+        ];
+        for (const f of requiredFields) {
+            const el = document.getElementById(f.id);
+            if (!el || !el.value.trim()) {
+                el?.focus();
+                return showBanner(`Please enter ${f.label}.`);
+            }
+        }
+
+        const emailVal = document.getElementById('cr-email').value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+            document.getElementById('cr-email')?.focus();
+            return showBanner('Please enter a valid email address.');
+        }
+
         const pass = document.getElementById('cr-pass').value;
         const cpass = document.getElementById('cr-cpass').value;
-        if (pass !== cpass) return showBanner('Password and Confirm Password must match.');
+        if (pass.length < 6) {
+            document.getElementById('cr-pass')?.focus();
+            return showBanner('Password must be at least 6 characters.');
+        }
+        if (pass !== cpass) {
+            document.getElementById('cr-cpass')?.focus();
+            return showBanner('Password and Confirm Password must match.');
+        }
+
+        let mapUrl = document.getElementById('cr-map').value.trim();
+        if (!/^https?:\/\//i.test(mapUrl) && /^(www\.|maps\.|goo\.gl\/|maps\.app\.goo\.gl\/)/i.test(mapUrl)) {
+            mapUrl = `https://${mapUrl}`;
+            document.getElementById('cr-map').value = mapUrl;
+        }
+        if (!/^https?:\/\/.+/i.test(mapUrl)) {
+            document.getElementById('cr-map')?.focus();
+            return showBanner('Please enter a valid Google Maps Location URL starting with https:// or click "Auto-fill from Address".');
+        }
 
         const details = {};
         box.querySelectorAll('[data-cf]').forEach((el) => { details[el.dataset.cf] = el.value; });
 
         const fd = new FormData();
         fd.append('vendorCategory', cat);
-        fd.append('businessName', document.getElementById('cr-biz').value);
-        fd.append('contactPerson', document.getElementById('cr-person').value);
-        fd.append('email', document.getElementById('cr-email').value);
-        fd.append('phone', document.getElementById('cr-phone').value);
+        fd.append('businessName', document.getElementById('cr-biz').value.trim());
+        fd.append('contactPerson', document.getElementById('cr-person').value.trim());
+        fd.append('email', emailVal);
+        fd.append('phone', document.getElementById('cr-phone').value.trim());
         fd.append('password', pass);
         fd.append('confirmPassword', cpass);
-        fd.append('country', document.getElementById('cr-country').value);
-        fd.append('state', document.getElementById('cr-state').value);
-        fd.append('city', document.getElementById('cr-city').value);
-        fd.append('areaLocality', document.getElementById('cr-area').value);
-        fd.append('address', document.getElementById('cr-addr').value);
-        fd.append('pincode', document.getElementById('cr-pin').value);
-        fd.append('mapLink', document.getElementById('cr-map').value);
-        fd.append('aboutBusiness', document.getElementById('cr-about').value);
+        fd.append('country', document.getElementById('cr-country').value.trim());
+        fd.append('state', document.getElementById('cr-state').value.trim());
+        fd.append('city', document.getElementById('cr-city').value.trim());
+        fd.append('areaLocality', document.getElementById('cr-area').value.trim());
+        fd.append('address', document.getElementById('cr-addr').value.trim());
+        fd.append('pincode', document.getElementById('cr-pin').value.trim());
+        fd.append('mapLink', mapUrl);
+        fd.append('aboutBusiness', document.getElementById('cr-about').value.trim());
         fd.append('categoryDetailsJson', JSON.stringify(details));
         const logo = document.getElementById('cr-logo').files[0];
         if (logo) fd.append('logoFile', logo);
 
+        const submitBtn = document.getElementById('cr-submit');
+        if (submitBtn) submitBtn.disabled = true;
+
         try {
             const res = await fetch('/api/category-vendors/register', { method: 'POST', body: fd });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.message || 'Registration failed.');
-            showBanner(`${data.message} You can now sign in from Vendor Login.`, 'success');
-            setTimeout(() => { window.location.href = '/vendors-login.html'; }, 1400);
+            const contentType = res.headers.get('content-type') || '';
+            let data = {};
+            if (contentType.includes('application/json')) {
+                data = await res.json().catch(() => ({}));
+            } else {
+                const rawText = await res.text().catch(() => '');
+                data = rawText ? { message: rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220) } : {};
+            }
+            if (!res.ok) throw new Error(data.message || data.error || `Registration failed (${res.status}).`);
+
+            const registeredEmail = data.email || emailVal;
+            form.reset();
+            box.hidden = true;
+            box.innerHTML = '';
+            document.getElementById('tab-login')?.click();
+            const loginEmailEl = document.getElementById('login-email');
+            if (loginEmailEl) loginEmailEl.value = registeredEmail;
+            showBanner(`${data.message} You can now sign in below.`, 'success');
+            document.getElementById('login-password')?.focus();
         } catch (err) {
-            showBanner(err.message, 'error');
+            showBanner(err.message || 'Registration failed. Please try again.', 'error');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
         }
     });
 })();

@@ -27,7 +27,11 @@
         return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
     async function api(url, options = {}) {
-        const res = await fetch(url, options);
+        const res = await fetch(url, { credentials: 'same-origin', ...options });
+        if (res.status === 401 || res.status === 403) {
+            window.location.href = document.body.dataset.login || '/vendors-login.html';
+            throw new Error('Authentication required');
+        }
         const ct = res.headers.get('content-type') || '';
         const data = ct.includes('application/json') ? await res.json().catch(() => ({})) : null;
         if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
@@ -53,6 +57,7 @@
         if (view === 'invoices') loadInvoices();
         if (view === 'clients') loadClients();
         if (view === 'team') loadTeam();
+        if (view === 'casting-studios') loadServiceVendorCastingStudios(true);
     }
     navItems.forEach((b) => b.addEventListener('click', () => openSection(b.dataset.view)));
     document.querySelectorAll('[data-jump]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openSection(el.dataset.jump); }));
@@ -115,8 +120,28 @@
             document.getElementById('cv-notifs').innerHTML = (d.notifications || []).map((n) =>
                 `<p><strong>${esc(n.title)}</strong>: ${esc(n.message)}</p>`
             ).join('') || '<p class="brand-subtitle">No notifications yet.</p>';
+            loadServiceVendorCastingStudiosOverview();
         } catch (err) { notify(err.message, 'error'); }
     }
+
+    function loadServiceVendorCastingStudiosOverview() {
+        const box = document.getElementById('ov-cv-casting-studios');
+        if (box && window.EWCastingShowcase) {
+            window.EWCastingShowcase.renderStudiosGrid(box, { limit: 3, forceRefresh: true });
+        }
+    }
+
+    function loadServiceVendorCastingStudios(forceRefresh = false) {
+        const box = document.getElementById('cv-casting-studios-list');
+        if (box && window.EWCastingShowcase) {
+            window.EWCastingShowcase.renderStudiosGrid(box, {
+                forceRefresh,
+                searchQuery: document.getElementById('cv-studio-search')?.value || ''
+            });
+        }
+    }
+    document.getElementById('cv-studio-refresh')?.addEventListener('click', () => loadServiceVendorCastingStudios(true));
+    document.getElementById('cv-studio-search')?.addEventListener('input', () => loadServiceVendorCastingStudios(false));
 
     async function loadProfile() {
         const p = await api('/api/category-vendors/profile');

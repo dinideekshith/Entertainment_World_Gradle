@@ -5,11 +5,13 @@ import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.UserAccountRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
+@Profile({"dev", "test"})
 public class DemoUserSeeder implements CommandLineRunner {
 
     private final UserAccountRepository userAccountRepository;
@@ -37,11 +39,6 @@ public class DemoUserSeeder implements CommandLineRunner {
         eventMgmt.setDocumentType("Event Management Permit");
         eventMgmt.setDocumentNumber("EVT-2026-001");
 
-        UserAccount casting = new UserAccount("Apex Casting Studio", "casting@entertainmentworld.com", "casting123", UserRole.CASTING);
-        casting.setOrganizationName("Apex Casting Studio");
-        casting.setDocumentType("Production Registration");
-        casting.setDocumentNumber("CAST-2026-001");
-
         UserAccount brand = new UserAccount("Nova Brand House", "brand@entertainmentworld.com", "brand123", UserRole.BRAND);
         brand.setOrganizationName("Nova Brand House");
         brand.setDocumentType("Brand Authorization Letter");
@@ -52,7 +49,6 @@ public class DemoUserSeeder implements CommandLineRunner {
                 actor,
                 vendor,
                 eventMgmt,
-                casting,
                 brand
         );
 
