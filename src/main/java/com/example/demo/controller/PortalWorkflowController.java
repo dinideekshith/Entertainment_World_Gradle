@@ -243,6 +243,16 @@ public class PortalWorkflowController {
         String city = stringVal(payload.get("city"));
         String phone = stringVal(payload.get("phone"));
         String bio = stringVal(payload.get("bio"));
+        String languages = stringVal(payload.get("languages"));
+        String height = stringVal(payload.get("height"));
+        String weight = stringVal(payload.get("weight"));
+        String eyeColor = stringVal(payload.get("eyeColor"));
+        String hairColor = stringVal(payload.get("hairColor"));
+        String complexion = stringVal(payload.get("complexion"));
+        String skills = stringVal(payload.get("skills"));
+        String secondaryRoles = stringVal(payload.get("secondaryRoles"));
+        String portfolioUrl = stringVal(payload.get("portfolioUrl"));
+        String resumeFileName = stringVal(payload.get("resumeFileName"));
         String videoTitle = stringVal(payload.get("videoTitle"));
         String videoUrl = stringVal(payload.get("videoUrl"));
 
@@ -260,11 +270,21 @@ public class PortalWorkflowController {
         else if (artist.getPhone() == null) artist.setPhone("+91 90000 00000");
 
         if (!bio.isBlank()) artist.setBio(bio);
+        if (!languages.isBlank()) artist.setLanguages(languages);
+        else if (artist.getLanguages() == null) artist.setLanguages("Hindi, English");
+        if (!height.isBlank()) artist.setHeight(height);
+        if (!weight.isBlank()) artist.setWeight(weight);
+        if (!eyeColor.isBlank()) artist.setEyeColor(eyeColor);
+        if (!hairColor.isBlank()) artist.setHairColor(hairColor);
+        if (!complexion.isBlank()) artist.setComplexion(complexion);
+        if (!skills.isBlank()) artist.setSkills(skills);
+        if (!secondaryRoles.isBlank()) artist.setSecondaryRoles(secondaryRoles);
+        if (!portfolioUrl.isBlank()) artist.setPortfolioUrl(portfolioUrl);
+        if (!resumeFileName.isBlank()) artist.setResumeFileName(resumeFileName);
         if (artist.getGender() == null) artist.setGender("Any");
         if (artist.getAge() <= 0) artist.setAge(25);
         if (artist.getAgencyName() == null) artist.setAgencyName("Independent Talent");
         if (artist.getExpertise() == null) artist.setExpertise("Experienced");
-        if (artist.getLanguages() == null) artist.setLanguages("Hindi, English");
         if (artist.getAvatarUrl() == null) artist.setAvatarUrl("/images/avatars/actor-male-1.jpg");
 
         if (!videoUrl.isBlank()) {

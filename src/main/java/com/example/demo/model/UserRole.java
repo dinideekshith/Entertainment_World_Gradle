@@ -7,7 +7,8 @@ public enum UserRole {
     VENDOR("Vendors Management", "/dashboards/vendors.html"),
     EVENT_MANAGEMENT("Event Management", "/dashboards/events.html"),
     CASTING("Casting Productions", "/dashboards/casting.html"),
-    BRAND("Brand Promotions", "/dashboards/brands.html");
+    BRAND("Brand Promotions", "/dashboards/brands.html"),
+    USER("Users & Audience", "/dashboards/users.html");
 
     private final String displayName;
     private final String dashboardUrl;

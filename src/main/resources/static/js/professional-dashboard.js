@@ -750,6 +750,15 @@
         profileExtras: {
             phone: '+91 98765 43210',
             city: 'Mumbai, India',
+            languages: 'Hindi, English',
+            height: '',
+            weight: '',
+            eyeColor: '',
+            hairColor: '',
+            complexion: '',
+            secondaryRoles: '',
+            skills: '',
+            resumeFileName: '',
             bio: 'Passionate screen actor and creative storyteller with experience in web series, commercial shoots, and theatre.',
             showreelUrl: 'https://vimeo.com/showcase/showreel',
             availability: 'Available immediately'
@@ -1766,10 +1775,30 @@
         document.getElementById('profile-dob').value = user?.dateOfBirth || state.profileExtras.dateOfBirth || '';
         document.getElementById('profile-gender').value = user?.gender || state.profileExtras.gender || '';
         document.getElementById('profile-experience').value = user?.experienceCategory || state.profileExtras.experienceCategory || '';
-        document.getElementById('profile-bio').value = state.profileExtras.bio;
+        document.getElementById('profile-bio').value = state.profileExtras.bio || '';
         const showreelEl = document.getElementById('profile-showreel');
         if (showreelEl) showreelEl.value = state.profileExtras.showreelUrl || '';
-        document.getElementById('profile-availability').value = state.profileExtras.availability;
+        document.getElementById('profile-availability').value = state.profileExtras.availability || 'Available immediately';
+
+        const extraBindings = [
+            ['profile-languages', state.profileExtras.languages || ''],
+            ['profile-height', state.profileExtras.height || ''],
+            ['profile-weight', state.profileExtras.weight || ''],
+            ['profile-eye-color', state.profileExtras.eyeColor || ''],
+            ['profile-hair-color', state.profileExtras.hairColor || ''],
+            ['profile-complexion', state.profileExtras.complexion || ''],
+            ['profile-secondary-roles', state.profileExtras.secondaryRoles || ''],
+            ['profile-skills', state.profileExtras.skills || '']
+        ];
+        extraBindings.forEach(([id, val]) => {
+            const el = document.getElementById(id);
+            if (el) el.value = val;
+        });
+
+        const resumeNameEl = document.getElementById('profile-resume-name');
+        if (resumeNameEl) {
+            resumeNameEl.textContent = state.profileExtras.resumeFileName || 'No file uploaded';
+        }
     }
 
     function renderComplaints() {
@@ -2582,7 +2611,42 @@
     document.getElementById('actor-dir-plan-filter')?.addEventListener('change', renderCategories);
     document.getElementById('teammate-profession-filter')?.addEventListener('change', renderTeammateSuggestions);
 
-    document.getElementById('profile-form')?.addEventListener('submit', (e) => {
+    function buildSyncProfilePayload(user) {
+        const extras = state.profileExtras || {};
+        return {
+            email: user?.email || '',
+            fullName: user?.fullName || '',
+            category: user?.professionalCategory || 'Actor',
+            city: extras.city || 'Mumbai',
+            phone: extras.phone || '',
+            bio: extras.bio || '',
+            languages: extras.languages || '',
+            height: extras.height || '',
+            weight: extras.weight || '',
+            eyeColor: extras.eyeColor || '',
+            hairColor: extras.hairColor || '',
+            complexion: extras.complexion || '',
+            secondaryRoles: extras.secondaryRoles || '',
+            skills: extras.skills || '',
+            portfolioUrl: extras.showreelUrl || '',
+            resumeFileName: extras.resumeFileName || ''
+        };
+    }
+
+    document.getElementById('profile-resume-upload')?.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        state.profileExtras = {
+            ...(state.profileExtras || {}),
+            resumeFileName: file.name
+        };
+        const resumeNameEl = document.getElementById('profile-resume-name');
+        if (resumeNameEl) resumeNameEl.textContent = file.name;
+        saveState();
+        showToast(`Selected document: ${file.name}`);
+    });
+
+    document.getElementById('profile-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const user = getSessionUser();
         const fullName = document.getElementById('profile-full-name').value.trim();
@@ -2606,16 +2670,37 @@
         }
 
         state.profileExtras = {
+            ...(state.profileExtras || {}),
             phone: document.getElementById('profile-phone').value.trim(),
             city: document.getElementById('profile-city').value.trim(),
             dateOfBirth: document.getElementById('profile-dob').value,
             gender: document.getElementById('profile-gender').value,
             experienceCategory: document.getElementById('profile-experience').value,
+            languages: document.getElementById('profile-languages')?.value.trim() || '',
+            height: document.getElementById('profile-height')?.value.trim() || '',
+            weight: document.getElementById('profile-weight')?.value.trim() || '',
+            eyeColor: document.getElementById('profile-eye-color')?.value.trim() || '',
+            hairColor: document.getElementById('profile-hair-color')?.value.trim() || '',
+            complexion: document.getElementById('profile-complexion')?.value.trim() || '',
+            secondaryRoles: document.getElementById('profile-secondary-roles')?.value.trim() || '',
+            skills: document.getElementById('profile-skills')?.value.trim() || '',
             bio: document.getElementById('profile-bio').value.trim(),
             showreelUrl: document.getElementById('profile-showreel')?.value.trim() || state.profileExtras.showreelUrl || '',
             availability: document.getElementById('profile-availability').value
         };
         saveState();
+
+        if (user && user.email) {
+            try {
+                await fetch('/api/workflow/professional/sync-profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(buildSyncProfilePayload(user))
+                });
+            } catch {
+                // Local state is already saved if backend sync is unavailable
+            }
+        }
         showToast('Profile updated successfully');
     });
 
@@ -3605,14 +3690,7 @@
             await fetch('/api/workflow/professional/sync-profile', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email: user.email,
-                    fullName: user.fullName || '',
-                    category: user.professionalCategory || 'Actor',
-                    city: state.profileExtras?.city || 'Mumbai',
-                    phone: state.profileExtras?.phone || '',
-                    bio: state.profileExtras?.bio || ''
-                })
+                body: JSON.stringify(buildSyncProfilePayload(user))
             });
 
             const appRes = await fetch(`/api/workflow/professional/applications?email=${encodeURIComponent(user.email)}`);

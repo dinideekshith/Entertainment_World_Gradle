@@ -47,13 +47,20 @@ public class DemoUserSeeder implements CommandLineRunner {
         brand.setDocumentType("Brand Authorization Letter");
         brand.setDocumentNumber("BRN-2026-001");
 
+        UserAccount audienceUser = new UserAccount("Rohan Mehta", "user@entertainmentworld.com", "user123", UserRole.USER);
+        audienceUser.setProfessionalCategory("Audience Member");
+        audienceUser.setPhone("+91 98201 55443");
+        audienceUser.setCity("Mumbai");
+        audienceUser.setPortfolioOrBio("English, Hindi, Marathi");
+
         List<UserAccount> defaults = List.of(
                 new UserAccount("System Admin", "admin@entertainmentworld.com", "admin123", UserRole.ADMIN),
                 actor,
                 vendor,
                 eventMgmt,
                 casting,
-                brand
+                brand,
+                audienceUser
         );
 
         for (UserAccount account : defaults) {

@@ -187,6 +187,47 @@ public class RoleAuthService {
         ));
     }
 
+    public ResponseEntity<AuthResponse> registerUser(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String phoneRaw,
+            String cityRaw,
+            String preferredLanguagesRaw
+    ) {
+        String fullName = trimOrEmpty(fullNameRaw);
+        String email = trimOrEmpty(emailRaw).toLowerCase();
+        String password = passwordRaw == null ? "" : passwordRaw;
+
+        ResponseEntity<AuthResponse> validationError = validateBaseCredentials(fullName, email, password, UserRole.USER);
+        if (validationError != null) {
+            return validationError;
+        }
+
+        UserAccount account = new UserAccount(fullName, email, password, UserRole.USER);
+        account.setProfessionalCategory("Audience Member");
+        account.setPhone(trimOrNull(phoneRaw));
+        account.setCity(trimOrNull(cityRaw));
+        account.setPortfolioOrBio(trimOrNull(preferredLanguagesRaw));
+        account.setVerificationStatus(VerificationStatus.APPROVED);
+
+        UserAccount saved = userAccountRepository.save(account);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
+                true,
+                "User account created successfully!",
+                saved.getFullName(),
+                saved.getEmail(),
+                UserRole.USER.name(),
+                saved.getProfessionalCategory(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                UserRole.USER.getDashboardUrl()
+        ));
+    }
+
     public ResponseEntity<AuthResponse> registerWithDocuments(
             UserRole role,
             String fullNameRaw,

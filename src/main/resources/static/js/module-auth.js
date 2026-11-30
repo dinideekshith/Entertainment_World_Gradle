@@ -372,6 +372,38 @@
                     showStatus(data.message, 'success');
                 }
             );
+            return;
+        }
+
+        if (mode === 'user' || mode === 'influencer') {
+            const phone = document.getElementById('register-phone')?.value.trim() || '';
+            const city = document.getElementById('register-city')?.value.trim() || '';
+            const preferredLanguages = document.getElementById('register-languages')?.value.trim() || '';
+            const portfolioOrBio = document.getElementById('register-bio')?.value.trim() || '';
+
+            sendRequest(
+                `${apiBase}/register`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        fullName,
+                        email,
+                        password,
+                        phone,
+                        city,
+                        preferredLanguages,
+                        portfolioOrBio
+                    })
+                },
+                submitBtn,
+                (data) => {
+                    registerForm.reset();
+                    switchTab('login');
+                    document.getElementById('login-email').value = data.email;
+                    showStatus(`${data.message} You can now sign in.`, 'success');
+                }
+            );
         }
     });
 
@@ -571,9 +603,115 @@
         }
     ];
 
+    const USER_TOUR_CHAPTERS = [
+        {
+            tag: 'STEP 01 • MOVIES & STREAMING',
+            imageUrl: '/images/tour/tour-step1.jpg',
+            title: 'Discover Movies, Releases & Streaming',
+            subtitle: 'Explore curated cinema releases, trailers, language picks, and upcoming premieres tailored to your taste.',
+            narration: 'Step one: Discover movies, releases, and streaming picks. Explore curated cinema releases, trailers, and upcoming premieres tailored to your taste.',
+            cards: [
+                { label: 'Curated Picks', desc: 'Regional & global cinema' },
+                { label: 'Language Filters', desc: 'English, Hindi & more' },
+                { label: 'Release Alerts', desc: 'Never miss a premiere' }
+            ]
+        },
+        {
+            tag: 'STEP 02 • LIVE EVENT PASSES',
+            imageUrl: '/images/tour/tour-step2.jpg',
+            title: 'Book Event Passes & Premieres',
+            subtitle: 'Reserve tickets for award nights, film festivals, concerts, and exclusive fan meetups in seconds.',
+            narration: 'Step two: Book live event passes and premieres. Reserve tickets for award nights, film festivals, concerts, and exclusive fan meetups in seconds.',
+            cards: [
+                { label: 'Event Passes', desc: 'Festivals & award nights' },
+                { label: 'Instant Booking', desc: 'Fast ticket checkout' },
+                { label: 'Pass Wallet', desc: 'All passes in one place' }
+            ]
+        },
+        {
+            tag: 'STEP 03 • BRAND DEALS & OFFERS',
+            imageUrl: '/images/tour/tour-step3.jpg',
+            title: 'Unlock Member Brand Deals & Offers',
+            subtitle: 'Access partner discounts, merchandise drops, and limited-time entertainment offers curated for members.',
+            narration: 'Step three: Unlock member brand deals and offers. Access partner discounts, merchandise drops, and limited-time entertainment offers.',
+            cards: [
+                { label: 'Member Perks', desc: 'Exclusive partner deals' },
+                { label: 'Merch Drops', desc: 'Official film & show gear' },
+                { label: 'Saved Offers', desc: 'Bookmark favorite deals' }
+            ]
+        },
+        {
+            tag: 'STEP 04 • TALENT UPDATES & HUB',
+            imageUrl: '/images/tour/tour-step4.jpg',
+            title: 'Follow Verified Talent & Creators',
+            subtitle: 'Stay updated on your favorite actors, influencers, and upcoming casting showcases from one unified hub.',
+            narration: 'Step four: Follow verified talent and creators. Stay updated on your favorite actors, influencers, and upcoming showcases from one unified hub.',
+            cards: [
+                { label: 'Talent Feed', desc: 'Verified actor updates' },
+                { label: 'Unified Hub', desc: 'Bookings & saved items' },
+                { label: 'Live Alerts', desc: 'Real-time notifications' }
+            ]
+        }
+    ];
+
+    const EVENT_TOUR_CHAPTERS = [
+        {
+            tag: 'STEP 01 • LIVE EVENTS & PREMIERES',
+            imageUrl: '/images/tour/tour-step1.jpg',
+            title: 'Create & Manage Live Shows & Premieres',
+            subtitle: 'Publish film premieres, award nights, concerts, and red-carpet showcases from a verified agency workspace.',
+            narration: 'Step one: Create and manage live shows and premieres. Publish film premieres, award nights, concerts, and red-carpet showcases from your verified agency workspace.',
+            cards: [
+                { label: 'Event Builder', desc: 'Premieres & award nights' },
+                { label: 'Schedule Control', desc: 'Dates, venues & stages' },
+                { label: 'Verified Agency', desc: 'Trusted organizer badge' }
+            ]
+        },
+        {
+            tag: 'STEP 02 • TALENT & CELEBRITY INVITES',
+            imageUrl: '/images/tour/tour-step2.jpg',
+            title: 'Invite Verified Actors & Influencers',
+            subtitle: 'Send direct event invitations to actors, performers, hosts, and creators and track RSVPs in real time.',
+            narration: 'Step two: Invite verified actors and influencers. Send direct event invitations to performers, hosts, and creators and track RSVPs in real time.',
+            cards: [
+                { label: 'Direct Invites', desc: 'Actors, hosts & creators' },
+                { label: 'RSVP Tracking', desc: 'Confirmed guest lists' },
+                { label: 'Mutual Chat', desc: 'Coordinate appearances' }
+            ]
+        },
+        {
+            tag: 'STEP 03 • VENDORS & PRODUCTION',
+            imageUrl: '/images/tour/tour-step3.jpg',
+            title: 'Coordinate Vendors, Venues & Gear',
+            subtitle: 'Book verified lighting, sound, stage, security, and catering vendors with centralized quotes and timelines.',
+            narration: 'Step three: Coordinate vendors, venues, and production gear. Book verified lighting, sound, stage, and catering partners with centralized quotes.',
+            cards: [
+                { label: 'Vendor Network', desc: 'Sound, lighting & stage' },
+                { label: 'Quote Compare', desc: 'Transparent crew bids' },
+                { label: 'Run-of-Show', desc: 'Unified production plan' }
+            ]
+        },
+        {
+            tag: 'STEP 04 • PASSES & LIVE ANALYTICS',
+            imageUrl: '/images/tour/tour-step4.jpg',
+            title: 'Track Event Passes & Attendance',
+            subtitle: 'Monitor ticket sales, VIP pass allocations, and audience engagement across all your upcoming productions.',
+            narration: 'Step four: Track event passes and attendance. Monitor ticket sales, VIP pass allocations, and audience engagement across all your productions.',
+            cards: [
+                { label: 'Pass Management', desc: 'VIP & general admission' },
+                { label: 'Live Metrics', desc: 'Attendance & conversions' },
+                { label: 'Team Alerts', desc: 'Instant status updates' }
+            ]
+        }
+    ];
+
     const TOUR_CHAPTERS = role === 'VENDOR'
         ? VENDOR_TOUR_CHAPTERS
-        : (role === 'BRAND' ? BRAND_TOUR_CHAPTERS : ACTOR_TOUR_CHAPTERS);
+        : (role === 'BRAND'
+            ? BRAND_TOUR_CHAPTERS
+            : (role === 'USER'
+                ? USER_TOUR_CHAPTERS
+                : (role === 'EVENT_MANAGEMENT' ? EVENT_TOUR_CHAPTERS : ACTOR_TOUR_CHAPTERS)));
 
     const tourLoadedImages = TOUR_CHAPTERS.map((ch) => {
         const img = new Image();
@@ -953,6 +1091,12 @@
         } else if (role === 'BRAND') {
             if (emailInput) emailInput.value = 'brand@entertainmentworld.com';
             if (passInput) passInput.value = 'brand123';
+        } else if (role === 'USER') {
+            if (emailInput) emailInput.value = 'user@entertainmentworld.com';
+            if (passInput) passInput.value = 'user123';
+        } else if (role === 'EVENT_MANAGEMENT') {
+            if (emailInput) emailInput.value = 'events@entertainmentworld.com';
+            if (passInput) passInput.value = 'events123';
         } else {
             if (emailInput) emailInput.value = 'actor@entertainmentworld.com';
             if (passInput) passInput.value = 'actor123';
