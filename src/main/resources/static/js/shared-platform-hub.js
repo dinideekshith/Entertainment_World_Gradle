@@ -22,6 +22,8 @@
     let me = null;
     let activeTab = 'notifications';
     let activePartnerId = null;
+    let hubState = 'CLOSED'; // 'OPEN' | 'MINIMIZED' | 'CLOSED'
+    let hasLoadedInitialTab = false;
 
     function mountLauncherAndDrawer() {
         if (document.getElementById('ew-shared-hub-btn')) return;
@@ -36,14 +38,18 @@
         const drawer = document.createElement('div');
         drawer.id = 'ew-shared-hub-drawer';
         drawer.hidden = true;
-        drawer.style.cssText = 'position:fixed;bottom:72px;right:20px;z-index:9991;width:min(460px,calc(100vw - 24px));max-height:78vh;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 44px rgba(15,23,42,.22);display:flex;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
+        drawer.dataset.hubState = 'CLOSED';
+        drawer.style.cssText = 'position:fixed;bottom:72px;right:20px;z-index:9991;width:min(460px,calc(100vw - 24px));max-height:78vh;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 44px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
         drawer.innerHTML = `
             <div style="padding:12px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;">
                 <div>
                     <strong style="font-size:14px;">Entertainment World Hub</strong>
                     <div id="ew-hub-user" style="font-size:11px;color:#cbd5e1;"></div>
                 </div>
-                <button type="button" id="ew-hub-close" style="background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;">&times;</button>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <button type="button" id="ew-hub-minimize" title="Minimize" aria-label="Minimize Hub" style="background:rgba(255,255,255,0.12);border:none;color:#fff;width:28px;height:28px;border-radius:8px;font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center;">&#8722;</button>
+                    <button type="button" id="ew-hub-close" title="Close" aria-label="Close Hub" style="background:rgba(255,255,255,0.12);border:none;color:#fff;width:28px;height:28px;border-radius:8px;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;">&times;</button>
+                </div>
             </div>
             <div style="display:flex;gap:4px;padding:8px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;">
                 <button type="button" class="ew-hub-tab" data-tab="notifications" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Notifications</button>
@@ -57,14 +63,44 @@
         `;
         document.body.appendChild(drawer);
 
-        btn.addEventListener('click', async () => {
-            drawer.hidden = !drawer.hidden;
-            if (!drawer.hidden) await loadActiveTab();
+        async function setHubState(nextState) {
+            const prevState = hubState;
+            hubState = nextState;
+            drawer.dataset.hubState = nextState;
+            if (nextState === 'OPEN') {
+                drawer.hidden = false;
+                drawer.style.display = 'flex';
+                if (prevState !== 'MINIMIZED' || !hasLoadedInitialTab) {
+                    hasLoadedInitialTab = true;
+                    await loadActiveTab();
+                }
+            } else {
+                drawer.hidden = true;
+                drawer.style.display = 'none';
+            }
+        }
+
+        btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (hubState === 'OPEN') {
+                await setHubState('MINIMIZED');
+            } else {
+                await setHubState('OPEN');
+            }
         });
-        document.getElementById('ew-hub-close').addEventListener('click', () => { drawer.hidden = true; });
+        document.getElementById('ew-hub-minimize').addEventListener('click', (e) => {
+            e.stopPropagation();
+            setHubState('MINIMIZED');
+        });
+        document.getElementById('ew-hub-close').addEventListener('click', (e) => {
+            e.stopPropagation();
+            setHubState('CLOSED');
+        });
         drawer.querySelectorAll('.ew-hub-tab').forEach(t => {
-            t.addEventListener('click', async () => {
+            t.addEventListener('click', async (e) => {
+                e.stopPropagation();
                 activeTab = t.dataset.tab;
+                hasLoadedInitialTab = true;
                 await loadActiveTab();
             });
         });

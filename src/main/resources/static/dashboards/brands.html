@@ -1221,5 +1221,5 @@ async function initPortal(profile){brandId=Number(profile.brandId||1);current=pr
 $('#signOut').addEventListener('click',()=>{sessionStorage.removeItem('ew_active_user');localStorage.removeItem('ew_active_user');window.location.href='/brands-login.html'});
 (async()=>{try{const raw=sessionStorage.getItem('ew_active_user')||localStorage.getItem('ew_active_user');const u=raw?JSON.parse(raw):null;if(u&&u.role==='BRAND'){const res=await fetch(API_ROOT+'/auth/sign-in',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:u.email||'brand@entertainmentworld.com',password:'brand-session'})});if(res.ok){await initPortal(await res.json());return}}window.location.href='/brands-login.html'}catch{window.location.href='/brands-login.html'}})();
 </script>
-<script src="/js/shared-platform-hub.js?v=1"></script>
+<script src="/js/shared-platform-hub.js?v=2"></script>
 </body></html>
