@@ -108,7 +108,7 @@ class PartnerVerificationWorkflowTest {
                             .content(loginJson))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.success").value(false))
-                    .andExpect(jsonPath("$.message", containsString("Admin")));
+                    .andExpect(jsonPath("$.message", containsString("waiting for Admin approval")));
 
             UserAccount saved = userAccountRepository.findByEmailAndRole(email, tc.role()).orElseThrow();
 

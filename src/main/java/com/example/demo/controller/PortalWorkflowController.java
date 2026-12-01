@@ -354,6 +354,17 @@ public class PortalWorkflowController {
                     row.put("coverMessage", app.getCoverMessage() != null ? app.getCoverMessage() : "");
                     row.put("portfolioUrl", app.getPortfolioUrl() != null ? app.getPortfolioUrl() : "");
                     row.put("auditionVideoUrl", app.getAuditionVideoUrl() != null ? app.getAuditionVideoUrl() : "");
+                    row.put("projectType", project != null && project.getProjectType() != null ? project.getProjectType() : "Feature Film");
+                    row.put("projectStatus", project != null && project.getStatus() != null ? project.getStatus() : "ACTIVE");
+                    row.put("projectStage", project != null && project.getProjectStage() != null ? project.getProjectStage() : "");
+                    boolean completed = project != null && (
+                            "COMPLETED".equalsIgnoreCase(project.getStatus())
+                            || "Completed".equalsIgnoreCase(project.getProjectStage())
+                            || "COMPLETED".equalsIgnoreCase(app.getStatus())
+                    );
+                    boolean eligible = completed && ("SELECTED".equalsIgnoreCase(app.getStatus()) || "COMPLETED".equalsIgnoreCase(app.getStatus()));
+                    row.put("completed", completed);
+                    row.put("reviewEligible", eligible);
                     row.put("auditionType", project != null ? project.getAuditionType() : "Online");
                     row.put("auditionDate", project != null && project.getAuditionDate() != null ? project.getAuditionDate().toString() : "");
                     row.put("appliedAt", app.getAppliedAt() != null ? app.getAppliedAt().toLocalDate().toString() : "Recently");

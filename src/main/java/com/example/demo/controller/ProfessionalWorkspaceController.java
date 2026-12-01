@@ -345,6 +345,12 @@ public class ProfessionalWorkspaceController {
                         m.put("feedback", s.getFeedback() == null ? "" : s.getFeedback());
                     }
                     m.put("status", s.getStatus());
+                    m.put("projectStatus", proj != null && proj.getStatus() != null ? proj.getStatus() : "");
+                    m.put("projectStage", proj != null && proj.getProjectStage() != null ? proj.getProjectStage() : "");
+                    boolean attended = "CONFIRMED".equalsIgnoreCase(s.getStatus())
+                            || "COMPLETED".equalsIgnoreCase(s.getStatus())
+                            || "ATTENDED".equalsIgnoreCase(s.getStatus());
+                    m.put("attended", attended);
                     return m;
                 })
                 .toList();
@@ -748,6 +754,16 @@ public class ProfessionalWorkspaceController {
                     m.put("requirements", b.getRequirements() == null ? "" : b.getRequirements());
                     m.put("message", b.getMessage() == null ? "" : b.getMessage());
                     m.put("status", b.getStatus());
+                    m.put("eventId", b.getEvent().getId());
+                    m.put("eventStatus", b.getEvent().getStatus());
+                    boolean completed = "COMPLETED".equalsIgnoreCase(b.getStatus())
+                            || ("COMPLETED".equalsIgnoreCase(b.getEvent().getStatus())
+                                && Set.of("ACCEPTED", "CONFIRMED").contains(String.valueOf(b.getStatus()).toUpperCase(Locale.ROOT)));
+                    boolean attended = "COMPLETED".equalsIgnoreCase(b.getStatus())
+                            || Set.of("ACCEPTED", "CONFIRMED").contains(String.valueOf(b.getStatus()).toUpperCase(Locale.ROOT));
+                    m.put("completed", completed);
+                    m.put("attended", attended);
+                    m.put("reviewEligible", completed);
                     return m;
                 })
                 .toList();
@@ -796,10 +812,13 @@ public class ProfessionalWorkspaceController {
                 .map(r -> {
                     BrandProfile brand = brands.get(r.getBrandId());
                     Campaign campaign = r.getCampaignId() != null ? campaigns.get(r.getCampaignId()) : null;
+                    Map<String, Object> company = toBrandCompanyMap(brand);
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", r.getId());
                     m.put("brandId", r.getBrandId());
-                    m.put("brandName", brand != null && brand.getBrandName() != null ? brand.getBrandName() : "Brand Partner");
+                    m.put("brandName", company.get("brandName"));
+                    m.put("company", company);
+                    m.put("campaignId", r.getCampaignId());
                     m.put("campaignTitle", r.getCampaignTitle() != null ? r.getCampaignTitle() : (campaign != null ? campaign.getTitle() : "Brand Collaboration"));
                     m.put("shootType", campaign != null && campaign.getShootType() != null ? campaign.getShootType() : "Brand Campaign");
                     m.put("city", campaign != null && campaign.getShootCity() != null ? campaign.getShootCity() : "Remote");
@@ -811,6 +830,53 @@ public class ProfessionalWorkspaceController {
                     return m;
                 })
                 .toList();
+    }
+
+    @GetMapping("/brands/{brandId}")
+    public Map<String, Object> brandCompanyDetails(@PathVariable Long brandId, HttpServletRequest request) {
+        requireProfessional(request);
+        BrandProfile brand = brandProfileRepo.findById(brandId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand company not found."));
+        return toBrandCompanyMap(brand);
+    }
+
+    private Map<String, Object> toBrandCompanyMap(BrandProfile brand) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (brand == null) {
+            m.put("brandId", null);
+            m.put("brandName", "Brand Partner");
+            m.put("verified", false);
+            return m;
+        }
+        UserAccount account = brand.getAccountEmail() != null
+                ? userAccountRepository.findByEmailAndRole(brand.getAccountEmail().trim().toLowerCase(Locale.ROOT), UserRole.BRAND)
+                        .or(() -> userAccountRepository.findByEmailAndRole(brand.getAccountEmail(), UserRole.BRAND))
+                        .orElse(null)
+                : null;
+        String brandName = brand.getBrandName() != null && !brand.getBrandName().isBlank()
+                ? brand.getBrandName()
+                : (account != null && account.getOrganizationName() != null && !account.getOrganizationName().isBlank()
+                        ? account.getOrganizationName() : "Brand Partner");
+        m.put("brandId", brand.getId());
+        m.put("brandName", brandName);
+        m.put("legalEntityName", brand.getLegalEntityName() == null ? "" : brand.getLegalEntityName());
+        m.put("companyType", brand.getCompanyType() == null ? "" : brand.getCompanyType());
+        m.put("industryCategory", brand.getIndustryCategory() == null ? "" : brand.getIndustryCategory());
+        m.put("establishedYear", brand.getEstablishedYear());
+        m.put("aboutCompany", brand.getAboutCompany() == null ? "" : brand.getAboutCompany());
+        m.put("websiteUrl", brand.getWebsiteUrl() == null ? "" : brand.getWebsiteUrl());
+        m.put("instagramHandle", brand.getInstagramHandle() == null ? "" : brand.getInstagramHandle());
+        m.put("contactDesignation", brand.getContactDesignation() == null ? "" : brand.getContactDesignation());
+        m.put("billingState", brand.getBillingState() == null ? "" : brand.getBillingState());
+        m.put("logoUrl", brand.getLogoUrl() == null ? "" : brand.getLogoUrl());
+        m.put("planType", brand.getPlanType() != null ? brand.getPlanType().name() : "FREE");
+        m.put("contactEmail", brand.getAccountEmail() != null ? brand.getAccountEmail() : (account != null ? account.getEmail() : ""));
+        m.put("contactName", account != null && account.getFullName() != null ? account.getFullName() : "");
+        m.put("phone", account != null && account.getPhone() != null ? account.getPhone() : "");
+        m.put("city", account != null && account.getCity() != null ? account.getCity() : "");
+        m.put("verified", account != null && account.getVerificationStatus() == VerificationStatus.APPROVED);
+        m.put("referralCode", account != null && account.getReferralCode() != null ? account.getReferralCode() : "");
+        return m;
     }
 
     @PostMapping("/brand-invitations/{id}/respond")

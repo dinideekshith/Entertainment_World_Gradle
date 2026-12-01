@@ -102,6 +102,28 @@ public class UserAccount {
 
     private java.time.LocalDateTime createdAt;
 
+    @Column(unique = true, length = 32)
+    private String referralCode;
+
+    @Column(length = 32)
+    private String referredByCode;
+
+    private Integer referralCount = 0;
+
+    @jakarta.persistence.PrePersist
+    public void ensureReferralCodeOnPersist() {
+        if (this.referralCode == null || this.referralCode.isBlank()) {
+            this.referralCode = generateReferralCode();
+        }
+        if (this.referralCount == null) {
+            this.referralCount = 0;
+        }
+    }
+
+    public static String generateReferralCode() {
+        return "EW-" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+    }
+
     protected UserAccount() {
     }
 
@@ -305,4 +327,10 @@ public class UserAccount {
     public void setVerifiedBy(String verifiedBy) { this.verifiedBy = verifiedBy; }
     public java.time.LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(java.time.LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public String getReferralCode() { return referralCode; }
+    public void setReferralCode(String referralCode) { this.referralCode = referralCode; }
+    public String getReferredByCode() { return referredByCode; }
+    public void setReferredByCode(String referredByCode) { this.referredByCode = referredByCode; }
+    public int getReferralCount() { return referralCount == null ? 0 : referralCount; }
+    public void setReferralCount(Integer referralCount) { this.referralCount = referralCount == null ? 0 : referralCount; }
 }

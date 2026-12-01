@@ -52,14 +52,15 @@ public class VendorAuthController {
             @RequestParam(required = false) MultipartFile logoFile,
             @RequestParam(required = false) MultipartFile coverFile,
             @RequestParam(defaultValue = "false") boolean acceptedTerms,
-            @RequestParam(defaultValue = "false") boolean acceptedPrivacyPolicy
+            @RequestParam(defaultValue = "false") boolean acceptedPrivacyPolicy,
+            @RequestParam(required = false) String referralCode
     ) {
         return roleAuthService.registerVendorWithProfile(
                 fullName, email, password, organizationName,
                 designation, phone, alternatePhone, yearsInBusiness, venuesManaged,
                 country, state, city, pincode, websiteUrl, bio, aboutUs,
                 documentType, documentNumber, documentFile, logoFile, coverFile,
-                acceptedTerms, acceptedPrivacyPolicy
+                acceptedTerms, acceptedPrivacyPolicy, referralCode
         );
     }
 }

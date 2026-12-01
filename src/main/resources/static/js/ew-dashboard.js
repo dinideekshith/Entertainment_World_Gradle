@@ -1331,6 +1331,8 @@
               : `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'ACTIVE')" class="btn btn-outline-dark btn-sm">▶ Publish</button>`}
             ${p.status !== 'CLOSED'
               ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'CLOSED')" class="btn btn-outline-dark btn-sm">Close Call</button>` : ''}
+            ${p.status !== 'COMPLETED'
+              ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'COMPLETED')" class="btn btn-outline-dark btn-sm">✓ Mark Completed</button>` : ''}
             <button type="button" onclick="promoteProject(${p.id})" class="btn btn-outline-dark btn-sm">${p.promoted ? '✓ Promoted' : '★ Promote'}</button>
             <button type="button" onclick="openShareModal(${p.id}, '${EW.esc(p.projectTitle)}')" class="btn btn-outline-dark btn-sm">Share</button>
             <button type="button" onclick="openInvestorPitchFromProject(${p.id})" class="btn btn-outline-dark btn-sm">💰 Fundraising &amp; Investors</button>
@@ -1367,7 +1369,7 @@
         <div>
           <label class="form-label">Project Stage</label>
           <select name="projectStage" class="form-select">
-            ${['Pre-production', 'Casting Open', 'Shooting Started', 'Closed'].map(s => `<option ${p.projectStage === s ? 'selected' : ''}>${s}</option>`).join('')}
+            ${['Pre-production', 'Casting Open', 'Shooting Started', 'Completed', 'Closed'].map(s => `<option ${p.projectStage === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </div>
         <div>

@@ -280,6 +280,7 @@
         }
 
         const submitBtn = document.getElementById('register-submit');
+        const referralCode = document.getElementById('register-referral-code')?.value.trim() || '';
 
         if (mode === 'professional') {
             const professionalCategory = document.getElementById('register-category').value;
@@ -352,6 +353,7 @@
             formData.append('city', city);
             formData.append('portfolioOrBio', portfolioOrBio);
             formData.append('photoFile', photoInput.files[0]);
+            if (referralCode) formData.append('referralCode', referralCode);
 
             sendRequest(
                 `${apiBase}/register`,
@@ -448,6 +450,7 @@
 
             if (registerTerms) formData.append('acceptedTerms', String(registerTerms.checked));
             if (registerPrivacy) formData.append('acceptedPrivacyPolicy', String(registerPrivacy.checked));
+            if (referralCode) formData.append('referralCode', referralCode);
 
             const submitVendorDocRegistration = () => {
                 sendRequest(
@@ -490,6 +493,7 @@
             formData.append('documentNumber', document.getElementById('register-doc-number')?.value.trim() || '');
             const docFile = document.getElementById('register-doc-file')?.files?.[0];
             if (docFile) formData.append('documentFile', docFile);
+            if (referralCode) formData.append('referralCode', referralCode);
 
             sendRequest(
                 `${apiBase}/register`,
@@ -523,7 +527,8 @@
                         phone,
                         city,
                         preferredLanguages,
-                        portfolioOrBio
+                        portfolioOrBio,
+                        referralCode
                     })
                 },
                 submitBtn,

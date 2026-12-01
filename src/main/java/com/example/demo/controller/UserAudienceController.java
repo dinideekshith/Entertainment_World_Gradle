@@ -52,6 +52,9 @@ public class UserAudienceController {
     private final VendorNotificationRepository notificationRepo;
     private final RazorpayPaymentTransactionRepository razorpayTxRepo;
     private final MovieReelReviewRepository movieReelReviewRepo;
+    private final UserFollowRepository followRepo;
+    private final UserLikeRepository likeRepo;
+    private final ProfessionalVideoRepository videoRepo;
 
     public UserAudienceController(
             SessionAuthService sessionAuthService,
@@ -67,7 +70,10 @@ public class UserAudienceController {
             UserAudienceBookingRepository bookingRepo,
             VendorNotificationRepository notificationRepo,
             RazorpayPaymentTransactionRepository razorpayTxRepo,
-            MovieReelReviewRepository movieReelReviewRepo
+            MovieReelReviewRepository movieReelReviewRepo,
+            UserFollowRepository followRepo,
+            UserLikeRepository likeRepo,
+            ProfessionalVideoRepository videoRepo
     ) {
         this.sessionAuthService = sessionAuthService;
         this.userAccountRepo = userAccountRepo;
@@ -83,6 +89,9 @@ public class UserAudienceController {
         this.notificationRepo = notificationRepo;
         this.razorpayTxRepo = razorpayTxRepo;
         this.movieReelReviewRepo = movieReelReviewRepo;
+        this.followRepo = followRepo;
+        this.likeRepo = likeRepo;
+        this.videoRepo = videoRepo;
     }
 
     @GetMapping("/overview")
@@ -92,7 +101,7 @@ public class UserAudienceController {
         List<Map<String, Object>> movies = loadRealMovies();
         List<Map<String, Object>> promotions = loadRealPromotions();
         List<Map<String, Object>> events = loadRealEvents();
-        List<Map<String, Object>> talent = loadRealTalent();
+        List<Map<String, Object>> talent = loadRealTalent(user);
         List<Map<String, Object>> managers = loadRealManagers();
 
         List<SavedWishlistItem> savedItems = wishlistRepo.findByUserOrderByCreatedAtDesc(user);
@@ -347,7 +356,7 @@ public class UserAudienceController {
                 }).toList();
     }
 
-    private List<Map<String, Object>> loadRealTalent() {
+    private List<Map<String, Object>> loadRealTalent(UserAccount viewer) {
         Map<String, ArtistProfile> artistsByEmail = artistRepo.findAll().stream()
                 .filter(a -> a.getEmail() != null)
                 .collect(Collectors.toMap(a -> a.getEmail().toLowerCase(Locale.ROOT), Function.identity(), (a, b) -> a));
@@ -363,9 +372,38 @@ public class UserAudienceController {
                     m.put("role", nonBlank(u.getProfessionalCategory(), u.getRole().getDisplayName()));
                     m.put("city", nonBlank(u.getCity(), ap != null ? nonBlank(ap.getCity(), "India") : "India"));
                     m.put("languages", ap != null ? nonBlank(ap.getLanguages(), "") : "");
+                    m.put("skills", ap != null ? nonBlank(ap.getSkills(), "") : "");
+                    m.put("experienceCategory", nonBlank(u.getExperienceCategory(), ap != null ? nonBlank(ap.getExpertise(), "") : ""));
+                    m.put("availabilityLabel", nonBlank(u.getAvailabilityLabel(), ""));
+                    m.put("gender", nonBlank(u.getGender(), ap != null ? nonBlank(ap.getGender(), "") : ""));
                     m.put("bio", nonBlank(u.getPortfolioOrBio(), ap != null ? nonBlank(ap.getSkills(), "") : ""));
                     m.put("photoUrl", u.getProfilePhotoFileName() != null ? "/api/auth/actors/photo/" + u.getProfilePhotoFileName() : "");
                     m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
+                    m.put("followersCount", followRepo.countByFollowing(u));
+                    m.put("following", followRepo.findByFollowerAndFollowing(viewer, u).isPresent());
+                    m.put("likesCount", likeRepo.countByLikedUser(u));
+                    m.put("liked", likeRepo.findByLikerAndLikedUser(viewer, u).isPresent());
+                    List<Map<String, Object>> videos = videoRepo.findByUserOrderByUploadedAtDescIdDesc(u).stream()
+                            .filter(v -> v.getVideoUrl() != null && !v.getVideoUrl().isBlank())
+                            .map(v -> Map.<String, Object>of(
+                                    "id", v.getId(),
+                                    "title", nonBlank(v.getTitle(), "Showreel"),
+                                    "category", nonBlank(v.getCategory(), "Showreel"),
+                                    "videoUrl", v.getVideoUrl(),
+                                    "durationLabel", nonBlank(v.getDurationLabel(), "")
+                            ))
+                            .collect(Collectors.toCollection(ArrayList::new));
+                    if (videos.isEmpty() && ap != null && ap.getVideoUrl() != null && !ap.getVideoUrl().isBlank()) {
+                        videos.add(Map.of(
+                                "id", 0L,
+                                "title", "Profile Showreel",
+                                "category", "Showreel",
+                                "videoUrl", ap.getVideoUrl(),
+                                "durationLabel", ""
+                        ));
+                    }
+                    m.put("videos", videos);
+                    m.put("videosCount", videos.size());
                     return m;
                 }).toList();
     }

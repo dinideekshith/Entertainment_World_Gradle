@@ -54,6 +54,7 @@
             <div style="display:flex;gap:4px;padding:8px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;">
                 <button type="button" class="ew-hub-tab" data-tab="notifications" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Notifications</button>
                 <button type="button" class="ew-hub-tab" data-tab="support" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Support</button>
+                <button type="button" class="ew-hub-tab" data-tab="referral" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Referral</button>
             </div>
             <div id="ew-hub-status" style="display:none;padding:8px 14px;font-size:12px;font-weight:600;"></div>
             <div id="ew-hub-body" style="padding:14px;overflow-y:auto;flex:1;font-size:13px;"></div>
@@ -128,6 +129,7 @@
                 badge.textContent = String(total);
                 badge.style.display = total > 0 ? 'inline-block' : 'none';
             }
+            await mountProfileReferralCards();
             await refreshWorkflowChatWidget();
         } catch (_) {
             // Not logged in on this page (e.g., login screen)
@@ -144,9 +146,199 @@
         try {
             if (activeTab === 'notifications') await renderNotifications(body);
             else if (activeTab === 'support') await renderSupport(body);
+            else if (activeTab === 'referral') await renderReferral(body);
         } catch (err) {
             body.innerHTML = `<p style="color:#b91c1c;">Sign in to access shared platform features. (${esc(err.message)})</p>`;
         }
+    }
+
+    let cachedReferralData = null;
+    let dashViewObserverAttached = false;
+
+    function copyTextWithFeedback(text, onSuccess) {
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(onSuccess).catch(() => fallbackCopyText(text, onSuccess));
+            return;
+        }
+        fallbackCopyText(text, onSuccess);
+    }
+
+    function fallbackCopyText(text, onSuccess) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            if (onSuccess) onSuccess();
+        } catch (_) {}
+    }
+
+    async function renderReferralInto(container, options = {}) {
+        if (!container) return;
+        const data = options.data || await api('/api/platform/referral');
+        cachedReferralData = data;
+        const list = data.referredUsers || [];
+        const compact = Boolean(options.compact);
+
+        container.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                <div>
+                    <h3 style="margin:0;font-size:${compact ? '14px' : '16px'};color:#0f172a;">Referral Code &amp; Invites</h3>
+                    <div style="font-size:12px;color:#64748b;">Share your unique profile referral code across Entertainment World</div>
+                </div>
+                <span style="padding:4px 10px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:700;">Referrals: ${esc(data.referralCount)}</span>
+            </div>
+            <div style="margin-bottom:12px;">
+                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;">
+                    <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Your Auto-Generated Referral Code</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
+                        <strong class="ew-ref-code-val" style="font-size:18px;letter-spacing:0.06em;color:#0f172a;">${esc(data.referralCode)}</strong>
+                        <button type="button" class="ew-copy-ref-btn" style="padding:5px 11px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:12px;font-weight:600;cursor:pointer;">Copy</button>
+                    </div>
+                    <div class="ew-ref-inline-msg" style="margin-top:6px;font-size:12px;font-weight:600;display:none;"></div>
+                </div>
+            </div>
+            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">People Who Used Your Code (${list.length})</div>
+            ${list.length ? `<div style="display:grid;gap:6px;">${list.map(u => `
+                <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <span style="font-weight:600;font-size:12px;">${esc(u.fullName)}</span>
+                    <span style="font-size:11px;color:#64748b;">${esc(u.role)}</span>
+                </div>`).join('')}</div>` : '<div style="font-size:12px;color:#64748b;">No referrals yet. Share your code!</div>'}
+        `;
+
+        const inlineMsg = container.querySelector('.ew-ref-inline-msg');
+        const showInline = (msg, isErr) => {
+            if (options.inHub) showHubMsg(msg, isErr);
+            if (!inlineMsg) return;
+            inlineMsg.textContent = msg;
+            inlineMsg.style.display = 'block';
+            inlineMsg.style.color = isErr ? '#b91c1c' : '#15803d';
+        };
+
+        container.querySelector('.ew-copy-ref-btn')?.addEventListener('click', () => {
+            copyTextWithFeedback(data.referralCode, () => showInline('Referral code copied!', false));
+        });
+    }
+
+    async function syncAllReferralViews(freshData) {
+        const profileCard = document.getElementById('ew-profile-referral-card');
+        if (profileCard) {
+            await renderReferralInto(profileCard, { data: freshData, compact: false });
+        }
+        const hubBody = document.getElementById('ew-hub-body');
+        if (hubBody && activeTab === 'referral' && hubState === 'OPEN') {
+            await renderReferralInto(hubBody, { data: freshData, compact: true, inHub: true });
+        }
+    }
+
+    async function renderReferral(body) {
+        await renderReferralInto(body, { compact: true, inHub: true });
+    }
+
+    function resolveProfileReferralHost() {
+        const existing = document.getElementById('ew-profile-referral-card');
+        if (existing) return existing;
+
+        const createHost = (tag, className, styleText) => {
+            const el = document.createElement(tag);
+            el.id = 'ew-profile-referral-card';
+            if (className) el.className = className;
+            if (styleText) el.style.cssText = styleText;
+            return el;
+        };
+
+        // 1. Actors, Users, Investors (ew-view[data-view-panel="profile"]) & Admin (ew-view[data-view-panel="settings"])
+        const ewProfile = document.querySelector('section.ew-view[data-view-panel="profile"]')
+            || document.querySelector('section.ew-view[data-view-panel="settings"]');
+        if (ewProfile) {
+            const firstPanel = ewProfile.querySelector('.ew-panel');
+            const host = createHost('div', 'ew-panel ew-section-divider', '');
+            if (firstPanel && firstPanel.nextSibling) {
+                ewProfile.insertBefore(host, firstPanel.nextSibling);
+            } else {
+                ewProfile.appendChild(host);
+            }
+            return host;
+        }
+
+        // 2. Vendors, Service Vendors, Events (#view-profile)
+        const portalProfile = document.getElementById('view-profile');
+        if (portalProfile) {
+            const host = createHost('div', 'panel-card', 'margin-top:1.25rem;');
+            portalProfile.appendChild(host);
+            return host;
+        }
+
+        // 3. Brands (#page-company)
+        const brandProfile = document.getElementById('page-company');
+        if (brandProfile) {
+            const host = createHost('div', 'profile-card', 'margin-top:20px;padding:22px;');
+            brandProfile.appendChild(host);
+            return host;
+        }
+
+        // 4. Casting Company Dashboard (#dash-view rendered dynamically by ew-dashboard.js)
+        const dashView = document.getElementById('dash-view');
+        if (dashView) {
+            const cards = Array.from(dashView.querySelectorAll('.card'));
+            const companyCard = cards.find((c) => /Company Profile/i.test(c.textContent || ''));
+            if (companyCard) {
+                const host = createHost('div', 'card', 'padding:22px;margin-bottom:20px;');
+                companyCard.insertAdjacentElement('afterend', host);
+                return host;
+            }
+            const hero = dashView.querySelector('.profile-hero');
+            if (hero) {
+                const host = createHost('div', 'card', 'padding:22px;margin-bottom:20px;');
+                hero.insertAdjacentElement('afterend', host);
+                return host;
+            }
+        }
+
+        // 5. Influencer Dashboard (main.dashboard-page without separate #view-profile)
+        const infMain = document.querySelector('main.dashboard-page');
+        if (infMain && document.body?.dataset?.role === 'INFLUENCER') {
+            const topbar = infMain.querySelector('.dashboard-topbar');
+            const host = createHost('section', 'panel-card', 'margin-bottom:1.25rem;');
+            if (topbar) topbar.insertAdjacentElement('afterend', host);
+            else infMain.prepend(host);
+            return host;
+        }
+
+        // 6. Studio KYC Admin Console (/admin/dashboard.html)
+        const adminWrap = document.querySelector('main.admin-wrap');
+        if (adminWrap) {
+            const host = createHost('section', 'admin-table-card', 'padding:20px;margin-top:20px;');
+            adminWrap.appendChild(host);
+            return host;
+        }
+
+        return null;
+    }
+
+    async function mountProfileReferralCards() {
+        if (!me) return;
+        const dashView = document.getElementById('dash-view');
+        if (dashView && !dashViewObserverAttached) {
+            dashViewObserverAttached = true;
+            const obs = new MutationObserver(() => {
+                if (!document.getElementById('ew-profile-referral-card')) {
+                    mountProfileReferralCards().catch(() => {});
+                }
+            });
+            obs.observe(dashView, { childList: true });
+        }
+        const host = resolveProfileReferralHost();
+        if (!host) return;
+        if (!cachedReferralData) {
+            cachedReferralData = await api('/api/platform/referral');
+        }
+        await renderReferralInto(host, { data: cachedReferralData, compact: false });
     }
 
     let wfContacts = [];

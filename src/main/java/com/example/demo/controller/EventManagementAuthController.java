@@ -36,9 +36,10 @@ public class EventManagementAuthController {
             @RequestParam String organizationName,
             @RequestParam String documentType,
             @RequestParam String documentNumber,
-            @RequestParam MultipartFile documentFile
+            @RequestParam MultipartFile documentFile,
+            @RequestParam(required = false) String referralCode
     ) {
         return roleAuthService.registerWithDocuments(
-                UserRole.EVENT_MANAGEMENT, fullName, email, password, organizationName, documentType, documentNumber, documentFile);
+                UserRole.EVENT_MANAGEMENT, fullName, email, password, organizationName, documentType, documentNumber, documentFile, referralCode);
     }
 }

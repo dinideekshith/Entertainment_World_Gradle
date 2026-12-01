@@ -137,6 +137,7 @@ public class AuthAndPublicController {
             @RequestParam(value = "panDocument", required = false) MultipartFile panDocument,
             @RequestParam(value = "businessAddressProof", required = false) MultipartFile businessAddressProof,
             @RequestParam(value = "authorizationLetter", required = false) MultipartFile authorizationLetter,
+            @RequestParam(required = false) String referralCode,
             HttpSession session
     ) {
         if (!termsAccepted) {
@@ -155,6 +156,12 @@ public class AuthAndPublicController {
                 adminRepo.findByEmailIgnoreCase(companyEmail.trim()).isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "An account with this business email already exists."));
+        }
+        com.example.demo.model.UserAccount referrer;
+        try {
+            referrer = portalBridgeService.resolveValidReferrer(referralCode);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getReason() != null ? ex.getReason() : "Invalid referral code."));
         }
 
         emailOtpService.consumeVerifiedEmailOtp(companyEmail, com.example.demo.model.UserRole.CASTING);
@@ -210,7 +217,8 @@ public class AuthAndPublicController {
 
         CastingCompany saved = companyRepo.save(c);
         seedService.createDefaultFolders(saved.getId());
-        portalBridgeService.syncUserAccountFromCastingCompany(saved, password);
+        com.example.demo.model.UserAccount castingAccount = portalBridgeService.syncUserAccountFromCastingCompany(saved, password);
+        portalBridgeService.applyValidatedReferral(castingAccount, referrer);
         notificationService.notifyCompany(saved.getId(), saved.getCompanyEmail(),
                 "Registration Submitted for Verification",
                 "Welcome to Entertainment World! Your casting company request has been submitted for verification.");

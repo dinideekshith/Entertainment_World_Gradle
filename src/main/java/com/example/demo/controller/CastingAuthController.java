@@ -36,9 +36,10 @@ public class CastingAuthController {
             @RequestParam String organizationName,
             @RequestParam String documentType,
             @RequestParam String documentNumber,
-            @RequestParam MultipartFile documentFile
+            @RequestParam MultipartFile documentFile,
+            @RequestParam(required = false) String referralCode
     ) {
         return roleAuthService.registerWithDocuments(
-                UserRole.CASTING, fullName, email, password, organizationName, documentType, documentNumber, documentFile);
+                UserRole.CASTING, fullName, email, password, organizationName, documentType, documentNumber, documentFile, referralCode);
     }
 }

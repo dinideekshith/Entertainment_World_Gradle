@@ -2,7 +2,13 @@ package com.example.demo.service;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import in.sp.main.entity.ArtistProfile;
+import in.sp.main.entity.CastingProject;
+import in.sp.main.entity.ProjectApplication;
+import in.sp.main.repository.ArtistProfileRepository;
 import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.repository.ProjectApplicationRepository;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -51,6 +57,9 @@ public class SharedPlatformService {
     private final CampaignParticipantRepository campaignPartRepository;
     private final ProductionCoordinationRequestRepository productionCoordinationRequestRepository;
     private final CastingCompanyRepository castingCompanyRepository;
+    private final CastingProjectRepository castingProjectRepository;
+    private final ProjectApplicationRepository projectApplicationRepository;
+    private final ArtistProfileRepository artistProfileRepository;
     private final AuditLogService auditLogService;
 
     public SharedPlatformService(
@@ -73,6 +82,9 @@ public class SharedPlatformService {
             CampaignParticipantRepository campaignPartRepository,
             ProductionCoordinationRequestRepository productionCoordinationRequestRepository,
             CastingCompanyRepository castingCompanyRepository,
+            CastingProjectRepository castingProjectRepository,
+            ProjectApplicationRepository projectApplicationRepository,
+            ArtistProfileRepository artistProfileRepository,
             AuditLogService auditLogService) {
         this.notificationRepository = notificationRepository;
         this.chatMessageRepository = chatMessageRepository;
@@ -93,6 +105,9 @@ public class SharedPlatformService {
         this.campaignPartRepository = campaignPartRepository;
         this.productionCoordinationRequestRepository = productionCoordinationRequestRepository;
         this.castingCompanyRepository = castingCompanyRepository;
+        this.castingProjectRepository = castingProjectRepository;
+        this.projectApplicationRepository = projectApplicationRepository;
+        this.artistProfileRepository = artistProfileRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -549,7 +564,42 @@ public class SharedPlatformService {
                 }
                 targetId = pb.getProfessional().getId();
             }
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported targetType. Use VENUE, SERVICE_VENDOR, or PROFESSIONAL.");
+            case "EVENT" -> {
+                EventProfessionalBooking pb = profBookingRepository.findById(bookingId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event booking not found."));
+                if (!pb.getProfessional().getId().equals(me.getId())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the booked professional can rate and review this completed event.");
+                }
+                boolean bookingDone = "COMPLETED".equalsIgnoreCase(pb.getStatus());
+                boolean eventDoneWithConfirmedBooking = pb.getEvent() != null
+                        && "COMPLETED".equalsIgnoreCase(pb.getEvent().getStatus())
+                        && ("ACCEPTED".equalsIgnoreCase(pb.getStatus()) || "CONFIRMED".equalsIgnoreCase(pb.getStatus()));
+                if (!bookingDone && !eventDoneWithConfirmedBooking) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Event feedback can only be submitted after event completion.");
+                }
+                targetId = pb.getEvent().getId();
+            }
+            case "MOVIE" -> {
+                ProjectApplication app = projectApplicationRepository.findById(bookingId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movie project application not found."));
+                ArtistProfile artist = artistProfileRepository.findByEmailIgnoreCase(me.getEmail())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Professional profile required to submit movie feedback."));
+                if (!app.getArtistId().equals(artist.getId())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the selected professional can rate and review this completed movie project.");
+                }
+                CastingProject project = castingProjectRepository.findById(app.getProjectId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movie casting project not found."));
+                boolean selectedOrDone = "SELECTED".equalsIgnoreCase(app.getStatus()) || "COMPLETED".equalsIgnoreCase(app.getStatus());
+                boolean projectCompleted = "COMPLETED".equalsIgnoreCase(project.getStatus())
+                        || "Completed".equalsIgnoreCase(project.getProjectStage())
+                        || "COMPLETED".equalsIgnoreCase(app.getStatus());
+                if (!selectedOrDone || !projectCompleted) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Movie ratings and feedback can only be submitted after project completion.");
+                }
+                targetId = project.getId();
+            }
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unsupported targetType. Use VENUE, SERVICE_VENDOR, PROFESSIONAL, EVENT, or MOVIE.");
         }
 
         BookingReview review = new BookingReview();
@@ -705,6 +755,7 @@ public class SharedPlatformService {
         m.put("portfolioOrBio", user.getPortfolioOrBio());
         m.put("verificationStatus", user.getVerificationStatus() != null ? user.getVerificationStatus().name() : "PENDING");
         m.put("suspended", user.isSuspended());
+        PortalBridgeService.populateReferralFields(user, userAccountRepository, m);
         return m;
     }
 

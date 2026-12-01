@@ -38,11 +38,12 @@ public class InvestorAuthController {
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String documentType,
             @RequestParam(required = false) String documentNumber,
-            @RequestParam(required = false) MultipartFile documentFile
+            @RequestParam(required = false) MultipartFile documentFile,
+            @RequestParam(required = false) String referralCode
     ) {
         return roleAuthService.registerInvestor(
                 fullName, email, password, firmName, minTicketSize, maxTicketSize,
-                preferredGenres, investmentModel, bio, city, documentType, documentNumber, documentFile
+                preferredGenres, investmentModel, bio, city, documentType, documentNumber, documentFile, referralCode
         );
     }
 }
