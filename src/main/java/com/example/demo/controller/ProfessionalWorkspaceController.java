@@ -317,21 +317,34 @@ public class ProfessionalWorkspaceController {
     }
 
     @PostMapping("/audition-invitations/{id}/respond")
-    public Map<String, Object> respondAudition(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+    public Map<String, Object> respondAudition(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request
+    ) {
         UserAccount me = requireProfessional(request);
-        ArtistProfile artist = artistRepo.findByEmailIgnoreCase(me.getEmail())
+        String email = me.getEmail() == null ? "" : me.getEmail().trim();
+        ArtistProfile artist = artistRepo.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Artist profile not found."));
         AuditionSchedule schedule = auditionRepo.findByIdAndArtistId(id, artist.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Audition invitation not found."));
-        String action = body.getOrDefault("status", "CONFIRMED").toUpperCase(Locale.ROOT);
+        String rawStatus = body != null ? body.getOrDefault("status", "CONFIRMED") : "CONFIRMED";
+        String action = rawStatus == null || rawStatus.isBlank() ? "CONFIRMED" : rawStatus.trim().toUpperCase(Locale.ROOT);
         schedule.setStatus(action);
         schedule.setUpdatedAt(LocalDateTime.now());
         AuditionSchedule saved = auditionRepo.save(schedule);
 
-        castingCompanyRepo.findById(saved.getCompanyId()).ifPresent(company ->
-                notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
-                        "Audition Response: " + me.getFullName(),
-                        me.getFullName() + " marked audition as " + action + " for " + saved.getRoleName() + "."));
+        if (saved.getCompanyId() != null) {
+            try {
+                castingCompanyRepo.findById(saved.getCompanyId()).ifPresent(company ->
+                        notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
+                                "Audition Response: " + me.getFullName(),
+                                me.getFullName() + " marked audition as " + action + " for "
+                                        + (saved.getRoleName() != null ? saved.getRoleName() : "audition") + "."));
+            } catch (Exception ignored) {
+                // Do not fail audition confirmation if optional company notification dispatch fails
+            }
+        }
         return Map.of("id", saved.getId(), "status", saved.getStatus());
     }
 

@@ -83,7 +83,8 @@ public class PublicVenueController {
     @GetMapping("/my-enquiries")
     public List<Map<String, Object>> myEnquiries(HttpServletRequest request) {
         UserAccount requester = sessionAuthService.requireUser(request,
-                UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND, UserRole.ACTOR, UserRole.ADMIN, UserRole.VENDOR);
+                UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND, UserRole.ACTOR,
+                UserRole.INFLUENCER, UserRole.USER, UserRole.ADMIN, UserRole.VENDOR);
         return venueService.listRequesterEnquiries(requester);
     }
 

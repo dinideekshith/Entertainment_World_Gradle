@@ -27,8 +27,8 @@
             const [opps, apps, brands, events] = await Promise.all([
                 api('/api/workflow/opportunities').catch(() => []),
                 api('/api/workflow/professional/applications').catch(() => []),
-                api('/api/professional/brand-invitations'),
-                api('/api/professional/event-invitations')
+                api('/api/professional/brand-invitations').catch(() => []),
+                api('/api/professional/event-invitations').catch(() => [])
             ]);
 
             if (castingBox) {

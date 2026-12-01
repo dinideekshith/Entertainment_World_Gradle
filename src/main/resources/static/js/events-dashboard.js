@@ -314,17 +314,71 @@
                 </div>
             `;
             c.querySelector('.p-hire').addEventListener('click', async () => {
-                if (!eventsCache.length) return notify('Create an event first!', 'error');
-                const ev = eventsCache[0];
-                const fee = Number(prompt(`Offered Fee (₹) for ${p.fullName} (${ev.eventName}):`, '25000') || '0');
-                if (!fee) return;
-                try {
-                    await api('/api/organizer/bookings', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ eventId: ev.id, professionalId: p.id, requiredCategory: p.category, offeredFee: fee, message: 'Looking forward to working together.' })
+                await refreshEventsCache().catch(() => {});
+                if (!eventsCache.length) {
+                    notify('Create an event first in Manage Events before sending a booking request!', 'error');
+                    openModal('No Events Found', `
+                        <p>You need at least one event before sending a booking request to <strong>${esc(p.fullName)}</strong>.</p>
+                        <button type="button" id="hire-go-events" class="btn-sm btn-primary">Go to Manage Events</button>
+                    `);
+                    document.getElementById('hire-go-events')?.addEventListener('click', () => {
+                        document.getElementById('org-modal').hidden = true;
+                        openSection('manage-events');
                     });
-                    notify(`Booking request sent to ${p.fullName}!`);
-                } catch (err) { notify(err.message, 'error'); }
+                    return;
+                }
+                openModal(`Send Booking Request — ${p.fullName}`, `
+                    <form id="hire-prof-form" class="form-grid">
+                        <label class="field-group full">Select Event
+                            <select id="hire-event-id" required>
+                                ${eventsCache.map((ev) => `<option value="${ev.id}">${esc(ev.eventName)} (${esc(ev.eventDate || 'TBD')})</option>`).join('')}
+                            </select>
+                        </label>
+                        <label class="field-group">Offered Fee (₹)
+                            <input type="number" id="hire-fee" min="1" step="1" value="25000" required>
+                        </label>
+                        <label class="field-group">Category
+                            <input type="text" id="hire-cat" value="${esc(p.category || 'Entertainment Professional')}" required>
+                        </label>
+                        <label class="field-group full">Message
+                            <textarea id="hire-msg" rows="3" placeholder="Share event timing, deliverables, or expectations...">Looking forward to working together.</textarea>
+                        </label>
+                        <div id="hire-err" class="status-banner error full" hidden></div>
+                        <div class="btn-row full">
+                            <button type="submit" id="hire-submit-btn" class="btn-sm btn-primary">Send Booking Request</button>
+                        </div>
+                    </form>
+                `);
+                document.getElementById('hire-prof-form')?.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const errEl = document.getElementById('hire-err');
+                    const btn = document.getElementById('hire-submit-btn');
+                    errEl.hidden = true;
+                    const eventId = Number(document.getElementById('hire-event-id').value);
+                    const fee = Number(document.getElementById('hire-fee').value || '0');
+                    const requiredCategory = document.getElementById('hire-cat').value.trim() || p.category;
+                    const message = document.getElementById('hire-msg').value.trim();
+                    if (!eventId || fee <= 0) {
+                        errEl.textContent = 'Please select an event and enter a valid offered fee.';
+                        errEl.hidden = false;
+                        return;
+                    }
+                    btn.disabled = true;
+                    try {
+                        await api('/api/organizer/bookings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ eventId, professionalId: p.id, requiredCategory, offeredFee: fee, message })
+                        });
+                        document.getElementById('org-modal').hidden = true;
+                        notify(`Booking request sent to ${p.fullName}!`);
+                    } catch (err) {
+                        errEl.textContent = err.message || 'Could not send booking request.';
+                        errEl.hidden = false;
+                    } finally {
+                        btn.disabled = false;
+                    }
+                });
             });
             c.querySelector('.p-short').addEventListener('click', async () => {
                 try {

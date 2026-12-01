@@ -139,12 +139,17 @@ public class BrandPortalController {
     @PutMapping("/{brandId}/subscription")
     public BrandProfile changePlan(@PathVariable Long brandId, @RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
-        PlanType plan;
-        try {
-            plan = PlanType.valueOf(request.get("planType"));
-        } catch (Exception ex) {
+        String raw = request.get("planType") != null ? request.get("planType") : request.get("subscriptionTier");
+        if (raw == null || raw.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan.");
         }
+        String normalized = raw.trim().toUpperCase(Locale.ROOT);
+        PlanType plan = switch (normalized) {
+            case "FREE" -> PlanType.FREE;
+            case "STARTER", "PREMIUM", "PREMIUM_1499" -> PlanType.PREMIUM_1499;
+            case "PRO", "ENTERPRISE", "PRO_3999" -> PlanType.PRO_3999;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan.");
+        };
         profile.setPlanType(plan);
         return brands.save(profile);
     }
@@ -450,7 +455,8 @@ public class BrandPortalController {
                 "pendingRequests", requests.countByBrandIdAndStatus(brandId, HireRequestStatus.PENDING_RESPONSE),
                 "wishlistedTalent", wishlists.findByBrandId(brandId).size(),
                 "walletBalanceInr", 0,
-                "planType", profile.getPlanType().name()
+                "planType", profile.getPlanType().name(),
+                "featureFlags", featureFlagsFor(profile.getPlanType())
         );
     }
 
@@ -463,12 +469,31 @@ public class BrandPortalController {
         return profile;
     }
 
+    private static Map<String, Boolean> featureFlagsFor(PlanType plan) {
+        PlanType effective = plan != null ? plan : PlanType.FREE;
+        Map<String, Boolean> flags = new LinkedHashMap<>();
+        flags.put("FIND_CREATORS", true);
+        flags.put("WISHLISTED", true);
+        flags.put("PROJECT_POST", true);
+        flags.put("MESSAGES", true);
+        flags.put("REQUEST_ALERTS", true);
+        flags.put("TEAMS", effective != PlanType.FREE);
+        flags.put("CREATOR_REVIEW", effective != PlanType.FREE);
+        flags.put("INFLUENCER_TEAM_BUILDER", effective == PlanType.PRO_3999);
+        return flags;
+    }
+
     private static Map<String, Object> toBrandSessionSummary(BrandProfile profile) {
+        PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("brandId", profile.getId());
         m.put("brandName", profile.getBrandName());
         m.put("accountEmail", profile.getAccountEmail());
-        m.put("planType", profile.getPlanType() != null ? profile.getPlanType().name() : PlanType.FREE.name());
+        m.put("planType", plan.name());
+        m.put("subscriptionTier", plan.name());
+        m.put("subscriptionSelected", profile.getPlanType() != null);
+        m.put("isProfileComplete", profile.isProfileComplete());
+        m.put("featureFlags", featureFlagsFor(plan));
         return m;
     }
 }

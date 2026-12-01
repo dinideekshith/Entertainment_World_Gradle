@@ -92,7 +92,7 @@
         closeMobileSidebar();
         closePopovers();
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        if (['opportunities', 'applications', 'dashboard', 'audition-invitations', 'casting-studios'].includes(viewName)) {
+        if (['opportunities', 'applications', 'dashboard', 'audition-invitations', 'event-invitations', 'brand-invitations', 'casting-studios'].includes(viewName)) {
             refreshLiveWorkflow().catch(() => {});
         }
     }
@@ -482,6 +482,7 @@
         await Promise.all([loadApplications(), loadOverview()]);
         renderOpportunities();
         renderOverviewOpportunities();
+        renderAuditionCastingCalls();
     }
 
     function openOpportunityBriefModal(opp) {
@@ -596,6 +597,7 @@
                     await Promise.all([loadApplications(), loadOverview()]);
                     renderOpportunities();
                     renderOverviewOpportunities();
+                    renderAuditionCastingCalls();
                 }
             }).catch((err) => showToast(err.message));
         });
@@ -615,6 +617,7 @@
                 renderWishlist();
                 renderOpportunities();
                 renderOverviewOpportunities();
+                renderAuditionCastingCalls();
                 showToast('Saved to wishlist');
             } catch (err) {
                 showToast(err.message);
@@ -759,26 +762,61 @@
                 <div class="ew-app-meta">${escapeHtml(item.studioName)} • ${escapeHtml(item.auditionDate)} at ${escapeHtml(item.auditionTime)}</div>
                 ${item.locationOrLink ? `<div class="ew-app-meta">Location / Link: ${escapeHtml(item.locationOrLink)}</div>` : ''}
                 ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
+                ${['SCHEDULED', 'INVITED', 'RESCHEDULED'].includes(String(item.status || '').toUpperCase()) ? `
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-aud-act="CONFIRMED">Confirm Slot</button>
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-act="CANCELLED">Decline</button>
-                </div>
+                </div>` : ''}
             `;
             card.querySelectorAll('[data-aud-act]').forEach((btn) => {
                 btn.addEventListener('click', async () => {
-                    await api(`/api/professional/audition-invitations/${item.id}/respond`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ status: btn.dataset.audAct })
-                    });
-                    state.auditionInvitations = await api('/api/professional/audition-invitations');
-                    updateInvitationBadges();
-                    renderAuditionInvitations();
-                    showToast('Audition response sent to casting studio');
+                    const allBtns = card.querySelectorAll('[data-aud-act]');
+                    allBtns.forEach((b) => { b.disabled = true; });
+                    try {
+                        await api(`/api/professional/audition-invitations/${item.id}/respond`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: btn.dataset.audAct })
+                        });
+                        state.auditionInvitations = await api('/api/professional/audition-invitations');
+                        updateInvitationBadges();
+                        renderAuditionInvitations();
+                        showToast('Audition response sent to casting studio');
+                    } catch (err) {
+                        allBtns.forEach((b) => { b.disabled = false; });
+                        showToast(err.message || 'Could not update audition invitation');
+                    }
                 });
             });
             box.appendChild(card);
         });
+        renderAuditionCastingCalls();
+    }
+
+    function renderAuditionCastingCalls() {
+        const box = $('#audition-casting-calls-list');
+        if (!box) return;
+        const q = ($('#audition-inv-search')?.value || '').trim().toLowerCase();
+        const mode = $('#audition-inv-mode')?.value || 'All';
+        const appliedProjectIds = new Set(state.applications.map((a) => String(a.backendProjectId)));
+        const wishKeys = new Set(state.wishlist.map((w) => `${w.itemType}:${w.targetId}`));
+
+        const calls = (state.opportunities || []).filter((o) => {
+            if (o.sourceType !== 'CASTING') return false;
+            const mQ = !q || [o.title, o.company, o.roleName, o.location, o.description, o.projectType, o.language].join(' ').toLowerCase().includes(q);
+            const mM = mode === 'All' || String(o.auditionType || o.auditionMode || '').toLowerCase().includes(mode.toLowerCase());
+            return mQ && mM;
+        });
+
+        const countEl = $('#audition-casting-calls-count');
+        if (countEl) countEl.textContent = `${calls.length} Casting Call${calls.length === 1 ? '' : 's'}`;
+
+        if (!calls.length) {
+            box.innerHTML = '<div class="ew-panel"><p>No active casting calls posted yet. New calls from verified casting studios will appear here automatically.</p></div>';
+            return;
+        }
+        box.innerHTML = '';
+        calls.forEach((opp) => box.appendChild(buildOpportunityCard(opp, appliedProjectIds, wishKeys)));
     }
 
     function renderEventInvitations() {
@@ -813,6 +851,7 @@
                 <div class="ew-app-meta">${escapeHtml(item.organizerName)} • ${escapeHtml(item.eventDate)} • ${escapeHtml(item.location)}</div>
                 <div class="ew-app-meta">Offered Fee: <strong>₹${Number(fee || 0).toLocaleString('en-IN')}</strong></div>
                 ${item.requirements ? `<p class="ew-app-note">${escapeHtml(item.requirements)}</p>` : ''}
+                ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
                 ${item.status === 'PENDING' ? `
                     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-ev-act="ACCEPTED">Accept</button>
@@ -1331,16 +1370,20 @@
     $('#studios-search')?.addEventListener('input', () => renderCastingStudiosShowcase(false));
 
     async function refreshLiveWorkflow() {
-        const [ov, opps, apps, auds] = await Promise.all([
+        const [ov, opps, apps, auds, evs, brs] = await Promise.all([
             api('/api/professional/overview'),
-            api('/api/workflow/opportunities'),
-            api('/api/workflow/professional/applications'),
-            api('/api/professional/audition-invitations')
+            api('/api/workflow/opportunities').catch(() => state.opportunities || []),
+            api('/api/workflow/professional/applications').catch(() => state.applications || []),
+            api('/api/professional/audition-invitations').catch(() => state.auditionInvitations || []),
+            api('/api/professional/event-invitations').catch(() => state.eventInvitations || []),
+            api('/api/professional/brand-invitations').catch(() => state.brandInvitations || [])
         ]);
         state.overview = ov;
         state.opportunities = opps;
         state.applications = apps;
         state.auditionInvitations = auds;
+        state.eventInvitations = evs;
+        state.brandInvitations = brs;
         renderKpisAndUsage();
         renderOverviewOpportunities();
         renderOpportunities();
@@ -1348,24 +1391,26 @@
         renderApplicationsLists();
         updateInvitationBadges();
         renderAuditionInvitations();
+        renderEventInvitations();
+        renderBrandInvitations();
     }
 
     async function loadAllData() {
         const [ov, opps, apps, auds, evs, brs, wish, dir, vids, avail, notifs, anns, tix, subs] = await Promise.all([
             api('/api/professional/overview'),
-            api('/api/workflow/opportunities'),
-            api('/api/workflow/professional/applications'),
-            api('/api/professional/audition-invitations'),
-            api('/api/professional/event-invitations'),
-            api('/api/professional/brand-invitations'),
-            api('/api/platform/wishlist'),
-            api('/api/platform/directory'),
-            api('/api/professional/videos'),
-            api('/api/professional/availability'),
+            api('/api/workflow/opportunities').catch(() => []),
+            api('/api/workflow/professional/applications').catch(() => []),
+            api('/api/professional/audition-invitations').catch(() => []),
+            api('/api/professional/event-invitations').catch(() => []),
+            api('/api/professional/brand-invitations').catch(() => []),
+            api('/api/platform/wishlist').catch(() => []),
+            api('/api/platform/directory').catch(() => []),
+            api('/api/professional/videos').catch(() => []),
+            api('/api/professional/availability').catch(() => []),
             api('/api/module-notifications').catch(() => []),
             api('/api/platform/announcements').catch(() => []),
-            api('/api/platform/support'),
-            api('/api/subscriptions/my')
+            api('/api/platform/support').catch(() => []),
+            api('/api/subscriptions/my').catch(() => ({}))
         ]);
 
         state.overview = ov;

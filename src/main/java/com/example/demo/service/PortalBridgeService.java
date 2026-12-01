@@ -329,6 +329,12 @@ public class PortalBridgeService {
         investorProfileRepo.save(profile);
     }
 
+    public Optional<UserAccount> findAuthenticatedCastingUser(String email, String rawPassword) {
+        if (email == null || rawPassword == null) return Optional.empty();
+        return userAccountRepository.findByEmailAndRole(normalizeEmail(email), UserRole.CASTING)
+                .filter(u -> rawPassword.equals(u.getPassword()) || passwordService.matches(rawPassword, u.getPassword()));
+    }
+
     public Map<String, Object> toSessionUserMap(UserAccount user) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", user.getId());

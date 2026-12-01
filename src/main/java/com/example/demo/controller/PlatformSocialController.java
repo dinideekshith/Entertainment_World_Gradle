@@ -87,6 +87,7 @@ public class PlatformSocialController {
         return userAccountRepository.findAll().stream()
                 .filter(u -> !u.getId().equals(me.getId()))
                 .filter(u -> u.getRole() != UserRole.ADMIN && !u.isSuspended())
+                .filter(u -> u.getVerificationStatus() == VerificationStatus.APPROVED)
                 .map(u -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", u.getId());

@@ -2743,3 +2743,316 @@ body {
     padding-top: 10px;
     border-top: 1px solid var(--ew-border);
 }
+
+/* Professional UI Polish (preserves existing layout & design) */
+body {
+    text-rendering: optimizeLegibility;
+}
+
+.ew-sidebar,
+.ew-modal-card,
+.ew-table-wrap,
+.ew-chat-messages {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(20, 20, 24, 0.18) transparent;
+}
+
+:focus-visible {
+    outline: 2px solid var(--ew-crimson, #e11d48);
+    outline-offset: 2px;
+}
+
+.ew-kpi-value,
+.ew-badge,
+.ew-table td,
+.ew-plan-price {
+    font-variant-numeric: tabular-nums;
+}
+
+.ew-btn,
+.ew-nav-item,
+.ew-chip,
+.ew-input,
+.ew-select,
+.ew-textarea {
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+button:disabled,
+.ew-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Audition Invitations & Casting Calls Module Styling */
+[data-view-panel="audition-invitations"] .ew-page-header {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--ew-border);
+    margin-bottom: 18px;
+}
+
+[data-view-panel="audition-invitations"] #audition-inv-header-meta,
+[data-view-panel="audition-invitations"] #audition-casting-calls-count {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+}
+
+[data-view-panel="audition-invitations"] #pro-live-casting-panel > .ew-panel {
+    border-radius: var(--ew-radius);
+    border: 1px solid var(--ew-border);
+    box-shadow: var(--ew-shadow-sm);
+    padding: 20px;
+    background: var(--ew-card-bg);
+}
+
+[data-view-panel="audition-invitations"] #pro-live-casting-panel > .ew-panel h3,
+[data-view-panel="audition-invitations"] #pro-live-casting-panel > .ew-panel h4 {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--ew-text);
+    margin-bottom: 8px;
+}
+
+[data-view-panel="audition-invitations"] #pro-live-casting-panel .ew-panel .ew-panel {
+    background: #fcfaf7;
+    border: 1px solid var(--ew-border);
+    border-radius: 10px;
+    padding: 12px 14px !important;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+[data-view-panel="audition-invitations"] #pro-live-casting-panel .ew-panel .ew-panel:hover {
+    border-color: #f43f5e;
+    background: #ffffff;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.06);
+}
+
+[data-view-panel="audition-invitations"] .ew-inv-stat {
+    border-top: 3px solid var(--ew-crimson);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+[data-view-panel="audition-invitations"] .ew-inv-stat:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--ew-shadow-md);
+}
+
+[data-view-panel="audition-invitations"] .ew-toolbar {
+    background: var(--ew-card-bg);
+    border: 1px solid var(--ew-border);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: var(--ew-shadow-sm);
+    margin-bottom: 12px;
+}
+
+[data-view-panel="audition-invitations"] .ew-chip-row {
+    margin-bottom: 18px;
+}
+
+[data-view-panel="audition-invitations"] .ew-opp-card {
+    background: var(--ew-card-bg);
+    border: 1px solid var(--ew-border);
+    border-top: 3px solid var(--ew-crimson);
+    border-radius: var(--ew-radius);
+    padding: 18px;
+    box-shadow: var(--ew-shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+[data-view-panel="audition-invitations"] .ew-opp-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ew-shadow-md);
+    border-color: #fda4af;
+}
+
+[data-view-panel="audition-invitations"] .ew-opp-card h3 {
+    margin: 2px 0 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--ew-text);
+    line-height: 1.35;
+}
+
+[data-view-panel="audition-invitations"] .ew-opp-card .module-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+[data-view-panel="audition-invitations"] .ew-section-head {
+    padding-top: 18px;
+    border-top: 1px solid var(--ew-border);
+    margin-bottom: 14px;
+}
+
+/* Global Professional Dashboard Polish (All Modules & Bridges) */
+.ew-view .ew-page-header {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--ew-border);
+    margin-bottom: 18px;
+}
+
+.ew-view .ew-page-header h1 {
+    letter-spacing: -0.02em;
+}
+
+.ew-meta-note {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+}
+
+.ew-toolbar {
+    background: var(--ew-card-bg);
+    border: 1px solid var(--ew-border);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: var(--ew-shadow-sm);
+    margin-bottom: 12px;
+}
+
+.ew-input:focus,
+.ew-select:focus,
+.ew-textarea:focus {
+    outline: none;
+    border-color: var(--ew-crimson);
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+}
+
+.ew-opp-card {
+    background: var(--ew-card-bg);
+    border: 1px solid var(--ew-border);
+    border-top: 3px solid var(--ew-crimson);
+    border-radius: var(--ew-radius);
+    padding: 18px;
+    box-shadow: var(--ew-shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.ew-opp-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ew-shadow-md);
+    border-color: #fda4af;
+}
+
+.ew-opp-card h3 {
+    margin: 2px 0 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--ew-text);
+    line-height: 1.35;
+}
+
+.ew-opp-card .module-tag,
+.ew-panel .module-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.ew-inv-stat {
+    border-top: 3px solid var(--ew-crimson);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ew-inv-stat:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--ew-shadow-md);
+}
+
+#pro-live-events-panel > .ew-panel,
+#pro-live-brands-panel > .ew-panel,
+#pro-live-casting-panel > .ew-panel {
+    border-radius: var(--ew-radius);
+    border: 1px solid var(--ew-border);
+    box-shadow: var(--ew-shadow-sm);
+    padding: 20px;
+    background: var(--ew-card-bg);
+}
+
+#pro-live-events-panel .ew-panel .ew-panel,
+#pro-live-brands-panel .ew-panel .ew-panel,
+#pro-live-casting-panel .ew-panel .ew-panel {
+    background: #fcfaf7;
+    border: 1px solid var(--ew-border);
+    border-radius: 10px;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+#pro-live-events-panel .ew-panel .ew-panel:hover,
+#pro-live-brands-panel .ew-panel .ew-panel:hover,
+#pro-live-casting-panel .ew-panel .ew-panel:hover {
+    border-color: #f43f5e;
+    background: #ffffff;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.06);
+}
+
+.ew-view .btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--ew-border);
+    background: #ffffff;
+    color: var(--ew-text);
+}
+
+.ew-view .btn-sm.btn-primary {
+    background: var(--ew-crimson);
+    border-color: var(--ew-crimson);
+    color: #ffffff;
+}
+
+.ew-view .btn-sm.btn-primary:hover {
+    background: var(--ew-crimson-hover);
+    border-color: var(--ew-crimson-hover);
+}
+
+.ew-view .btn-sm.btn-secondary:hover {
+    border-color: var(--ew-crimson);
+    color: var(--ew-crimson);
+}
+
+.ew-view .btn-sm.btn-danger {
+    background: #fff1f2;
+    border-color: #fecdd3;
+    color: #be123c;
+}

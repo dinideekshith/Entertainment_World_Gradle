@@ -55,4 +55,11 @@ public class BrandProfile {
     public void setPlanType(PlanType planType) { this.planType = planType; this.activeCampaignLimit = planType.getActiveCampaignLimit(); this.teamSeatsLimit = planType.getTeamSeatsLimit(); }
     public Integer getTeamSeatsLimit() { return teamSeatsLimit; }
     public Integer getActiveCampaignLimit() { return activeCampaignLimit; }
+
+    @Transient
+    public boolean isProfileComplete() {
+        return brandName != null && !brandName.isBlank()
+                && companyType != null && !companyType.isBlank()
+                && industryCategory != null && !industryCategory.isBlank();
+    }
 }

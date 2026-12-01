@@ -104,6 +104,9 @@
           </div>
           <button type="submit" id="login-btn" class="btn btn-primary" style="width:100%; padding:13px;">Sign In →</button>
         </form>
+        <p style="margin:12px 0 0; font-size:0.82rem; color:var(--text-muted); text-align:center;">
+          By signing in, you agree to the <button type="button" class="terms-link" data-open-terms>Terms &amp; Conditions</button>.
+        </p>
         <p style="margin:14px 0 0; font-size:0.84rem; color:var(--text-muted); text-align:center;">
           New Casting Studio? <a href="/dashboards/casting.html" style="color:var(--crimson); font-weight:700; text-decoration:underline;">Complete KYC Studio Registration</a>
         </p>
@@ -112,6 +115,7 @@
   </main>
 
   <script src="/js/ew-core.js"></script>
+  <script src="/js/ew-terms.js?v=1"></script>
   <script>
     document.getElementById('login-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();

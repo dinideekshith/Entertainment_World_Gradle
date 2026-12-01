@@ -386,3 +386,27 @@ img {
     display: none;
   }
 }
+
+/* Professional UI Polish (preserves existing layout & design) */
+body {
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--crimson, #D92B4B);
+  outline-offset: 2px;
+}
+
+.ew-btn,
+button,
+input,
+select,
+textarea {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+button:disabled,
+.ew-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
