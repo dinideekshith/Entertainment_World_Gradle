@@ -12,15 +12,29 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import com.example.demo.dto.AuthResponse;
+import com.example.demo.model.UserAccount;
+import com.example.demo.model.UserRole;
+import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.UserAccountRepository;
+import com.talentplatform.brand.model.BrandProfile;
+import com.talentplatform.brand.repository.BrandProfileRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth/brands")
 public class BrandAuthController {
 
     private final RoleAuthService roleAuthService;
+    private final UserAccountRepository accounts;
+    private final BrandProfileRepository brandProfiles;
 
-    public BrandAuthController(RoleAuthService roleAuthService) {
+    public BrandAuthController(RoleAuthService roleAuthService, UserAccountRepository accounts, BrandProfileRepository brandProfiles) {
         this.roleAuthService = roleAuthService;
+        this.accounts = accounts;
+        this.brandProfiles = brandProfiles;
     }
 
     @PostMapping("/login")
@@ -28,17 +42,22 @@ public class BrandAuthController {
         return roleAuthService.login(UserRole.BRAND, request);
     }
 
-    @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<AuthResponse> register(
-            @RequestParam String fullName,
-            @RequestParam String email,
-            @RequestParam String password,
-            @RequestParam String organizationName,
-            @RequestParam String documentType,
-            @RequestParam String documentNumber,
-            @RequestParam MultipartFile documentFile
-    ) {
-        return roleAuthService.registerWithDocuments(
-                UserRole.BRAND, fullName, email, password, organizationName, documentType, documentNumber, documentFile);
+    @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<AuthResponse> register(@RequestBody Map<String, String> request) {
+        String fullName = request.getOrDefault("fullName", "").trim();
+        String email = request.getOrDefault("email", "").trim().toLowerCase();
+        String password = request.getOrDefault("password", "");
+        String organization = request.getOrDefault("organizationName", "").trim();
+        String address = request.getOrDefault("address", "").trim();
+        if (fullName.isBlank() || email.isBlank() || password.length() < 6 || organization.isBlank() || address.isBlank())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contact name, company name, address, valid email, and a password of at least 6 characters are required.");
+        if (accounts.existsByEmailAndRole(email, UserRole.BRAND))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A Brand account with this email already exists.");
+        UserAccount account = new UserAccount(fullName, email, password, UserRole.BRAND);
+        account.setOrganizationName(organization);
+        account.setVerificationStatus(VerificationStatus.APPROVED);
+        accounts.save(account);
+        BrandProfile profile = new BrandProfile(); profile.setAccountEmail(email); profile.setBrandName(organization); profile.setPermanentAddress(address); brandProfiles.save(profile);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(true, "Brand account created. Complete your company setup to open the workspace.", fullName, email, "BRAND", null, null, null, null, null, null, "/brand/onboarding"));
     }
 }

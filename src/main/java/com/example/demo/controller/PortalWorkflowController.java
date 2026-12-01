@@ -9,6 +9,7 @@ import com.talentplatform.brand.model.BrandProfile;
 import com.talentplatform.brand.model.Campaign;
 import com.talentplatform.brand.repository.BrandProfileRepository;
 import com.talentplatform.brand.repository.CampaignRepository;
+import com.talentplatform.brand.repository.NotificationRepository;
 import in.sp.main.entity.ArtistProfile;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
@@ -43,6 +44,7 @@ public class PortalWorkflowController {
     private final CastingProjectRepository projectRepo;
     private final CampaignRepository campaignRepo;
     private final BrandProfileRepository brandRepo;
+    private final NotificationRepository brandNotificationRepo;
     private final ArtistProfileRepository artistRepo;
     private final ProjectApplicationRepository applicationRepo;
     private final UserAccountRepository userAccountRepo;
@@ -56,6 +58,7 @@ public class PortalWorkflowController {
             CastingProjectRepository projectRepo,
             CampaignRepository campaignRepo,
             BrandProfileRepository brandRepo,
+            NotificationRepository brandNotificationRepo,
             ArtistProfileRepository artistRepo,
             ProjectApplicationRepository applicationRepo,
             UserAccountRepository userAccountRepo,
@@ -68,6 +71,7 @@ public class PortalWorkflowController {
         this.projectRepo = projectRepo;
         this.campaignRepo = campaignRepo;
         this.brandRepo = brandRepo;
+        this.brandNotificationRepo = brandNotificationRepo;
         this.artistRepo = artistRepo;
         this.applicationRepo = applicationRepo;
         this.userAccountRepo = userAccountRepo;
@@ -97,7 +101,9 @@ public class PortalWorkflowController {
                 .collect(Collectors.toMap(BrandProfile::getId, Function.identity()));
 
         campaignRepo.findAll().stream()
-                .filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus()))
+                .filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus())
+                        || "ACCEPTING_APPLICATIONS".equalsIgnoreCase(c.getStatus())
+                        || "PUBLISHED".equalsIgnoreCase(c.getStatus()))
                 .forEach(c -> {
                     BrandProfile brand = brandsById.get(c.getBrandId());
                     Map<String, Object> item = new LinkedHashMap<>();
@@ -107,18 +113,35 @@ public class PortalWorkflowController {
                     item.put("brandId", c.getBrandId());
                     item.put("title", c.getTitle());
                     item.put("company", brand != null && brand.getBrandName() != null ? brand.getBrandName() : "Brand Campaign");
-                    item.put("location", c.getShootCity() != null && !c.getShootCity().isBlank() ? c.getShootCity() : "Remote");
-                    item.put("category", "Brand Campaign");
+                    String loc = (c.getShootCity() != null && !c.getShootCity().isBlank()) ? c.getShootCity()
+                            : (c.getLocation() != null && !c.getLocation().isBlank() ? c.getLocation() : "Remote");
+                    item.put("location", loc);
+                    item.put("category", (c.getProfessionalTypes() != null && !c.getProfessionalTypes().isBlank()) ? c.getProfessionalTypes() : "Brand Campaign");
                     item.put("budget", c.getBudgetPerTalent() != null ? "₹" + c.getBudgetPerTalent().toPlainString() : "Negotiable");
                     item.put("postedAt", c.getCreatedAt() != null ? c.getCreatedAt().toLocalDate().toString() : "Active");
                     item.put("description", c.getBrief());
                     item.put("roleName", c.getDeliverables() != null ? c.getDeliverables() : c.getShootType());
                     item.put("auditionType", c.getShootType());
-                    item.put("auditionDate", "");
+                    item.put("auditionDate", c.getStartDate() != null ? c.getStartDate() : "");
                     result.add(item);
                 });
 
         return result;
+    }
+
+    @PostMapping("/brand-campaigns/{campaignId}/interest")
+    public Map<String, Object> showBrandCampaignInterest(@PathVariable Long campaignId, HttpServletRequest request) {
+        UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR);
+        Campaign campaign = campaignRepo.findById(campaignId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand campaign not found."));
+        com.talentplatform.brand.model.Notification note = new com.talentplatform.brand.model.Notification();
+        note.setBrandId(campaign.getBrandId());
+        note.setType("CREATOR_INTEREST");
+        String profName = prof.getFullName() != null && !prof.getFullName().isBlank() ? prof.getFullName() : prof.getEmail();
+        note.setMessage(profName + " (" + prof.getEmail() + ") showed interest in your campaign \"" + campaign.getTitle() + "\".");
+        note.setRead(false);
+        brandNotificationRepo.save(note);
+        return Map.of("ok", true, "message", "Interest sent to brand!");
     }
 
     /**

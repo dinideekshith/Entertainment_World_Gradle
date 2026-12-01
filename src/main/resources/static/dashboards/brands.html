@@ -31,27 +31,30 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 .signin-brand { display: flex; align-items: center; gap: 12px; }
 .signin-message { min-height: 20px; margin-top: 12px; color: #be123c; font-size: 13px; font-weight: 600; }
 
-/* Right Floating Navigation Card (Matches Professional Dashboard) */
+/* Right Floating Dark Navigation Card */
 .side {
     position: fixed;
     top: 24px;
     right: 24px;
-    bottom: auto;
     left: auto;
-    width: 260px;
+    bottom: auto;
+    width: 268px;
     max-height: calc(100vh - 48px);
-    background: #ffffff;
-    border: 1px solid #e8e2d9;
-    border-radius: 16px;
+    background: linear-gradient(180deg, #16151F 0%, #201C2B 100%);
+    color: #F4EFE7;
+    border: 1px solid rgba(229, 169, 60, 0.22);
+    border-radius: 20px;
     padding: 20px 14px;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
     overscroll-behavior: contain;
-    box-shadow: 0 4px 18px rgba(17, 24, 39, 0.06);
+    box-shadow: 0 18px 40px rgba(17, 15, 24, 0.22);
 }
 .side > .brand, .side > .muted, .side > .nav, .side > .plan-summary { flex-shrink: 0; }
-.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; margin-bottom: 24px; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; margin-bottom: 22px; color: #F4EFE7; }
+.brand b { color: #FFFFFF; font-size: 16px; }
+.side .muted { color: #e5a93c; }
 .mark {
     width: 40px;
     height: 40px;
@@ -62,42 +65,48 @@ body { margin: 0; background: #faf7f2; color: #141219; }
     place-items: center;
     font-weight: 900;
     font-size: 19px;
-    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.34);
 }
 .muted { color: #6b7280; }
 .nav {
     display: block;
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid transparent;
-    color: #374151;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.82);
+    font-family: inherit;
     font-size: 13.5px;
     font-weight: 600;
-    margin: 2px 0;
+    text-align: left;
+    margin: 3px 0;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: all 0.15s ease;
 }
-.nav:hover { background: #faf7f2; color: #e11d48; }
+.nav:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
 .nav.active {
-    background: #fff1f2;
-    border-color: #fecdd3;
-    color: #be123c;
-    font-weight: 700;
+    background: linear-gradient(90deg, #b21e3a, #c92a47);
+    border-color: rgba(229, 169, 60, 0.35);
+    color: #ffffff;
+    font-weight: 800;
+    box-shadow: 0 6px 16px rgba(178, 30, 58, 0.32);
 }
 .plan-summary {
     margin-top: 18px;
-    background: #fef7e6;
-    border: 1px solid #fde68a;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(229, 169, 60, 0.28);
     border-radius: 14px;
     padding: 14px;
+    color: #F4EFE7;
 }
+.plan-summary .muted { color: rgba(244, 239, 231, 0.72); }
 
 /* Main Workspace (Left / Center Column) */
 .content {
     margin-left: auto;
-    margin-right: 304px;
+    margin-right: 308px;
     padding: 24px 32px 60px;
-    max-width: 1120px;
+    max-width: 1140px;
 }
 .top {
     display: flex;
@@ -105,31 +114,65 @@ body { margin: 0; background: #faf7f2; color: #141219; }
     justify-content: space-between;
     gap: 14px;
     flex-wrap: wrap;
-    background: #141219;
+    background: var(--industry-header-bg, linear-gradient(90deg, #16151F 0%, #201C2B 100%));
+    background-size: cover;
+    background-position: center;
     color: #ffffff;
-    padding: 14px 20px;
-    border-radius: 14px;
+    border: 1px solid rgba(229, 169, 60, 0.22);
+    padding: 18px 22px;
+    border-radius: 16px;
     margin-bottom: 26px;
-    box-shadow: 0 6px 20px rgba(20, 18, 25, 0.12);
+    box-shadow: 0 10px 26px rgba(20, 18, 25, 0.16);
+}
+.campaign-industry-hero {
+    background: var(--industry-campaign-bg, linear-gradient(135deg, #16151F 0%, #2d1b2e 100%));
+    background-size: cover;
+    background-position: center;
+    color: #ffffff;
+    border: 1px solid rgba(229, 169, 60, 0.28);
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin: 14px 0 20px;
+    box-shadow: 0 10px 24px rgba(20, 18, 25, 0.14);
+}
+.campaign-industry-hero .eyebrow { color: #fbbf24; }
+.campaign-industry-hero .sub { color: rgba(255, 255, 255, 0.85); margin: 6px 0 0; }
+.module-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.module-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+    font-size: 11px;
+    font-weight: 800;
 }
 .top .muted { color: #d4d1dc; }
-.user { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 650; }
+.user { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 650; }
 .avatar {
     width: 38px;
     height: 38px;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: #e11d48;
+    background: linear-gradient(135deg, #e11d48, #be123c);
     color: #ffffff;
     font-weight: 800;
 }
 .top .button.secondary {
-    background: transparent;
+    background: linear-gradient(135deg, #e11d48, #be123c);
     color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.28);
+    border: 0;
+    border-radius: 999px;
+    padding: 9px 18px;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.32);
 }
-.top .button.secondary:hover { background: rgba(255, 255, 255, 0.12); }
+.top .button.secondary:hover { background: linear-gradient(135deg, #be123c, #9f1239); }
 
 .eyebrow { font-size: 10.5px; letter-spacing: 0.18em; font-weight: 800; color: #be123c; text-transform: uppercase; }
 .title { font-size: 32px; letter-spacing: -0.03em; font-weight: 800; margin: 6px 0; color: #141219; }
@@ -178,6 +221,12 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 .button.secondary:hover { background: #faf7f2; }
 .button.light { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
 .plan .button { width: 100%; }
+.plan-group { margin-top: 36px; }
+.plan-group h2 { margin: 8px 0 0; font-size: 26px; letter-spacing: -0.03em; }
+.cycle-toggle { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.cycle-toggle .button { width: auto; }
+.cycle-toggle .button.secondary { background: #ffffff; color: #141219; border: 1px solid #e5ddd3; }
+.cycle-toggle .button.is-on { box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.16); }
 .note { margin-top: 16px; font-size: 12px; color: #6b7280; }
 
 .profile-card { max-width: 940px; margin-top: 22px; }
@@ -203,7 +252,7 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 .form-actions { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
 .status { font-size: 13px; color: #047857; font-weight: 600; }
 .required-star { color: #e11d48; font-weight: 800; }
-.searchbar { display: grid; grid-template-columns: minmax(180px, 1.3fr) repeat(4, minmax(130px, 1fr)) auto; gap: 10px; margin: 20px 0; }
+.searchbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin: 20px 0; }
 
 .review-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 .review-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 650; }
@@ -290,7 +339,7 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 .dh-modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.55); backdrop-filter:blur(3px); display:grid; place-items:center; z-index:100; padding:20px; }
 .dh-modal-box { background:#ffffff; border-radius:18px; width:min(100%,680px); max-height:90vh; overflow-y:auto; padding:28px; box-shadow:0 20px 40px rgba(0,0,0,0.18); }
 .dh-slot-item-row { background:#faf7f2; border:1px solid #e5ddd3; border-radius:10px; padding:12px; margin-top:10px; position:relative; }
-.nav.locked { opacity:.72; color:#777; }
+.nav.locked { opacity:.62; color:rgba(255,255,255,0.55); }
 .lock-badge { float:right; font-size:12px; }
 .upgrade-overlay { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px; background:rgba(20,18,25,.55); backdrop-filter:blur(4px); }
 .upgrade-overlay[hidden] { display:none; }
@@ -305,53 +354,81 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 .module-card .module-icon { font-size:22px; }
 .module-card strong { display:flex; justify-content:space-between; gap:8px; margin-top:12px; font-size:15px; }
 .module-card small { display:block; margin-top:7px; color:#6b7280; font-size:12px; line-height:1.45; }
-.nav-plan-badge { float:right; padding:3px 8px; border-radius:999px; background:#fff1f2; color:#be123c; font-size:10px; font-weight:800; letter-spacing:.03em; }
-.nav-sub-action { margin:0 0 6px 22px; padding:6px 10px; font-size:11.5px; color:#6b7280; }
-.nav-sub-action:hover { color:#be123c; }
+.nav-plan-badge { float:right; padding:3px 8px; border-radius:999px; background:rgba(225,29,72,0.28); color:#fecdd3; border:1px solid rgba(251,113,133,0.35); font-size:10px; font-weight:800; letter-spacing:.03em; }
+.nav-sub-action { margin:0 0 6px 22px; padding:6px 10px; font-size:11.5px; color:rgba(255,255,255,0.65); }
+.nav-sub-action:hover { color:#ffffff; }
 @media (max-width: 960px) { .module-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .module-card { min-height:124px; padding:13px; } }
 @media (max-width: 560px) { .module-grid { grid-template-columns:1fr; } }
 </style></head><body>
 <aside id="workspaceSide" class="side"><div class="brand"><div class="mark">B</div><div><b>brand &amp; co.</b><div class="muted" style="font-size:10px;letter-spacing:.14em">CREATOR MARKETPLACE</div></div></div>
 <div class="muted" style="font-size:10px;font-weight:800;letter-spacing:.18em;padding:0 12px;margin-bottom:8px">WORKSPACE</div>
-<div class="nav" data-page="subscription">✦ &nbsp;Subscription <span id="sidebarPlan" class="nav-plan-badge">Free</span></div>
-<div class="nav" data-page="company">⚙ &nbsp;Company details</div><button id="editCompanyNav" class="nav nav-sub-action" type="button">✎ &nbsp;Edit company details</button>
-<div class="nav" data-page="talents" data-feature="FIND_CREATORS">⌕ &nbsp;Find Creators</div><div class="nav" data-page="direct-hire" data-feature="PROJECT_POST">🎯 &nbsp;Project Post</div><div class="nav" data-page="wishlist" data-feature="WISHLISTED">♡ &nbsp;Wishlisted</div><div class="nav" data-page="team-seats" data-feature="TEAMS">♙ &nbsp;Teams</div><div class="nav" data-page="team-builder" data-feature="INFLUENCER_TEAM_BUILDER">◈ &nbsp;Team Builder</div><div class="nav" data-page="requests" data-feature="REQUEST_ALERTS">◷ &nbsp;Notifications</div><div class="nav" data-page="messages" data-feature="MESSAGES">▱ &nbsp;Messages</div><div class="nav" data-page="reviews" data-feature="CREATOR_REVIEW">★ &nbsp;Creator Review</div>
-<div class="plan-summary"><div class="muted" style="font-size:11px;font-weight:700">YOUR CURRENT PLAN</div><div id="currentPlan" style="font-weight:750;margin-top:5px">Premium</div><div class="muted" style="font-size:12px;margin-top:3px">Manage your plan below</div></div></aside>
+<div class="nav" data-page="overview">⌂ &nbsp;Dashboard</div>
+<div class="nav" data-page="subscription">✦ &nbsp;Subscription <span id="sidebarPlan" class="nav-plan-badge">Select plan</span></div>
+<div class="nav" data-page="company">⚙ &nbsp;My Profile / Company</div><button id="editCompanyNav" class="nav nav-sub-action" type="button">✎ &nbsp;Edit company details</button>
+<div class="nav" data-page="talents" data-feature="FIND_CREATORS">⌕ &nbsp;Find Creators</div><div class="nav" data-page="direct-hire" data-feature="PROJECT_POST">🎯 &nbsp;Project Post</div><div class="nav" data-page="wishlist" data-feature="WISHLISTED">♡ &nbsp;Wishlisted</div><div class="nav" data-page="requests" data-feature="REQUEST_ALERTS">◷ &nbsp;Notifications <span id="sidebarNotificationCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="messages" data-feature="MESSAGES">▱ &nbsp;Messages <span id="sidebarMessageCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="team-seats" data-feature="TEAMS">♙ &nbsp;Teams</div><div class="nav" data-page="team-builder" data-feature="INFLUENCER_TEAM_BUILDER">◈ &nbsp;Team Builder</div><div class="nav" data-page="reviews" data-feature="CREATOR_REVIEW">★ &nbsp;Creator Review</div>
+<div class="plan-summary"><div class="muted" style="font-size:11px;font-weight:700">YOUR CURRENT PLAN</div><div id="currentPlan" style="font-weight:750;margin-top:5px">No plan selected</div><div class="muted" style="font-size:12px;margin-top:3px">Manage your plan below</div></div></aside>
 <main id="workspaceMain" class="content"><header class="top"><div><div class="muted" style="font-size:12px">Brand workspace / <span id="crumb">My subscription</span></div><div id="pageTitle" style="font-weight:700;margin-top:4px">My subscription</div></div><div class="user"><div class="avatar" id="brandAvatar">B</div><span><span id="brandLabel">Your Brand</span><small id="accountEmailLabel" class="muted" style="display:block;font-size:11px"></small></span><button id="signOut" class="button secondary" type="button" style="padding:9px 12px">Sign out</button></div></header>
 <section id="page-overview"><div class="eyebrow">BRAND WORKSPACE</div><h1 class="title">Your workspace</h1><p class="sub">Choose a Brand dashboard page to manage creators, teams, campaigns, and updates.</p><div class="module-grid" aria-label="Brand dashboard pages">
-<button class="module-card" type="button" data-page="direct-hire" data-feature="PROJECT_POST"><span class="module-icon">▤</span><strong>Project Post</strong><small>Create a campaign post or a multi-slot project.</small></button>
-<button class="module-card" type="button" data-page="talents" data-feature="FIND_CREATORS"><span class="module-icon">⌕</span><strong>Find Creators</strong><small>Search and connect with professionals and influencers.</small></button>
-<button class="module-card" type="button" data-page="wishlist" data-feature="WISHLISTED"><span class="module-icon">♡</span><strong>Wishlisted</strong><small>Open your saved creators and shortlists.</small></button>
-<button class="module-card" type="button" data-page="team-seats" data-feature="TEAMS"><span class="module-icon">♙</span><strong>Teams</strong><small>Manage your workspace roster and talent teams.</small></button>
-<button class="module-card" type="button" data-page="team-builder" data-feature="INFLUENCER_TEAM_BUILDER"><span class="module-icon">◈</span><strong>Influencers Team Builder</strong><small>Plan influencer squads and campaign budgets.</small></button>
-<button class="module-card" type="button" data-page="requests" data-feature="REQUEST_ALERTS"><span class="module-icon">◷</span><strong>Request &amp; Alerts</strong><small>Notifications for creator requests, campaign updates, deliverables, and billing.</small></button>
-<button class="module-card" type="button" data-page="messages" data-feature="MESSAGES"><span class="module-icon">▱</span><strong>Messages</strong><small>Continue creator conversations and negotiations.</small></button>
-<button class="module-card" type="button" data-page="reviews" data-feature="CREATOR_REVIEW"><span class="module-icon">★</span><strong>Creator Review</strong><small>Review deliverables and past collaborations.</small></button>
+<button class="module-card" type="button" data-page="overview"><div class="module-card-head"><span class="module-icon">⌂</span><span class="module-count">Live</span></div><strong>Dashboard</strong><small>Overview of your brand workspace, plans, and activity.</small></button>
+<button class="module-card" type="button" data-page="company"><div class="module-card-head"><span class="module-icon">⚙</span><span class="module-count" id="ovProfileStatus">Setup</span></div><strong>My Profile / Company Profile</strong><small>View or update your brand identity, address, and industry.</small></button>
+<button class="module-card" type="button" data-page="subscription"><div class="module-card-head"><span class="module-icon">✦</span><span class="module-count" id="ovPlanName">No plan</span></div><strong>Subscription Plan</strong><small>View or change your chosen Brand subscription tier.</small></button>
+<button class="module-card" type="button" data-page="campaigns" data-feature="PROJECT_POST"><div class="module-card-head"><span class="module-icon">▤</span><span class="module-count" id="ovCampaignCount">0</span></div><strong>Campaign Post</strong><small>Create and manage campaign posts and shoot coordinates.</small></button>
+<button class="module-card" type="button" data-page="direct-hire" data-feature="PROJECT_POST"><div class="module-card-head"><span class="module-icon">🎯</span></div><strong>Brand Direct Hire</strong><small>Manage active campaigns and multi-slot briefs.</small></button>
+<button class="module-card" type="button" data-page="talents" data-feature="FIND_CREATORS"><div class="module-card-head"><span class="module-icon">⌕</span></div><strong>Find Creators</strong><small>Search and connect with professionals and influencers.</small></button>
+<button class="module-card" type="button" data-page="wishlist" data-feature="WISHLISTED"><div class="module-card-head"><span class="module-icon">♡</span><span class="module-count" id="ovWishlistCount">0</span></div><strong>Wishlisted</strong><small>Open your saved creators and shortlists.</small></button>
+<button class="module-card" type="button" data-page="team-seats" data-feature="TEAMS"><div class="module-card-head"><span class="module-icon">♙</span></div><strong>Teams</strong><small>Manage your workspace roster and talent teams.</small></button>
+<button class="module-card" type="button" data-page="team-builder" data-feature="INFLUENCER_TEAM_BUILDER"><div class="module-card-head"><span class="module-icon">◈</span></div><strong>Influencers Team Builder</strong><small>Plan influencer squads and campaign budgets.</small></button>
+<button class="module-card" type="button" data-page="requests" data-feature="REQUEST_ALERTS"><div class="module-card-head"><span class="module-icon">◷</span><span class="module-count" id="ovNotificationCount">0</span></div><strong>Request &amp; Alerts</strong><small>Notifications for creator requests, campaign updates, and alerts.</small></button>
+<button class="module-card" type="button" data-page="messages" data-feature="MESSAGES"><div class="module-card-head"><span class="module-icon">▱</span><span class="module-count" id="ovMessageCount">0</span></div><strong>Messages</strong><small>Continue creator conversations and negotiations.</small></button>
+<button class="module-card" type="button" data-page="reviews" data-feature="CREATOR_REVIEW"><div class="module-card-head"><span class="module-icon">★</span></div><strong>Creator Review</strong><small>Review deliverables and past collaborations.</small></button>
+<button class="module-card" type="button" id="openSupportBotCard"><div class="module-card-head"><span class="module-icon">🤖</span><span class="module-count">24/7</span></div><strong>Support Bot</strong><small>Instant answers for plans, campaigns, and workspace help.</small></button>
 </div></section>
-<section id="page-subscription"><div class="eyebrow">BRAND SUBSCRIPTION</div><h1 class="title">Compare the plans and change</h1><p class="sub">Review each tier, then choose a plan for your Brand workspace. Your current plan is marked below.</p><div id="plans" class="plans"></div><p id="subscriptionMessage" class="note">Plan changes update your Brand workspace access. Payment is not collected in this demo.</p></section>
+<section id="page-subscription"><div class="eyebrow">BRAND SUBSCRIPTION PLANS</div><h1 class="title">Brand &amp; Agency Plans</h1><p class="sub">Ad &amp; photoshoot campaigns, influencer promotion, talent contact unlocks, 0% booking commission, and team seats. Annual billing includes 2 months free.</p><div class="cycle-toggle" role="group" aria-label="Billing cycle"><button id="cycleMonthly" class="button is-on" type="button">Monthly</button><button id="cycleAnnual" class="button secondary" type="button">Annual · 2 months free</button></div><div id="adsPlans" class="plans"></div><p class="note" style="font-style:italic">Unlimited access should have reasonable usage limits, anti-scraping controls and fair-use conditions.</p><p id="subscriptionMessage" class="note">Plan changes update your Brand workspace access. Payment is not collected in this demo.</p></section>
 <section id="page-company" hidden><div class="eyebrow">YOUR BRAND PROFILE</div><h1 class="title">Company details</h1><p class="sub">Add the information creators need to understand and trust your company. Fields marked <span class="required-star">*</span> are required.</p>
 <form id="companyForm" class="profile-card"><div class="form-grid">
 <label class="field">Company / brand name <span class="required-star" aria-label="required">*</span><input name="brandName" required autocomplete="organization"></label><label class="field">Contact person <span class="required-star" aria-label="required">*</span><input name="contactPerson" required autocomplete="name"></label><label class="field">GSTIN<input name="gstin" maxlength="15" autocomplete="off"></label><label class="field">Registered legal name<input name="legalEntityName" autocomplete="organization"></label>
 <label class="field">Company type <span class="required-star" aria-label="required">*</span><select name="companyType" required><option value="">Select type</option><option>Private Limited</option><option>Public Limited</option><option>LLP</option><option>Partnership</option><option>Sole Proprietorship</option><option>Other</option></select></label>
 <label class="field">Industry <span class="required-star" aria-label="required">*</span><select name="industryCategory" required><option value="">Select industry</option><option>Fashion &amp; Apparel</option><option>Beauty &amp; Personal Care</option><option>Food &amp; Beverage</option><option>Health &amp; Wellness</option><option>Travel &amp; Hospitality</option><option>Technology</option><option>Consumer Electronics</option><option>Home &amp; Lifestyle</option><option>Entertainment &amp; Media</option><option>Education</option><option>Finance</option><option>Automotive</option><option>Retail &amp; E-commerce</option><option>Sports &amp; Fitness</option><option>Other</option></select></label>
 <label class="field">Year established<input name="establishedYear" type="number" min="1800" max="2100"></label><label class="field">Company website<input name="websiteUrl" type="url" placeholder="https://example.com"></label>
-<label class="field">Instagram handle<input name="instagramHandle" placeholder="@yourbrand"></label><label class="field">Company logo URL<input name="logoUrl" type="url" placeholder="https://example.com/logo.png"><img id="companyLogoPreview" alt="Company logo preview" hidden style="max-width:180px;max-height:90px;object-fit:contain"></label><label class="field">Your designation<input name="contactDesignation" maxlength="120" placeholder="e.g. Marketing Director"></label><label class="field">Billing country<input name="billingCountry" autocomplete="country-name" placeholder="Country"></label><label class="field">Billing state / region<input name="billingState" autocomplete="address-level1"></label><label class="field full">Permanent address<textarea name="permanentAddress" maxlength="1000" autocomplete="street-address" placeholder="Street, city, state, postal code"></textarea></label>
+<label class="field">Instagram handle<input name="instagramHandle" placeholder="@yourbrand"></label><label class="field">Company logo URL (Profile Photo) <span class="required-star" aria-label="required">*</span><input name="logoUrl" type="url" required placeholder="https://example.com/logo.png"><img id="companyLogoPreview" alt="Company logo preview" hidden style="max-width:180px;max-height:90px;object-fit:contain"></label><label class="field">Your designation<input name="contactDesignation" maxlength="120" placeholder="e.g. Marketing Director"></label><label class="field">Billing country<input name="billingCountry" autocomplete="country-name" placeholder="Country"></label><label class="field">Billing state / region<input name="billingState" autocomplete="address-level1"></label><label class="field full">Permanent address <span class="required-star" aria-label="required">*</span><textarea name="permanentAddress" required maxlength="1000" autocomplete="street-address" placeholder="Street, city, state, postal code"></textarea></label>
 <label class="field full">About your company<textarea name="aboutCompany" maxlength="2000" placeholder="Tell creators what your company does and what makes your brand unique."></textarea></label>
 </div><div class="form-actions"><button id="editCompany" class="button light" type="button" hidden>Edit company details</button><button id="saveCompany" class="button" type="submit" hidden>Save company details</button><button id="goDiscover" class="button light" type="button" hidden>Find creators</button><span id="companyMessage" class="status" role="status"></span></div></form></section>
 <section id="page-talents" hidden><div class="eyebrow">CREATOR DIRECTORY</div><h1 class="title">Find the right talent</h1><p class="sub">Search creators and talent, save people to your wishlist, or start a collaboration conversation.</p>
-<form id="searchForm" class="searchbar"><input name="q" placeholder="Search creators"><select name="category" aria-label="Talent type"><option value="">All talent types</option><option>Model</option><option>Photographer</option><option>Influencer</option><option>Actor</option><option>Editor</option><option>Crew</option></select><select name="specialty" aria-label="Creator niche"><option value="">All creator niches</option><option>Food Influencer</option><option>Makeup Creator</option><option>Fashion Creator</option><option>Lifestyle Creator</option></select><select name="city" aria-label="Location"><option value="">All locations</option><option>Bengaluru</option><option>Mumbai</option><option>Delhi NCR</option><option>Chennai</option><option>Hyderabad</option><option>Pan-India</option></select><input name="minFollowers" type="number" min="0" placeholder="Minimum followers"><input name="minEngagement" type="number" min="0" step="0.1" placeholder="Engagement %"><input name="minRating" type="number" min="0" max="5" step="0.1" placeholder="Minimum rating"><input name="maxBudget" type="number" min="0" placeholder="Max day rate ₹"><select name="wishlistFilter" aria-label="Wishlist Filter"><option value="">All creators</option><option value="wishlisted">♥ Wishlisted only</option></select><button class="button" type="submit">Search talent</button></form><div id="talentResults" class="results"></div></section>
+<form id="searchForm" class="searchbar"><input name="q" placeholder="Search creators"><select name="category" aria-label="Talent type"><option value="">All talent types</option><option>Model</option><option>Photographer</option><option>Influencer</option><option>Actor</option><option>Editor</option><option>Crew</option></select><select name="specialty" aria-label="Creator niche"><option value="">All creator niches</option><option>Food Influencer</option><option>Makeup Creator</option><option>Fashion Creator</option><option>Lifestyle Creator</option></select><select name="city" aria-label="Location"><option value="">All locations</option><option>Bengaluru</option><option>Mumbai</option><option>Delhi NCR</option><option>Chennai</option><option>Hyderabad</option><option>Pan-India</option></select><input name="ratingRange" type="text" placeholder="Rating (e.g. 4 to 4.5)" aria-label="Rating range"><select name="workAge" aria-label="Work age"><option value="">All work ages</option><option value="18-24">18–24</option><option value="25-34">25–34</option><option value="35-44">35–44</option><option value="45+">45+</option></select><select name="wishlistFilter" aria-label="Wishlist Filter"><option value="">All creators</option><option value="wishlisted">♥ Wishlisted only</option></select><button class="button" type="submit">Search talent</button></form><div id="talentResults" class="results"></div></section>
 <section id="page-wishlist" hidden><div class="eyebrow">YOUR SHORTLIST</div><h1 class="title">Wishlist</h1><p class="sub">Keep promising creators together while you plan a campaign.</p><div id="wishlistResults" class="results"></div></section>
-<section id="page-campaigns" hidden><div class="eyebrow">UPCOMING WORK</div><h1 class="title">Project posts</h1><p class="sub">Post an upcoming ad, shoot, or collaboration brief for your creator projects.</p>
+<section id="page-campaigns" hidden><div class="campaign-industry-hero"><div class="eyebrow">UPCOMING WORK</div><h1 class="title" style="color:#ffffff;margin:6px 0">Campaign posts</h1><p class="sub">Post an upcoming ad, shoot, or collaboration brief with campaign location and shoot workspace coordinates.</p></div>
 <form id="campaignForm" class="campaign-form"><div class="form-grid"><label class="field">Project title<input name="title" required placeholder="Summer launch creator campaign"></label>
 <label class="field">Project type<select name="shootType"><option>Advertisement</option><option>Product launch</option><option>Photo shoot</option><option>Video campaign</option><option>Event appearance</option><option>UGC collaboration</option><option>Other collaboration</option></select></label>
-<label class="field">City / location<input name="shootCity" placeholder="City or remote"></label><label class="field">Budget per talent (₹)<input name="budgetPerTalent" type="number" min="0" step="500" required placeholder="25000"></label>
-<label class="field">Deliverables<input name="deliverables" placeholder="1 Reel, 3 Stories, 5 photos"></label><label class="field">Usage rights duration<input name="usageRightsDuration" placeholder="e.g. 3 months"></label>
-<label class="field full">Project brief<textarea name="brief" maxlength="4000" required placeholder="Describe the campaign, collaboration goals, target audience, timeline and how creators can participate."></textarea></label>
+<label class="field">Which type of professionals<select name="professionalTypes"><option value="">All Professionals</option><option value="Model">Model</option><option value="Photographer">Photographer</option><option value="Influencer">Influencer</option><option value="Actor">Actor</option><option value="Editor">Editor</option><option value="Crew">Crew</option><option value="Makeup Artist">Makeup Artist</option><option value="Stylist">Stylist</option><option value="Voiceover Artist">Voiceover Artist</option></select></label><label class="field">Contract duration<input name="contractDuration" placeholder="e.g. 3 months / 2 weeks"></label>
+<label class="field">Start date<input name="startDate" type="date"></label><label class="field">End date<input name="endDate" type="date"></label>
+<label class="field">Campaign location<input name="shootCity" placeholder="City or remote"></label><label class="field">Budget per talent (₹)<input name="budgetPerTalent" type="number" min="0" step="500" required placeholder="25000"></label>
+<label class="field full">Specific deliverables<input name="deliverables" placeholder="1 Reel, 3 Stories, 5 photos"></label>
+<label class="field full">Google Maps Location Pin URL (Shoot Workspace Coordinates)<input name="locationPinUrl" placeholder="https://maps.google.com/?q=..."></label>
+<label class="field full">Call Sheet &amp; Daily Shoot Instructions (Shoot Workspace Coordinates)<textarea name="callSheetNotes" rows="3" placeholder="Call times, wardrobe instructions, catering &amp; production contact..."></textarea></label>
+<label class="field full">About campaign<textarea name="brief" maxlength="4000" required placeholder="Describe the campaign, collaboration goals, target audience, and timeline."></textarea></label>
+<label class="field full">Application instructions<textarea name="applicationInstructions" maxlength="2000" placeholder="Share portfolio links, self-tape guidelines, or how creators should apply..."></textarea></label>
 <label class="field full" style="flex-direction:row;align-items:center"><input name="productShippingRequired" type="checkbox" style="width:auto"> Product needs to be shipped to the creator</label></div>
 <div class="form-actions"><button id="postCampaign" class="button" type="submit">Post upcoming project</button><button id="cancelCampaignEdit" class="button secondary" type="button" hidden>Cancel edit</button><span id="campaignMessage" class="status" role="status"></span></div></form>
-<h2 style="margin-top:30px">Your project posts</h2><div id="campaignResults" class="campaign-list"></div></section>
-<section id="page-team-builder" hidden><div class="eyebrow">CREATOR TEAM PLANNER</div><h1 class="title">Influencer Team Builder</h1><p class="sub">Group creators for one campaign and compare the combined estimated budget before you reach out.</p><div id="teamPlanNotice" class="empty" hidden>Team Builder is included with Pro. You can preview creator selections and the combined budget now; upgrade to Pro to save a team.<div style="margin-top:14px"><button id="teamUpgrade" class="button" type="button">View Pro plan</button></div></div><form id="teamForm" class="campaign-form"><div class="form-grid"><label class="field">Team name<input name="squadName" required maxlength="120" placeholder="Summer launch creator team"></label><label class="field">Link to project post<select id="teamCampaign" name="campaignId"><option value="">No linked project</option></select></label><div class="field full"><span>Select creators</span><div class="muted" style="font-size:12px;font-weight:400">Choose two or more creators to build a collaboration team.</div><div id="teamCreatorList" class="team-choices"></div></div></div><div class="team-summary"><div><b id="selectedTalentCount">0 creators selected</b><div class="muted" style="font-size:12px">Combined estimated base budget</div></div><strong id="teamTotal">₹0</strong></div><div class="form-actions"><button id="saveTeam" class="button" type="submit">Save creator team</button><span id="teamMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Your saved teams</h2><div id="squadResults" class="campaign-list"></div></section>
-<section id="page-team-seats" hidden><div class="eyebrow">WORKSPACE ACCESS</div><h1 class="title">Team seats</h1><p class="sub">Check how many people your plan allows in this brand workspace.</p><div class="team-summary"><div><b id="seatUsage">Loading seat usage...</b><div class="muted" style="font-size:12px">The brand owner uses one seat.</div></div><button id="seatPlanLink" class="button secondary" type="button">View subscription</button></div><article class="card" style="max-width:940px;margin-top:18px"><h2 style="margin-top:0">Steps to check seats</h2><ol style="line-height:1.8;padding-left:22px"><li>Open <b>Team seats</b> from the workspace sidebar (scroll the sidebar if it is clipped).</li><li>Read the seat counter: it includes the owner plus the teammate records below.</li><li>Open <b>My subscription</b> to compare the current plan limit. Premium allows up to 3 seats total.</li></ol><p class="note">Adding someone below saves their name and work email as a roster entry only. This demo does not send an invitation or create a separate login.</p></article><form id="teamSeatForm" class="profile-card"><h2 style="margin-top:0">Add a teammate record</h2><div class="form-grid"><label class="field">Full name<input name="fullName" required maxlength="120" placeholder="Teammate name"></label><label class="field">Work email<input name="email" type="email" required maxlength="255" placeholder="name@company.com"></label><label class="field">Designation<input name="designation" required maxlength="120" placeholder="e.g. Campaign Manager"></label></div><div class="form-actions"><button id="addTeamSeat" class="button" type="submit">Add teammate</button><span id="teamSeatMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Workspace roster</h2><div id="teamSeatResults" class="campaign-list"></div></section><section id="page-reviews" hidden><div class="eyebrow">PAST COLLABORATIONS</div><h1 class="title">Creator reviews</h1><p class="sub">Rate creators after a collaboration is marked complete. Your review helps brands and creators build trust.</p><div id="reviewResults" class="results"></div></section>
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:30px">
+    <h2 style="margin:0">Your project posts</h2>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600">Filter by professionals:
+        <select id="campaignProfFilter" style="border:1px solid #e5ddd3;border-radius:10px;padding:8px 12px;background:#fff;font:inherit">
+            <option value="">All Professionals</option>
+            <option value="Model">Model</option>
+            <option value="Photographer">Photographer</option>
+            <option value="Influencer">Influencer</option>
+            <option value="Actor">Actor</option>
+            <option value="Editor">Editor</option>
+            <option value="Crew">Crew</option>
+            <option value="Makeup Artist">Makeup Artist</option>
+            <option value="Stylist">Stylist</option>
+            <option value="Voiceover Artist">Voiceover Artist</option>
+        </select>
+    </label>
+</div>
+<div id="campaignResults" class="campaign-list"></div></section>
+<section id="page-team-builder" hidden><div class="eyebrow">CREATOR TEAM PLANNER</div><h1 class="title">Influencer Team Builder</h1><p class="sub">Group creators for one campaign and compare the combined estimated budget before you reach out.</p><div id="teamPlanNotice" class="empty" hidden>Team Builder is included with Agency / Enterprise. You can preview creator selections and the combined budget now; upgrade to Agency / Enterprise to save a team.<div style="margin-top:14px"><button id="teamUpgrade" class="button" type="button">View Agency / Enterprise plan</button></div></div><form id="teamForm" class="campaign-form"><div class="form-grid"><label class="field">Team name<input name="squadName" required maxlength="120" placeholder="Summer launch creator team"></label><label class="field">Link to project post<select id="teamCampaign" name="campaignId"><option value="">No linked project</option></select></label><div class="field full"><span>Select creators</span><div class="muted" style="font-size:12px;font-weight:400">Choose two or more creators to build a collaboration team.</div><div id="teamCreatorList" class="team-choices"></div></div></div><div class="team-summary"><div><b id="selectedTalentCount">0 creators selected</b><div class="muted" style="font-size:12px">Combined estimated base budget</div></div><strong id="teamTotal">₹0</strong></div><div class="form-actions"><button id="saveTeam" class="button" type="submit">Save creator team</button><span id="teamMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Your saved teams</h2><div id="squadResults" class="campaign-list"></div></section>
+<section id="page-team-seats" hidden><div class="eyebrow">WORKSPACE ACCESS</div><h1 class="title">Team seats</h1><p class="sub">Check how many people your plan allows in this brand workspace.</p><div class="team-summary"><div><b id="seatUsage">Loading seat usage...</b><div class="muted" style="font-size:12px">The brand owner uses one seat.</div></div><button id="seatPlanLink" class="button secondary" type="button">View subscription</button></div><article class="card" style="max-width:940px;margin-top:18px"><h2 style="margin-top:0">Steps to check seats</h2><ol style="line-height:1.8;padding-left:22px"><li>Open <b>Team seats</b> from the workspace sidebar (scroll the sidebar if it is clipped).</li><li>Read the seat counter: it includes the owner plus the teammate records below.</li><li>Open <b>My subscription</b> to compare the current plan limit. Brand Starter allows 1 user, Brand Growth allows 3 users, and Agency / Enterprise allows 10 users.</li></ol><p class="note">Adding someone below saves their name and work email as a roster entry only. This demo does not send an invitation or create a separate login.</p></article><form id="teamSeatForm" class="profile-card"><h2 style="margin-top:0">Add a teammate record</h2><div class="form-grid"><label class="field">Full name<input name="fullName" required maxlength="120" placeholder="Teammate name"></label><label class="field">Work email<input name="email" type="email" required maxlength="255" placeholder="name@company.com"></label><label class="field">Designation<input name="designation" required maxlength="120" placeholder="e.g. Campaign Manager"></label></div><div class="form-actions"><button id="addTeamSeat" class="button" type="submit">Add teammate</button><span id="teamSeatMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Workspace roster</h2><div id="teamSeatResults" class="campaign-list"></div></section><section id="page-reviews" hidden><div class="eyebrow">PAST COLLABORATIONS</div><h1 class="title">Creator reviews</h1><p class="sub">Rate creators after a collaboration is marked complete. Your review helps brands and creators build trust.</p><div id="reviewResults" class="results"></div></section>
 <section id="page-requests" hidden><div class="eyebrow">REQUEST TRACKER</div><h1 class="title">Requests &amp; alerts</h1><p class="sub">Unanswered campaign requests are withdrawn after 15 days. You will get a reminder before expiry.</p><div id="requestResults" class="campaign-list"></div><h2 style="margin-top:30px">Notifications</h2><div id="notificationResults" class="campaign-list"></div></section>
 <section id="page-billing" hidden><div class="eyebrow">PAYMENT RECORDS</div><h1 class="title">Payments &amp; invoices</h1><p class="sub">Create an invoice and track its payment status. This demo records payments received elsewhere; it does not process cards or transfer funds.</p><form id="invoiceForm" class="profile-card"><div class="form-grid"><label class="field">Invoice amount before tax (₹)<input name="subtotal" type="number" min="1" step="0.01" required placeholder="25000"></label></div><div class="form-actions"><button class="button" type="submit">Create invoice</button><span id="invoiceMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Invoices</h2><div id="invoiceResults" class="campaign-list"></div></section>
 <section id="page-messages" hidden><div class="eyebrow">COLLABORATION INBOX</div><h1 class="title">Messages</h1><p class="sub">Discuss ad details, timelines, rates, and collaboration ideas with creators.</p>
@@ -359,13 +436,16 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 <form id="chatForm" class="chat-form"><textarea id="chatText" maxlength="4000" required placeholder="Write a message about your ad or collaboration idea…" disabled></textarea><button id="sendChat" class="button" type="submit" disabled>Send message</button></form><p id="chatMessage" class="status" role="status"></p></div></section>
 
 <section id="page-direct-hire" hidden>
-    <div class="eyebrow">TALENT ACQUISITION WORKFLOW</div>
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px">
+    <div class="campaign-industry-hero" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px">
         <div>
-            <h1 class="title">Brand Direct Hire</h1>
-            <p class="sub">Multi-slot campaigns, application review, individual contracting, consolidated escrow, and deliverable approval.</p>
+            <div class="eyebrow">TALENT ACQUISITION WORKFLOW</div>
+            <h1 class="title" style="color:#ffffff">Brand Direct Hire</h1>
+            <p class="sub">Campaign posts, multi-slot campaigns, and active campaign overview.</p>
         </div>
-        <button id="dhNewCampaignPostBtn" class="button secondary" type="button">+ New Campaign Post</button> <button id="dhNewCampaignBtn" class="button" type="button" style="background:#be123c">+ New Multi-Slot Campaign</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button id="dhNewCampaignPostBtn" class="button secondary" type="button">+ New Campaign Post</button>
+            <button id="dhNewCampaignBtn" class="button" type="button" style="background:#be123c">+ New Multi-Slot Campaign</button>
+        </div>
     </div>
 
     <!-- Campaign Selector & Live Status Banner -->
@@ -378,69 +458,6 @@ body { margin: 0; background: #faf7f2; color: #141219; }
             <div id="dhCampaignStatusBadge"></div>
         </div>
         <div id="dhCampaignBanner" style="margin-top:16px;padding-top:16px;border-top:1px solid #f3f4f6;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px"></div>
-    </div>
-
-    <!-- 1. Role-Slot Tracker -->
-    <div style="margin-top:34px;display:flex;justify-content:space-between;align-items:center">
-        <div>
-            <h2 style="margin:0;font-size:20px">1. Role-Slot Tracker</h2>
-            <div class="muted" style="font-size:13px">Define required roles, track headcounts needed vs filled, and manage audition prompts.</div>
-        </div>
-        <button id="dhAddSlotBtn" class="button secondary" type="button" style="padding:8px 14px;font-size:13px">+ Add Role Slot</button>
-    </div>
-    <div id="dhSlotsList" class="results" style="margin-top:16px"></div>
-
-    <!-- 2. Applicant Comparison Drawer & Shortlisting -->
-    <div id="dhApplicantSection" style="margin-top:36px" hidden>
-        <div style="display:flex;justify-content:space-between;align-items:center;background:#fff1f2;padding:14px 18px;border-radius:12px;border:1px solid #fecdd3">
-            <div>
-                <h3 id="dhApplicantSectionTitle" style="margin:0;color:#9f1239;font-size:16px">Applicant Review for Slot</h3>
-                <div id="dhApplicantSectionSubtitle" class="muted" style="font-size:12px">Compare candidate portfolios, proposed rates, and auditions.</div>
-            </div>
-            <div style="display:flex;gap:8px">
-                <button id="dhSimulateApplyBtn" class="button light" type="button" style="font-size:12px;padding:6px 12px">+ Quick Apply Test Candidate</button>
-                <button id="dhCloseApplicantsBtn" class="button secondary" type="button" style="font-size:12px;padding:6px 12px">Close</button>
-            </div>
-        </div>
-        <div id="dhApplicantCards" class="results" style="margin-top:16px"></div>
-    </div>
-
-    <!-- 3. Consolidated Escrow Checkout -->
-    <div style="margin-top:40px">
-        <h2 style="margin:0 0 6px;font-size:20px">2. Consolidated Escrow Checkout</h2>
-        <div class="muted" style="font-size:13px">When all role slots reach their required accepted headcount, lock talent bookings by funding admin escrow in one single consolidated payment.</div>
-        <div id="dhEscrowCard" class="profile-card" style="margin-top:16px;padding:24px"></div>
-    </div>
-
-    <!-- 4. Execution Workspace, Call Sheets & Deliverables -->
-    <div style="margin-top:40px">
-        <h2 style="margin:0 0 6px;font-size:20px">3. Workspace, Call Sheets & Deliverables Review</h2>
-        <div class="muted" style="font-size:13px">Coordinate shoot details, review submitted assets, request revisions, and release payouts with automated GST invoice generation.</div>
-        
-        <!-- Call sheet & Pin -->
-        <div class="card" style="margin-top:16px">
-            <h3 style="margin-top:0">Shoot Workspace Coordinates</h3>
-            <form id="dhWorkspaceForm" class="form-grid">
-                <label class="field">Google Maps Location Pin URL<input id="dhLocationPinInput" name="locationPinUrl" placeholder="https://maps.google.com/?q=..."></label>
-                <label class="field full">Call Sheet & Daily Shoot Instructions<textarea id="dhCallSheetInput" name="callSheetNotes" rows="3" placeholder="Call times, wardrobe instructions, catering & production contact..."></textarea></label>
-                <div class="form-actions"><button class="button secondary" type="submit">Update Workspace Coordinates</button><span id="dhWorkspaceMsg" class="status"></span></div>
-            </form>
-        </div>
-
-        <!-- Direct Contracts List -->
-        <div style="margin-top:24px">
-            <h3 style="margin-bottom:12px">Individual Talent Contracts</h3>
-            <div id="dhContractsList" class="campaign-list"></div>
-        </div>
-
-        <!-- Deliverables Review & Payout Release -->
-        <div style="margin-top:28px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-                <h3 style="margin:0">Deliverables & Payout Approvals</h3>
-                <button id="dhSubmitTestDeliverableBtn" class="button light" type="button" style="font-size:12px;padding:6px 12px">+ Submit Test Deliverable</button>
-            </div>
-            <div id="dhDeliverablesList" class="campaign-list" style="margin-top:14px"></div>
-        </div>
     </div>
 </section>
 </main>
@@ -457,10 +474,14 @@ body { margin: 0; background: #faf7f2; color: #141219; }
                 <label class="field full">Campaign Title *<input name="title" required placeholder="e.g. Summer Resort Wear Launch 2026"></label>
                 <label class="field">Shoot Type *<select name="shootType"><option>High-Fashion Editorial</option><option>Commercial Ad Shoot</option><option>Product Launch Video</option><option>Lookbook & E-Commerce</option><option>Brand Event Coverage</option></select></label>
                 <label class="field">Shoot Location *<input name="location" required placeholder="e.g. South Mumbai Heritage District"></label>
+                <label class="field">Which Type of Professionals *<input name="professionalTypes" required placeholder="e.g. Models, Photographers, Makeup Artists"></label>
+                <label class="field">Contract Duration *<input name="contractDuration" required placeholder="e.g. 3 months / 10 days"></label>
                 <label class="field">Start Date *<input name="startDate" type="date" required></label>
                 <label class="field">End Date *<input name="endDate" type="date" required></label>
+                <label class="field full">Specific Deliverables *<input name="deliverables" required placeholder="e.g. 2 Commercial Reels, 15 High-Res Lookbook Photos"></label>
                 <label class="field full">Mood Board / Visual Reference URL<input name="moodBoardUrl" placeholder="https://pinterest.com/... or image link"></label>
-                <label class="field full">Campaign Description & Brief *<textarea name="description" rows="3" required placeholder="Describe the creative vision, required talent synergy, and output expectations..."></textarea></label>
+                <label class="field full">About Campaign & Brief *<textarea name="description" rows="3" required placeholder="Describe the creative vision, campaign goals, and output expectations..."></textarea></label>
+                <label class="field full">Application Instructions *<textarea name="applicationInstructions" rows="2" required placeholder="Specify portfolio requirements, audition/self-tape instructions, or availability notes..."></textarea></label>
                 <div class="field full">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                         <span style="font-weight:700">Role Slots to Hire</span>
@@ -538,12 +559,41 @@ body { margin: 0; background: #faf7f2; color: #141219; }
         </form>
     </div>
 </div>
-<div id="upgradeModal" class="upgrade-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="upgradeTitle"><article class="upgrade-card"><button id="upgradeClose" class="upgrade-close" type="button" aria-label="Close">×</button><div class="eyebrow">UNLOCK YOUR BRAND WORKSPACE</div><h2 id="upgradeTitle">Upgrade your plan</h2><p><strong id="upgradeFeature">This feature</strong> is included with Pro and Enterprise. Choose a plan to unlock this module for your team.</p><button id="upgradeChoose" class="button" type="button">Compare plans</button></article></div>
+<div id="upgradeModal" class="upgrade-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="upgradeTitle"><article class="upgrade-card"><button id="upgradeClose" class="upgrade-close" type="button" aria-label="Close">×</button><div class="eyebrow">UNLOCK YOUR BRAND WORKSPACE</div><h2 id="upgradeTitle">Upgrade your plan</h2><p><strong id="upgradeFeature">This feature</strong> is included with Brand Growth, Pro, and Enterprise plans. Choose a plan to unlock this module for your team.</p><button id="upgradeChoose" class="button" type="button">Compare plans</button></article></div>
+<div id="supportBotModal" class="dh-modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="supportBotTitle">
+    <div class="dh-modal-box" style="width:min(100%,520px)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div>
+                <div class="eyebrow">BRAND SUPPORT ASSISTANT</div>
+                <h2 id="supportBotTitle" style="margin:4px 0 0;font-size:20px">Brand Workspace Support Bot</h2>
+            </div>
+            <button id="closeSupportBot" class="button secondary" type="button" style="padding:6px 12px">✕</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px" id="supportBotChips">
+            <button type="button" class="button light" style="font-size:12px;padding:6px 10px" data-bot-q="plans">Subscription &amp; Pricing</button>
+            <button type="button" class="button light" style="font-size:12px;padding:6px 10px" data-bot-q="campaigns">Campaign Posts</button>
+            <button type="button" class="button light" style="font-size:12px;padding:6px 10px" data-bot-q="creators">Find Creators</button>
+            <button type="button" class="button light" style="font-size:12px;padding:6px 10px" data-bot-q="seats">Team Seats</button>
+        </div>
+        <div id="supportBotMessages" class="chat-box" style="min-height:220px;max-height:300px">
+            <div class="bubble">Hi! I'm your Brand Workspace Support Bot. Ask me about subscription plans, campaign posts, creator search, or team seats.</div>
+        </div>
+        <form id="supportBotForm" class="chat-form" style="margin-top:12px">
+            <input id="supportBotInput" type="text" required placeholder="Ask a question..." style="flex:1;border:1px solid #e5ddd3;border-radius:10px;padding:10px 12px;font:inherit">
+            <button class="button" type="submit">Ask</button>
+        </form>
+    </div>
+</div>
 <nav class="mobile-nav"><span data-page="subscription">✦ Subscription</span><span data-page="company">⚙ Company details</span><span data-page="talents">⌕ Find Creators</span><span data-page="direct-hire">🎯 Project Post</span><span data-page="wishlist">♡ Wishlisted</span><span data-page="team-seats">♙ Teams</span><span data-page="team-builder">◈ Team Builder</span><span data-page="requests">◷ Notifications</span><span data-page="messages">▱ Messages</span><span data-page="reviews">★ Creator Review</span></nav>
 <script>
 const API_ROOT='/api/v1/brand';let brandId=1;
-const plans=[{code:'FREE',name:'Free',price:0,highlight:'Start finding creators and posting projects',features:['Unlocked','Unlocked','Locked','1 active project','Locked','Unlocked','Locked','Unlocked']},{code:'PREMIUM_1499',name:'Premium',price:1499,highlight:'For growing brand partnerships',features:['Unlocked','Unlocked','Unlocked','5 active projects','Locked','Unlocked','Unlocked','Unlocked']},{code:'PRO_3999',name:'Pro',price:3999,highlight:'Unlock the full Brand workspace',features:['Unlocked','Unlocked','Unlocked','20 active projects','Unlocked','Unlocked','Unlocked','Unlocked']}];
-const featureNames=['Find Creators','Wishlisted','Teams','Project Post','Influencers Team Builder','Messages','Creator Review','Request & Alerts'];const specialtiesByName={};let current='FREE',allTalents=[],activeChatId='',editingCampaignId=null,teamTalents=[],featureFlags={},profileComplete=false,subscriptionSelected=false,currentPage='',editCompanyOnLoad=false;
+const adsPlans=[
+{code:'BRAND_STARTER',name:'Brand Starter / Starter',price:1999,annualPrice:19990,highlight:'Starter plan for ad, shoot & brand promotion campaigns',features:[['Campaigns','5/month (2 Ad / Shoot)'],['Influencer searches','50/month'],['Talent contact unlocks','30/month'],['Collaboration invitations','20/month'],['Campaign management & analytics','Basic · Basic profile stats'],['Promotional listings','5'],['Booking commission','0%'],['Audience insights','No'],['Dedicated support','No'],['Team seats','1 user']]},
+{code:'BRAND_GROWTH',name:'Brand Growth / Pro',price:4999,annualPrice:49990,highlight:'Growth & Pro analytics, reach insights, and team seats',features:[['Campaigns','20/month (10 Ad / Shoot)'],['Influencer searches','500/month'],['Talent contact unlocks','150/month'],['Collaboration invitations','200/month'],['Campaign management & analytics','Advanced · Engagement & reach'],['Promotional listings','25'],['Booking commission','0%'],['Audience insights','Yes'],['Dedicated support','No'],['Team seats','3 users']]},
+{code:'BRAND_AGENCY',name:'Agency / Enterprise',price:9999,annualPrice:99990,highlight:'Unlimited campaigns, full analytics & dedicated support',features:[['Campaigns','Unlimited'],['Influencer searches','Unlimited*'],['Talent contact unlocks','Unlimited'],['Collaboration invitations','1,000/month'],['Campaign management & analytics','Advanced · Full campaign analytics'],['Promotional listings','Unlimited'],['Booking commission','0%'],['Audience insights','Yes'],['Dedicated support','Yes'],['Team seats','10 users']]}
+];
+const legacyPlanNames={FREE:'Select plan',STARTER:'Brand Starter / Starter',PRO:'Brand Growth / Pro',ENTERPRISE:'Agency / Enterprise',PREMIUM_1499:'Brand Starter / Starter',PRO_3999:'Brand Growth / Pro'};
+const specialtiesByName={'Aanya Rao':'Food Influencer','Rohan Mehta':'Lifestyle Creator','Diya Kapoor':'Fashion Creator','Kavya Iyer':'Makeup Creator','Arjun Nair':'Makeup Creator','Meera Shah':'Food Influencer'};let current='FREE',billingCycle='MONTHLY',savedBillingCycle='MONTHLY',subscriptionLockedUntil=null,allTalents=[],activeChatId='',editingCampaignId=null,teamTalents=[],featureFlags={},profileComplete=false,subscriptionSelected=false,currentPage='',editCompanyOnLoad=false;
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=v=>'₹'+Number(v||0).toLocaleString('en-IN');
 async function api(path,options={}){const r=await fetch(API_ROOT+'/'+brandId+path,{headers:{'Content-Type':'application/json',...(options.headers||{})},...options});if(!r.ok){let reason='Request failed ('+r.status+')';try{const d=await r.json();reason=d.detail||d.message||d.error||reason}catch{}throw new Error(reason)}if(r.status===204)return null;return r.json()}
 function openUpgrade(feature){const modal=$('#upgradeModal');$('#upgradeFeature').textContent=feature||'This feature';modal.hidden=false}
@@ -551,27 +601,56 @@ function applyFeatureNavigation(){document.querySelectorAll('.nav[data-feature],
 function setPage(page,pushHistory=true){if(!profileComplete){const nextPage=!subscriptionSelected?'subscription':'company';if(page!=='subscription'&&page!=='company'){setPage(nextPage);return}if(page==='company'&&!subscriptionSelected){setPage('subscription');return}}const nav=document.querySelector('.nav[data-page="'+page+'"]');const module=document.querySelector('.module-card[data-page="'+page+'"]');const target=nav||module;if(target?.dataset.feature&&featureFlags[target.dataset.feature]===false){openUpgrade(target.textContent.replace('🔒','').trim());return}if(pushHistory&&currentPage!==page)history.pushState({brandPage:page},'',location.pathname);currentPage=page;document.querySelectorAll('main section[id^="page-"]').forEach(s=>s.hidden=s.id!=='page-'+page);document.querySelectorAll('.nav[data-page]').forEach(n=>n.classList.toggle('active',n.dataset.page===page));const labels={overview:'Your workspace',subscription:'Subscription Plan','direct-hire':'Project Post',company:'Company details',talents:'Find Creators',wishlist:'Wishlisted',campaigns:'Project Post',messages:'Messages',reviews:'Creator Review',requests:'Notifications',billing:'Billing','team-builder':'Team Builder','team-seats':'Teams'};const title=labels[page]||labels.subscription;$('#crumb').textContent=title;$('#pageTitle').textContent=title;if(page==='direct-hire')loadDirectHire();if(page==='company')loadCompany();if(page==='talents')searchTalents();if(page==='wishlist')loadWishlist();if(page==='campaigns')loadCampaigns();if(page==='messages')loadMessageContacts();if(page==='reviews')loadReviews();if(page==='requests')loadRequestsAndNotifications();if(page==='billing')loadInvoices();if(page==='team-builder')loadTeamBuilder();if(page==='team-seats')loadTeamSeats()}
 window.addEventListener('popstate',event=>setPage(event.state?.brandPage||'overview',false));
 document.querySelectorAll('[data-page]').forEach(n=>n.addEventListener('click',()=>setPage(n.dataset.page)));$('#upgradeClose').onclick=()=>$('#upgradeModal').hidden=true;$('#upgradeChoose').onclick=()=>{$('#upgradeModal').hidden=true;setPage('subscription')};
-function renderPlans(){const list=$('#plans');$('#sidebarPlan').textContent=(plans.find(p=>p.code===current)||plans[0]).name;list.innerHTML=plans.map(p=>'<article class="plan '+(subscriptionSelected&&current===p.code?'current':'')+'"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">'+p.name+'</h2>'+(subscriptionSelected&&current===p.code?'<span class="badge">CURRENT PLAN</span>':'')+'</div><div class="price">'+(p.price?money(p.price):'Custom')+' <small>'+(p.price?'/ month':'plan')+'</small></div><div class="muted">'+p.highlight+'</div><ul class="list">'+p.features.map((f,i)=>'<li><span>'+featureNames[i]+'</span><b>'+f+'</b></li>').join('')+'</ul><button class="button" '+(subscriptionSelected&&current===p.code?'disabled':'')+' data-plan="'+p.code+'">'+(subscriptionSelected&&current===p.code?'Your current plan':'Choose Plan')+'</button></article>').join('');$('#currentPlan').textContent=(plans.find(p=>p.code===current)||plans[0]).name;list.querySelectorAll('[data-plan]').forEach(b=>b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{const p=await api('/subscription',{method:'PUT',body:JSON.stringify({subscriptionTier:b.dataset.plan})});current=p.subscriptionTier||p.planType;subscriptionSelected=true;renderPlans();$('#subscriptionMessage').textContent='Plan saved: '+current+'.';if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your company details to open your workspace.'}else setPage('overview');try{const overview=await api('/overview');featureFlags=overview.featureFlags||featureFlags;applyFeatureNavigation()}catch{}}catch(e){$('#subscriptionMessage').textContent=e.message;b.disabled=false}})}
-function refreshCompanyLogo(){const input=$('#companyForm').elements.logoUrl,preview=$('#companyLogoPreview'),url=input.value.trim();preview.hidden=!url;if(url){preview.onerror=()=>{preview.hidden=true};preview.src=url}else preview.removeAttribute('src')};function setCompanyEditing(enabled){$('#companyForm').querySelectorAll('input,select,textarea').forEach(el=>el.disabled=!enabled);$('#editCompany').hidden=enabled;$('#saveCompany').hidden=!enabled}async function loadCompany(){try{const p=await api('/profile'),form=$('#companyForm');profileComplete=!!(p.isProfileComplete??p.profileComplete);form.reset();Object.entries(p).forEach(([k,v])=>{const el=form.elements.namedItem(k);if(!el||v==null)return;if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===String(v))){const option=document.createElement('option');option.value=v;option.textContent=v;el.add(option)}el.value=v});refreshCompanyLogo();$('#brandLabel').textContent=p.brandName||'Your brand';$('#companyMessage').textContent='';$('#goDiscover').hidden=false;setCompanyEditing(!profileComplete||editCompanyOnLoad);editCompanyOnLoad=false}catch(e){$('#companyMessage').textContent='Could not load profile: '+e.message;setCompanyEditing(true)}}$('#companyForm').elements.logoUrl.addEventListener('input',refreshCompanyLogo);$('#editCompanyNav').onclick=()=>{editCompanyOnLoad=true;setPage('company')};$('#editCompany').onclick=()=>{setCompanyEditing(true);$('#companyMessage').textContent='Edit your company information, then save your changes.'}
-$('#companyForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#saveCompany'),wasComplete=profileComplete;b.disabled=true;b.textContent='Saving…';const data=Object.fromEntries(new FormData(e.currentTarget).entries());data.establishedYear=data.establishedYear?Number(data.establishedYear):null;try{const p=await api('/profile',{method:'PUT',body:JSON.stringify(data)});profileComplete=!!(p.isProfileComplete??p.profileComplete);current=p.subscriptionTier||current;renderPlans();$('#brandLabel').textContent=p.brandName||data.brandName;$('#companyMessage').textContent='Company details saved.';$('#goDiscover').hidden=false;setCompanyEditing(false);if(!wasComplete){sessionStorage.removeItem('brand_onboarding');history.replaceState({brandPage:'overview'},'', '/brand/dashboard');setPage('overview',false)}}catch(err){$('#companyMessage').textContent='Could not save details: '+err.message}finally{b.disabled=false;b.textContent='Save company details'}});
+function rememberCycle(source){const cycle=String(source&&source.billingCycle||'').toUpperCase();if(cycle==='ANNUAL'||cycle==='MONTHLY'){savedBillingCycle=cycle;billingCycle=cycle}if(source&&source.subscriptionLockedUntil!==undefined)subscriptionLockedUntil=source.subscriptionLockedUntil}
+function isPlanLocked(){return subscriptionSelected&&subscriptionLockedUntil&&new Date(subscriptionLockedUntil)>new Date()}
+function catalogPlan(code){return adsPlans.find(p=>p.code===code)||{code:code||'FREE',name:legacyPlanNames[code]||'Select plan',price:0}}
+function planCard(p,isAds=true){const sameCycle=!isAds||billingCycle===savedBillingCycle;const selected=subscriptionSelected&&current===p.code&&sameCycle;const locked=isPlanLocked();const currentPrice=catalogPlan(current).price||0;const canUpgrade=!locked||p.price>currentPrice;const lockDate=locked?String(subscriptionLockedUntil).slice(0,10):'';const btnDisabled=selected||(locked&&!canUpgrade);const btnLabel=selected?'Your current plan':(locked&&!canUpgrade?'Locked until '+lockDate:(locked?'Upgrade to '+p.name:'Choose '+p.name));const priceLabel=(isAds&&billingCycle==='ANNUAL')?money(p.annualPrice)+' <small>/ year</small>':money(p.price)+' <small>/ month</small>';const rows=p.features.map(f=>'<li><span>'+f[0]+'</span><b>'+f[1]+'</b></li>').join('');const annualNote=isAds?'<div class="muted" style="font-size:12px;margin-top:6px">Annual Billing (2 Months Free): '+money(p.annualPrice)+' / year</div>':'';return '<article class="plan '+(selected?'current':'')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0;font-size:20px">'+p.name+'</h2>'+(selected?'<span class="badge">CURRENT PLAN</span>':'')+'</div><div class="price">'+priceLabel+'</div>'+annualNote+'<div class="muted">'+p.highlight+'</div><ul class="list">'+rows+'</ul><button class="button" '+(btnDisabled?'disabled':'')+' data-plan="'+p.code+'" data-ads="'+(isAds?'1':'0')+'">'+btnLabel+'</button></article>'}
+const industryBackgrounds={
+'Fashion & Apparel':'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1400&q=80',
+'Beauty & Personal Care':'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1400&q=80',
+'Food & Beverage':'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1400&q=80',
+'Health & Wellness':'https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=1400&q=80',
+'Travel & Hospitality':'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1400&q=80',
+'Technology':'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1400&q=80',
+'Consumer Electronics':'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1400&q=80',
+'Home & Lifestyle':'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1400&q=80',
+'Entertainment & Media':'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=1400&q=80',
+'Education':'https://images.unsplash.com/photo-1523580846011-d3a5bc25702b?auto=format&fit=crop&w=1400&q=80',
+'Finance':'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1400&q=80',
+'Automotive':'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=80',
+'Retail & E-commerce':'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1400&q=80',
+'Sports & Fitness':'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=1400&q=80',
+'Other':'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1400&q=80'
+};
+function applyIndustryTheme(industry){const url=industryBackgrounds[industry]||'';const root=document.documentElement;if(url){root.style.setProperty('--industry-header-bg','linear-gradient(120deg, rgba(22,21,31,0.84), rgba(32,28,43,0.72)), url("'+url+'")');root.style.setProperty('--industry-campaign-bg','linear-gradient(120deg, rgba(22,21,31,0.86), rgba(76,17,48,0.74)), url("'+url+'")')}else{root.style.removeProperty('--industry-header-bg');root.style.removeProperty('--industry-campaign-bg')}}
+async function refreshWorkspaceSummary(overviewData){const active=catalogPlan(current);const planText=(!subscriptionSelected&&current==='FREE')?'No plan':active.name;if($('#ovPlanName'))$('#ovPlanName').textContent=planText;if($('#ovProfileStatus'))$('#ovProfileStatus').textContent=profileComplete?'Complete':'Setup';try{const [ov,campaigns]=await Promise.all([overviewData?Promise.resolve(overviewData):api('/overview'),api('/campaigns').catch(()=>[])]);if($('#ovCampaignCount'))$('#ovCampaignCount').textContent=String(Array.isArray(campaigns)?campaigns.length:0);if($('#ovWishlistCount')&&ov.wishlistedTalent!=null)$('#ovWishlistCount').textContent=String(ov.wishlistedTalent);const notifTotal=Number(ov.unreadNotifications||0)+Number(ov.pendingRequests||0);if($('#ovNotificationCount'))$('#ovNotificationCount').textContent=String(notifTotal);if($('#sidebarNotificationCount')){$('#sidebarNotificationCount').textContent=String(notifTotal);$('#sidebarNotificationCount').hidden=false}const msgTotal=Number(ov.messageCount||0);if($('#ovMessageCount'))$('#ovMessageCount').textContent=String(msgTotal);if($('#sidebarMessageCount')){$('#sidebarMessageCount').textContent=String(msgTotal);$('#sidebarMessageCount').hidden=false}}catch{}}
+function renderPlans(){const active=catalogPlan(current);const isAdsPlan=adsPlans.some(p=>p.code===current);$('#sidebarPlan').textContent=active.name;$('#currentPlan').textContent=(!subscriptionSelected&&current==='FREE')?'No plan selected':active.name+(isAdsPlan&&savedBillingCycle==='ANNUAL'?' · Annual':'');if($('#ovPlanName'))$('#ovPlanName').textContent=(!subscriptionSelected&&current==='FREE')?'No plan':active.name;$('#adsPlans').innerHTML=adsPlans.map(p=>planCard(p,true)).join('');const monthlyBtn=$('#cycleMonthly'),annualBtn=$('#cycleAnnual');if(monthlyBtn&&annualBtn){monthlyBtn.className='button'+(billingCycle==='MONTHLY'?' is-on':' secondary');annualBtn.className='button'+(billingCycle==='ANNUAL'?' is-on':' secondary')}document.querySelectorAll('#adsPlans [data-plan]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const planCode=b.dataset.plan;const cycle=b.dataset.ads==='1'?billingCycle:'MONTHLY';const p=await api('/subscription',{method:'PUT',body:JSON.stringify({planType:planCode,subscriptionTier:planCode,billingCycle:cycle})});current=p.subscriptionTier||p.planType||planCode;rememberCycle(p);subscriptionSelected=true;applyPlanEntitlements();renderPlans();const saved=catalogPlan(current);$('#subscriptionMessage').textContent='Plan saved: '+saved.name+(savedBillingCycle==='ANNUAL'&&adsPlans.some(item=>item.code===current)?' (annual)':'')+'.';if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your company details to open your workspace.'}else setPage('overview')}catch(e){$('#subscriptionMessage').textContent=e.message;b.disabled=false}})}
+function applyPlanEntitlements(){const code=current;const teams=['PRO','ENTERPRISE','PRO_3999','BRAND_GROWTH','BRAND_AGENCY'].includes(code);const full=['PRO','ENTERPRISE','PRO_3999','BRAND_AGENCY'].includes(code);featureFlags={FIND_CREATORS:true,WISHLISTED:true,TEAMS:teams,PROJECT_POST:true,INFLUENCER_TEAM_BUILDER:full,MESSAGES:true,CREATOR_REVIEW:full,REQUEST_ALERTS:true};applyFeatureNavigation()}
+$('#cycleMonthly').onclick=()=>{billingCycle='MONTHLY';renderPlans()};$('#cycleAnnual').onclick=()=>{billingCycle='ANNUAL';renderPlans()};
+function updateBrandAvatar(brandName,logoUrl){const av=$('#brandAvatar');if(!av)return;const initials=(brandName||'Your Brand').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||'B';const url=String(logoUrl||'').trim();if(url){av.innerHTML='<img src="'+esc(url)+'" alt="'+esc(brandName||'Brand logo')+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';const img=av.querySelector('img');if(img)img.onerror=()=>{av.textContent=initials}}else{av.textContent=initials}}
+function refreshCompanyLogo(){const input=$('#companyForm').elements.logoUrl,preview=$('#companyLogoPreview'),url=input.value.trim();preview.hidden=!url;if(url){preview.onerror=()=>{preview.hidden=true};preview.src=url}else preview.removeAttribute('src');updateBrandAvatar($('#brandLabel').textContent,url)};function setCompanyEditing(enabled){$('#companyForm').querySelectorAll('input,select,textarea').forEach(el=>el.disabled=!enabled);$('#editCompany').hidden=enabled;$('#saveCompany').hidden=!enabled}async function loadCompany(){try{const p=await api('/profile'),form=$('#companyForm');profileComplete=!!(p.isProfileComplete??p.profileComplete);form.reset();Object.entries(p).forEach(([k,v])=>{const el=form.elements.namedItem(k);if(!el||v==null)return;if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===String(v))){const option=document.createElement('option');option.value=v;option.textContent=v;el.add(option)}el.value=v});refreshCompanyLogo();applyIndustryTheme(p.industryCategory);$('#brandLabel').textContent=p.brandName||'Your brand';updateBrandAvatar(p.brandName,p.logoUrl);$('#companyMessage').textContent='';$('#goDiscover').hidden=false;setCompanyEditing(!profileComplete||editCompanyOnLoad);editCompanyOnLoad=false}catch(e){$('#companyMessage').textContent='Could not load profile: '+e.message;setCompanyEditing(true)}}$('#companyForm').elements.logoUrl.addEventListener('input',refreshCompanyLogo);$('#editCompanyNav').onclick=()=>{editCompanyOnLoad=true;setPage('company')};$('#editCompany').onclick=()=>{setCompanyEditing(true);$('#companyMessage').textContent='Edit your company information, then save your changes.'}
+$('#companyForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#saveCompany'),wasComplete=profileComplete;b.disabled=true;b.textContent='Saving…';const data=Object.fromEntries(new FormData(e.currentTarget).entries());data.establishedYear=data.establishedYear?Number(data.establishedYear):null;try{const p=await api('/profile',{method:'PUT',body:JSON.stringify(data)});profileComplete=true;current=p.subscriptionTier||p.planType||current;renderPlans();applyIndustryTheme(p.industryCategory||data.industryCategory);$('#brandLabel').textContent=p.brandName||data.brandName;updateBrandAvatar(p.brandName||data.brandName,p.logoUrl||data.logoUrl);$('#companyMessage').textContent='Company details saved.';$('#goDiscover').hidden=false;setCompanyEditing(false);sessionStorage.removeItem('brand_onboarding');history.replaceState({brandPage:'overview'},'', '/brand/dashboard');setPage('overview',false);try{const overview=await api('/overview');featureFlags=overview.featureFlags||featureFlags;applyFeatureNavigation();refreshWorkspaceSummary(overview)}catch{}}catch(err){$('#companyMessage').textContent='Could not save details: '+err.message}finally{b.disabled=false;b.textContent='Save company details'}});
 $('#goDiscover').onclick=()=>{setPage('talents');$('#searchForm [name=q]').focus()};
 function renderTalent(t){return '<article class="card"><div class="card-top"><div><h3>'+esc(t.fullName)+'</h3><div class="muted">'+esc(t.category)+' · '+esc(t.city||'Location not listed')+'</div></div><div class="rate">★ '+Number(t.averageRating||0).toFixed(1)+'</div></div><div style="margin-top:12px"><span class="tag">'+esc(t.specialty||'General creator')+'</span><span class="tag">'+esc(t.gender||'Talent')+'</span><span class="tag">'+(t.verified?'Verified':'Community profile')+'</span><span class="tag">'+esc(t.languages||'Languages not listed')+'</span></div><p class="sub" style="margin:13px 0 0">Base rate: <b>'+money(t.baseRate)+'</b> · Engagement '+Number(t.engagementRate||0).toFixed(1)+'% · Followers '+Number(t.followerCount||0).toLocaleString('en-IN')+'</p><div class="card-actions"><button class="button light" data-wishlist="'+t.id+'">♡ Save to Wishlist</button><button class="button light" data-team="'+t.id+'">Add to Team</button><button class="button light" data-invite="'+t.id+'">Invite to Project</button><button class="button" data-message="'+t.id+'">Message</button></div></article>'}
 function bindTalentActions(root){root.querySelectorAll('[data-wishlist]').forEach(b=>b.onclick=async()=>{try{await api('/wishlist',{method:'POST',body:JSON.stringify({talentId:Number(b.dataset.wishlist),folderName:'My shortlist'})});b.textContent='♥ Added to wishlist';b.disabled=true}catch(e){b.textContent=e.message.includes('already')?'♥ Already saved':'Could not save'}});root.querySelectorAll('[data-message]').forEach(b=>b.onclick=()=>openChat(b.dataset.message));root.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{if(featureFlags.TEAMS===false){openUpgrade('Teams');return}setPage('team-builder');setTimeout(()=>{const input=$('#teamCreatorList input[value="'+b.dataset.team+'"]');if(input){input.checked=true;renderTeamBudget()}},400)});root.querySelectorAll('[data-invite]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/requests',{method:'POST',body:JSON.stringify({talentId:Number(b.dataset.invite)})});b.textContent='✓ Invited';}catch(e){b.disabled=false;b.textContent='Invite failed'}})}
-async function searchTalents(e){if(e)e.preventDefault();const f=new FormData($('#searchForm')),params=new URLSearchParams();for(const key of ['q','category','specialty','city','minFollowers','minEngagement','minRating','maxBudget'])if(f.get(key))params.set(key,f.get(key));const box=$('#talentResults');box.innerHTML='<div class="empty">Searching creators…</div>';try{const fetchPromises=[api('/talents?'+params.toString())];const onlyWishlisted=f.get('wishlistFilter')==='wishlisted';if(onlyWishlisted){fetchPromises.push(api('/wishlist'))}const results=await Promise.all(fetchPromises);allTalents=results[0].map(t=>Object.assign({},t,{specialty:t.specialty||specialtiesByName[t.fullName]||'General creator'}));if(onlyWishlisted){const wishlistItems=results[1]||[];const wishTalentIds=new Set(wishlistItems.map(w=>Number(w.talentId)));allTalents=allTalents.filter(t=>wishTalentIds.has(Number(t.id)))}if(f.get('specialty'))allTalents=allTalents.filter(t=>t.specialty.toLowerCase()===f.get('specialty').toLowerCase());box.innerHTML=allTalents.length?allTalents.map(renderTalent).join(''):'<div class="empty">'+(onlyWishlisted?'No wishlisted creators matched your filters.':'No talent matched these filters. Try another talent type or creator niche.')+'</div>';bindTalentActions(box);await loadMessageContacts(false)}catch(err){box.innerHTML='<div class="empty">'+esc(err.message)+'</div>'}}
+async function searchTalents(e){if(e)e.preventDefault();const f=new FormData($('#searchForm')),params=new URLSearchParams();for(const key of ['q','category','specialty','city'])if(f.get(key))params.set(key,f.get(key));const box=$('#talentResults');box.innerHTML='<div class="empty">Searching creators…</div>';try{const fetchPromises=[api('/talents?'+params.toString())];const onlyWishlisted=f.get('wishlistFilter')==='wishlisted';if(onlyWishlisted){fetchPromises.push(api('/wishlist'))}const results=await Promise.all(fetchPromises);allTalents=results[0].map(t=>Object.assign({},t,{specialty:t.specialty||specialtiesByName[t.fullName]||'General creator'}));if(onlyWishlisted){const wishlistItems=results[1]||[];const wishTalentIds=new Set(wishlistItems.map(w=>Number(w.talentId)));allTalents=allTalents.filter(t=>wishTalentIds.has(Number(t.id)))}if(f.get('specialty'))allTalents=allTalents.filter(t=>t.specialty.toLowerCase()===f.get('specialty').toLowerCase());const ratingInput=String(f.get('ratingRange')||'').trim();if(ratingInput){const nums=(ratingInput.match(/\d+(?:\.\d+)?/g)||[]).map(Number).filter(n=>!Number.isNaN(n));if(nums.length>=2){const low=Math.min(nums[0],nums[1]),high=Math.max(nums[0],nums[1]);allTalents=allTalents.filter(t=>{const r=Number(t.averageRating||0);return r>=low&&r<=high})}else if(nums.length===1){allTalents=allTalents.filter(t=>Number(t.averageRating||0)>=nums[0])}}const workAge=String(f.get('workAge')||'').trim();if(workAge){allTalents=allTalents.filter(t=>{const rawAge=t.workAge??t.age;if(rawAge==null||rawAge==='')return false;const numAge=Number(rawAge);if(!Number.isNaN(numAge)){if(workAge==='18-24')return numAge>=18&&numAge<=24;if(workAge==='25-34')return numAge>=25&&numAge<=34;if(workAge==='35-44')return numAge>=35&&numAge<=44;if(workAge==='45+')return numAge>=45}return String(rawAge).toLowerCase()===workAge.toLowerCase()})}box.innerHTML=allTalents.length?allTalents.map(renderTalent).join(''):'<div class="empty">'+(onlyWishlisted?'No wishlisted creators matched your filters.':'No talent matched these filters. Try another talent type or creator niche.')+'</div>';bindTalentActions(box);await loadMessageContacts(false)}catch(err){box.innerHTML='<div class="empty">'+esc(err.message)+'</div>'}}
 $('#searchForm').addEventListener('submit',searchTalents);
 async function loadWishlist(){const box=$('#wishlistResults');box.innerHTML='<div class="empty">Loading your shortlist…</div>';try{const result=await Promise.all([api('/wishlist'),api('/talents')]),items=result[0],talents=result[1];allTalents=talents;const byId=new Map(talents.map(t=>[t.id,t]));box.innerHTML=items.length?items.map(i=>{const t=byId.get(i.talentId);if(!t)return '<article class="card"><p>Saved creator #'+i.talentId+'</p><button class="button secondary" data-remove="'+i.id+'">Remove</button></article>';return renderTalent(t).replace('</article>','<div class="card-actions"><button class="button secondary" data-remove="'+i.id+'">Remove from wishlist</button></div></article>')}).join(''):'<div class="empty">Your wishlist is empty. Search talent and add creators you want to revisit.</div>';bindTalentActions(box);box.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{try{await api('/wishlist/'+b.dataset.remove,{method:'DELETE'});loadWishlist()}catch(e){$('#companyMessage').textContent=e.message}});await loadMessageContacts(false)}catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
 async function openChat(id){activeChatId=String(id);setPage('messages');await loadMessageContacts();$('#chatTalent').value=activeChatId;await loadChat();$('#chatText').focus()}
 async function loadMessageContacts(){try{if(!allTalents.length)allTalents=await api('/talents');const select=$('#chatTalent'),previous=activeChatId||select.value;select.innerHTML='<option value="">Select a creator to open chat</option>'+allTalents.map(t=>'<option value="'+t.id+'">'+esc(t.fullName)+' · '+esc(t.category)+'</option>').join('');if(previous&&allTalents.some(t=>String(t.id)===String(previous)))select.value=previous;if(select.value){activeChatId=select.value;await loadChat()}else{$('#chatMessages').innerHTML='<div class="empty">Choose a creator to start or view a collaboration conversation.</div>';$('#chatText').disabled=true;$('#sendChat').disabled=true}}catch(e){$('#chatMessages').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
 async function loadChat(){const id=$('#chatTalent').value;if(!id){$('#chatText').disabled=true;$('#sendChat').disabled=true;return}activeChatId=id;$('#chatText').disabled=false;$('#sendChat').disabled=false;try{const messages=await api('/chat/'+id),box=$('#chatMessages');box.innerHTML=messages.length?messages.map(m=>'<div class="bubble '+(m.senderType==='BRAND'?'brand-msg':'')+'">'+esc(m.message)+'<small>'+(m.senderType==='BRAND'?'You':'Creator')+' · '+esc((m.sentAt||'').replace('T',' ').slice(0,16))+'</small></div>').join(''):'<div class="empty">No messages yet. Start the conversation with your project details.</div>';box.scrollTop=box.scrollHeight}catch(e){$('#chatMessage').textContent=e.message}}
 $('#chatTalent').addEventListener('change',loadChat);
-$('#chatForm').addEventListener('submit',async e=>{e.preventDefault();const text=$('#chatText').value.trim(),id=$('#chatTalent').value;if(!text||!id)return;$('#sendChat').disabled=true;try{await api('/chat/'+id,{method:'POST',body:JSON.stringify({message:text})});$('#chatText').value='';$('#chatMessage').textContent='Message sent.';await loadChat()}catch(err){$('#chatMessage').textContent='Could not send message: '+err.message}finally{$('#sendChat').disabled=false}});
-async function loadCampaigns(){try{const items=await api('/campaigns'),box=$('#campaignResults');box.innerHTML=items.length?items.map(c=>'<article class="card"><div class="card-top"><div><h3>'+esc(c.title)+'</h3><div class="muted">'+esc(c.shootType||'Collaboration')+' · '+esc(c.shootCity||'Remote')+'</div></div><span class="badge">'+esc(c.status||'ACTIVE')+'</span></div><p class="sub">'+esc(c.brief)+'</p><div><span class="tag">'+esc(c.deliverables||'Deliverables to discuss')+'</span><span class="tag">'+money(c.budgetPerTalent)+' / talent</span>'+(c.usageRightsDuration?'<span class="tag">'+esc(c.usageRightsDuration)+' usage rights</span>':'')+'</div><p class="muted" style="font-size:12px">Posted '+esc((c.createdAt||'').replace('T',' ').slice(0,16))+'</p><div class="card-actions"><button class="button secondary" data-edit-campaign="'+c.id+'">Edit post</button></div></article>').join(''):'<div class="empty">No project posts yet. Use the form to post an upcoming ad or collaboration.</div>';const byId=new Map(items.map(c=>[String(c.id),c]));box.querySelectorAll('[data-edit-campaign]').forEach(b=>b.onclick=()=>beginCampaignEdit(byId.get(String(b.dataset.editCampaign))))}catch(e){$('#campaignResults').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
-function beginCampaignEdit(c){if(!c)return;const f=$('#campaignForm');editingCampaignId=c.id;['title','shootType','shootCity','budgetPerTalent','deliverables','usageRightsDuration','brief'].forEach(k=>{f.elements[k].value=c[k]??''});f.elements.productShippingRequired.checked=Boolean(c.productShippingRequired);$('#postCampaign').textContent='Save project changes';$('#cancelCampaignEdit').hidden=false;$('#campaignMessage').textContent='Editing '+c.title+'.';f.scrollIntoView({behavior:'smooth',block:'center'})}function resetCampaignEdit(){editingCampaignId=null;$('#campaignForm').reset();$('#postCampaign').textContent='Post upcoming project';$('#cancelCampaignEdit').hidden=true}$('#cancelCampaignEdit').onclick=()=>{resetCampaignEdit();$('#campaignMessage').textContent='Edit cancelled.'};$('#campaignForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#postCampaign'),f=e.currentTarget,wasEditing=editingCampaignId!==null;b.disabled=true;b.textContent=wasEditing?'Saving…':'Posting…';const data=Object.fromEntries(new FormData(f).entries());data.budgetPerTalent=Number(data.budgetPerTalent||0);data.productShippingRequired=f.elements.productShippingRequired.checked;try{await api(wasEditing?'/campaigns/'+editingCampaignId:'/campaigns',{method:wasEditing?'PUT':'POST',body:JSON.stringify(data)});resetCampaignEdit();$('#campaignMessage').textContent=wasEditing?'Project post updated.':'Your upcoming project was posted.';await loadCampaigns()}catch(err){$('#campaignMessage').textContent='Could not '+(wasEditing?'save changes: ':'post the project: ')+err.message}finally{b.disabled=false;b.textContent=editingCampaignId!==null?'Save project changes':'Post upcoming project'}});
-async function loadRequestsAndNotifications(){const requestBox=$('#requestResults'),noticeBox=$('#notificationResults');requestBox.innerHTML='<div class="empty">Loading requests…</div>';noticeBox.innerHTML='<div class="empty">Loading notifications…</div>';try{const [requests,notifications,talents]=await Promise.all([api('/requests'),api('/notifications'),api('/talents')]);const names=new Map(talents.map(t=>[String(t.id),t.fullName]));requestBox.innerHTML=requests.length?requests.slice().sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt))).map(r=>{const status=String(r.status||'').replaceAll('_',' ');const expiry=r.expiresAt?new Date(r.expiresAt):null;let timing='';if(r.status==='PENDING_RESPONSE'&&expiry&&!Number.isNaN(expiry.valueOf())){const ms=expiry-Date.now();timing=ms>0?' · Expires in '+Math.ceil(ms/86400000)+' day(s)':' · Withdrawal is being processed'}return '<article class="card"><div class="card-top"><div><h3>'+esc(names.get(String(r.talentId))||'Creator #'+r.talentId)+'</h3><div class="muted">Campaign request #'+r.id+'</div></div><span class="badge">'+esc(status)+'</span></div><p class="sub">Sent '+esc((r.sentAt||'').replace('T',' ').slice(0,16))+esc(timing)+'</p></article>'}).join(''):'<div class="empty">No campaign requests yet. Send a collaboration request to a creator to track it here.</div>';noticeBox.innerHTML=notifications.length?notifications.map(n=>'<article class="card"><div class="card-top"><div><h3>'+esc(String(n.type||'Notification').replaceAll('_',' '))+'</h3><p class="sub">'+esc(n.message)+'</p><div class="muted">'+esc((n.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><span class="badge">'+(n.read?'Read':'New')+'</span></div>'+(n.read?'':'<div class="card-actions"><button class="button secondary" data-read="'+n.id+'">Mark as read</button></div>')+'</article>').join(''):'<div class="empty">No notifications yet. Request reminders and automatic withdrawals will appear here.</div>';noticeBox.querySelectorAll('[data-read]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/notifications/'+b.dataset.read+'/read',{method:'PATCH'});await loadRequestsAndNotifications()}catch(e){b.disabled=false;b.textContent='Could not mark as read'}})}catch(e){requestBox.innerHTML='<div class="empty">Could not load requests: '+esc(e.message)+'</div>';noticeBox.innerHTML='<div class="empty">Could not load notifications: '+esc(e.message)+'</div>'}}
+$('#chatForm').addEventListener('submit',async e=>{e.preventDefault();const text=$('#chatText').value.trim(),id=$('#chatTalent').value;if(!text||!id)return;$('#sendChat').disabled=true;try{await api('/chat/'+id,{method:'POST',body:JSON.stringify({message:text})});$('#chatText').value='';$('#chatMessage').textContent='Message sent.';await loadChat();refreshWorkspaceSummary()}catch(err){$('#chatMessage').textContent='Could not send message: '+err.message}finally{$('#sendChat').disabled=false}});
+let allCampaignPosts=[];
+function renderCampaignPosts(){const box=$('#campaignResults');const filter=String($('#campaignProfFilter')?.value||'').toLowerCase();const filtered=filter?allCampaignPosts.filter(c=>String(c.professionalTypes||'').toLowerCase().includes(filter)):allCampaignPosts;box.innerHTML=filtered.length?filtered.map(c=>'<article class="card"><div class="card-top"><div><h3>'+esc(c.title)+'</h3><div class="muted">'+esc(c.shootType||'Collaboration')+' · '+esc(c.shootCity||c.location||'Remote')+'</div></div><span class="badge">'+esc(c.status||'ACTIVE')+'</span></div><p class="sub"><b>About campaign:</b> '+esc(c.brief||'')+'</p><div>'+(c.professionalTypes?'<span class="tag">Professionals: '+esc(c.professionalTypes)+'</span>':'')+(c.contractDuration?'<span class="tag">Contract: '+esc(c.contractDuration)+'</span>':'')+(c.startDate||c.endDate?'<span class="tag">'+esc(c.startDate||'TBD')+' → '+esc(c.endDate||'TBD')+'</span>':'')+'<span class="tag">'+esc(c.deliverables||'Deliverables to discuss')+'</span><span class="tag">'+money(c.budgetPerTalent)+' / talent</span></div>'+(c.locationPinUrl?'<p style="font-size:12.5px;margin-top:8px"><a href="'+esc(c.locationPinUrl)+'" target="_blank" rel="noopener noreferrer" style="color:#be123c;font-weight:700;text-decoration:none">📍 Shoot Workspace Coordinates (Maps Pin)</a></p>':'')+(c.callSheetNotes?'<p class="muted" style="font-size:12.5px;margin-top:6px"><b>Call sheet &amp; shoot instructions:</b> '+esc(c.callSheetNotes)+'</p>':'')+(c.applicationInstructions?'<p class="muted" style="font-size:12.5px;margin-top:6px"><b>Application instructions:</b> '+esc(c.applicationInstructions)+'</p>':'')+'<p class="muted" style="font-size:12px">Posted '+esc((c.createdAt||'').replace('T',' ').slice(0,16))+'</p><div class="card-actions"><button class="button secondary" data-edit-campaign="'+c.id+'">Edit post</button></div></article>').join(''):'<div class="empty">'+(filter?'No project posts matched that professional type.':'No project posts yet. Use the form to post an upcoming ad or collaboration.')+'</div>';const byId=new Map(allCampaignPosts.map(c=>[String(c.id),c]));box.querySelectorAll('[data-edit-campaign]').forEach(b=>b.onclick=()=>beginCampaignEdit(byId.get(String(b.dataset.editCampaign))))}
+async function loadCampaigns(){try{allCampaignPosts=await api('/campaigns');if($('#ovCampaignCount'))$('#ovCampaignCount').textContent=String(allCampaignPosts.length);renderCampaignPosts()}catch(e){$('#campaignResults').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
+$('#campaignProfFilter')?.addEventListener('change',renderCampaignPosts);
+function beginCampaignEdit(c){if(!c)return;const f=$('#campaignForm');editingCampaignId=c.id;['title','shootType','professionalTypes','contractDuration','startDate','endDate','shootCity','budgetPerTalent','deliverables','locationPinUrl','callSheetNotes','brief','applicationInstructions'].forEach(k=>{const el=f.elements[k];if(!el)return;const val=c[k]??'';if(el.tagName==='SELECT'&&val&&![...el.options].some(o=>o.value===String(val))){const opt=document.createElement('option');opt.value=val;opt.textContent=val;el.add(opt)}el.value=val});f.elements.productShippingRequired.checked=Boolean(c.productShippingRequired);$('#postCampaign').textContent='Save project changes';$('#cancelCampaignEdit').hidden=false;$('#campaignMessage').textContent='Editing '+c.title+'.';f.scrollIntoView({behavior:'smooth',block:'center'})}function resetCampaignEdit(){editingCampaignId=null;$('#campaignForm').reset();$('#postCampaign').textContent='Post upcoming project';$('#cancelCampaignEdit').hidden=true}$('#cancelCampaignEdit').onclick=()=>{resetCampaignEdit();$('#campaignMessage').textContent='Edit cancelled.'};$('#campaignForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#postCampaign'),f=e.currentTarget,wasEditing=editingCampaignId!==null;b.disabled=true;b.textContent=wasEditing?'Saving…':'Posting…';const data=Object.fromEntries(new FormData(f).entries());data.budgetPerTalent=Number(data.budgetPerTalent||0);data.productShippingRequired=f.elements.productShippingRequired.checked;try{await api(wasEditing?'/campaigns/'+editingCampaignId:'/campaigns',{method:wasEditing?'PUT':'POST',body:JSON.stringify(data)});resetCampaignEdit();$('#campaignMessage').textContent=wasEditing?'Project post updated.':'Your upcoming project was posted.';await loadCampaigns()}catch(err){$('#campaignMessage').textContent='Could not '+(wasEditing?'save changes: ':'post the project: ')+err.message}finally{b.disabled=false;b.textContent=editingCampaignId!==null?'Save project changes':'Post upcoming project'}});
+async function loadRequestsAndNotifications(){const requestBox=$('#requestResults'),noticeBox=$('#notificationResults');requestBox.innerHTML='<div class="empty">Loading requests…</div>';noticeBox.innerHTML='<div class="empty">Loading notifications…</div>';try{const [requests,notifications,talents]=await Promise.all([api('/requests'),api('/notifications'),api('/talents')]);const names=new Map(talents.map(t=>[String(t.id),t.fullName]));requestBox.innerHTML=requests.length?requests.slice().sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt))).map(r=>{const status=String(r.status||'').replaceAll('_',' ');const expiry=r.expiresAt?new Date(r.expiresAt):null;let timing='';if(r.status==='PENDING_RESPONSE'&&expiry&&!Number.isNaN(expiry.valueOf())){const ms=expiry-Date.now();timing=ms>0?' · Expires in '+Math.ceil(ms/86400000)+' day(s)':' · Withdrawal is being processed'}return '<article class="card"><div class="card-top"><div><h3>'+esc(names.get(String(r.talentId))||'Creator #'+r.talentId)+'</h3><div class="muted">Campaign request #'+r.id+'</div></div><span class="badge">'+esc(status)+'</span></div><p class="sub">Sent '+esc((r.sentAt||'').replace('T',' ').slice(0,16))+esc(timing)+'</p></article>'}).join(''):'<div class="empty">No campaign requests yet. Send a collaboration request to a creator to track it here.</div>';noticeBox.innerHTML=notifications.length?notifications.map(n=>'<article class="card"><div class="card-top"><div><h3>'+esc(String(n.type||'Notification').replaceAll('_',' '))+'</h3><p class="sub">'+esc(n.message)+'</p><div class="muted">'+esc((n.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><span class="badge">'+(n.read?'Read':'New')+'</span></div>'+(n.read?'':'<div class="card-actions"><button class="button secondary" data-read="'+n.id+'">Mark as read</button></div>')+'</article>').join(''):'<div class="empty">No notifications yet. Request reminders and automatic withdrawals will appear here.</div>';noticeBox.querySelectorAll('[data-read]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/notifications/'+b.dataset.read+'/read',{method:'PATCH'});await loadRequestsAndNotifications();refreshWorkspaceSummary()}catch(e){b.disabled=false;b.textContent='Could not mark as read'}})}catch(e){requestBox.innerHTML='<div class="empty">Could not load requests: '+esc(e.message)+'</div>';noticeBox.innerHTML='<div class="empty">Could not load notifications: '+esc(e.message)+'</div>'}}
 async function loadInvoices(){const box=$('#invoiceResults');box.innerHTML='<div class="empty">Loading invoices…</div>';try{const invoices=await api('/invoices');box.innerHTML=invoices.length?invoices.map(i=>'<article class="card"><div class="card-top"><div><h3>'+esc(i.invoiceNumber||'Invoice #'+i.id)+'</h3><div class="muted">Issued '+esc((i.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><span class="badge">'+esc(i.status||'PENDING')+'</span></div><p class="sub">Subtotal '+money(i.subtotal)+' · GST '+money(i.gstAmount)+' · TDS '+money(i.tdsAmount)+'</p><p><b>Total due: '+money(i.totalAmount)+'</b></p>'+(i.status==='PAID'?'<p class="status">Payment recorded.</p>':'<div class="card-actions"><button class="button light" data-paid="'+i.id+'">Record payment received</button></div>')+'</article>').join(''):'<div class="empty">No invoices yet. Enter an amount above to create one.</div>';box.querySelectorAll('[data-paid]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/invoices/'+b.dataset.paid+'/paid',{method:'PATCH'});await loadInvoices()}catch(e){b.disabled=false;b.textContent='Could not record payment: '+e.message}})}catch(e){box.innerHTML='<div class="empty">Could not load invoices: '+esc(e.message)+'</div>'}}
 $('#invoiceForm').addEventListener('submit',async e=>{e.preventDefault();const message=$('#invoiceMessage'),btn=e.currentTarget.querySelector('button'),subtotal=Number(new FormData(e.currentTarget).get('subtotal'));btn.disabled=true;message.textContent='Creating invoice…';try{await api('/invoices',{method:'POST',body:JSON.stringify({subtotal})});e.currentTarget.reset();message.textContent='Invoice created.';await loadInvoices()}catch(err){message.textContent='Could not create invoice: '+err.message}finally{btn.disabled=false}});
-async function loadTeamBuilder(){const creatorBox=$('#teamCreatorList'),savedBox=$('#squadResults');creatorBox.innerHTML='<div class="empty">Loading creators…</div>';$('#teamMessage').textContent='';try{const [talents,campaigns]=await Promise.all([api('/talents'),api('/campaigns')]);teamTalents=talents;$('#teamCampaign').innerHTML='<option value="">No linked project</option>'+campaigns.map(c=>'<option value="'+c.id+'">'+esc(c.title)+'</option>').join('');creatorBox.innerHTML=talents.length?talents.map(t=>'<label class="team-choice"><input type="checkbox" name="talentIds" value="'+t.id+'" data-rate="'+Number(t.baseRate||0)+'"><span><strong>'+esc(t.fullName)+'</strong><span class="muted">'+esc(t.category)+' · '+esc(t.specialty||'Creator')+' · '+esc(t.city||'Location not listed')+'</span><span class="muted" style="display:block;font-size:12px;margin-top:5px">Estimated base rate '+money(t.baseRate)+'</span></span></label>').join(''):'<div class="empty">No creators are available right now.</div>';creatorBox.querySelectorAll('input[type="checkbox"]').forEach(input=>input.addEventListener('change',renderTeamBudget));renderTeamBudget();const pro=(current==='PRO_3999'||current==='PRO'||current==='ENTERPRISE');$('#teamPlanNotice').hidden=pro;$('#saveTeam').disabled=!pro;$('#saveTeam').textContent=pro?'Save creator team':'Pro plan required to save';if(pro){await loadSavedTeams()}else{savedBox.innerHTML='<div class="empty">Saved teams are available on the Pro plan.</div>'}}catch(e){creatorBox.innerHTML='<div class="empty">Could not load creators: '+esc(e.message)+'</div>';savedBox.innerHTML=''}}function renderTeamBudget(){const chosen=[...document.querySelectorAll('#teamCreatorList input[type="checkbox"]:checked')];const total=chosen.reduce((sum,input)=>sum+Number(input.dataset.rate||0),0);$('#selectedTalentCount').textContent=chosen.length+' '+(chosen.length===1?'creator':'creators')+' selected';$('#teamTotal').textContent=money(total)}async function loadSavedTeams(){const box=$('#squadResults');try{const squads=await api('/squads');box.innerHTML=squads.length?squads.map(s=>{const names=(s.talentIds||'').split(',').map(id=>teamTalents.find(t=>String(t.id)===id.trim())?.fullName).filter(Boolean);return '<article class="card"><div class="card-top"><div><h3>'+esc(s.squadName||'Creator team')+'</h3><div class="muted">'+(names.length?names.map(esc).join(' · '):'Creators selected')+'</div></div><strong>'+money(s.combinedBudget)+'</strong></div></article>'}).join(''):'<div class="empty">No teams saved yet. Select creators above to create your first campaign team.</div>'}catch(e){box.innerHTML='<div class="empty">Could not load saved teams: '+esc(e.message)+'</div>'}}$('#teamUpgrade').onclick=()=>setPage('subscription');$('#teamForm').addEventListener('submit',async e=>{e.preventDefault();if(!['PRO','ENTERPRISE'].includes(current))return;const form=e.currentTarget,chosen=[...form.querySelectorAll('input[name="talentIds"]:checked')],message=$('#teamMessage'),button=$('#saveTeam');if(chosen.length<2){message.textContent='Select at least two creators to build a team.';return}const campaignId=$('#teamCampaign').value;const body={squadName:form.elements.squadName.value.trim(),talentIds:chosen.map(input=>input.value).join(','),campaignId:campaignId?Number(campaignId):null};button.disabled=true;message.textContent='Saving team…';try{await api('/squads',{method:'POST',body:JSON.stringify(body)});message.textContent='Creator team saved.';form.reset();renderTeamBudget();await loadSavedTeams()}catch(err){message.textContent='Could not save team: '+err.message}finally{button.disabled=false}});
-const seatLimits={FREE:1,PREMIUM_1499:3,PRO_3999:10,STARTER:3,PRO:10,ENTERPRISE:50};
+async function loadTeamBuilder(){const creatorBox=$('#teamCreatorList'),savedBox=$('#squadResults');creatorBox.innerHTML='<div class="empty">Loading creators…</div>';$('#teamMessage').textContent='';try{const [talents,campaigns]=await Promise.all([api('/talents'),api('/campaigns')]);teamTalents=talents;$('#teamCampaign').innerHTML='<option value="">No linked project</option>'+campaigns.map(c=>'<option value="'+c.id+'">'+esc(c.title)+'</option>').join('');creatorBox.innerHTML=talents.length?talents.map(t=>'<label class="team-choice"><input type="checkbox" name="talentIds" value="'+t.id+'" data-rate="'+Number(t.baseRate||0)+'"><span><strong>'+esc(t.fullName)+'</strong><span class="muted">'+esc(t.category)+' · '+esc(t.specialty||'Creator')+' · '+esc(t.city||'Location not listed')+'</span><span class="muted" style="display:block;font-size:12px;margin-top:5px">Estimated base rate '+money(t.baseRate)+'</span></span></label>').join(''):'<div class="empty">No creators are available right now.</div>';creatorBox.querySelectorAll('input[type="checkbox"]').forEach(input=>input.addEventListener('change',renderTeamBudget));renderTeamBudget();const pro=(current==='PRO'||current==='ENTERPRISE'||current==='BRAND_AGENCY');$('#teamPlanNotice').hidden=pro;$('#saveTeam').disabled=!pro;$('#saveTeam').textContent=pro?'Save creator team':'Agency / Enterprise plan required to save';if(pro){await loadSavedTeams()}else{savedBox.innerHTML='<div class="empty">Saved teams are available on the Agency / Enterprise plan.</div>'}}catch(e){creatorBox.innerHTML='<div class="empty">Could not load creators: '+esc(e.message)+'</div>';savedBox.innerHTML=''}}function renderTeamBudget(){const chosen=[...document.querySelectorAll('#teamCreatorList input[type="checkbox"]:checked')];const total=chosen.reduce((sum,input)=>sum+Number(input.dataset.rate||0),0);$('#selectedTalentCount').textContent=chosen.length+' '+(chosen.length===1?'creator':'creators')+' selected';$('#teamTotal').textContent=money(total)}async function loadSavedTeams(){const box=$('#squadResults');try{const squads=await api('/squads');box.innerHTML=squads.length?squads.map(s=>{const names=(s.talentIds||'').split(',').map(id=>teamTalents.find(t=>String(t.id)===id.trim())?.fullName).filter(Boolean);return '<article class="card"><div class="card-top"><div><h3>'+esc(s.squadName||'Creator team')+'</h3><div class="muted">'+(names.length?names.map(esc).join(' · '):'Creators selected')+'</div></div><strong>'+money(s.combinedBudget)+'</strong></div></article>'}).join(''):'<div class="empty">No teams saved yet. Select creators above to create your first campaign team.</div>'}catch(e){box.innerHTML='<div class="empty">Could not load saved teams: '+esc(e.message)+'</div>'}}$('#teamUpgrade').onclick=()=>setPage('subscription');$('#teamForm').addEventListener('submit',async e=>{e.preventDefault();if(!['PRO','ENTERPRISE','BRAND_AGENCY'].includes(current))return;const form=e.currentTarget,chosen=[...form.querySelectorAll('input[name="talentIds"]:checked')],message=$('#teamMessage'),button=$('#saveTeam');if(chosen.length<2){message.textContent='Select at least two creators to build a team.';return}const campaignId=$('#teamCampaign').value;const body={squadName:form.elements.squadName.value.trim(),talentIds:chosen.map(input=>input.value).join(','),campaignId:campaignId?Number(campaignId):null};button.disabled=true;message.textContent='Saving team…';try{await api('/squads',{method:'POST',body:JSON.stringify(body)});message.textContent='Creator team saved.';form.reset();renderTeamBudget();await loadSavedTeams()}catch(err){message.textContent='Could not save team: '+err.message}finally{button.disabled=false}});
+const seatLimits={FREE:1,STARTER:3,PRO:10,ENTERPRISE:50,PREMIUM_1499:3,PRO_3999:10,BRAND_STARTER:1,BRAND_GROWTH:3,BRAND_AGENCY:10};
 async function loadTeamSeats(){const box=$('#teamSeatResults'),message=$('#teamSeatMessage'),form=$('#teamSeatForm'),limit=seatLimits[current]||1;message.textContent='';try{const [members,profile]=await Promise.all([api('/team-members'),api('/profile')]);const used=members.length+1,available=Math.max(0,limit-used);$('#seatUsage').textContent=used+' of '+limit+' seats used'+(available?' · '+available+' available':' · plan limit reached');box.innerHTML='<article class="card"><h3>Brand owner</h3><div class="muted">'+esc($('#brandLabel').textContent)+' · '+esc($('#accountEmailLabel').textContent||'Owner account')+'</div><div class="muted">'+esc(profile.contactDesignation||'Owner')+'</div><span class="tag">1 seat</span></article>'+(members.length?members.map(m=>'<article class="card"><div class="card-top"><div><h3>'+esc(m.fullName||'Teammate')+'</h3><div class="muted">'+esc(m.email||'No email')+'</div><div class="muted">'+esc(m.designation||'Designation not provided')+'</div></div><span class="tag">'+esc(m.role||'MEMBER')+'</span></div></article>').join(''):'<div class="empty">No teammate records yet.</div>');const canAdd=available>0;form.querySelectorAll('input').forEach(input=>input.disabled=!canAdd);$('#addTeamSeat').disabled=!canAdd;$('#addTeamSeat').textContent=canAdd?'Add teammate record':'No seats available';if(!canAdd)message.textContent='Your current plan has no available seats. The owner is counted as one seat.'}catch(e){box.innerHTML='<div class="empty">Could not load team seats: '+esc(e.message)+'</div>';$('#seatUsage').textContent='Seat usage unavailable'}}
 $('#seatPlanLink').onclick=()=>setPage('subscription');
 $('#teamSeatForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,button=$('#addTeamSeat'),message=$('#teamSeatMessage'),data=Object.fromEntries(new FormData(form).entries());button.disabled=true;message.textContent='Adding teammate record...';try{await api('/team-members',{method:'POST',body:JSON.stringify(data)});form.reset();await loadTeamSeats();message.textContent='Teammate record added.'}catch(err){message.textContent='Could not add teammate: '+err.message;button.disabled=false}});async function loadReviews(){const box=$('#reviewResults');box.innerHTML='<div class="empty">Loading completed collaborations…</div>';try{const [items,submitted,talents]=await Promise.all([api('/requests'),api('/reviews'),api('/talents')]);const byId=new Map(talents.map(t=>[String(t.id),t]));const reviewed=new Set(submitted.map(r=>String(r.hireRequestId)));const completed=items.filter(r=>String(r.status).toUpperCase()==='COMPLETED');box.innerHTML=completed.length?completed.map(r=>{const t=byId.get(String(r.talentId));const name=t?t.fullName:'Creator #'+r.talentId;return '<article class="card"><div class="card-top"><div><h3>'+esc(name)+'</h3><div class="muted">Completed collaboration · Request #'+r.id+'</div></div><div class="rate">'+(reviewed.has(String(r.id))?'✓ Reviewed':'Ready to review')+'</div></div>'+(reviewed.has(String(r.id))?'<p class="sub">Your review has been submitted for this completed collaboration.</p>':'<form class="review-form" data-review="'+r.id+'"><label>Overall rating<select name="overallRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Content quality<select name="qualityRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Punctuality<select name="punctualityRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Communication<select name="communicationRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label class="full">Review<textarea name="reviewComment" maxlength="2000" placeholder="Share details about working with this creator"></textarea></label><label class="full" style="flex-direction:row;align-items:center"><input type="checkbox" name="wouldHireAgain"> I would work with this creator again</label><button class="button" type="submit">Submit review</button><span class="status" role="status"></span></form>')+'</article>'}).join(''):'<div class="empty">No completed collaborations to review yet. Once a project is marked complete, you can leave a rating here.</div>';box.querySelectorAll('form[data-review]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const btn=form.querySelector('button'),status=form.querySelector('[role="status"]'),data=Object.fromEntries(new FormData(form).entries());data.hireRequestId=Number(form.dataset.review);['overallRating','qualityRating','punctualityRating','communicationRating'].forEach(k=>data[k]=Number(data[k]));data.wouldHireAgain=form.elements.wouldHireAgain.checked;btn.disabled=true;status.textContent='Submitting…';try{await api('/reviews',{method:'POST',body:JSON.stringify(data)});status.textContent='Review submitted. Thank you for sharing your experience.';await loadReviews()}catch(err){status.textContent='Could not submit review: '+err.message;btn.disabled=false}}))}catch(e){box.innerHTML='<div class="empty">Could not load completed collaborations: '+esc(e.message)+'</div>'}}
@@ -607,10 +686,10 @@ async function loadDirectHire() {
         if (!campaigns.length) {
             select.innerHTML = '<option value="">No campaigns available</option>';
             $('#dhCampaignBanner').innerHTML = '<div class="empty full">No multi-slot campaigns created yet. Click "+ New Multi-Slot Campaign" above to begin!</div>';
-            $('#dhSlotsList').innerHTML = '';
-            $('#dhEscrowCard').innerHTML = '';
-            $('#dhContractsList').innerHTML = '';
-            $('#dhDeliverablesList').innerHTML = '';
+            if ($('#dhSlotsList')) $('#dhSlotsList').innerHTML = '';
+            if ($('#dhEscrowCard')) $('#dhEscrowCard').innerHTML = '';
+            if ($('#dhContractsList')) $('#dhContractsList').innerHTML = '';
+            if ($('#dhDeliverablesList')) $('#dhDeliverablesList').innerHTML = '';
             return;
         }
         select.innerHTML = campaigns.map(c => `<option value="${c.id}">${esc(c.title)} (${esc(c.status)})</option>`).join('');
@@ -621,7 +700,7 @@ async function loadDirectHire() {
         await loadDirectHireOverview(activeDhCampaignId);
     } catch (err) {
         console.error('Failed to load campaigns', err);
-        $('#dhSlotsList').innerHTML = '<div class="empty">' + esc(err.message) + '</div>';
+        if ($('#dhSlotsList')) $('#dhSlotsList').innerHTML = '<div class="empty">' + esc(err.message) + '</div>';
     }
 }
 
@@ -657,17 +736,24 @@ function renderDirectHireUI(overview) {
         'DRAFT': { label: 'Draft', cls: 'dh-badge-partial' }
     };
     const st = statusMap[c.status] || { label: c.status || 'Active', cls: 'dh-badge-open' };
-    $('#dhCampaignStatusBadge').innerHTML = `<span class="dh-status-badge ${st.cls}">${st.label}</span>`;
+    $('#dhCampaignStatusBadge').innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="dh-status-badge ${st.cls}">${st.label}</span><button id="dhEditActiveCampaignBtn" class="button secondary" type="button" style="padding:7px 12px;font-size:12px">✎ Edit Campaign Post</button></div>`;
+    $('#dhEditActiveCampaignBtn')?.addEventListener('click', () => { setPage('campaigns'); setTimeout(() => beginCampaignEdit(c), 120); });
 
+    const slotCats = [...new Set(slots.map(s => s.skillCategory).filter(Boolean))].join(', ');
     $('#dhCampaignBanner').innerHTML = `
-        <div><small class="muted" style="font-weight:700">SHOOT DATES</small><div style="font-weight:600;margin-top:3px">📅 ${esc(c.startDate || 'TBD')} &rarr; ${esc(c.endDate || 'TBD')}</div></div>
+        <div><small class="muted" style="font-weight:700">ABOUT CAMPAIGN</small><div style="font-size:12.5px;color:#374151;margin-top:3px">${esc(c.brief || 'No campaign description provided')}</div></div>
+        <div><small class="muted" style="font-weight:700">PROFESSIONALS NEEDED</small><div style="font-weight:600;margin-top:3px">👥 ${esc(c.professionalTypes || slotCats || 'All creators')}</div></div>
+        <div><small class="muted" style="font-weight:700">CONTRACT DURATION</small><div style="font-weight:600;margin-top:3px">⏱ ${esc(c.contractDuration || c.usageRightsDuration || 'As per agreement')}</div></div>
+        <div><small class="muted" style="font-weight:700">START &amp; END DATE</small><div style="font-weight:600;margin-top:3px">📅 ${esc(c.startDate || 'TBD')} &rarr; ${esc(c.endDate || 'TBD')}</div></div>
+        <div><small class="muted" style="font-weight:700">SPECIFIC DELIVERABLES</small><div style="font-size:12.5px;color:#374151;margin-top:3px">${esc(c.deliverables || 'Defined per role slot')}</div></div>
+        <div><small class="muted" style="font-weight:700">APPLICATION INSTRUCTIONS</small><div style="font-size:12.5px;color:#374151;margin-top:3px">${esc(c.applicationInstructions || 'Submit portfolio & audition pitch in the role slot below')}</div></div>
         <div><small class="muted" style="font-weight:700">LOCATION</small><div style="font-weight:600;margin-top:3px">📍 ${esc(c.location || c.shootCity || 'Mumbai')}</div></div>
         <div><small class="muted" style="font-weight:700">MOOD BOARD</small><div style="margin-top:3px">${c.moodBoardUrl ? `<a href="${esc(c.moodBoardUrl)}" target="_blank" style="color:#be123c;font-weight:600;text-decoration:none">🔗 Open Mood Board Reference</a>` : '<span class="muted">No link provided</span>'}</div></div>
-        <div><small class="muted" style="font-weight:700">CREATIVE BRIEF</small><div style="font-size:12px;color:#4b5563;margin-top:3px;max-height:48px;overflow:hidden;text-overflow:ellipsis">${esc(c.brief || 'No brief text')}</div></div>
     `;
 
-    // 2. Role Slots Tracker
+    // 2. Role Slots Tracker (if present)
     const slotsList = $('#dhSlotsList');
+    if (!slotsList) return;
     if (!slots.length) {
         slotsList.innerHTML = '<div class="empty full">No role slots configured yet. Click "+ Add Role Slot" above.</div>';
     } else {
@@ -954,7 +1040,7 @@ window.openApplicantsDrawer = function(slotId) {
     $('#dhApplicantSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
-$('#dhCloseApplicantsBtn').onclick = () => { $('#dhApplicantSection').hidden = true; };
+if ($('#dhCloseApplicantsBtn')) $('#dhCloseApplicantsBtn').onclick = () => { if ($('#dhApplicantSection')) $('#dhApplicantSection').hidden = true; };
 
 // Quick apply test modal
 window.quickApplyModal = function(slotId) {
@@ -982,7 +1068,7 @@ window.quickApplyModal = function(slotId) {
     }).catch(err => alert('Apply failed: ' + err.message));
 };
 
-$('#dhSimulateApplyBtn').onclick = () => { if (activeReviewSlotId) quickApplyModal(activeReviewSlotId); };
+if ($('#dhSimulateApplyBtn')) $('#dhSimulateApplyBtn').onclick = () => { if (activeReviewSlotId) quickApplyModal(activeReviewSlotId); };
 
 // State Transition Actions
 window.updateAppStatusAction = async function(appId, status) {
@@ -1024,7 +1110,7 @@ window.fundCampaignEscrowAction = async function(campaignId) {
 };
 
 // Workspace form
-$('#dhWorkspaceForm').addEventListener('submit', async (e) => {
+if ($('#dhWorkspaceForm')) $('#dhWorkspaceForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('#dhWorkspaceMsg');
     msg.textContent = 'Saving coordinates…';
@@ -1074,7 +1160,7 @@ window.approveDeliverableAction = async function(deliverableId) {
 };
 
 // Submit Test Deliverable Modal
-$('#dhSubmitTestDeliverableBtn').onclick = () => {
+if ($('#dhSubmitTestDeliverableBtn')) $('#dhSubmitTestDeliverableBtn').onclick = () => {
     const contracts = (currentDhOverview?.contracts || []).filter(k => k.contractStatus === 'LOCKED_IN_ESCROW' || k.contractStatus === 'SIGNED_BY_PROFESSIONAL');
     if (!contracts.length) {
         alert('Please fund escrow first so contracts become locked in escrow before deliverables can be submitted.');
@@ -1170,10 +1256,14 @@ $('#dhNewCampaignForm').addEventListener('submit', async (e) => {
             title: f.elements.title.value.trim(),
             shootType: f.elements.shootType.value,
             location: f.elements.location.value.trim(),
+            professionalTypes: f.elements.professionalTypes.value.trim(),
+            contractDuration: f.elements.contractDuration.value.trim(),
             startDate: f.elements.startDate.value,
             endDate: f.elements.endDate.value,
+            deliverables: f.elements.deliverables.value.trim(),
             moodBoardUrl: f.elements.moodBoardUrl.value.trim(),
             description: f.elements.description.value.trim(),
+            applicationInstructions: f.elements.applicationInstructions.value.trim(),
             slots: slots
         };
         const created = await dhFetch('/brands/' + brandId + '/campaigns', {
@@ -1190,7 +1280,7 @@ $('#dhNewCampaignForm').addEventListener('submit', async (e) => {
 });
 
 // Add Single Slot Modal
-$('#dhAddSlotBtn').onclick = () => {
+if ($('#dhAddSlotBtn')) $('#dhAddSlotBtn').onclick = () => {
     if (!activeDhCampaignId) { alert('Please create or select an active campaign first.'); return; }
     $('#dhAddSlotForm').reset();
     $('#dhAddSlotModal').hidden = false;
@@ -1217,8 +1307,13 @@ $('#dhAddSlotForm').addEventListener('submit', async (e) => {
     } catch (err) { alert('Failed to add slot: ' + err.message); }
 });
 
-async function initPortal(profile){brandId=Number(profile.brandId||1);current=profile.subscriptionTier||profile.planType||'FREE';profileComplete=!!profile.isProfileComplete;subscriptionSelected=!!profile.subscriptionSelected;featureFlags={FIND_CREATORS:true,WISHLISTED:true,TEAMS:false,PROJECT_POST:true,INFLUENCER_TEAM_BUILDER:false,MESSAGES:true,CREATOR_REVIEW:false,REQUEST_ALERTS:true};allTalents=[];activeChatId='';editingCampaignId=null;const bName=profile.brandName||'Your Brand';$('#brandLabel').textContent=bName;const av=$('#brandAvatar');if(av)av.textContent=bName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||'B';$('#accountEmailLabel').textContent=profile.accountEmail||'';$('#workspaceSide').hidden=false;$('#workspaceMain').hidden=false;renderPlans();applyFeatureNavigation();try{const overview=await api('/overview');if(overview.subscriptionTier||overview.planType){current=overview.subscriptionTier||overview.planType;renderPlans()}featureFlags={...featureFlags,...overview.featureFlags};applyFeatureNavigation()}catch{}if(!profileComplete&&!subscriptionSelected){history.replaceState({brandPage:'subscription'},'', '/brand/onboarding');setPage('subscription',false);$('#subscriptionMessage').textContent='Choose a subscription plan to continue company setup.'}else if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your one-time company setup to open your workspace.'}else{history.replaceState({brandPage:'overview'},'', '/brand/dashboard');setPage('overview',false)}}
+async function initPortal(profile){brandId=Number(profile.brandId||1);current=profile.subscriptionTier||profile.planType||'FREE';rememberCycle(profile);profileComplete=!!profile.isProfileComplete;subscriptionSelected=!!profile.subscriptionSelected;featureFlags={FIND_CREATORS:true,WISHLISTED:true,TEAMS:false,PROJECT_POST:true,INFLUENCER_TEAM_BUILDER:false,MESSAGES:true,CREATOR_REVIEW:false,REQUEST_ALERTS:true};applyPlanEntitlements();applyIndustryTheme(profile.industryCategory);allTalents=[];activeChatId='';editingCampaignId=null;const bName=profile.brandName||'Your Brand';$('#brandLabel').textContent=bName;updateBrandAvatar(bName,profile.logoUrl);$('#accountEmailLabel').textContent=profile.accountEmail||'';$('#workspaceSide').hidden=false;$('#workspaceMain').hidden=false;renderPlans();applyFeatureNavigation();try{const overview=await api('/overview');if(overview.subscriptionTier||overview.planType){current=overview.subscriptionTier||overview.planType;rememberCycle(overview);applyPlanEntitlements();renderPlans()}if(overview.isProfileComplete!=null)profileComplete=Boolean(overview.isProfileComplete);if(overview.subscriptionSelected!=null)subscriptionSelected=Boolean(overview.subscriptionSelected);if(overview.industryCategory)applyIndustryTheme(overview.industryCategory);featureFlags={...featureFlags,...overview.featureFlags};applyFeatureNavigation();refreshWorkspaceSummary(overview)}catch{refreshWorkspaceSummary()}if(!profileComplete&&!subscriptionSelected){history.replaceState({brandPage:'subscription'},'', '/brand/onboarding');setPage('subscription',false);$('#subscriptionMessage').textContent='Choose a subscription plan to continue company setup.'}else if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your company details to unlock your workspace.'}else{history.replaceState({brandPage:'overview'},'', '/brand/dashboard');setPage('overview',false)}}
 $('#signOut').addEventListener('click',()=>{sessionStorage.removeItem('ew_active_user');sessionStorage.removeItem('ew_session_BRAND');localStorage.removeItem('ew_active_user');fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).finally(()=>{window.location.href='/brands-login.html'})});
+$('#openSupportBotCard')?.addEventListener('click',()=>{if($('#supportBotModal'))$('#supportBotModal').hidden=false});
+$('#closeSupportBot')?.addEventListener('click',()=>{if($('#supportBotModal'))$('#supportBotModal').hidden=true});
+function replySupportBot(text){const box=$('#supportBotMessages');if(!box)return;const q=String(text||'').trim();if(!q)return;const lower=q.toLowerCase();let ans='You can manage your Brand workspace from the right sidebar: Subscription, Company details, Find Creators, Project Post, Wishlisted, Teams, Notifications, and Messages.';if(lower.includes('plan')||lower.includes('pric')||lower.includes('subscri')){ans='We offer Brand Ads & Photoshoots plans (Brand Starter ₹2,999/mo, Brand Growth ₹6,999/mo, Agency / Enterprise ₹14,999/mo with 2 months free on annual billing) plus Brand Promotion plans (Starter ₹1,999/mo, Pro ₹4,999/mo, Enterprise ₹9,999/mo). Open Subscription to switch anytime.'}else if(lower.includes('campaign')||lower.includes('post')||lower.includes('shoot')||lower.includes('coordinate')){ans='Open Project Post (or click + New Campaign Post in Brand Direct Hire) to publish a campaign with professional type filters, contract duration, start/end dates, deliverables, location, and shoot workspace coordinates.'}else if(lower.includes('creator')||lower.includes('find')||lower.includes('filter')||lower.includes('age')||lower.includes('rating')){ans='In Find Creators, you can search by talent type, niche, city, rating range (e.g. 4 to 4.5), work age, and wishlisted status.'}else if(lower.includes('seat')||lower.includes('team')){ans='Team seats depend on your chosen plan (1 user on Brand Starter, 3 users on Brand Growth/Starter, 10 users on Agency / Enterprise or Pro). Open Teams to view and add teammate records.'}box.innerHTML+='<div class="bubble brand-msg">'+esc(q)+'</div><div class="bubble">'+esc(ans)+'</div>';box.scrollTop=box.scrollHeight}
+$('#supportBotChips')?.querySelectorAll('[data-bot-q]').forEach(b=>b.addEventListener('click',()=>replySupportBot(b.textContent)));
+$('#supportBotForm')?.addEventListener('submit',e=>{e.preventDefault();const inp=$('#supportBotInput');if(!inp)return;replySupportBot(inp.value);inp.value=''});
 (async()=>{try{const res=await fetch(API_ROOT+'/me',{credentials:'same-origin'});if(res.ok){await initPortal(await res.json());return}window.location.href='/brands-login.html'}catch{window.location.href='/brands-login.html'}})();
 </script>
 <script src="/js/shared-platform-hub.js?v=2"></script>
