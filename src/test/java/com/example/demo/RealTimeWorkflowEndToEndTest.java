@@ -1,7 +1,9 @@
 package com.example.demo;
 
+import com.example.demo.model.EmailOtpVerification;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.repository.EmailOtpVerificationRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,22 @@ class RealTimeWorkflowEndToEndTest {
 
     @Autowired
     private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private EmailOtpVerificationRepository emailOtpRepository;
+
+    private void markOtpVerified(String email, UserRole role) {
+        EmailOtpVerification otp = new EmailOtpVerification();
+        otp.setEmail(email);
+        otp.setRole(role);
+        otp.setOtpHash("test-hash");
+        otp.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(10));
+        otp.setResendAvailableAt(java.time.LocalDateTime.now());
+        otp.setVerified(true);
+        otp.setVerifiedAt(java.time.LocalDateTime.now());
+        otp.setCreatedAt(java.time.LocalDateTime.now());
+        emailOtpRepository.save(otp);
+    }
 
     private Long readLong(MvcResult res, String path) throws Exception {
         Number n = JsonPath.read(res.getResponse().getContentAsString(), path);
@@ -68,6 +86,11 @@ class RealTimeWorkflowEndToEndTest {
         String userEmail = "rt-user-" + suffix + "@ew-test.com";
 
         // 1. Register Partners (all start PENDING and cannot log in before Admin approval)
+        markOtpVerified(castingEmail, UserRole.CASTING);
+        markOtpVerified(eventEmail, UserRole.EVENT_MANAGEMENT);
+        markOtpVerified(brandEmail, UserRole.BRAND);
+        markOtpVerified(investorEmail, UserRole.INVESTOR);
+        markOtpVerified(actorEmail, UserRole.ACTOR);
         mockMvc.perform(multipart("/api/auth/casting/register").file(pdfDoc("cast.pdf"))
                         .param("fullName", "RT Casting Lead").param("email", castingEmail).param("password", "pass123")
                         .param("organizationName", "RT Casting Studio " + suffix).param("documentType", "License")
@@ -121,10 +144,13 @@ class RealTimeWorkflowEndToEndTest {
                         .content("{\"fullName\":\"RT Influencer " + suffix + "\",\"email\":\"" + influencerEmail + "\",\"password\":\"pass123\",\"phone\":\"+91 98000 22222\",\"city\":\"Delhi\",\"portfolioOrBio\":\"Lifestyle creator\"}"))
                 .andExpect(status().isCreated());
 
+        UserAccount actorUser = userAccountRepository.findByEmailAndRole(actorEmail, UserRole.ACTOR).orElseThrow();
+        mockMvc.perform(post("/api/admin/verifications/" + actorUser.getId() + "/approve").session(adminSession))
+                .andExpect(status().isOk());
+
         MockHttpSession actorSession = loginAs(mockMvc, "/api/auth/actors/login", actorEmail, "pass123");
         MockHttpSession influencerSession = loginAs(mockMvc, "/api/auth/influencer/login", influencerEmail, "pass123");
 
-        UserAccount actorUser = userAccountRepository.findByEmailAndRole(actorEmail, UserRole.ACTOR).orElseThrow();
         UserAccount influencerUser = userAccountRepository.findByEmailAndRole(influencerEmail, UserRole.INFLUENCER).orElseThrow();
 
         // 4. Casting Studio posts a casting call -> Actor & Influencer see it -> Actor applies -> Audition scheduled & confirmed
@@ -172,6 +198,10 @@ class RealTimeWorkflowEndToEndTest {
                         .content("{\"status\":\"CONFIRMED\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
+
+        mockMvc.perform(get("/api/professional/audition-invitations").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + auditionId + ")].attended").value(hasItem(true)));
 
         // Influencer also applies -> Casting Studio schedules audition -> Influencer declines (CANCELLED)
         mockMvc.perform(post("/api/workflow/professional/apply").session(influencerSession)
@@ -272,19 +302,48 @@ class RealTimeWorkflowEndToEndTest {
                 .andReturn();
         Long brandId = readLong(brandMeRes, "$.brandId");
 
-        mockMvc.perform(post("/api/v1/brand/" + brandId + "/campaigns").session(brandSession)
+        mockMvc.perform(put("/api/v1/brand/" + brandId + "/profile").session(brandSession)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Festive Launch " + suffix + "\",\"brief\":\"Creator campaign\",\"deliverables\":\"2 Reels\",\"budgetPerTalent\":15000,\"shootCity\":\"Mumbai\"}"))
+                        .content("{\"brandName\":\"RT Brand House " + suffix + "\",\"legalEntityName\":\"RT Brand Pvt Ltd\",\"companyType\":\"Pvt Ltd\",\"industryCategory\":\"Fashion & Lifestyle\",\"establishedYear\":2018,\"aboutCompany\":\"Leading creator brand partner\",\"websiteUrl\":\"https://rtbrand.example.com\",\"instagramHandle\":\"@rtbrand\",\"contactDesignation\":\"Brand Lead\",\"billingState\":\"Maharashtra\"}"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/v1/brand/" + brandId + "/talents").session(brandSession)).andExpect(status().isOk());
+        MvcResult campRes = mockMvc.perform(post("/api/v1/brand/" + brandId + "/campaigns").session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Festive Launch " + suffix + "\",\"brief\":\"Creator campaign\",\"deliverables\":\"2 Reels\",\"budgetPerTalent\":15000,\"shootCity\":\"Mumbai\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long campaignId = readLong(campRes, "$.id");
+
+        MvcResult talentsRes = mockMvc.perform(get("/api/v1/brand/" + brandId + "/talents").session(brandSession))
+                .andExpect(status().isOk())
+                .andReturn();
+        java.util.List<Number> infTalentIds = JsonPath.read(talentsRes.getResponse().getContentAsString(), "$[?(@.accountEmail=='" + influencerEmail + "')].id");
+        long infTalentId = infTalentIds.get(0).longValue();
+
+        mockMvc.perform(post("/api/v1/brand/" + brandId + "/requests").session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"talentId\":" + infTalentId + ",\"campaignId\":" + campaignId + ",\"campaignTitle\":\"Festive Launch " + suffix + "\",\"message\":\"Would love to collaborate\"}"))
+                .andExpect(status().isOk());
+
         mockMvc.perform(get("/api/v1/brand/" + brandId + "/overview").session(brandSession)).andExpect(status().isOk());
-        mockMvc.perform(get("/api/professional/brand-invitations").session(influencerSession)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/professional/brand-invitations").session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].brandId").value(brandId.intValue()))
+                .andExpect(jsonPath("$[0].company.brandName").value("RT Brand House " + suffix))
+                .andExpect(jsonPath("$[0].company.industryCategory").value("Fashion & Lifestyle"))
+                .andExpect(jsonPath("$[0].company.aboutCompany").value("Leading creator brand partner"))
+                .andExpect(jsonPath("$[0].company.websiteUrl").value("https://rtbrand.example.com"));
+        mockMvc.perform(get("/api/professional/brands/" + brandId).session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.brandName").value("RT Brand House " + suffix))
+                .andExpect(jsonPath("$.legalEntityName").value("RT Brand Pvt Ltd"))
+                .andExpect(jsonPath("$.verified").value(true));
         mockMvc.perform(get("/brand/onboarding")).andExpect(status().isOk());
         mockMvc.perform(get("/brand/dashboard")).andExpect(status().isOk());
 
         // 7. Vendor Dashboard (auto-approved vendor registration & dashboard access)
         String vendorEmail = "rt-vendor-" + suffix + "@ew-test.com";
+        markOtpVerified(vendorEmail, UserRole.VENDOR);
         mockMvc.perform(multipart("/api/auth/vendors/register")
                         .file(pdfDoc("vdoc.pdf"))
                         .param("fullName", "RT Vendor")
@@ -297,6 +356,9 @@ class RealTimeWorkflowEndToEndTest {
                         .param("acceptedTerms", "true")
                         .param("acceptedPrivacyPolicy", "true"))
                 .andExpect(status().isCreated());
+        UserAccount vendorUser = userAccountRepository.findByEmailAndRole(vendorEmail, UserRole.VENDOR).orElseThrow();
+        mockMvc.perform(post("/api/admin/verifications/" + vendorUser.getId() + "/approve").session(adminSession))
+                .andExpect(status().isOk());
         MockHttpSession vendorSession = loginAs(mockMvc, "/api/auth/vendors/login", vendorEmail, "pass123");
         mockMvc.perform(get("/api/vendor/dashboard").session(vendorSession)).andExpect(status().isOk());
         mockMvc.perform(get("/api/vendors/services").session(vendorSession)).andExpect(status().isOk());
@@ -317,7 +379,218 @@ class RealTimeWorkflowEndToEndTest {
                         .content("{\"itemType\":\"EVENT\",\"targetId\":" + eventId + ",\"title\":\"" + eventName + "\",\"subtitle\":\"Mumbai\"}"))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/platform/follow/" + actorUser.getId()).session(userSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.following").value(true));
+        mockMvc.perform(post("/api/platform/like/" + actorUser.getId()).session(userSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true));
+        mockMvc.perform(get("/api/users/dashboard/overview").session(userSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.talent[?(@.id==" + actorUser.getId() + ")].following").value(hasItem(true)))
+                .andExpect(jsonPath("$.talent[?(@.id==" + actorUser.getId() + ")].liked").value(hasItem(true)))
+                .andExpect(jsonPath("$.talent[?(@.id==" + actorUser.getId() + ")].followersCount").value(hasItem(1)))
+                .andExpect(jsonPath("$.talent[?(@.id==" + actorUser.getId() + ")].likesCount").value(hasItem(1)));
+        MvcResult actorRefRes = mockMvc.perform(get("/api/platform/referral").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referralCode").isNotEmpty())
+                .andReturn();
+        String actorRefCode = JsonPath.read(actorRefRes.getResponse().getContentAsString(), "$.referralCode");
+        mockMvc.perform(post("/api/platform/referral/apply").session(userSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"referralCode\":\"" + actorRefCode + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applied").value(true))
+                .andExpect(jsonPath("$.referredByCode").value(actorRefCode));
+        mockMvc.perform(get("/api/platform/referral").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referralCount").value(1));
+
+        // Verify optional referralCode during sign-up (valid & invalid)
+        mockMvc.perform(post("/api/auth/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Invalid Ref User\",\"email\":\"bad-ref-" + suffix + "@ew-test.com\",\"password\":\"pass123\",\"referralCode\":\"EW-NOTREAL\"}"))
+                .andExpect(status().isBadRequest());
+
+        String refSignupEmail = "ref-signup-" + suffix + "@ew-test.com";
+        mockMvc.perform(post("/api/auth/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Ref Signup User\",\"email\":\"" + refSignupEmail + "\",\"password\":\"pass123\",\"phone\":\"+91 90000 12345\",\"city\":\"Mumbai\",\"referralCode\":\"" + actorRefCode + "\"}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/platform/referral").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referralCount").value(2));
+
+        // Verify Search for Actors directory: upload reel, like, follow, and view reels
+        MockMultipartFile reelFile = new MockMultipartFile(
+                "file", "monologue.mp4", "video/mp4", new byte[]{0, 0, 0, 24, 102, 116, 121, 112});
+        mockMvc.perform(multipart("/api/professional/videos")
+                        .file(reelFile)
+                        .param("title", "Audition Reel " + suffix)
+                        .param("category", "Monologue")
+                        .session(actorSession))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/platform/like/" + actorUser.getId()).session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likesCount").value(2));
+        mockMvc.perform(post("/api/platform/follow/" + actorUser.getId()).session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.following").value(true));
+        mockMvc.perform(get("/api/platform/directory").session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + actorUser.getId() + ")].liked").value(hasItem(true)))
+                .andExpect(jsonPath("$[?(@.id==" + actorUser.getId() + ")].likesCount").value(hasItem(2)))
+                .andExpect(jsonPath("$[?(@.id==" + actorUser.getId() + ")].following").value(hasItem(true)))
+                .andExpect(jsonPath("$[?(@.id==" + actorUser.getId() + ")].videos[0].title").value(hasItem("Audition Reel " + suffix)));
+        mockMvc.perform(delete("/api/platform/like/" + actorUser.getId()).session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(false))
+                .andExpect(jsonPath("$.likesCount").value(1));
+
+        // Verify My Network mutual connection gate before chat
+        mockMvc.perform(get("/api/platform/chat/" + actorUser.getId()).session(influencerSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/platform/chat").session(influencerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"recipientId\":" + actorUser.getId() + ",\"messageText\":\"Hello before connect\"}"))
+                .andExpect(status().isForbidden());
+
+        MvcResult reqConnRes = mockMvc.perform(post("/api/platform/network/connect/" + actorUser.getId()).session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.mutual").value(false))
+                .andReturn();
+        Long connReqId = readLong(reqConnRes, "$.requestId");
+
+        // Still blocked while only requested (not yet mutually accepted)
+        mockMvc.perform(post("/api/platform/chat").session(influencerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"recipientId\":" + actorUser.getId() + ",\"messageText\":\"Still pending\"}"))
+                .andExpect(status().isForbidden());
+
+        // Recipient views incoming request and mutually accepts -> chat unlocks
+        mockMvc.perform(get("/api/platform/network").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.incomingRequests[*].requestId", hasItem(connReqId.intValue())));
+
+        mockMvc.perform(post("/api/platform/network/requests/" + connReqId + "/accept").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.mutual").value(true));
+
+        mockMvc.perform(get("/api/platform/network").session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.connections[*].id", hasItem(actorUser.getId().intValue())))
+                .andExpect(jsonPath("$.connections[?(@.id==" + actorUser.getId() + ")].canChat").value(hasItem(true)));
+
+        mockMvc.perform(post("/api/platform/chat").session(influencerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"recipientId\":" + actorUser.getId() + ",\"messageText\":\"Mutual hello!\",\"contextType\":\"General Networking\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messageText").value("Mutual hello!"));
+        mockMvc.perform(get("/api/platform/chat/" + actorUser.getId()).session(influencerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].messageText").value("Mutual hello!"));
+
+        // Verify Ratings & Feedback after completion of Event and Movie
+        mockMvc.perform(post("/api/platform/reviews").session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"EVENT\",\"bookingId\":" + actorBookingId + ",\"rating\":5,\"title\":\"Too early\",\"description\":\"Should fail before completion\"}"))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(patch("/api/events/" + eventId + "/status").session(eventSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        mockMvc.perform(get("/api/professional/event-invitations").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + actorBookingId + ")].attended").value(hasItem(true)))
+                .andExpect(jsonPath("$[?(@.id==" + actorBookingId + ")].reviewEligible").value(hasItem(true)));
+
+        mockMvc.perform(post("/api/platform/reviews").session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"EVENT\",\"bookingId\":" + actorBookingId + ",\"rating\":5,\"title\":\"Wonderful Event\",\"description\":\"Seamless backstage coordination\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetType").value("EVENT"))
+                .andExpect(jsonPath("$.rating").value(5));
+
+        mockMvc.perform(get("/api/platform/reviews").session(actorSession)
+                        .param("targetType", "EVENT")
+                        .param("targetId", String.valueOf(eventId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewCount").value(1))
+                .andExpect(jsonPath("$.averageRating").value(5.0));
+
+        // Movie completion -> Actor selected -> cannot rate before project completion -> Studio marks COMPLETED -> Actor rates Movie
+        mockMvc.perform(patch("/api/casting/portal/applications/" + applicationId + "/status").session(castingSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SELECTED\"}"))
                 .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/platform/reviews").session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"MOVIE\",\"bookingId\":" + applicationId + ",\"rating\":4,\"title\":\"Too early\",\"description\":\"Before shoot finishes\"}"))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(patch("/api/casting/portal/projects/" + projectId + "/status").session(castingSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        mockMvc.perform(get("/api/workflow/professional/applications").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.applicationId==" + applicationId + ")].completed").value(hasItem(true)))
+                .andExpect(jsonPath("$[?(@.applicationId==" + applicationId + ")].reviewEligible").value(hasItem(true)));
+
+        mockMvc.perform(post("/api/platform/reviews").session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"MOVIE\",\"bookingId\":" + applicationId + ",\"rating\":4,\"title\":\"Great Film Production\",\"description\":\"Supportive director and crew\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetType").value("MOVIE"))
+                .andExpect(jsonPath("$.rating").value(4));
+
+        mockMvc.perform(get("/api/platform/reviews").session(actorSession)
+                        .param("targetType", "MOVIE")
+                        .param("targetId", String.valueOf(projectId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewCount").value(1))
+                .andExpect(jsonPath("$.averageRating").value(4.0));
+
+        mockMvc.perform(get("/api/platform/reviews/my").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].targetType", hasItem("EVENT")))
+                .andExpect(jsonPath("$[*].targetType", hasItem("MOVIE")));
+
+        // Verify referralCode is exposed on every role's profile & session endpoint
+        for (MockHttpSession roleSession : java.util.List.of(
+                adminSession, castingSession, eventSession, brandSession,
+                actorSession, influencerSession, vendorSession, investorSession, userSession)) {
+            mockMvc.perform(get("/api/platform/profile").session(roleSession))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.referralCode").isNotEmpty());
+            mockMvc.perform(get("/api/auth/session").session(roleSession))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.referralCode").isNotEmpty());
+        }
+        mockMvc.perform(get("/api/professional/profile").session(actorSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.referralCode").isNotEmpty());
+        mockMvc.perform(get("/api/professional/profile").session(influencerSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.referralCode").isNotEmpty());
+        mockMvc.perform(get("/api/vendors/profile").session(vendorSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.referralCode").isNotEmpty());
+        mockMvc.perform(get("/api/organizer/profile").session(eventSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.referralCode").isNotEmpty());
+        mockMvc.perform(get("/api/v1/brand/profile").session(brandSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.referralCode").isNotEmpty());
+        mockMvc.perform(get("/api/v1/brand/me").session(brandSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.referralCode").isNotEmpty());
+        mockMvc.perform(get("/api/investor/profile").session(investorSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.referralCode").isNotEmpty());
+
         mockMvc.perform(get("/api/public/venues")).andExpect(status().isOk());
 
         // 9. Admin Monitoring & Governance: metrics, monitoring, suspend & reactivate user

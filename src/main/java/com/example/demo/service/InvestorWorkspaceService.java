@@ -744,6 +744,7 @@ public class InvestorWorkspaceService {
         m.put("websiteUrl", nonBlank(p.getWebsiteUrl(), ""));
         m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED && !u.isSuspended());
         m.put("verificationStatus", u.getVerificationStatus() != null ? u.getVerificationStatus().name() : VerificationStatus.PENDING.name());
+        PortalBridgeService.populateReferralFields(u, userAccountRepo, m);
         return m;
     }
 

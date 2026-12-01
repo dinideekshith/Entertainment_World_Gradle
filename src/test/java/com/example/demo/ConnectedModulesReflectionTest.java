@@ -1,8 +1,10 @@
 package com.example.demo;
 
+import com.example.demo.model.EmailOtpVerification;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.EmailOtpVerificationRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.talentplatform.brand.enums.PlanType;
 import com.talentplatform.brand.model.BrandProfile;
@@ -51,6 +53,22 @@ class ConnectedModulesReflectionTest {
     @Autowired
     private CastingCompanyRepository castingCompanyRepository;
 
+    @Autowired
+    private EmailOtpVerificationRepository emailOtpRepository;
+
+    private void markOtpVerified(String email, UserRole role) {
+        EmailOtpVerification otp = new EmailOtpVerification();
+        otp.setEmail(email);
+        otp.setRole(role);
+        otp.setOtpHash("test-hash");
+        otp.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(10));
+        otp.setResendAvailableAt(java.time.LocalDateTime.now());
+        otp.setVerified(true);
+        otp.setVerifiedAt(java.time.LocalDateTime.now());
+        otp.setCreatedAt(java.time.LocalDateTime.now());
+        emailOtpRepository.save(otp);
+    }
+
     private void ensureApprovedUser(String name, String email, String password, UserRole role) {
         if (userAccountRepository.findByEmailAndRole(email, role).isEmpty()) {
             UserAccount u = new UserAccount(name, email, password, role);
@@ -85,6 +103,7 @@ class ConnectedModulesReflectionTest {
 
         String actorName = "Aarav Kapoor Test";
         String actorEmail = "aarav.reflect@test-ew.com";
+        markOtpVerified(actorEmail, UserRole.ACTOR);
 
         MockMultipartFile photo = new MockMultipartFile(
                 "photoFile", "headshot.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3, 4});
@@ -108,6 +127,11 @@ class ConnectedModulesReflectionTest {
         assertTrue(artistProfileRepository.findByEmailIgnoreCase(actorEmail).isPresent());
 
         MockHttpSession userSession = loginAs(mockMvc, "/api/auth/users/login", "reflect.user@ew.com", "user123");
+        MockHttpSession adminSession = loginAs(mockMvc, "/api/auth/admin/login", "admin@entertainmentworld.com", "admin123");
+        UserAccount createdActor = userAccountRepository.findByEmailAndRole(actorEmail, UserRole.ACTOR).orElseThrow();
+        mockMvc.perform(post("/api/admin/verifications/" + createdActor.getId() + "/approve").session(adminSession))
+                .andExpect(status().isOk());
+
         mockMvc.perform(get("/api/platform/directory").session(userSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].fullName", hasItem(actorName)));
@@ -131,6 +155,7 @@ class ConnectedModulesReflectionTest {
         String suffix = String.valueOf(System.currentTimeMillis());
         String studioEmail = "nova.studio." + suffix + "@test-ew.com";
         String studioOrg = "Nova Casting Studio " + suffix;
+        markOtpVerified(studioEmail, UserRole.CASTING);
 
         MockMultipartFile doc = new MockMultipartFile(
                 "documentFile", "studio-kyc.pdf", MediaType.APPLICATION_PDF_VALUE, "%PDF-1.4".getBytes(StandardCharsets.UTF_8));

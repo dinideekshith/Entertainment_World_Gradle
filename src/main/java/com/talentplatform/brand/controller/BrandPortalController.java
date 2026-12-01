@@ -91,14 +91,18 @@ public class BrandPortalController {
 
         portalBridgeService.establishUnifiedSession(httpRequest, user, password);
         BrandProfile profile = portalBridgeService.ensureBrandProfileForUser(user);
-        return toBrandSessionSummary(profile);
+        Map<String, Object> summary = toBrandSessionSummary(profile);
+        PortalBridgeService.populateReferralFields(user, userAccountRepository, summary);
+        return summary;
     }
 
     @GetMapping("/me")
     public Map<String, Object> currentBrand(HttpServletRequest httpRequest) {
         UserAccount user = sessionAuthService.requireUser(httpRequest, UserRole.BRAND);
         BrandProfile profile = portalBridgeService.ensureBrandProfileForUser(user);
-        return toBrandSessionSummary(profile);
+        Map<String, Object> summary = toBrandSessionSummary(profile);
+        PortalBridgeService.populateReferralFields(user, userAccountRepository, summary);
+        return summary;
     }
 
     @GetMapping("/{brandId}/profile")

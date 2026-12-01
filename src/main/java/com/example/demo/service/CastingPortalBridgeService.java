@@ -230,10 +230,18 @@ public class CastingPortalBridgeService {
         String prev = p.getStatus();
         String next = statusRaw == null ? "ACTIVE" : statusRaw.trim().toUpperCase();
         if ("PUBLISHED".equals(next)) next = "ACTIVE";
-        if (!Set.of("DRAFT", "ACTIVE", "PAUSED", "CLOSED", "CANCELLED").contains(next)) {
+        if (!Set.of("DRAFT", "ACTIVE", "PAUSED", "CLOSED", "COMPLETED", "CANCELLED").contains(next)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid project status: " + next);
         }
         p.setStatus(next);
+        if ("COMPLETED".equals(next)) {
+            p.setProjectStage("Completed");
+        } else if ("CLOSED".equals(next)) {
+            p.setProjectStage("Closed");
+        } else if ("ACTIVE".equals(next)
+                && ("Completed".equalsIgnoreCase(p.getProjectStage()) || "Closed".equalsIgnoreCase(p.getProjectStage()))) {
+            p.setProjectStage("Casting Open");
+        }
         CastingProject saved = projectRepo.save(p);
         if (saved.isOpenForInvestment()) {
             investorWorkspaceService.notifyInvestorsOfOpenProject(saved, company);
@@ -577,6 +585,10 @@ public class CastingPortalBridgeService {
 
     public List<Map<String, Object>> listMyNotifications(UserAccount user) {
         return notificationRepo.findByRecipientOrderByCreatedAtDesc(user).stream()
+                .filter(n -> {
+                    String t = n.getType() == null ? "" : n.getType().trim().toUpperCase(java.util.Locale.ROOT);
+                    return t.startsWith("CASTING_") || t.startsWith("AUDITION_") || t.startsWith("CONTRACT_");
+                })
                 .map(n -> Map.<String, Object>of(
                         "id", n.getId(), "title", n.getTitle(), "message", n.getMessage(),
                         "type", n.getType(), "read", n.isReadFlag(),

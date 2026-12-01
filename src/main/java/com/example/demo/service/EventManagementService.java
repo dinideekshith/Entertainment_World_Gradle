@@ -369,7 +369,25 @@ public class EventManagementService {
         }
         ev.setStatus(st);
         ev.setUpdatedAt(LocalDateTime.now());
-        return toEventMap(eventRepository.save(ev));
+        Event saved = eventRepository.save(ev);
+        if ("COMPLETED".equals(st)) {
+            profBookingRepository.findByOrganizerOrderByIdDesc(org).stream()
+                    .filter(b -> b.getEvent() != null && b.getEvent().getId().equals(saved.getId()))
+                    .filter(b -> "ACCEPTED".equalsIgnoreCase(b.getStatus()) || "CONFIRMED".equalsIgnoreCase(b.getStatus()))
+                    .forEach(b -> {
+                        b.setStatus("COMPLETED");
+                        b.setUpdatedAt(LocalDateTime.now());
+                        profBookingRepository.save(b);
+                        notificationRepository.save(new VendorNotification(
+                                b.getProfessional(),
+                                "Event Completed (" + saved.getEventName() + ")",
+                                "The event '" + saved.getEventName() + "' has been marked Completed. You can now submit your rating & feedback.",
+                                "EVENT_COMPLETED",
+                                b.getId()
+                        ));
+                    });
+        }
+        return toEventMap(saved);
     }
 
     @Transactional
@@ -867,6 +885,7 @@ public class EventManagementService {
         m.put("documentNumber", org.getDocumentNumber());
         m.put("verificationStatus", org.getVerificationStatus() != null ? org.getVerificationStatus().name() : "APPROVED");
         m.put("documentUrl", isNotBlank(org.getDocumentFileName()) ? "/api/auth/documents/" + org.getDocumentFileName() : null);
+        PortalBridgeService.populateReferralFields(org, userAccountRepository, m);
         return m;
     }
 

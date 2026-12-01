@@ -3,9 +3,11 @@ package com.example.demo.service;
 import com.example.demo.model.InvestorProfile;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.model.VendorNotification;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.InvestorProfileRepository;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.repository.VendorNotificationRepository;
 import com.talentplatform.brand.enums.PlanType;
 import com.talentplatform.brand.model.BrandProfile;
 import com.talentplatform.brand.model.TalentProfile;
@@ -22,14 +24,17 @@ import in.sp.main.service.PasswordService;
 import in.sp.main.service.SessionAuthHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -51,6 +56,7 @@ public class PortalBridgeService {
     private final BrandProfileRepository brandRepo;
     private final TalentProfileRepository talentRepo;
     private final InvestorProfileRepository investorProfileRepo;
+    private final VendorNotificationRepository notificationRepository;
 
     public PortalBridgeService(
             UserAccountRepository userAccountRepository,
@@ -63,7 +69,8 @@ public class PortalBridgeService {
             SessionAuthService sessionAuthService,
             BrandProfileRepository brandRepo,
             TalentProfileRepository talentRepo,
-            InvestorProfileRepository investorProfileRepo
+            InvestorProfileRepository investorProfileRepo,
+            VendorNotificationRepository notificationRepository
     ) {
         this.userAccountRepository = userAccountRepository;
         this.artistRepo = artistRepo;
@@ -76,6 +83,7 @@ public class PortalBridgeService {
         this.brandRepo = brandRepo;
         this.talentRepo = talentRepo;
         this.investorProfileRepo = investorProfileRepo;
+        this.notificationRepository = notificationRepository;
     }
 
     @Transactional
@@ -358,7 +366,72 @@ public class PortalBridgeService {
         m.put("emailAlerts", user.isEmailAlerts());
         m.put("auditionReminders", user.isAuditionReminders());
         m.put("availabilityLabel", user.getAvailabilityLabel());
+        populateReferralFields(user, userAccountRepository, m);
         return m;
+    }
+
+    public static String ensureReferralCode(UserAccount user, UserAccountRepository repo) {
+        if (user == null) return "";
+        if (user.getReferralCode() == null || user.getReferralCode().isBlank()) {
+            String candidate;
+            int attempts = 0;
+            do {
+                candidate = UserAccount.generateReferralCode();
+                attempts++;
+            } while (repo.findByReferralCodeIgnoreCase(candidate).isPresent() && attempts < 10);
+            user.setReferralCode(candidate);
+            repo.save(user);
+        }
+        return user.getReferralCode();
+    }
+
+    public static void populateReferralFields(UserAccount user, UserAccountRepository repo, Map<String, Object> target) {
+        if (user == null || target == null) return;
+        target.put("referralCode", ensureReferralCode(user, repo));
+        target.put("referredByCode", user.getReferredByCode() == null ? "" : user.getReferredByCode());
+        target.put("referralCount", user.getReferralCount());
+    }
+
+    public UserAccount resolveValidReferrer(String referralCodeRaw) {
+        return resolveValidReferrer(referralCodeRaw, userAccountRepository);
+    }
+
+    public static UserAccount resolveValidReferrer(String referralCodeRaw, UserAccountRepository repo) {
+        if (referralCodeRaw == null || referralCodeRaw.isBlank()) {
+            return null;
+        }
+        String code = referralCodeRaw.trim().toUpperCase(Locale.ROOT);
+        return repo.findByReferralCodeIgnoreCase(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid referral code."));
+    }
+
+    @Transactional
+    public void applyValidatedReferral(UserAccount newUser, UserAccount referrer) {
+        applyValidatedReferral(newUser, referrer, userAccountRepository, notificationRepository);
+    }
+
+    public static void applyValidatedReferral(
+            UserAccount newUser,
+            UserAccount referrer,
+            UserAccountRepository userRepo,
+            VendorNotificationRepository notifRepo
+    ) {
+        if (newUser == null || referrer == null) return;
+        if (Objects.equals(newUser.getId(), referrer.getId())) return;
+        if (newUser.getReferredByCode() != null && !newUser.getReferredByCode().isBlank()) return;
+        newUser.setReferredByCode(referrer.getReferralCode());
+        userRepo.save(newUser);
+        referrer.setReferralCount(referrer.getReferralCount() + 1);
+        userRepo.save(referrer);
+        if (notifRepo != null) {
+            notifRepo.save(new VendorNotification(
+                    referrer,
+                    "New Referral Joined!",
+                    newUser.getFullName() + " (" + newUser.getRole().getDisplayName() + ") signed up using your referral code " + referrer.getReferralCode() + ".",
+                    "REFERRAL_JOINED",
+                    newUser.getId()
+            ));
+        }
     }
 
     public static String buildPhotoUrl(String fileName) {

@@ -32,7 +32,8 @@ public class InfluencerAuthController {
                 body.get("password"),
                 body.get("phone"),
                 body.get("city"),
-                body.get("portfolioOrBio")
+                body.get("portfolioOrBio"),
+                body.get("referralCode")
         );
     }
 }

@@ -219,6 +219,8 @@
         fd.append('categoryDetailsJson', JSON.stringify(details));
         const logo = document.getElementById('cr-logo').files[0];
         if (logo) fd.append('logoFile', logo);
+        const refCode = document.getElementById('cr-referral-code')?.value.trim() || '';
+        if (refCode) fd.append('referralCode', refCode);
 
         const submitServiceVendor = async () => {
             const submitBtn = document.getElementById('cr-submit');

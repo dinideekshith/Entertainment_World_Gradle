@@ -619,13 +619,16 @@ public class RecruiterDashboardController {
         CastingProject p = projectRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));
         String nextStatus = body.getOrDefault("status", "ACTIVE").trim().toUpperCase(Locale.ROOT);
-        if (!Set.of("ACTIVE", "PAUSED", "CLOSED").contains(nextStatus)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Status must be ACTIVE, PAUSED, or CLOSED."));
+        if (!Set.of("ACTIVE", "PAUSED", "CLOSED", "COMPLETED").contains(nextStatus)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Status must be ACTIVE, PAUSED, CLOSED, or COMPLETED."));
         }
         p.setStatus(nextStatus);
         if ("CLOSED".equals(nextStatus)) {
             p.setProjectStage("Closed");
-        } else if ("ACTIVE".equals(nextStatus) && "Closed".equalsIgnoreCase(p.getProjectStage())) {
+        } else if ("COMPLETED".equals(nextStatus)) {
+            p.setProjectStage("Completed");
+        } else if ("ACTIVE".equals(nextStatus)
+                && ("Closed".equalsIgnoreCase(p.getProjectStage()) || "Completed".equalsIgnoreCase(p.getProjectStage()))) {
             p.setProjectStage("Casting Open");
         }
         CastingProject saved = projectRepo.save(p);

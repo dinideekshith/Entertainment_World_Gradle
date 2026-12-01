@@ -231,6 +231,11 @@
                         </div>
                     </div>
 
+                    <div class="field-group">
+                        <label for="register-referral-code">Referral Code (Optional)</label>
+                        <input type="text" id="register-referral-code" placeholder="Enter referral code (e.g. EW-A1B2C3)" autocomplete="off">
+                    </div>
+
                     <div class="terms-row">
                         <input type="checkbox" id="register-terms" required>
                         <label for="register-terms">I agree to the <button type="button" class="terms-link" data-open-terms>Terms &amp; Conditions</button> <span style="color: #e11d48;">*</span></label>
@@ -296,6 +301,7 @@
                         </div>
                     </div>
                     <div class="field-group"><label for="cr-about">About Business <span style="color: #e11d48;">*</span></label><textarea id="cr-about" rows="3" placeholder="Services, experience, and equipment highlights" required></textarea></div>
+                    <div class="field-group"><label for="cr-referral-code">Referral Code (Optional)</label><input type="text" id="cr-referral-code" placeholder="Enter referral code (e.g. EW-A1B2C3)" autocomplete="off"></div>
                     <div id="cat-specific-fields" style="background:#faf7f4;border:1px solid #ece6de;border-radius:12px;padding:1rem;" hidden></div>
                     <button type="submit" class="submit-btn" id="cr-submit">Register Service Vendor</button>
                 </form>
@@ -343,8 +349,8 @@
     </div>
 
     <script src="/js/email-otp-verification.js?v=2"></script>
-    <script src="/js/module-auth.js?v=5"></script>
-    <script src="/js/service-vendor-register.js?v=5"></script>
+    <script src="/js/module-auth.js?v=6"></script>
+    <script src="/js/service-vendor-register.js?v=6"></script>
     <script src="/js/ew-terms.js?v=1"></script>
     <script>
         (() => {

@@ -1,7 +1,9 @@
 package com.example.demo;
 
+import com.example.demo.model.EmailOtpVerification;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.repository.EmailOtpVerificationRepository;
 import com.example.demo.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +38,22 @@ class PartnerVerificationWorkflowTest {
     @Autowired
     private UserAccountRepository userAccountRepository;
 
+    @Autowired
+    private EmailOtpVerificationRepository emailOtpRepository;
+
+    private void markOtpVerified(String email, UserRole role) {
+        EmailOtpVerification otp = new EmailOtpVerification();
+        otp.setEmail(email);
+        otp.setRole(role);
+        otp.setOtpHash("test-hash");
+        otp.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(10));
+        otp.setResendAvailableAt(java.time.LocalDateTime.now());
+        otp.setVerified(true);
+        otp.setVerifiedAt(java.time.LocalDateTime.now());
+        otp.setCreatedAt(java.time.LocalDateTime.now());
+        emailOtpRepository.save(otp);
+    }
+
     private MockHttpSession loginAdmin(MockMvc mockMvc) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/admin/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -60,6 +78,7 @@ class PartnerVerificationWorkflowTest {
 
         for (PartnerCase tc : cases) {
             String email = "wf-" + tc.role().name().toLowerCase() + "-" + suffix + "@test-ew.com";
+            markOtpVerified(email, tc.role());
             MockMultipartFile doc = new MockMultipartFile(
                     "documentFile",
                     "kyc-doc.pdf",
@@ -80,7 +99,7 @@ class PartnerVerificationWorkflowTest {
                             .param("acceptedPrivacyPolicy", "true"))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.success").value(true))
-                    .andExpect(jsonPath("$.message", containsString("pending Admin verification")));
+                    .andExpect(jsonPath("$.message", containsString("waiting for Admin approval")));
 
             // 2. Login before Admin approval -> 403 Forbidden
             String loginJson = "{\"email\":\"" + email + "\",\"password\":\"secret123\"}";
@@ -89,7 +108,7 @@ class PartnerVerificationWorkflowTest {
                             .content(loginJson))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.success").value(false))
-                    .andExpect(jsonPath("$.message", containsString("pending Admin verification")));
+                    .andExpect(jsonPath("$.message", containsString("waiting for Admin approval")));
 
             UserAccount saved = userAccountRepository.findByEmailAndRole(email, tc.role()).orElseThrow();
 
@@ -121,6 +140,7 @@ class PartnerVerificationWorkflowTest {
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(wac).build();
         MockHttpSession adminSession = loginAdmin(mockMvc);
         String email = "rejected-casting-" + System.currentTimeMillis() + "@test-ew.com";
+        markOtpVerified(email, UserRole.CASTING);
         MockMultipartFile doc = new MockMultipartFile(
                 "documentFile", "license.png", MediaType.IMAGE_PNG_VALUE, new byte[]{1, 2, 3, 4});
 

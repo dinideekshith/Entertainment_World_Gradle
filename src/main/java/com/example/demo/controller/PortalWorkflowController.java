@@ -290,6 +290,17 @@ public class PortalWorkflowController {
                     row.put("category", project != null ? project.getTargetCategory() : "Acting");
                     row.put("roleName", app.getRoleName());
                     row.put("status", app.getStatus());
+                    row.put("projectType", project != null && project.getProjectType() != null ? project.getProjectType() : "Feature Film");
+                    row.put("projectStatus", project != null && project.getStatus() != null ? project.getStatus() : "ACTIVE");
+                    row.put("projectStage", project != null && project.getProjectStage() != null ? project.getProjectStage() : "");
+                    boolean completed = project != null && (
+                            "COMPLETED".equalsIgnoreCase(project.getStatus())
+                            || "Completed".equalsIgnoreCase(project.getProjectStage())
+                            || "COMPLETED".equalsIgnoreCase(app.getStatus())
+                    );
+                    boolean eligible = completed && ("SELECTED".equalsIgnoreCase(app.getStatus()) || "COMPLETED".equalsIgnoreCase(app.getStatus()));
+                    row.put("completed", completed);
+                    row.put("reviewEligible", eligible);
                     row.put("auditionType", project != null ? project.getAuditionType() : "Online");
                     row.put("auditionDate", project != null && project.getAuditionDate() != null ? project.getAuditionDate().toString() : "");
                     row.put("appliedAt", app.getAppliedAt() != null ? app.getAppliedAt().toLocalDate().toString() : "Recently");

@@ -51,7 +51,10 @@ public final class VendorDtos {
             String documentType,
             String documentNumber,
             String documentUrl,
-            boolean suspended
+            boolean suspended,
+            String referralCode,
+            String referredByCode,
+            int referralCount
     ) {
     }
 

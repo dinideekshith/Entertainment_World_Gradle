@@ -113,6 +113,19 @@ public class CategoryVendorService {
             String city, String areaLocality, String address, String pincode, String mapLink,
             String aboutBusiness, String categoryDetailsJson, MultipartFile logoFile
     ) {
+        return registerCategoryVendor(
+                vendorCategory, businessName, contactPerson, emailRaw, phone, password, confirmPassword,
+                country, state, city, areaLocality, address, pincode, mapLink, aboutBusiness, categoryDetailsJson, logoFile, null
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> registerCategoryVendor(
+            String vendorCategory, String businessName, String contactPerson, String emailRaw,
+            String phone, String password, String confirmPassword, String country, String state,
+            String city, String areaLocality, String address, String pincode, String mapLink,
+            String aboutBusiness, String categoryDetailsJson, MultipartFile logoFile, String referralCodeRaw
+    ) {
         if (!isNotBlank(vendorCategory) || !ALLOWED_CATEGORIES.contains(vendorCategory.trim())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a valid new vendor category.");
         }
@@ -155,6 +168,7 @@ public class CategoryVendorService {
         if (userAccountRepository.existsByEmailAndRole(email, UserRole.VENDOR)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists in Vendors.");
         }
+        UserAccount referrer = PortalBridgeService.resolveValidReferrer(referralCodeRaw, userAccountRepository);
 
         emailOtpService.consumeVerifiedEmailOtp(email, UserRole.VENDOR);
 
@@ -168,6 +182,7 @@ public class CategoryVendorService {
         account.setCreatedAt(LocalDateTime.now());
         account.setVerificationStatus(VerificationStatus.PENDING);
         UserAccount savedAccount = userAccountRepository.save(account);
+        PortalBridgeService.applyValidatedReferral(savedAccount, referrer, userAccountRepository, notificationRepository);
         emailOtpService.notifyAdminsOfNewRegistration(savedAccount);
 
         CategoryVendorProfile profile = new CategoryVendorProfile();
@@ -854,6 +869,7 @@ public class CategoryVendorService {
         m.put("logoUrl", isNotBlank(p.getLogoFileName()) ? "/api/category-vendors/logo/" + p.getLogoFileName() : null);
         m.put("coverImageUrl", isNotBlank(p.getCoverImageFileName()) ? "/api/category-vendors/logo/" + p.getCoverImageFileName() : null);
         m.put("verificationStatus", v.getVerificationStatus() != null ? v.getVerificationStatus().name() : "APPROVED");
+        PortalBridgeService.populateReferralFields(v, userAccountRepository, m);
         return m;
     }
 

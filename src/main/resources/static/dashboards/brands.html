@@ -1221,5 +1221,5 @@ async function initPortal(profile){brandId=Number(profile.brandId||1);current=pr
 $('#signOut').addEventListener('click',()=>{sessionStorage.removeItem('ew_active_user');sessionStorage.removeItem('ew_session_BRAND');localStorage.removeItem('ew_active_user');fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).finally(()=>{window.location.href='/brands-login.html'})});
 (async()=>{try{const res=await fetch(API_ROOT+'/me',{credentials:'same-origin'});if(res.ok){await initPortal(await res.json());return}window.location.href='/brands-login.html'}catch{window.location.href='/brands-login.html'}})();
 </script>
-<script src="/js/shared-platform-hub.js?v=8"></script>
+<script src="/js/shared-platform-hub.js?v=10"></script>
 </body></html>

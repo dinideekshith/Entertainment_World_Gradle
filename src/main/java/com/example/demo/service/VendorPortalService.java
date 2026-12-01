@@ -783,6 +783,7 @@ public class VendorPortalService {
         String logoUrl = isNotBlank(p.getLogoFileName()) ? "/api/vendors/logo/" + p.getLogoFileName() : null;
         String coverUrl = isNotBlank(p.getCoverImageFileName()) ? "/api/vendors/cover/" + p.getCoverImageFileName() : null;
         String docUrl = isNotBlank(vendor.getDocumentFileName()) ? "/api/admin/verifications/" + vendor.getId() + "/document" : null;
+        String referralCode = PortalBridgeService.ensureReferralCode(vendor, userAccountRepository);
         return new ProfileDto(
                 vendor.getId(),
                 p.getCompanyName(),
@@ -811,7 +812,10 @@ public class VendorPortalService {
                 vendor.getDocumentType(),
                 vendor.getDocumentNumber(),
                 docUrl,
-                vendor.isSuspended()
+                vendor.isSuspended(),
+                referralCode,
+                vendor.getReferredByCode() == null ? "" : vendor.getReferredByCode(),
+                vendor.getReferralCount()
         );
     }
 

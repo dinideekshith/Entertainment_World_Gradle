@@ -40,11 +40,12 @@ public class CategoryVendorController {
             @RequestParam String confirmPassword, @RequestParam String country, @RequestParam String state,
             @RequestParam String city, @RequestParam String areaLocality, @RequestParam String address,
             @RequestParam String pincode, @RequestParam String mapLink, @RequestParam String aboutBusiness,
-            @RequestParam(required = false) String categoryDetailsJson, @RequestParam(required = false) MultipartFile logoFile
+            @RequestParam(required = false) String categoryDetailsJson, @RequestParam(required = false) MultipartFile logoFile,
+            @RequestParam(required = false) String referralCode
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryVendorService.registerCategoryVendor(
                 vendorCategory, businessName, contactPerson, email, phone, password, confirmPassword,
-                country, state, city, areaLocality, address, pincode, mapLink, aboutBusiness, categoryDetailsJson, logoFile
+                country, state, city, areaLocality, address, pincode, mapLink, aboutBusiness, categoryDetailsJson, logoFile, referralCode
         ));
     }
 
