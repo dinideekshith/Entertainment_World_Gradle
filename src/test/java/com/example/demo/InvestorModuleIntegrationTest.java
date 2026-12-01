@@ -82,6 +82,10 @@ class InvestorModuleIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("INVESTOR"));
 
+        UserAccount investorAccount = userAccountRepository.findByEmailAndRole(invEmail, UserRole.INVESTOR).orElseThrow();
+        investorAccount.setVerificationStatus(com.example.demo.model.VerificationStatus.APPROVED);
+        userAccountRepository.save(investorAccount);
+
         MvcResult invLogin = mockMvc.perform(post("/api/auth/investors/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + invEmail + "\",\"password\":\"Secret123!\"}"))
@@ -91,8 +95,6 @@ class InvestorModuleIntegrationTest {
         MockHttpSession invSession = (MockHttpSession) invLogin.getRequest().getSession(false);
         assertNotNull(invSession);
 
-        UserAccount investorAccount = userAccountRepository.findByEmailAndRole(invEmail, UserRole.INVESTOR).orElseThrow();
-
         // Update Investor profile
         mockMvc.perform(put("/api/investor/profile")
                         .session(invSession)
@@ -100,7 +102,7 @@ class InvestorModuleIntegrationTest {
                         .content("{\"investorName\":\"Vikramaditya Rao\",\"firmName\":\"Deccan Film Capital " + suffix + "\",\"minTicketSize\":400000,\"maxTicketSize\":6000000,\"preferredGenres\":[\"Thriller\",\"Drama\"],\"investmentModel\":\"Equity\",\"bio\":\"Updated bio\",\"city\":\"Bengaluru\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.investmentModel").value("Equity"))
-                .andExpect(jsonPath("$.verified").value(false));
+                .andExpect(jsonPath("$.verified").value(true));
 
         // Admin approves Investor KYC -> verified badge becomes true
         UserAccount admin = new UserAccount("Super Admin " + suffix, "adm-inv-" + suffix + "@example.org", "Secret123!", UserRole.ADMIN);

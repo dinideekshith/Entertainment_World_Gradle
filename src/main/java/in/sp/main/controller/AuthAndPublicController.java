@@ -38,6 +38,7 @@ public class AuthAndPublicController {
     private final SessionAuthHelper authHelper;
     private final PortalBridgeService portalBridgeService;
     private final CastingMediaJsonHelper mediaJsonHelper;
+    private final com.example.demo.service.EmailOtpService emailOtpService;
 
     public AuthAndPublicController(CastingCompanyRepository companyRepo,
                                    SuperAdminRepository adminRepo,
@@ -49,7 +50,8 @@ public class AuthAndPublicController {
                                    DataSeedService seedService,
                                    SessionAuthHelper authHelper,
                                    PortalBridgeService portalBridgeService,
-                                   CastingMediaJsonHelper mediaJsonHelper) {
+                                   CastingMediaJsonHelper mediaJsonHelper,
+                                   com.example.demo.service.EmailOtpService emailOtpService) {
         this.companyRepo = companyRepo;
         this.adminRepo = adminRepo;
         this.passRepo = passRepo;
@@ -61,6 +63,7 @@ public class AuthAndPublicController {
         this.authHelper = authHelper;
         this.portalBridgeService = portalBridgeService;
         this.mediaJsonHelper = mediaJsonHelper;
+        this.emailOtpService = emailOtpService;
     }
 
     @GetMapping("/public/passes")
@@ -153,6 +156,8 @@ public class AuthAndPublicController {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "An account with this business email already exists."));
         }
+
+        emailOtpService.consumeVerifiedEmailOtp(companyEmail, com.example.demo.model.UserRole.CASTING);
 
         CastingCompany c = new CastingCompany();
         c.setRepresentativeName(representativeName.trim());

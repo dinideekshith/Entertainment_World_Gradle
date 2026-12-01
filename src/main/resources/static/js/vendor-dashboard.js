@@ -462,7 +462,13 @@
             const [venues, sub] = await Promise.all([populateVenueSelects(), api('/api/vendor/subscriptions')]);
             currentLimits = sub.limits;
             document.getElementById('venue-limit-label').textContent =
-                `Plan: ${currentLimits.planName} (${venues.length} / ${currentLimits.maxVenues} venues used)`;
+                `Plan: ${currentLimits.planName} (${venues.length} / ${currentLimits.maxVenues} venues used • ${currentLimits.maxPhotosPerVenue} photos/listing)`;
+            const addVenueBtn = document.querySelector('#venue-form button[type="submit"]');
+            if (addVenueBtn) {
+                const atLimit = venues.length >= currentLimits.maxVenues;
+                addVenueBtn.disabled = atLimit;
+                addVenueBtn.textContent = atLimit ? `Listing Limit Reached (${venues.length}/${currentLimits.maxVenues})` : 'Save Venue';
+            }
 
             const list = document.getElementById('venues-list');
             if (!venues.length) {
@@ -1081,7 +1087,11 @@
         currentLimits = sub.limits;
         document.getElementById('tour360-gate-msg').textContent = currentLimits.allow360Tour
             ? '360° Venue Tour unlocked on your plan! Click any photo or tour below for 3D View.'
-            : 'Upgrade to Premium (₹999) or Pro (₹2,499) to upload dedicated 360° files. You can still preview your uploaded Venue Photos in 3D below!';
+            : 'Locked on Vendors Free: Upgrade to Vendors Premium or Vendors Pro to upload & view 360° Venue Tours.';
+        const t360Form = document.getElementById('tour360-form');
+        if (t360Form) {
+            t360Form.querySelectorAll('input, select, button').forEach((el) => { el.disabled = !currentLimits.allow360Tour; });
+        }
 
         const list = document.getElementById('tour360-list');
         if (!tours.length) {
@@ -1176,7 +1186,12 @@
         currentLimits = sub.limits;
         document.getElementById('loc-gate-msg').textContent = currentLimits.allowMultipleLocations
             ? `Locations used: ${locs.length} / ${currentLimits.maxLocations} (${currentLimits.planName})`
-            : 'Upgrade to Premium (₹999) or Pro (₹2,499) for Multiple Location Management.';
+            : 'Locked on Vendors Free: Upgrade to Vendors Premium (3 locations) or Vendors Pro (10 locations).';
+        const locForm = document.getElementById('location-form');
+        if (locForm) {
+            const canAddLoc = currentLimits.allowMultipleLocations && locs.length < currentLimits.maxLocations;
+            locForm.querySelectorAll('input, select, button').forEach((el) => { el.disabled = !canAddLoc; });
+        }
         const tbody = document.getElementById('locations-tbody');
         if (!locs.length) { tbody.innerHTML = '<tr><td colspan="5">No branch locations added yet.</td></tr>'; return; }
         tbody.innerHTML = '';
@@ -1223,21 +1238,45 @@
     });
 
     // ==================== 12. ANALYTICS ====================
-    async function loadAnalytics(range, from = '', to = '') {
+    let activeAnalyticsRange = '30d';
+    async function loadAnalytics(range = activeAnalyticsRange, from = '', to = '') {
+        activeAnalyticsRange = range;
         try {
             const qs = from && to ? `from=${from}&to=${to}` : `range=${range}`;
             const a = await api(`/api/vendor/analytics?${qs}`);
+            const detailed = a.analyticsLevel === 'DETAILED';
+            const gateEl = document.getElementById('analytics-gate-msg');
+            if (gateEl) {
+                gateEl.textContent = detailed
+                    ? `Detailed Analytics unlocked${a.allowReportExport ? ' • Report Export enabled (Pro)' : ' • Upgrade to Vendors Pro for CSV Report Export'}`
+                    : 'Basic Analytics (Vendors Free) — Upgrade to Vendors Premium or Vendors Pro for Detailed Analytics & Charts.';
+            }
+            const exportBtn = document.getElementById('an-export-btn');
+            if (exportBtn) {
+                exportBtn.disabled = !a.allowReportExport;
+                exportBtn.textContent = a.allowReportExport ? 'Export Report (CSV)' : 'Export Report (Pro Only)';
+                exportBtn.onclick = () => {
+                    if (!a.allowReportExport) return notify('Report Export requires the Vendors Pro subscription plan.', 'error');
+                    window.location.href = `/api/vendor/analytics/export?${qs}`;
+                };
+            }
             document.getElementById('an-enq').textContent = a.totalEnquiries;
             document.getElementById('an-conf').textContent = a.confirmedBookings;
             document.getElementById('an-rej').textContent = a.rejectedBookings;
             document.getElementById('an-can').textContent = a.cancelledBookings;
-            document.getElementById('an-conv').textContent = `${a.conversionRate}%`;
+            document.getElementById('an-conv').textContent = detailed ? `${a.conversionRate}%` : 'Premium+';
             document.getElementById('an-rev').textContent = `₹${Number(a.totalRevenue || 0).toLocaleString('en-IN')}`;
             document.getElementById('an-pop').textContent = a.mostPopularVenue || 'N/A';
-            renderBarChart('an-trends-chart', a.monthlyTrends, 'month', 'revenue', '₹');
-            renderBarChart('an-venue-chart', a.venuePerformance, 'venueName', 'bookings');
+            if (detailed) {
+                renderBarChart('an-trends-chart', a.monthlyTrends, 'month', 'revenue', '₹');
+                renderBarChart('an-venue-chart', a.venuePerformance, 'venueName', 'bookings');
+            } else {
+                document.getElementById('an-trends-chart').innerHTML = '<p class="brand-subtitle">Detailed monthly trends require Vendors Premium or Vendors Pro.</p>';
+                document.getElementById('an-venue-chart').innerHTML = '<p class="brand-subtitle">Venue-wise performance requires Vendors Premium or Vendors Pro.</p>';
+            }
         } catch (err) { notify(err.message, 'error'); }
     }
+    window.addEventListener('ew:subscription-changed', () => { loadOverview(); });
     document.querySelectorAll('.an-range').forEach((b) => b.addEventListener('click', () => loadAnalytics(b.dataset.range)));
     document.getElementById('an-custom-btn')?.addEventListener('click', () => {
         loadAnalytics('custom', document.getElementById('an-from').value, document.getElementById('an-to').value);
@@ -1249,6 +1288,15 @@
         currentLimits = sub.limits;
         document.getElementById('team-limit-label').textContent =
             `Team accounts used: ${members.length} / ${currentLimits.maxTeamAccounts} (${currentLimits.planName})`;
+        const teamForm = document.getElementById('team-form');
+        if (teamForm) {
+            const canAddTeam = members.length < currentLimits.maxTeamAccounts;
+            const tmBtn = teamForm.querySelector('button[type="submit"]');
+            if (tmBtn) {
+                tmBtn.disabled = !canAddTeam;
+                tmBtn.textContent = canAddTeam ? 'Add Team Member' : `Team Limit Reached (${members.length}/${currentLimits.maxTeamAccounts})`;
+            }
+        }
         const tbody = document.getElementById('team-tbody');
         if (!members.length) { tbody.innerHTML = '<tr><td colspan="6">No team members invited yet.</td></tr>'; return; }
         tbody.innerHTML = '';

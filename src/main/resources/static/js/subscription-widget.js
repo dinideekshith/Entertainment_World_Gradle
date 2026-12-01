@@ -50,7 +50,7 @@
                                 <p>Status: <strong>${esc(active.status)}</strong> &bull; Cycle: ${esc(active.billingCycle)} &bull; Valid until: ${esc(active.endDate)}</p>
                                 <p>Limits: ${active.usageLimit} active items &bull; ${active.teamAccountsLimit} team accounts &bull; Invoice: ${esc(active.invoiceNumber)}</p>
                             </div>
-                            ${active.tier !== 'FREE' ? '<button type="button" id="ew-sub-cancel" class="btn-sm btn-danger">Cancel Plan</button>' : ''}
+                            ${data.role !== 'VENDOR' && active.tier !== 'FREE' ? '<button type="button" id="ew-sub-cancel" class="btn-sm btn-danger">Cancel Plan</button>' : ''}
                         </div>
                     ` : ''}
                     <div class="dashboard-grid" id="ew-sub-plans-grid"></div>
@@ -107,6 +107,7 @@
                             body: JSON.stringify({ planId: p.id, billingCycle })
                         });
                         await loadSubscriptions();
+                        window.dispatchEvent(new CustomEvent('ew:subscription-changed', { detail: res }));
                         const b2 = subRoot.querySelector('#ew-sub-banner');
                         if (b2) {
                             b2.textContent = `Activated ${res.planName} (${res.invoiceNumber})!`;

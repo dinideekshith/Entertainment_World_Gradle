@@ -58,6 +58,7 @@ public class CategoryVendorService {
     private final AuditLogService auditLogService;
     private final PlatformPaymentService platformPaymentService;
     private final PlatformPaymentRecordRepository platformPaymentRepository;
+    private final EmailOtpService emailOtpService;
 
     public CategoryVendorService(
             UserAccountRepository userAccountRepository,
@@ -79,7 +80,8 @@ public class CategoryVendorService {
             BookingReviewRepository reviewRepository,
             AuditLogService auditLogService,
             PlatformPaymentService platformPaymentService,
-            PlatformPaymentRecordRepository platformPaymentRepository
+            PlatformPaymentRecordRepository platformPaymentRepository,
+            EmailOtpService emailOtpService
     ) {
         this.userAccountRepository = userAccountRepository;
         this.profileRepository = profileRepository;
@@ -101,6 +103,7 @@ public class CategoryVendorService {
         this.auditLogService = auditLogService;
         this.platformPaymentService = platformPaymentService;
         this.platformPaymentRepository = platformPaymentRepository;
+        this.emailOtpService = emailOtpService;
     }
 
     @Transactional
@@ -153,13 +156,19 @@ public class CategoryVendorService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists in Vendors.");
         }
 
+        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.VENDOR);
+
         UserAccount account = new UserAccount(contactPerson.trim(), email, password, UserRole.VENDOR);
         account.setOrganizationName(truncate(businessName.trim(), 150));
         account.setPhone(normalizedPhone);
         account.setCity(truncate(city.trim(), 80));
         account.setPortfolioOrBio(truncate(aboutBusiness.trim(), 480));
-        account.setVerificationStatus(VerificationStatus.APPROVED);
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(LocalDateTime.now());
+        account.setCreatedAt(LocalDateTime.now());
+        account.setVerificationStatus(VerificationStatus.PENDING);
         UserAccount savedAccount = userAccountRepository.save(account);
+        emailOtpService.notifyAdminsOfNewRegistration(savedAccount);
 
         CategoryVendorProfile profile = new CategoryVendorProfile();
         profile.setUserAccount(savedAccount);

@@ -1,10 +1,13 @@
 package com.example.demo;
 
 import com.example.demo.model.CategoryVendorProfile;
+import com.example.demo.model.EmailOtpVerification;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VendorProfile;
+import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.CategoryVendorProfileRepository;
+import com.example.demo.repository.EmailOtpVerificationRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorProfileRepository;
 import com.example.demo.service.CategoryVendorService;
@@ -46,11 +49,28 @@ class VendorRegistrationIntegrationTest {
     @Autowired
     private CategoryVendorProfileRepository categoryVendorProfileRepository;
 
+    @Autowired
+    private EmailOtpVerificationRepository emailOtpVerificationRepository;
+
+    private void markOtpVerified(String email, UserRole role) {
+        EmailOtpVerification otp = new EmailOtpVerification();
+        otp.setEmail(email.toLowerCase());
+        otp.setRole(role);
+        otp.setOtpHash("test-hash");
+        otp.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(5));
+        otp.setResendAvailableAt(java.time.LocalDateTime.now().plusSeconds(60));
+        otp.setVerified(true);
+        otp.setVerifiedAt(java.time.LocalDateTime.now());
+        otp.setCreatedAt(java.time.LocalDateTime.now());
+        emailOtpVerificationRepository.save(otp);
+    }
+
     @Test
     void venueVendorCanRegisterLoginAndLoadDashboardAndProfile() throws Exception {
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String email = "venue-vendor-" + suffix + "@example.org";
+        markOtpVerified(email, UserRole.VENDOR);
 
         MockMultipartFile docFile = new MockMultipartFile(
                 "documentFile", "license.pdf", "application/pdf", "PDF-DATA".getBytes(StandardCharsets.UTF_8));
@@ -96,6 +116,9 @@ class VendorRegistrationIntegrationTest {
             assertEquals(4, profile.getVenuesManaged());
             assertTrue(profile.isAcceptedTerms());
             assertTrue(profile.isAcceptedPrivacyPolicy());
+
+            savedUser.setVerificationStatus(VerificationStatus.APPROVED);
+            userAccountRepository.save(savedUser);
 
             MvcResult loginRes = mockMvc.perform(post("/api/auth/vendors/login")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -163,6 +186,7 @@ class VendorRegistrationIntegrationTest {
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String email = "service-vendor-" + suffix + "@example.org";
+        markOtpVerified(email, UserRole.VENDOR);
 
         MockMultipartFile logoFile = new MockMultipartFile(
                 "logoFile", "logo.png", "image/png", "PNG-LOGO".getBytes(StandardCharsets.UTF_8));
@@ -193,6 +217,9 @@ class VendorRegistrationIntegrationTest {
             UserAccount savedUser = userAccountRepository.findByEmailAndRole(email, UserRole.VENDOR).orElseThrow();
             CategoryVendorProfile profile = categoryVendorProfileRepository.findByUserAccount(savedUser).orElseThrow();
             assertEquals("https://maps.google.com/?q=Madhapur+Hyderabad", profile.getMapLink());
+
+            savedUser.setVerificationStatus(VerificationStatus.APPROVED);
+            userAccountRepository.save(savedUser);
 
             MvcResult loginRes = mockMvc.perform(post("/api/auth/vendors/login")
                             .contentType(MediaType.APPLICATION_JSON)

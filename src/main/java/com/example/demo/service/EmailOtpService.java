@@ -1,0 +1,456 @@
+package com.example.demo.service;
+
+import com.example.demo.model.EmailOtpVerification;
+import com.example.demo.model.UserAccount;
+import com.example.demo.model.UserRole;
+import com.example.demo.model.VendorNotification;
+import com.example.demo.repository.EmailOtpVerificationRepository;
+import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.repository.VendorNotificationRepository;
+import jakarta.annotation.PostConstruct;
+import jakarta.mail.SendFailedException;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.MimeMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.regex.Pattern;
+
+@Service
+public class EmailOtpService {
+
+    private static final Logger log = LoggerFactory.getLogger(EmailOtpService.class);
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final int OTP_EXPIRY_MINUTES = 5;
+    private static final int RESEND_COOLDOWN_SECONDS = 60;
+    private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final int RATE_LIMIT_WINDOW_MINUTES = 15;
+    private static final int RATE_LIMIT_MAX_REQUESTS = 5;
+
+    private final EmailOtpVerificationRepository otpRepository;
+    private final UserAccountRepository userAccountRepository;
+    private final VendorNotificationRepository notificationRepository;
+    private final AuditLogService auditLogService;
+    private final JavaMailSender mailSender;
+
+    @Value("${app.mail.enabled:true}")
+    private boolean mailEnabled;
+
+    @Value("${spring.mail.username:}")
+    private String mailUsername;
+
+    @Value("${spring.mail.password:}")
+    private String mailPassword;
+
+    @Value("${app.mail.from:}")
+    private String mailFrom;
+
+    @Value("${spring.mail.host:smtp.gmail.com}")
+    private String mailHost;
+
+    @Value("${spring.mail.port:587}")
+    private int mailPort;
+
+    public EmailOtpService(
+            EmailOtpVerificationRepository otpRepository,
+            UserAccountRepository userAccountRepository,
+            VendorNotificationRepository notificationRepository,
+            AuditLogService auditLogService,
+            ObjectProvider<JavaMailSender> mailSenderProvider) {
+        this.otpRepository = otpRepository;
+        this.userAccountRepository = userAccountRepository;
+        this.notificationRepository = notificationRepository;
+        this.auditLogService = auditLogService;
+        this.mailSender = mailSenderProvider.getIfAvailable();
+    }
+
+    @PostConstruct
+    void validateSmtpConfiguration() {
+        if (!mailEnabled) {
+            log.warn("Email OTP SMTP delivery is disabled (app.mail.enabled=false).");
+            return;
+        }
+        if (mailSender == null) {
+            log.error("SMTP configuration error: JavaMailSender bean is unavailable.");
+            return;
+        }
+        boolean hasUser = mailUsername != null && !mailUsername.isBlank();
+        boolean hasPass = mailPassword != null && !mailPassword.isBlank();
+        if (!hasUser && !hasPass) {
+            log.error("SMTP configuration error: MAIL_USERNAME and MAIL_PASSWORD environment variables are not set.");
+        } else if (!hasUser) {
+            log.error("SMTP configuration error: MAIL_USERNAME environment variable is not set.");
+        } else if (!hasPass) {
+            log.error("SMTP configuration error: MAIL_PASSWORD environment variable is not set.");
+        } else {
+            log.info("SMTP email service configured (host={}, port={}, auth=true, starttls=true).", mailHost, mailPort);
+        }
+    }
+
+    @Transactional
+    public Map<String, Object> sendOtp(String emailRaw, String roleRaw) {
+        String email = normalizeEmail(emailRaw);
+        UserRole role = parseRegistrableRole(roleRaw);
+
+        if (userAccountRepository.existsByEmailAndRole(email, role)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This email is already registered for " + role.getDisplayName() + ". Please sign in instead.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        // Resend cooldown (60 seconds)
+        otpRepository.findFirstByEmailAndRoleAndInvalidatedFalseAndUsedFalseOrderByIdDesc(email, role)
+                .ifPresent(latest -> {
+                    if (latest.getResendAvailableAt() != null && latest.getResendAvailableAt().isAfter(now)) {
+                        long wait = Math.max(1, Duration.between(now, latest.getResendAvailableAt()).getSeconds());
+                        throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                                "Please wait " + wait + " seconds before requesting another OTP.");
+                    }
+                });
+
+        // Rate limit (max 5 requests in 15 minutes per email+role)
+        long recentCount = otpRepository.countByEmailAndRoleAndCreatedAtAfter(
+                email, role, now.minusMinutes(RATE_LIMIT_WINDOW_MINUTES));
+        if (recentCount >= RATE_LIMIT_MAX_REQUESTS) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many OTP requests. Please try again after 15 minutes.");
+        }
+
+        // Invalidate previous active OTPs for this email+role
+        List<EmailOtpVerification> previous = otpRepository.findByEmailAndRoleAndInvalidatedFalseAndUsedFalse(email, role);
+        for (EmailOtpVerification prev : previous) {
+            prev.setInvalidated(true);
+        }
+        if (!previous.isEmpty()) {
+            otpRepository.saveAll(previous);
+        }
+
+        String otp = String.format("%06d", 100000 + SECURE_RANDOM.nextInt(900000));
+        EmailOtpVerification entity = new EmailOtpVerification();
+        entity.setEmail(email);
+        entity.setRole(role);
+        entity.setOtpHash(sha256Hex(email + ":" + role.name() + ":" + otp));
+        entity.setCreatedAt(now);
+        entity.setExpiresAt(now.plusMinutes(OTP_EXPIRY_MINUTES));
+        entity.setResendAvailableAt(now.plusSeconds(RESEND_COOLDOWN_SECONDS));
+        entity.setFailedAttempts(0);
+        entity.setVerified(false);
+        entity.setUsed(false);
+        entity.setInvalidated(false);
+        EmailOtpVerification saved = otpRepository.save(entity);
+
+        if (!mailEnabled || mailSender == null) {
+            saved.setInvalidated(true);
+            otpRepository.save(saved);
+            log.error("OTP email send blocked: SMTP delivery disabled or JavaMailSender missing.");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Email verification service is currently unavailable. Please contact support.");
+        }
+        if (mailUsername == null || mailUsername.isBlank()) {
+            saved.setInvalidated(true);
+            otpRepository.save(saved);
+            log.error("OTP email send failed: MAIL_USERNAME is missing.");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Email service is not configured: MAIL_USERNAME is missing.");
+        }
+        if (mailPassword == null || mailPassword.isBlank()) {
+            saved.setInvalidated(true);
+            otpRepository.save(saved);
+            log.error("OTP email send failed: MAIL_PASSWORD is missing.");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Email service is not configured: MAIL_PASSWORD is missing.");
+        }
+
+        try {
+            sendOtpHtmlEmail(email, role, otp);
+        } catch (Exception ex) {
+            saved.setInvalidated(true);
+            otpRepository.save(saved);
+            throw translateSmtpException(ex);
+        }
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("success", true);
+        res.put("message", "A 6-digit verification OTP has been sent to " + email + ". It expires in 5 minutes.");
+        res.put("email", email);
+        res.put("role", role.name());
+        res.put("expiresInSeconds", OTP_EXPIRY_MINUTES * 60);
+        res.put("resendCooldownSeconds", RESEND_COOLDOWN_SECONDS);
+        return res;
+    }
+
+    @Transactional
+    public Map<String, Object> verifyOtp(String emailRaw, String roleRaw, String otpRaw) {
+        String email = normalizeEmail(emailRaw);
+        UserRole role = parseRegistrableRole(roleRaw);
+        String otp = otpRaw == null ? "" : otpRaw.trim();
+        if (!otp.matches("^\\d{6}$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid 6-digit OTP.");
+        }
+
+        EmailOtpVerification record = otpRepository
+                .findFirstByEmailAndRoleAndInvalidatedFalseAndUsedFalseOrderByIdDesc(email, role)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "No active OTP found for this email. Please request a new OTP."));
+
+        LocalDateTime now = LocalDateTime.now();
+        if (!record.getExpiresAt().isAfter(now)) {
+            record.setInvalidated(true);
+            otpRepository.save(record);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "OTP has expired. Please request a new OTP.");
+        }
+
+        if (record.getFailedAttempts() >= MAX_FAILED_ATTEMPTS) {
+            record.setInvalidated(true);
+            otpRepository.save(record);
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Maximum incorrect attempts exceeded. Please request a new OTP.");
+        }
+
+        String candidateHash = sha256Hex(email + ":" + role.name() + ":" + otp);
+        boolean matches = MessageDigest.isEqual(
+                record.getOtpHash().getBytes(StandardCharsets.UTF_8),
+                candidateHash.getBytes(StandardCharsets.UTF_8));
+
+        if (!matches) {
+            int attempts = record.getFailedAttempts() + 1;
+            record.setFailedAttempts(attempts);
+            if (attempts >= MAX_FAILED_ATTEMPTS) {
+                record.setInvalidated(true);
+            }
+            otpRepository.save(record);
+            int remaining = Math.max(0, MAX_FAILED_ATTEMPTS - attempts);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    remaining > 0
+                            ? "Invalid OTP. " + remaining + " attempt(s) remaining."
+                            : "Invalid OTP. Maximum attempts exceeded. Please request a new OTP.");
+        }
+
+        record.setVerified(true);
+        record.setVerifiedAt(now);
+        otpRepository.save(record);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("success", true);
+        res.put("verified", true);
+        res.put("email", email);
+        res.put("role", role.name());
+        res.put("message", "Email verified successfully! You may now complete your registration.");
+        return res;
+    }
+
+    /**
+     * Server-side enforcement called during registration.
+     * Validates that the email was verified by OTP for the exact role and consumes the OTP (one-time use).
+     */
+    @Transactional
+    public void consumeVerifiedEmailOtp(String emailRaw, UserRole role) {
+        String email = normalizeEmail(emailRaw);
+        EmailOtpVerification record = otpRepository
+                .findFirstByEmailAndRoleAndInvalidatedFalseAndUsedFalseOrderByIdDesc(email, role)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Email OTP verification is required before completing registration."));
+
+        if (!record.isVerified() || record.getVerifiedAt() == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Please verify your email OTP before submitting registration.");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (record.getVerifiedAt().plusMinutes(30).isBefore(now)) {
+            record.setInvalidated(true);
+            otpRepository.save(record);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Email verification session expired. Please verify a new OTP.");
+        }
+
+        record.setUsed(true);
+        record.setUsedAt(now);
+        otpRepository.save(record);
+    }
+
+    public void notifyAdminsOfNewRegistration(UserAccount newUser) {
+        List<UserAccount> admins = userAccountRepository.findByRoleInOrderByIdDesc(List.of(UserRole.ADMIN));
+        for (UserAccount admin : admins) {
+            notificationRepository.save(new VendorNotification(
+                    admin,
+                    "New Registration Pending Approval",
+                    newUser.getFullName() + " (" + newUser.getEmail() + ") registered as "
+                            + newUser.getRole().getDisplayName() + " and is awaiting Admin approval.",
+                    "ADMIN_APPROVAL_REQUIRED",
+                    newUser.getId()
+            ));
+        }
+        auditLogService.record(newUser, "USER_REGISTERED_PENDING", "AUTH", newUser.getId(),
+                null, "PENDING", "Verified email registration submitted for Admin approval.");
+    }
+
+    public void sendApprovalDecisionEmail(UserAccount user, boolean approved, String reason) {
+        if (!isSmtpConfigured()) {
+            return;
+        }
+        try {
+            MimeMessage msg = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(msg, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(resolveFromAddress());
+            helper.setTo(user.getEmail());
+            helper.setSubject(approved
+                    ? "Entertainment World — Account Approved"
+                    : "Entertainment World — Account Verification Update");
+            String body = approved
+                    ? "<div style='font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;'>"
+                    + "<h2 style='color:#0f172a;margin-top:0;'>Entertainment World</h2>"
+                    + "<p>Hello " + escapeHtml(user.getFullName()) + ",</p>"
+                    + "<p>Your <strong>" + escapeHtml(user.getRole().getDisplayName()) + "</strong> registration has been <strong style='color:#16a34a;'>APPROVED</strong> by the Admin team.</p>"
+                    + "<p>You can now sign in and access your dashboard.</p>"
+                    + "</div>"
+                    : "<div style='font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;'>"
+                    + "<h2 style='color:#0f172a;margin-top:0;'>Entertainment World</h2>"
+                    + "<p>Hello " + escapeHtml(user.getFullName()) + ",</p>"
+                    + "<p>Your <strong>" + escapeHtml(user.getRole().getDisplayName()) + "</strong> registration was <strong style='color:#dc2626;'>REJECTED</strong> by Admin.</p>"
+                    + (reason != null && !reason.isBlank() ? "<p><strong>Reason:</strong> " + escapeHtml(reason) + "</p>" : "")
+                    + "<p>Please contact support if you believe this was in error.</p>"
+                    + "</div>";
+            helper.setText(body, true);
+            mailSender.send(msg);
+        } catch (Exception ignored) {
+            // Do not fail Admin approval/rejection persistence if outbound notification email fails
+        }
+    }
+
+    private void sendOtpHtmlEmail(String toEmail, UserRole role, String otp) throws Exception {
+        if (!isSmtpConfigured()) {
+            throw new IllegalStateException("SMTP is not configured.");
+        }
+        MimeMessage message = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+        helper.setFrom(resolveFromAddress());
+        helper.setTo(toEmail);
+        helper.setSubject("Entertainment World — Email Verification OTP");
+        String html = "<div style='font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;'>"
+                + "<div style='background:#0f172a;color:#ffffff;padding:14px 18px;border-radius:8px;margin-bottom:18px;'>"
+                + "<strong style='font-size:16px;'>Entertainment World</strong>"
+                + "<div style='font-size:12px;color:#cbd5e1;'>" + escapeHtml(role.getDisplayName()) + " Registration</div>"
+                + "</div>"
+                + "<p style='color:#1e293b;'>Use the following One-Time Password (OTP) to verify your email address:</p>"
+                + "<div style='font-size:30px;font-weight:800;letter-spacing:8px;text-align:center;padding:16px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:10px;color:#0f172a;margin:16px 0;'>"
+                + otp
+                + "</div>"
+                + "<p style='color:#475569;font-size:13px;'>This OTP expires in <strong>" + OTP_EXPIRY_MINUTES + " minutes</strong> and can only be used once.</p>"
+                + "<p style='color:#b91c1c;font-size:12px;background:#fef2f2;padding:10px 12px;border-radius:8px;border:1px solid #fecaca;'>"
+                + "<strong>Security Warning:</strong> Never share this OTP with anyone. Entertainment World staff will never ask for your verification code."
+                + "</p>"
+                + "</div>";
+        helper.setText(html, true);
+        mailSender.send(message);
+    }
+
+    private ResponseStatusException translateSmtpException(Exception ex) {
+        if (ex instanceof MailAuthenticationException || hasCause(ex, jakarta.mail.AuthenticationFailedException.class)) {
+            log.error("SMTP authentication failed on host={} port={} (check Gmail App Password).", mailHost, mailPort);
+            return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "SMTP authentication failed. Please verify the Gmail App Password configuration.");
+        }
+        if (hasCause(ex, AddressException.class) || hasCause(ex, SendFailedException.class)) {
+            log.warn("OTP email rejected as invalid/undeliverable recipient ({}).", ex.getClass().getSimpleName());
+            return new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The recipient email address appears invalid or undeliverable.");
+        }
+        if (hasCause(ex, SocketTimeoutException.class)) {
+            log.error("SMTP connection/read timeout on host={} port={}.", mailHost, mailPort);
+            return new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
+                    "Mail server timed out while sending the verification email. Please try again.");
+        }
+        if (hasCause(ex, ConnectException.class) || hasCause(ex, UnknownHostException.class)) {
+            log.error("Unable to connect to SMTP server host={} port={} ({}).", mailHost, mailPort, ex.getClass().getSimpleName());
+            return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Unable to connect to the SMTP mail server. Please try again shortly.");
+        }
+        log.error("Unexpected SMTP error on host={} port={}: {}", mailHost, mailPort, ex.getClass().getSimpleName());
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "Unable to send verification email right now. Please try again shortly.");
+    }
+
+    private boolean hasCause(Throwable ex, Class<? extends Throwable> target) {
+        Throwable cur = ex;
+        while (cur != null) {
+            if (target.isInstance(cur)) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
+    }
+
+    private boolean isSmtpConfigured() {
+        return mailEnabled
+                && mailSender != null
+                && mailUsername != null && !mailUsername.isBlank()
+                && mailPassword != null && !mailPassword.isBlank();
+    }
+
+    private String resolveFromAddress() {
+        return (mailFrom != null && !mailFrom.isBlank()) ? mailFrom.trim() : mailUsername.trim();
+    }
+
+    private String normalizeEmail(String emailRaw) {
+        String email = emailRaw == null ? "" : emailRaw.trim().toLowerCase();
+        if (email.isEmpty() || !EMAIL_PATTERN.matcher(email).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid email address.");
+        }
+        return email;
+    }
+
+    private UserRole parseRegistrableRole(String roleRaw) {
+        if (roleRaw == null || roleRaw.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Registration role is required.");
+        }
+        try {
+            UserRole role = UserRole.valueOf(roleRaw.trim().toUpperCase());
+            if (role == UserRole.ADMIN) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Admin accounts cannot register via OTP.");
+            }
+            return role;
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid registration role: " + roleRaw);
+        }
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    private static String escapeHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+}

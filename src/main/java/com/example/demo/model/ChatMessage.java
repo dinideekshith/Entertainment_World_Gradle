@@ -25,7 +25,19 @@ public class ChatMessage {
     private Long contextId;
 
     @Column(nullable = false, length = 1000)
-    private String messageText;
+    private String messageText = "";
+
+    @Column(length = 255)
+    private String attachmentFileName;
+
+    @Column(length = 255)
+    private String attachmentOriginalName;
+
+    @Column(length = 120)
+    private String attachmentContentType;
+
+    @Column(length = 20)
+    private String attachmentType;
 
     private boolean readFlag = false;
 
@@ -45,6 +57,14 @@ public class ChatMessage {
     public void setContextId(Long contextId) { this.contextId = contextId; }
     public String getMessageText() { return messageText; }
     public void setMessageText(String messageText) { this.messageText = messageText; }
+    public String getAttachmentFileName() { return attachmentFileName; }
+    public void setAttachmentFileName(String attachmentFileName) { this.attachmentFileName = attachmentFileName; }
+    public String getAttachmentOriginalName() { return attachmentOriginalName; }
+    public void setAttachmentOriginalName(String attachmentOriginalName) { this.attachmentOriginalName = attachmentOriginalName; }
+    public String getAttachmentContentType() { return attachmentContentType; }
+    public void setAttachmentContentType(String attachmentContentType) { this.attachmentContentType = attachmentContentType; }
+    public String getAttachmentType() { return attachmentType; }
+    public void setAttachmentType(String attachmentType) { this.attachmentType = attachmentType; }
     public boolean isReadFlag() { return readFlag; }
     public void setReadFlag(boolean readFlag) { this.readFlag = readFlag; }
     public LocalDateTime getSentAt() { return sentAt; }
