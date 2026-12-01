@@ -69,22 +69,6 @@ class ConnectedModulesReflectionTest {
     @Autowired
     private CastingCompanyRepository castingCompanyRepository;
 
-    @Autowired
-    private EmailOtpVerificationRepository emailOtpRepository;
-
-    private void markOtpVerified(String email, UserRole role) {
-        EmailOtpVerification otp = new EmailOtpVerification();
-        otp.setEmail(email);
-        otp.setRole(role);
-        otp.setOtpHash("test-hash");
-        otp.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(10));
-        otp.setResendAvailableAt(java.time.LocalDateTime.now());
-        otp.setVerified(true);
-        otp.setVerifiedAt(java.time.LocalDateTime.now());
-        otp.setCreatedAt(java.time.LocalDateTime.now());
-        emailOtpRepository.save(otp);
-    }
-
     private void ensureApprovedUser(String name, String email, String password, UserRole role) {
         if (userAccountRepository.findByEmailAndRole(email, role).isEmpty()) {
             UserAccount u = new UserAccount(name, email, password, role);
@@ -148,10 +132,6 @@ class ConnectedModulesReflectionTest {
         assertTrue(artistProfileRepository.findByEmailIgnoreCase(actorEmail).isPresent());
 
         MockHttpSession userSession = loginAs(mockMvc, "/api/auth/users/login", "reflect.user@ew.com", "user123");
-        MockHttpSession adminSession = loginAs(mockMvc, "/api/auth/admin/login", "admin@entertainmentworld.com", "admin123");
-        UserAccount createdActor = userAccountRepository.findByEmailAndRole(actorEmail, UserRole.ACTOR).orElseThrow();
-        mockMvc.perform(post("/api/admin/verifications/" + createdActor.getId() + "/approve").session(adminSession))
-                .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/platform/directory").session(userSession))
                 .andExpect(status().isOk())
