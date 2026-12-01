@@ -80,12 +80,7 @@
 
                 <div class="tab-bar" role="tablist" aria-label="Vendors Management authentication">
                     <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-login" data-tab="login">Sign In</button>
-                    <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-register" data-tab="register">Sign Up</button>
-                </div>
-
-                <div id="vendor-reg-mode-bar" style="display:none; gap:6px; background:#faf7f4; border:1px solid #ece6de; padding:4px; border-radius:10px; margin-bottom:0.9rem;">
-                    <button type="button" id="btn-mode-venue" class="tab-btn active" data-open-venue-vendor style="flex:1; font-size:0.82rem; padding:0.5rem 0.65rem;">Venue &amp; Studio Vendor</button>
-                    <button type="button" id="btn-mode-service" class="tab-btn" data-open-service-vendor style="flex:1; font-size:0.82rem; padding:0.5rem 0.65rem;">Service Vendor</button>
+                    <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-register" data-tab="register">Registration</button>
                 </div>
 
                 <div id="status-banner" class="status-banner" role="alert" hidden></div>
@@ -103,39 +98,35 @@
                         </div>
                     </div>
                     <button type="submit" class="submit-btn" id="login-submit">Sign In to Vendor Dashboard</button>
-                    <p class="terms-note">
-                        Need Service Vendor registration?
-                        <button type="button" class="terms-link" data-open-service-vendor>Register as Service Vendor</button>
-                    </p>
                 </form>
 
                 <form id="panel-register" class="auth-form" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
                     <p style="margin: 0 0 4px; font-size: 0.78rem; color: #9ca3af;">Fields marked with <span style="color: #e11d48; font-weight: 700;">*</span> are mandatory.</p>
                     <div class="field-row">
                         <div class="field-group">
-                            <label for="register-name">Contact Person Name <span style="color: #e11d48;">*</span></label>
+                            <label for="register-name">Owner / Contact Person Name <span style="color: #e11d48;">*</span></label>
                             <input type="text" id="register-name" placeholder="Full Name" autocomplete="name" required>
                         </div>
                         <div class="field-group">
-                            <label for="register-designation">Designation <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-designation" placeholder="e.g. Founder / Manager" required>
+                            <label for="register-designation">Designation</label>
+                            <input type="text" id="register-designation" placeholder="e.g. Founder / Owner">
                         </div>
                     </div>
 
                     <div class="field-row">
                         <div class="field-group">
-                            <label for="register-org">Vendor Company Name <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-org" placeholder="Prime Stage Vendors Pvt Ltd" autocomplete="organization" required>
+                            <label for="register-org">Business / Company Name <span style="color: #e11d48;">*</span></label>
+                            <input type="text" id="register-org" placeholder="Royal Events & Entertainment" autocomplete="organization" required>
                         </div>
                         <div class="field-group">
-                            <label for="register-email">Business Email <span style="color: #e11d48;">*</span></label>
+                            <label for="register-email">Email Address <span style="color: #e11d48;">*</span></label>
                             <input type="email" id="register-email" placeholder="contact@company.com" autocomplete="email" required>
                         </div>
                     </div>
 
                     <div class="field-row">
                         <div class="field-group">
-                            <label for="register-phone">Phone Number <span style="color: #e11d48;">*</span></label>
+                            <label for="register-phone">Mobile Number <span style="color: #e11d48;">*</span></label>
                             <input type="tel" id="register-phone" placeholder="+91 9876543210" required>
                         </div>
                         <div class="field-group">
@@ -144,21 +135,15 @@
                         </div>
                     </div>
 
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-years">Years in Business <span style="color: #e11d48;">*</span></label>
-                            <input type="number" id="register-years" min="0" placeholder="e.g. 5" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="register-venues">Venues Managed <span style="color: #e11d48;">*</span></label>
-                            <input type="number" id="register-venues" min="0" placeholder="e.g. 20" required>
-                        </div>
+                    <div class="field-group">
+                        <label for="register-address">Business Address <span style="color: #e11d48;">*</span></label>
+                        <input type="text" id="register-address" placeholder="Street, building, landmark" required>
                     </div>
 
                     <div class="field-row">
                         <div class="field-group">
                             <label for="register-country">Country <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-country" placeholder="India" required>
+                            <input type="text" id="register-country" value="India" placeholder="India" required>
                         </div>
                         <div class="field-group">
                             <label for="register-state">State <span style="color: #e11d48;">*</span></label>
@@ -172,14 +157,25 @@
                             <input type="text" id="register-city" placeholder="Hyderabad" required>
                         </div>
                         <div class="field-group">
+                            <label for="register-area">Area / Locality <span style="color: #e11d48;">*</span></label>
+                            <input type="text" id="register-area" placeholder="Madhapur" required>
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field-group">
                             <label for="register-pincode">Pincode <span style="color: #e11d48;">*</span></label>
                             <input type="text" id="register-pincode" placeholder="500081" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="register-website">Business Website URL</label>
+                            <input type="url" id="register-website" placeholder="https://yourcompany.com">
                         </div>
                     </div>
 
                     <div class="field-group">
-                        <label for="register-website">Business Website URL</label>
-                        <input type="url" id="register-website" placeholder="https://yourcompany.com">
+                        <label for="register-about">Business Description <span style="color: #e11d48;">*</span></label>
+                        <textarea id="register-about" rows="2" placeholder="Describe your business. You will select your categories & services after login." required></textarea>
                     </div>
 
                     <div class="field-row">
@@ -240,64 +236,8 @@
                         <label for="register-privacy">I agree to the Privacy Policy <span style="color: #e11d48;">*</span></label>
                     </div>
 
-                    <span class="demo-hint">Register your vendor account to sign in immediately and manage your venues &amp; services.</span>
+                    <span class="demo-hint">Register your vendor account once. After Admin approval, sign in to select your business categories &amp; services.</span>
                     <button type="submit" class="submit-btn" id="register-submit">Create Vendor Account</button>
-                </form>
-
-                <form id="cat-reg-form" class="auth-form" hidden novalidate>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
-                        <p style="margin: 0; font-size: 0.78rem; color: #9ca3af;">Fields marked with <span style="color: #e11d48; font-weight: 700;">*</span> are mandatory.</p>
-                        <button type="button" class="terms-link" data-open-venue-vendor style="font-size: 0.78rem;">&larr; Venue &amp; Studio Form</button>
-                    </div>
-                    <div class="field-group">
-                        <label for="cr-category">Vendor Type (Category) <span style="color: #e11d48;">*</span></label>
-                        <select id="cr-category" required>
-                            <option value="">-- Select Vendor Category --</option>
-                            <option value="Production &amp; Camera Services">1. Production &amp; Camera Services</option>
-                            <option value="Video Editing &amp; Post-Production">2. Video Editing &amp; Post-Production</option>
-                            <option value="Audio &amp; Music Production">3. Audio &amp; Music Production</option>
-                            <option value="Lighting &amp; Equipment Rental">4. Lighting &amp; Equipment Rental</option>
-                            <option value="Art, Set, Costume &amp; Makeup">5. Art, Set, Costume &amp; Makeup</option>
-                            <option value="Event &amp; Logistics Services">6. Event &amp; Logistics Services</option>
-                            <option value="Marketing &amp; Promotion Services">7. Marketing &amp; Promotion Services</option>
-                            <option value="Other Entertainment Services">8. Other Entertainment Services</option>
-                        </select>
-                    </div>
-                    <div class="field-row">
-                        <div class="field-group"><label for="cr-biz">Business / Company Name <span style="color: #e11d48;">*</span></label><input type="text" id="cr-biz" placeholder="Company Name" required></div>
-                        <div class="field-group"><label for="cr-person">Contact Person <span style="color: #e11d48;">*</span></label><input type="text" id="cr-person" placeholder="Full Name" required></div>
-                    </div>
-                    <div class="field-row">
-                        <div class="field-group"><label for="cr-email">Email <span style="color: #e11d48;">*</span></label><input type="email" id="cr-email" placeholder="contact@company.com" required></div>
-                        <div class="field-group"><label for="cr-phone">Mobile Number <span style="color: #e11d48;">*</span></label><input type="tel" id="cr-phone" placeholder="+91 9876543210" required></div>
-                    </div>
-                    <div class="field-row">
-                        <div class="field-group"><label for="cr-pass">Password <span style="color: #e11d48;">*</span></label><input type="password" id="cr-pass" minlength="6" placeholder="Minimum 6 characters" required></div>
-                        <div class="field-group"><label for="cr-cpass">Confirm Password <span style="color: #e11d48;">*</span></label><input type="password" id="cr-cpass" minlength="6" placeholder="Re-enter password" required></div>
-                    </div>
-                    <div class="field-group"><label for="cr-logo">Business Logo (Image)</label><input type="file" id="cr-logo" accept="image/*"></div>
-                    <div class="field-row">
-                        <div class="field-group"><label for="cr-country">Country <span style="color: #e11d48;">*</span></label><input type="text" id="cr-country" value="India" required></div>
-                        <div class="field-group"><label for="cr-state">State <span style="color: #e11d48;">*</span></label><input type="text" id="cr-state" placeholder="Telangana" required></div>
-                    </div>
-                    <div class="field-row">
-                        <div class="field-group"><label for="cr-city">City <span style="color: #e11d48;">*</span></label><input type="text" id="cr-city" placeholder="Hyderabad" required></div>
-                        <div class="field-group"><label for="cr-area">Area / Locality <span style="color: #e11d48;">*</span></label><input type="text" id="cr-area" placeholder="Madhapur" required></div>
-                    </div>
-                    <div class="field-group"><label for="cr-addr">Complete Address <span style="color: #e11d48;">*</span></label><textarea id="cr-addr" rows="2" placeholder="Street, building, landmark" required></textarea></div>
-                    <div class="field-row">
-                        <div class="field-group"><label for="cr-pin">PIN Code <span style="color: #e11d48;">*</span></label><input type="text" id="cr-pin" placeholder="500081" required></div>
-                        <div class="field-group">
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:0.35rem;">
-                                <label for="cr-map" style="margin:0;">Google Maps Location URL <span style="color: #e11d48;">*</span></label>
-                                <button type="button" id="cr-map-gen" class="terms-link" style="font-size:0.74rem; padding:0;">Auto-fill from Address</button>
-                            </div>
-                            <input type="url" id="cr-map" placeholder="https://maps.google.com/?q=..." required>
-                        </div>
-                    </div>
-                    <div class="field-group"><label for="cr-about">About Business <span style="color: #e11d48;">*</span></label><textarea id="cr-about" rows="3" placeholder="Services, experience, and equipment highlights" required></textarea></div>
-                    <div id="cat-specific-fields" style="background:#faf7f4;border:1px solid #ece6de;border-radius:12px;padding:1rem;" hidden></div>
-                    <button type="submit" class="submit-btn" id="cr-submit">Register Service Vendor</button>
                 </form>
             </section>
         </section>
@@ -343,70 +283,7 @@
     </div>
 
     <script src="/js/email-otp-verification.js?v=2"></script>
-    <script src="/js/module-auth.js?v=5"></script>
-    <script src="/js/service-vendor-register.js?v=5"></script>
+    <script src="/js/module-auth.js?v=6"></script>
     <script src="/js/ew-terms.js?v=1"></script>
-    <script>
-        (() => {
-            const tabLogin = document.getElementById('tab-login');
-            const tabRegister = document.getElementById('tab-register');
-            const venueForm = document.getElementById('panel-register');
-            const serviceForm = document.getElementById('cat-reg-form');
-            const modeBar = document.getElementById('vendor-reg-mode-bar');
-            const btnVenue = document.getElementById('btn-mode-venue');
-            const btnService = document.getElementById('btn-mode-service');
-            const banner = document.getElementById('status-banner');
-            let regType = 'venue';
-            let switchingViaModeBtn = false;
-
-            function applyRegType() {
-                const isSignup = Boolean(tabRegister?.classList.contains('active'));
-                if (modeBar) modeBar.style.display = isSignup ? 'flex' : 'none';
-                btnVenue?.classList.toggle('active', regType === 'venue');
-                btnService?.classList.toggle('active', regType === 'service');
-                if (isSignup) {
-                    if (venueForm) venueForm.hidden = regType !== 'venue';
-                    if (serviceForm) serviceForm.hidden = regType !== 'service';
-                } else {
-                    if (venueForm) venueForm.hidden = true;
-                    if (serviceForm) serviceForm.hidden = true;
-                }
-            }
-
-            tabLogin?.addEventListener('click', () => applyRegType());
-            tabRegister?.addEventListener('click', () => {
-                if (!switchingViaModeBtn) regType = 'venue';
-                applyRegType();
-            });
-            document.addEventListener('ew:tabchange', () => applyRegType());
-            document.querySelectorAll('[data-open-service-vendor]').forEach((el) => {
-                el.addEventListener('click', () => {
-                    regType = 'service';
-                    if (banner) { banner.hidden = true; banner.textContent = ''; }
-                    if (!tabRegister?.classList.contains('active')) {
-                        switchingViaModeBtn = true;
-                        tabRegister?.click();
-                        switchingViaModeBtn = false;
-                    }
-                    regType = 'service';
-                    applyRegType();
-                });
-            });
-            document.querySelectorAll('[data-open-venue-vendor]').forEach((el) => {
-                el.addEventListener('click', () => {
-                    regType = 'venue';
-                    if (banner) { banner.hidden = true; banner.textContent = ''; }
-                    if (!tabRegister?.classList.contains('active')) {
-                        switchingViaModeBtn = true;
-                        tabRegister?.click();
-                        switchingViaModeBtn = false;
-                    }
-                    regType = 'venue';
-                    applyRegType();
-                });
-            });
-            applyRegType();
-        })();
-    </script>
 </body>
 </html>

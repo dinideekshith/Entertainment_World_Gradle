@@ -297,33 +297,62 @@
             if (me && senderEl) {
                 senderEl.textContent = `Sending as ${me.fullName} (${me.roleDisplay})`;
             }
-            if (wfContacts.length === 0) {
-                chatBtn.style.display = 'none';
-                chatDrawer.hidden = true;
-                chatDrawer.style.display = 'none';
-                wfChatOpen = false;
-                return;
-            }
-            chatBtn.style.display = 'flex';
-            const cnt = Number((unread && unread.unreadCount) || 0);
-            if (badgeEl) {
-                badgeEl.textContent = String(cnt);
-                badgeEl.style.display = cnt > 0 ? 'inline-block' : 'none';
-            }
-            if (!wfBgBadgeTimer) {
+            const syncTriggerButtons = (enabled, unreadCnt) => {
+                document.querySelectorAll('[data-ew-wf-chat-trigger]').forEach((trig) => {
+                    trig.disabled = !enabled;
+                    trig.style.display = enabled ? '' : 'none';
+                    const b = trig.querySelector('.ew-wf-trig-badge');
+                    if (b) {
+                        b.textContent = String(unreadCnt || 0);
+                        b.hidden = !(unreadCnt > 0);
+                    }
+                });
+            };
+
+            const startBgTimer = () => {
+                if (wfBgBadgeTimer) return;
                 wfBgBadgeTimer = setInterval(() => {
-                    api('/api/platform/messages/unread-count').then((u) => {
+                    Promise.all([
+                        api('/api/platform/messages/contacts'),
+                        api('/api/platform/messages/unread-count')
+                    ]).then(([cList, u]) => {
+                        wfContacts = Array.isArray(cList) ? cList : [];
                         const c = Number((u && u.unreadCount) || 0);
+                        const hasContacts = wfContacts.length > 0;
+                        chatBtn.style.display = hasContacts ? 'flex' : 'none';
+                        syncTriggerButtons(hasContacts, c);
                         const b = document.getElementById('ew-wf-chat-badge');
                         if (b) {
                             b.textContent = String(c);
                             b.style.display = c > 0 ? 'inline-block' : 'none';
                         }
                     }).catch(() => {});
-                }, 5000);
+                }, 8000);
+            };
+
+            if (wfContacts.length === 0) {
+                chatBtn.style.display = 'none';
+                chatDrawer.hidden = true;
+                chatDrawer.style.display = 'none';
+                wfChatOpen = false;
+                syncTriggerButtons(false, 0);
+                startBgTimer();
+                return;
             }
+            chatBtn.style.display = 'flex';
+            const cnt = Number((unread && unread.unreadCount) || 0);
+            syncTriggerButtons(true, cnt);
+            if (badgeEl) {
+                badgeEl.textContent = String(cnt);
+                badgeEl.style.display = cnt > 0 ? 'inline-block' : 'none';
+            }
+            startBgTimer();
         } catch (_) {
             chatBtn.style.display = 'none';
+            document.querySelectorAll('[data-ew-wf-chat-trigger]').forEach((trig) => {
+                trig.disabled = true;
+                trig.style.display = 'none';
+            });
         }
     }
 

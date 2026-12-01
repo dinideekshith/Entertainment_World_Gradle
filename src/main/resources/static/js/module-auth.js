@@ -389,7 +389,10 @@
                 { id: 'register-country', param: 'country', label: 'Country' },
                 { id: 'register-state', param: 'state', label: 'State' },
                 { id: 'register-city', param: 'city', label: 'City' },
+                { id: 'register-area', param: 'area', label: 'Area / Locality' },
+                { id: 'register-address', param: 'address', label: 'Business Address' },
                 { id: 'register-pincode', param: 'pincode', label: 'Pincode' },
+                { id: 'register-about', param: 'aboutUs', label: 'Business Description' },
                 { id: 'register-website', param: 'websiteUrl', label: 'Business Website URL', type: 'url' }
             ];
 

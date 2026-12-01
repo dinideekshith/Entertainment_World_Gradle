@@ -193,48 +193,11 @@ class VendorRegistrationIntegrationTest {
 
         try {
             mockMvc.perform(multipart("/api/category-vendors/register")
-                            .file(logoFile)
-                            .param("vendorCategory", "Production & Camera Services")
-                            .param("businessName", "CineLens Rentals " + suffix)
-                            .param("contactPerson", "Karthik Rao")
-                            .param("email", email)
-                            .param("phone", "+91 9988776655")
-                            .param("password", "Secret123!")
-                            .param("confirmPassword", "Secret123!")
-                            .param("country", "India")
-                            .param("state", "Telangana")
-                            .param("city", "Hyderabad")
-                            .param("areaLocality", "Madhapur")
-                            .param("address", "Plot 42 Film Nagar Road")
-                            .param("pincode", "500081")
-                            .param("mapLink", "maps.google.com/?q=Madhapur+Hyderabad")
-                            .param("aboutBusiness", "ARRI and RED camera packages with full crew.")
-                            .param("categoryDetailsJson", "{\"cameraTypes\":\"RED V-Raptor\"}"))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.success").value(true))
-                    .andExpect(jsonPath("$.redirectUrl").value("/dashboards/service-vendor.html"));
-
-            UserAccount savedUser = userAccountRepository.findByEmailAndRole(email, UserRole.VENDOR).orElseThrow();
-            CategoryVendorProfile profile = categoryVendorProfileRepository.findByUserAccount(savedUser).orElseThrow();
-            assertEquals("https://maps.google.com/?q=Madhapur+Hyderabad", profile.getMapLink());
-
-            savedUser.setVerificationStatus(VerificationStatus.APPROVED);
-            userAccountRepository.save(savedUser);
-
-            MvcResult loginRes = mockMvc.perform(post("/api/auth/vendors/login")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"email\":\"" + email + "\",\"password\":\"Secret123!\"}"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.success").value(true))
-                    .andExpect(jsonPath("$.redirectUrl").value("/dashboards/service-vendor.html"))
-                    .andReturn();
-
-            MockHttpSession session = (MockHttpSession) loginRes.getRequest().getSession(false);
-            assertNotNull(session);
-
-            mockMvc.perform(get("/api/category-vendors/dashboard").session(session))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.profile.businessName").value("CineLens Rentals " + suffix));
+                            .file(logoFile))
+                    .andExpect(status().isGone())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.redirectUrl").value("/vendors-login.html"));
+            assertTrue(userAccountRepository.findByEmailAndRole(email, UserRole.VENDOR).isEmpty());
         } finally {
             userAccountRepository.findByEmailAndRole(email, UserRole.VENDOR).ifPresent(user ->
                     categoryVendorProfileRepository.findByUserAccount(user).ifPresent(p -> {

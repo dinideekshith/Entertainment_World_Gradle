@@ -83,7 +83,7 @@
     const box = document.getElementById('cat-specific-fields');
     const banner = document.getElementById('cat-reg-banner') || document.getElementById('status-banner');
     const form = document.getElementById('cat-reg-form');
-    if (!catSel || !box || !banner || !form) return;
+    if (!banner || !form) return;
 
     function showBanner(msg, type = 'error') {
         banner.textContent = msg;
@@ -108,7 +108,8 @@
         }
     });
 
-    catSel.addEventListener('change', () => {
+    catSel?.addEventListener('change', () => {
+        if (!box) return;
         const schema = CATEGORY_SCHEMAS[catSel.value];
         if (!schema) {
             box.hidden = true;
@@ -140,8 +141,8 @@
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         banner.hidden = true;
-        const cat = catSel.value;
-        if (!cat) {
+        const cat = catSel ? catSel.value : 'Other Entertainment Services';
+        if (catSel && !cat) {
             catSel.focus();
             return showBanner('Please select a Vendor Type (Category).');
         }
@@ -198,7 +199,9 @@
         }
 
         const details = {};
-        box.querySelectorAll('[data-cf]').forEach((el) => { details[el.dataset.cf] = el.value; });
+        if (box) {
+            box.querySelectorAll('[data-cf]').forEach((el) => { details[el.dataset.cf] = el.value; });
+        }
 
         const fd = new FormData();
         fd.append('vendorCategory', cat);
@@ -239,8 +242,10 @@
                 const registeredEmail = data.email || emailVal;
                 form.reset();
                 svOtpGate?.reset?.();
-                box.hidden = true;
-                box.innerHTML = '';
+                if (box) {
+                    box.hidden = true;
+                    box.innerHTML = '';
+                }
                 document.getElementById('tab-login')?.click();
                 const loginEmailEl = document.getElementById('login-email');
                 if (loginEmailEl) loginEmailEl.value = registeredEmail;

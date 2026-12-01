@@ -2,6 +2,14 @@ package com.example.demo.service;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import in.sp.main.entity.ArtistProfile;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.CastingProject;
+import in.sp.main.entity.ProjectApplication;
+import in.sp.main.repository.ArtistProfileRepository;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.repository.ProjectApplicationRepository;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -48,6 +56,14 @@ public class SharedPlatformService {
     private final CampaignApplicationRepository campaignAppRepository;
     private final CampaignInvitationRepository campaignInvRepository;
     private final CampaignParticipantRepository campaignPartRepository;
+    private final UserAudienceBookingRepository userAudienceBookingRepository;
+    private final EventRepository eventRepository;
+    private final InvestmentRequestRepository investmentRequestRepository;
+    private final InvestmentDealRepository investmentDealRepository;
+    private final CastingCompanyRepository castingCompanyRepository;
+    private final CastingProjectRepository castingProjectRepository;
+    private final ProjectApplicationRepository projectApplicationRepository;
+    private final ArtistProfileRepository artistProfileRepository;
     private final AuditLogService auditLogService;
 
     public SharedPlatformService(
@@ -68,6 +84,14 @@ public class SharedPlatformService {
             CampaignApplicationRepository campaignAppRepository,
             CampaignInvitationRepository campaignInvRepository,
             CampaignParticipantRepository campaignPartRepository,
+            UserAudienceBookingRepository userAudienceBookingRepository,
+            EventRepository eventRepository,
+            InvestmentRequestRepository investmentRequestRepository,
+            InvestmentDealRepository investmentDealRepository,
+            CastingCompanyRepository castingCompanyRepository,
+            CastingProjectRepository castingProjectRepository,
+            ProjectApplicationRepository projectApplicationRepository,
+            ArtistProfileRepository artistProfileRepository,
             AuditLogService auditLogService) {
         this.notificationRepository = notificationRepository;
         this.chatMessageRepository = chatMessageRepository;
@@ -86,6 +110,14 @@ public class SharedPlatformService {
         this.campaignAppRepository = campaignAppRepository;
         this.campaignInvRepository = campaignInvRepository;
         this.campaignPartRepository = campaignPartRepository;
+        this.userAudienceBookingRepository = userAudienceBookingRepository;
+        this.eventRepository = eventRepository;
+        this.investmentRequestRepository = investmentRequestRepository;
+        this.investmentDealRepository = investmentDealRepository;
+        this.castingCompanyRepository = castingCompanyRepository;
+        this.castingProjectRepository = castingProjectRepository;
+        this.projectApplicationRepository = projectApplicationRepository;
+        this.artistProfileRepository = artistProfileRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -196,6 +228,79 @@ public class SharedPlatformService {
         campaignInvRepository.findByProfessionalOrderByIdDesc(me).forEach(i -> addPartnerId(ids, me, i.getBrand()));
         campaignPartRepository.findByBrandOrderByIdDesc(me).forEach(p -> addPartnerId(ids, me, p.getProfessional()));
         campaignPartRepository.findByProfessionalOrderByIdDesc(me).forEach(p -> addPartnerId(ids, me, p.getBrand()));
+
+        // Users / Audience Event Pass Bookings (User <-> Event Organizer)
+        if (me.getRole() == UserRole.USER) {
+            userAudienceBookingRepository.findByUserAccountOrderByIdDesc(me).forEach(b -> {
+                if ("EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && b.getTargetId() != null) {
+                    eventRepository.findById(b.getTargetId()).ifPresent(ev -> addPartnerId(ids, me, ev.getOrganizer()));
+                }
+            });
+        } else if (me.getRole() == UserRole.EVENT_MANAGEMENT) {
+            Set<Long> myEventIds = eventRepository.findByOrganizerOrderByIdDesc(me).stream()
+                    .map(Event::getId).collect(java.util.stream.Collectors.toSet());
+            if (!myEventIds.isEmpty()) {
+                userAudienceBookingRepository.findAll().stream()
+                        .filter(b -> "EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && b.getTargetId() != null && myEventIds.contains(b.getTargetId()))
+                        .forEach(b -> addPartnerId(ids, me, b.getUserAccount()));
+            }
+        }
+
+        // Investor <-> Casting Company (Investment Requests & Deals)
+        if (me.getRole() == UserRole.INVESTOR) {
+            Set<Long> companyIds = new LinkedHashSet<>();
+            investmentRequestRepository.findByInvestorUserIdOrderByIdDesc(me.getId()).forEach(r -> companyIds.add(r.getCastingCompanyId()));
+            investmentDealRepository.findByInvestorUserIdOrderByUpdatedAtDescIdDesc(me.getId()).forEach(d -> companyIds.add(d.getCastingCompanyId()));
+            if (!companyIds.isEmpty()) {
+                castingCompanyRepository.findAllById(companyIds).forEach(cc -> {
+                    if (cc.getCompanyEmail() != null) {
+                        userAccountRepository.findByEmailAndRole(cc.getCompanyEmail().trim().toLowerCase(), UserRole.CASTING)
+                                .ifPresent(u -> addPartnerId(ids, me, u));
+                    }
+                });
+            }
+        } else if (me.getRole() == UserRole.CASTING && me.getEmail() != null) {
+            castingCompanyRepository.findByCompanyEmailIgnoreCase(me.getEmail()).ifPresent(cc -> {
+                investmentRequestRepository.findByCastingCompanyIdOrderByIdDesc(cc.getId())
+                        .forEach(r -> addPartnerId(ids, me, r.getInvestorUserId()));
+                investmentDealRepository.findByCastingCompanyIdOrderByUpdatedAtDescIdDesc(cc.getId())
+                        .forEach(d -> addPartnerId(ids, me, d.getInvestorUserId()));
+                // Casting <-> Professionals (Project Applications)
+                List<Long> projIds = castingProjectRepository.findByCompanyIdOrderByPostedDateDescIdDesc(cc.getId())
+                        .stream().map(CastingProject::getId).toList();
+                if (!projIds.isEmpty()) {
+                    projectApplicationRepository.findByProjectIdInOrderByAppliedAtDesc(projIds).forEach(app -> {
+                        artistProfileRepository.findById(app.getArtistId()).ifPresent(ap -> {
+                            if (ap.getEmail() != null) {
+                                userAccountRepository.findByEmailAndRole(ap.getEmail().trim().toLowerCase(), UserRole.ACTOR)
+                                        .ifPresent(u -> addPartnerId(ids, me, u));
+                            }
+                        });
+                    });
+                }
+            });
+        } else if (me.getRole() == UserRole.ACTOR && me.getEmail() != null) {
+            artistProfileRepository.findByEmailIgnoreCase(me.getEmail()).ifPresent(ap -> {
+                projectApplicationRepository.findByArtistIdOrderByAppliedAtDesc(ap.getId()).forEach(app -> {
+                    castingProjectRepository.findById(app.getProjectId()).ifPresent(proj -> {
+                        castingCompanyRepository.findById(proj.getCompanyId()).ifPresent(cc -> {
+                            if (cc.getCompanyEmail() != null) {
+                                userAccountRepository.findByEmailAndRole(cc.getCompanyEmail().trim().toLowerCase(), UserRole.CASTING)
+                                        .ifPresent(u -> addPartnerId(ids, me, u));
+                            }
+                        });
+                    });
+                });
+            });
+        }
+
+        // Admin <-> Support Ticket Creators
+        if (me.getRole() == UserRole.ADMIN) {
+            supportTicketRepository.findAllByOrderByCreatedAtDesc().forEach(t -> addPartnerId(ids, me, t.getUser()));
+        } else if (!supportTicketRepository.findByUserOrderByCreatedAtDesc(me).isEmpty()) {
+            userAccountRepository.findByRoleInOrderByIdDesc(List.of(UserRole.ADMIN))
+                    .forEach(adm -> addPartnerId(ids, me, adm));
+        }
 
         return ids;
     }
