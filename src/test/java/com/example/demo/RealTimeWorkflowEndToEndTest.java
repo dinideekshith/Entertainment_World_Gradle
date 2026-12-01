@@ -1,7 +1,9 @@
 package com.example.demo;
 
+import com.example.demo.model.EmailOtpVerification;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.repository.EmailOtpVerificationRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,22 @@ class RealTimeWorkflowEndToEndTest {
     @Autowired
     private UserAccountRepository userAccountRepository;
 
+    @Autowired
+    private EmailOtpVerificationRepository emailOtpVerificationRepository;
+
+    private void markOtpVerified(String email, UserRole role) {
+        EmailOtpVerification otp = new EmailOtpVerification();
+        otp.setEmail(email.toLowerCase());
+        otp.setRole(role);
+        otp.setOtpHash("test-hash");
+        otp.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(5));
+        otp.setResendAvailableAt(java.time.LocalDateTime.now().plusSeconds(60));
+        otp.setVerified(true);
+        otp.setVerifiedAt(java.time.LocalDateTime.now());
+        otp.setCreatedAt(java.time.LocalDateTime.now());
+        emailOtpVerificationRepository.save(otp);
+    }
+
     private Long readLong(MvcResult res, String path) throws Exception {
         Number n = JsonPath.read(res.getResponse().getContentAsString(), path);
         return n.longValue();
@@ -66,6 +84,14 @@ class RealTimeWorkflowEndToEndTest {
         String actorEmail = "rt-actor-" + suffix + "@ew-test.com";
         String influencerEmail = "rt-influencer-" + suffix + "@ew-test.com";
         String userEmail = "rt-user-" + suffix + "@ew-test.com";
+
+        markOtpVerified(castingEmail, UserRole.CASTING);
+        markOtpVerified(eventEmail, UserRole.EVENT_MANAGEMENT);
+        markOtpVerified(brandEmail, UserRole.BRAND);
+        markOtpVerified(investorEmail, UserRole.INVESTOR);
+        markOtpVerified(actorEmail, UserRole.ACTOR);
+        markOtpVerified(influencerEmail, UserRole.INFLUENCER);
+        markOtpVerified(userEmail, UserRole.USER);
 
         // 1. Register Partners (all start PENDING and cannot log in before Admin approval)
         mockMvc.perform(multipart("/api/auth/casting/register").file(pdfDoc("cast.pdf"))
@@ -121,11 +147,15 @@ class RealTimeWorkflowEndToEndTest {
                         .content("{\"fullName\":\"RT Influencer " + suffix + "\",\"email\":\"" + influencerEmail + "\",\"password\":\"pass123\",\"phone\":\"+91 98000 22222\",\"city\":\"Delhi\",\"portfolioOrBio\":\"Lifestyle creator\"}"))
                 .andExpect(status().isCreated());
 
-        MockHttpSession actorSession = loginAs(mockMvc, "/api/auth/actors/login", actorEmail, "pass123");
-        MockHttpSession influencerSession = loginAs(mockMvc, "/api/auth/influencer/login", influencerEmail, "pass123");
-
         UserAccount actorUser = userAccountRepository.findByEmailAndRole(actorEmail, UserRole.ACTOR).orElseThrow();
         UserAccount influencerUser = userAccountRepository.findByEmailAndRole(influencerEmail, UserRole.INFLUENCER).orElseThrow();
+        for (UserAccount talent : new UserAccount[]{actorUser, influencerUser}) {
+            mockMvc.perform(post("/api/admin/verifications/" + talent.getId() + "/approve").session(adminSession))
+                    .andExpect(status().isOk());
+        }
+
+        MockHttpSession actorSession = loginAs(mockMvc, "/api/auth/actors/login", actorEmail, "pass123");
+        MockHttpSession influencerSession = loginAs(mockMvc, "/api/auth/influencer/login", influencerEmail, "pass123");
 
         // 4. Casting Studio posts a casting call -> Actor & Influencer see it -> Actor applies -> Audition scheduled & confirmed
         MockHttpSession castingSession = loginAs(mockMvc, "/api/auth/casting/login", castingEmail, "pass123");
@@ -283,8 +313,9 @@ class RealTimeWorkflowEndToEndTest {
         mockMvc.perform(get("/brand/onboarding")).andExpect(status().isOk());
         mockMvc.perform(get("/brand/dashboard")).andExpect(status().isOk());
 
-        // 7. Vendor Dashboard (auto-approved vendor registration & dashboard access)
+        // 7. Vendor Dashboard
         String vendorEmail = "rt-vendor-" + suffix + "@ew-test.com";
+        markOtpVerified(vendorEmail, UserRole.VENDOR);
         mockMvc.perform(multipart("/api/auth/vendors/register")
                         .file(pdfDoc("vdoc.pdf"))
                         .param("fullName", "RT Vendor")
@@ -297,6 +328,9 @@ class RealTimeWorkflowEndToEndTest {
                         .param("acceptedTerms", "true")
                         .param("acceptedPrivacyPolicy", "true"))
                 .andExpect(status().isCreated());
+        UserAccount vendorAcc = userAccountRepository.findByEmailAndRole(vendorEmail, UserRole.VENDOR).orElseThrow();
+        mockMvc.perform(post("/api/admin/verifications/" + vendorAcc.getId() + "/approve").session(adminSession))
+                .andExpect(status().isOk());
         MockHttpSession vendorSession = loginAs(mockMvc, "/api/auth/vendors/login", vendorEmail, "pass123");
         mockMvc.perform(get("/api/vendor/dashboard").session(vendorSession)).andExpect(status().isOk());
         mockMvc.perform(get("/api/vendors/services").session(vendorSession)).andExpect(status().isOk());
@@ -310,6 +344,9 @@ class RealTimeWorkflowEndToEndTest {
         mockMvc.perform(post("/api/auth/users/register").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fullName\":\"RT User\",\"email\":\"" + userEmail + "\",\"password\":\"pass123\",\"phone\":\"+91 90000 00000\",\"city\":\"Mumbai\"}"))
                 .andExpect(status().isCreated());
+        UserAccount userAcc = userAccountRepository.findByEmailAndRole(userEmail, UserRole.USER).orElseThrow();
+        mockMvc.perform(post("/api/admin/verifications/" + userAcc.getId() + "/approve").session(adminSession))
+                .andExpect(status().isOk());
         MockHttpSession userSession = loginAs(mockMvc, "/api/auth/users/login", userEmail, "pass123");
         mockMvc.perform(get("/api/users/dashboard/overview").session(userSession)).andExpect(status().isOk());
         mockMvc.perform(post("/api/users/dashboard/wishlist/toggle").session(userSession)

@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import in.sp.main.repository.CastingCompanyRepository;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -48,6 +49,8 @@ public class SharedPlatformService {
     private final CampaignApplicationRepository campaignAppRepository;
     private final CampaignInvitationRepository campaignInvRepository;
     private final CampaignParticipantRepository campaignPartRepository;
+    private final ProductionCoordinationRequestRepository productionCoordinationRequestRepository;
+    private final CastingCompanyRepository castingCompanyRepository;
     private final AuditLogService auditLogService;
 
     public SharedPlatformService(
@@ -68,6 +71,8 @@ public class SharedPlatformService {
             CampaignApplicationRepository campaignAppRepository,
             CampaignInvitationRepository campaignInvRepository,
             CampaignParticipantRepository campaignPartRepository,
+            ProductionCoordinationRequestRepository productionCoordinationRequestRepository,
+            CastingCompanyRepository castingCompanyRepository,
             AuditLogService auditLogService) {
         this.notificationRepository = notificationRepository;
         this.chatMessageRepository = chatMessageRepository;
@@ -86,6 +91,8 @@ public class SharedPlatformService {
         this.campaignAppRepository = campaignAppRepository;
         this.campaignInvRepository = campaignInvRepository;
         this.campaignPartRepository = campaignPartRepository;
+        this.productionCoordinationRequestRepository = productionCoordinationRequestRepository;
+        this.castingCompanyRepository = castingCompanyRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -196,6 +203,22 @@ public class SharedPlatformService {
         campaignInvRepository.findByProfessionalOrderByIdDesc(me).forEach(i -> addPartnerId(ids, me, i.getBrand()));
         campaignPartRepository.findByBrandOrderByIdDesc(me).forEach(p -> addPartnerId(ids, me, p.getProfessional()));
         campaignPartRepository.findByProfessionalOrderByIdDesc(me).forEach(p -> addPartnerId(ids, me, p.getBrand()));
+
+        // Casting Studio <-> Event Manager Production Coordination Requests
+        if (me.getRole() == UserRole.CASTING && me.getEmail() != null) {
+            castingCompanyRepository.findByCompanyEmailIgnoreCase(me.getEmail()).ifPresent(company ->
+                    productionCoordinationRequestRepository.findByCompanyIdOrderByCreatedAtDescIdDesc(company.getId())
+                            .forEach(r -> addPartnerId(ids, me, r.getEventManager())));
+        }
+        if (me.getRole() == UserRole.EVENT_MANAGEMENT) {
+            productionCoordinationRequestRepository.findByEventManagerIdOrderByCreatedAtDescIdDesc(me.getId())
+                    .forEach(r -> {
+                        if (r.getCompany() != null && r.getCompany().getCompanyEmail() != null) {
+                            userAccountRepository.findByEmailAndRole(r.getCompany().getCompanyEmail(), UserRole.CASTING)
+                                    .ifPresent(cu -> addPartnerId(ids, me, cu));
+                        }
+                    });
+        }
 
         return ids;
     }

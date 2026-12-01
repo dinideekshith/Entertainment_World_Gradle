@@ -1,8 +1,10 @@
 package com.example.demo;
 
+import com.example.demo.model.EmailOtpVerification;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.EmailOtpVerificationRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.talentplatform.brand.enums.PlanType;
 import com.talentplatform.brand.model.BrandProfile;
@@ -41,6 +43,22 @@ class ConnectedModulesReflectionTest {
 
     @Autowired
     private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private EmailOtpVerificationRepository emailOtpVerificationRepository;
+
+    private void markOtpVerified(String email, UserRole role) {
+        EmailOtpVerification otp = new EmailOtpVerification();
+        otp.setEmail(email.toLowerCase());
+        otp.setRole(role);
+        otp.setOtpHash("test-hash");
+        otp.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(5));
+        otp.setResendAvailableAt(java.time.LocalDateTime.now().plusSeconds(60));
+        otp.setVerified(true);
+        otp.setVerifiedAt(java.time.LocalDateTime.now());
+        otp.setCreatedAt(java.time.LocalDateTime.now());
+        emailOtpVerificationRepository.save(otp);
+    }
 
     @Autowired
     private ArtistProfileRepository artistProfileRepository;
@@ -85,6 +103,7 @@ class ConnectedModulesReflectionTest {
 
         String actorName = "Aarav Kapoor Test";
         String actorEmail = "aarav.reflect@test-ew.com";
+        markOtpVerified(actorEmail, UserRole.ACTOR);
 
         MockMultipartFile photo = new MockMultipartFile(
                 "photoFile", "headshot.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3, 4});
@@ -104,6 +123,11 @@ class ConnectedModulesReflectionTest {
                         .param("portfolioOrBio", "Theatre and OTT actor"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true));
+
+        UserAccount pendingActor = userAccountRepository.findByEmailAndRole(actorEmail, UserRole.ACTOR).orElseThrow();
+        MockHttpSession adminSession = loginAs(mockMvc, "/api/auth/admin/login", "admin@entertainmentworld.com", "admin123");
+        mockMvc.perform(post("/api/admin/verifications/" + pendingActor.getId() + "/approve").session(adminSession))
+                .andExpect(status().isOk());
 
         assertTrue(artistProfileRepository.findByEmailIgnoreCase(actorEmail).isPresent());
 
@@ -131,6 +155,7 @@ class ConnectedModulesReflectionTest {
         String suffix = String.valueOf(System.currentTimeMillis());
         String studioEmail = "nova.studio." + suffix + "@test-ew.com";
         String studioOrg = "Nova Casting Studio " + suffix;
+        markOtpVerified(studioEmail, UserRole.CASTING);
 
         MockMultipartFile doc = new MockMultipartFile(
                 "documentFile", "studio-kyc.pdf", MediaType.APPLICATION_PDF_VALUE, "%PDF-1.4".getBytes(StandardCharsets.UTF_8));

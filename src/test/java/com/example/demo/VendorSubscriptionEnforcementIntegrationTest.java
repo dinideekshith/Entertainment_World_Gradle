@@ -1,9 +1,11 @@
 package com.example.demo;
 
+import com.example.demo.model.RazorpayPaymentTransaction;
 import com.example.demo.model.SubscriptionPlan;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.RazorpayPaymentTransactionRepository;
 import com.example.demo.repository.SubscriptionPlanRepository;
 import com.example.demo.repository.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
@@ -39,6 +42,24 @@ class VendorSubscriptionEnforcementIntegrationTest {
 
     @Autowired
     private SubscriptionPlanRepository planRepository;
+
+    @Autowired
+    private RazorpayPaymentTransactionRepository razorpayTransactionRepository;
+
+    private String seedPaidPaymentRef(UserAccount payer, BigDecimal amount) {
+        String payId = "pay_test_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        RazorpayPaymentTransaction tx = new RazorpayPaymentTransaction();
+        tx.setInternalTxnRef("RZP-TEST-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+        tx.setModuleType("ROLE_SUBSCRIPTION");
+        tx.setPayerUserId(payer.getId());
+        tx.setAmountInr(amount);
+        tx.setCurrency("INR");
+        tx.setRazorpayOrderId("order_test_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+        tx.setRazorpayPaymentId(payId);
+        tx.setStatus("PAID");
+        razorpayTransactionRepository.save(tx);
+        return payId;
+    }
 
     private MockMvc mockMvc;
 
@@ -115,10 +136,11 @@ class VendorSubscriptionEnforcementIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // 2. Activate PREMIUM: 3 venues, 360 tour, multi-location, detailed analytics, export still blocked
+        String premPayId = seedPaidPaymentRef(vendor, new BigDecimal("50000"));
         mockMvc.perform(post("/api/subscriptions/subscribe")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"planId\":" + premiumPlan.getId() + ",\"billingCycle\":\"ANNUAL\"}"))
+                        .content("{\"planId\":" + premiumPlan.getId() + ",\"billingCycle\":\"ANNUAL\",\"paymentReference\":\"" + premPayId + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tier").value("PREMIUM"));
 
@@ -150,10 +172,11 @@ class VendorSubscriptionEnforcementIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // 3. Activate PRO: Report Export unlocked (200 CSV)
+        String proPayId = seedPaidPaymentRef(vendor, new BigDecimal("100000"));
         mockMvc.perform(post("/api/subscriptions/subscribe")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"planId\":" + proPlan.getId() + ",\"billingCycle\":\"ANNUAL\"}"))
+                        .content("{\"planId\":" + proPlan.getId() + ",\"billingCycle\":\"ANNUAL\",\"paymentReference\":\"" + proPayId + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tier").value("PRO"));
 
