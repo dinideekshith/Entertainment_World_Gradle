@@ -611,13 +611,36 @@
         tbody.innerHTML = rows.length ? '' : '<tr><td colspan="8">No payment records yet.</td></tr>';
         rows.forEach((p) => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill">${esc(p.paymentStatus)}</span></td><td><button type="button" class="btn-sm btn-primary pay-rec">Record Payment</button></td>`;
-            tr.querySelector('.pay-rec').addEventListener('click', async () => {
-                const amt = Number(prompt(`Enter total paid amount (Booking ₹${p.bookingAmount}):`, p.bookingAmount) || '0');
-                await api('/api/organizer/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, paidAmount: amt }) });
-                notify('Manual payment record updated.');
-                loadPayments();
-            });
+            const due = Number(p.remainingBalance != null ? p.remainingBalance : p.bookingAmount || 0);
+            const totalPay = due > 0 ? due : Number(p.bookingAmount || 0);
+            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill">${esc(p.paymentStatus)}</span></td><td>${totalPay > 0 && p.paymentStatus !== 'PAID' ? '<button type="button" class="btn-sm btn-primary pay-rec">Pay via Razorpay</button>' : '<span class="pill">Settled</span>'}</td>`;
+            const payBtn = tr.querySelector('.pay-rec');
+            if (payBtn) {
+                payBtn.addEventListener('click', async () => {
+                    try {
+                        if (!window.EWRazorpay) {
+                            throw new Error('Razorpay Checkout utility is not loaded.');
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: totalPay,
+                            currency: 'INR',
+                            receipt: `org_pay_${p.id}`,
+                            description: `Organizer Payout: ${p.payeeName} (${p.bookingReference})`,
+                            buttonEl: payBtn,
+                            metadata: {
+                                moduleType: 'ORGANIZER_PAYMENT',
+                                paymentRecordId: p.id,
+                                bookingReference: p.bookingReference
+                            }
+                        });
+                        notify('Razorpay payment verified and ledger updated.');
+                        loadPayments();
+                    } catch (err) {
+                        if (err && err.cancelled) return;
+                        notify(err.message, 'error');
+                    }
+                });
+            }
             tbody.appendChild(tr);
         });
     }

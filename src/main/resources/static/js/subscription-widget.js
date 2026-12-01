@@ -74,20 +74,27 @@
                             </table>
                         </div>
                     </div>
+                    <div id="ew-sub-rzp-history"></div>
                 </section>
             `;
+
+            if (window.EWRazorpay) {
+                window.EWRazorpay.renderHistoryPanel(subRoot.querySelector('#ew-sub-rzp-history'), 'Razorpay Payment Receipts');
+            }
 
             const grid = subRoot.querySelector('#ew-sub-plans-grid');
             plans.forEach((p) => {
                 const isCurrent = active && active.planId === p.id && active.status === 'ACTIVE';
-                const price = billingCycle === 'ANNUAL' ? p.annualPrice : p.monthlyPrice;
+                const price = Number(billingCycle === 'ANNUAL' ? p.annualPrice : p.monthlyPrice || 0);
+                const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
+                const totalInclGst = Number((price * (1 + taxPct / 100)).toFixed(2));
                 const card = document.createElement('article');
                 card.className = 'studio-work-card';
                 if (isCurrent) card.style.borderColor = '#22c55e';
                 card.innerHTML = `
                     <span class="module-tag">${esc(p.tier)}</span>
                     <h3>${esc(p.planName)}</h3>
-                    <p style="font-size:1.35rem; font-weight:800; color:#141219;">INR ${price} <small style="font-size:0.8rem; color:#5c5966;">/${billingCycle === 'ANNUAL' ? 'yr' : 'mo'}</small></p>
+                    <p style="font-size:1.35rem; font-weight:800; color:#141219;">INR ${price} <small style="font-size:0.8rem; color:#5c5966;">/${billingCycle === 'ANNUAL' ? 'yr' : 'mo'}${price > 0 ? ' + GST' : ''}</small></p>
                     <p><small>Limit: ${p.usageLimit} | Team: ${p.teamAccountsLimit}</small></p>
                     <ul style="margin:0.4rem 0; padding-left:1rem; font-size:0.82rem; color:#4b4754;">
                         ${(p.features || []).map((f) => `<li>${esc(f)}</li>`).join('')}
@@ -97,23 +104,46 @@
                 btn.type = 'button';
                 btn.className = `btn-sm ${isCurrent ? 'btn-secondary' : 'btn-primary'}`;
                 btn.disabled = isCurrent;
-                btn.textContent = isCurrent ? 'Current Active Plan' : `Activate ${p.tier}`;
+                btn.textContent = isCurrent
+                    ? 'Current Active Plan'
+                    : (price > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} via Razorpay` : `Activate ${p.tier}`);
                 btn.addEventListener('click', async () => {
                     const banner = subRoot.querySelector('#ew-sub-banner');
                     try {
-                        const res = await api('/api/subscriptions/subscribe', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ planId: p.id, billingCycle })
-                        });
+                        let activated;
+                        if (totalInclGst > 0) {
+                            if (!window.EWRazorpay) {
+                                throw new Error('Razorpay Checkout utility is not loaded.');
+                            }
+                            const verifyRes = await window.EWRazorpay.checkout({
+                                amount: totalInclGst,
+                                currency: 'INR',
+                                receipt: `sub_${p.id}_${billingCycle}`,
+                                description: `${p.planName} (${billingCycle} incl. GST)`,
+                                buttonEl: btn,
+                                metadata: {
+                                    moduleType: 'SUBSCRIPTION',
+                                    planId: p.id,
+                                    billingCycle
+                                }
+                            });
+                            activated = verifyRes.fulfillmentResult || { planName: p.planName, invoiceNumber: verifyRes.paymentId };
+                        } else {
+                            activated = await api('/api/subscriptions/subscribe', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ planId: p.id, billingCycle })
+                            });
+                        }
                         await loadSubscriptions();
                         const b2 = subRoot.querySelector('#ew-sub-banner');
                         if (b2) {
-                            b2.textContent = `Activated ${res.planName} (${res.invoiceNumber})!`;
+                            b2.textContent = `Activated ${activated.planName || p.planName} (${activated.invoiceNumber || 'Paid'})!`;
                             b2.className = 'status-banner success';
                             b2.hidden = false;
                         }
                     } catch (err) {
+                        if (err && err.cancelled) return;
                         if (banner) {
                             banner.textContent = err.message;
                             banner.className = 'status-banner error';

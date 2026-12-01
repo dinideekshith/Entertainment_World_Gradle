@@ -20,17 +20,20 @@ public class SubscriptionService {
     private final UserSubscriptionRepository subscriptionRepository;
     private final PlatformCommissionRepository commissionRepository;
     private final VendorNotificationRepository notificationRepository;
+    private final RazorpayPaymentTransactionRepository razorpayTransactionRepository;
 
     public SubscriptionService(
             SubscriptionPlanRepository planRepository,
             UserSubscriptionRepository subscriptionRepository,
             PlatformCommissionRepository commissionRepository,
-            VendorNotificationRepository notificationRepository
+            VendorNotificationRepository notificationRepository,
+            RazorpayPaymentTransactionRepository razorpayTransactionRepository
     ) {
         this.planRepository = planRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.commissionRepository = commissionRepository;
         this.notificationRepository = notificationRepository;
+        this.razorpayTransactionRepository = razorpayTransactionRepository;
     }
 
     public List<Map<String, Object>> getPublicPlans(UserRole role) {
@@ -61,6 +64,45 @@ public class SubscriptionService {
 
     @Transactional
     public Map<String, Object> subscribe(UserAccount user, Long planId, String billingCycleRaw, String paymentRefRaw) {
+        SubscriptionPlan plan = resolveAndValidatePlan(user, planId);
+        String cycle = "ANNUAL".equalsIgnoreCase(billingCycleRaw) ? "ANNUAL" : "MONTHLY";
+        BigDecimal baseAmount = "ANNUAL".equals(cycle) ? plan.getAnnualPrice() : plan.getMonthlyPrice();
+        BigDecimal taxPct = plan.getTaxPercent() == null ? new BigDecimal("18.00") : plan.getTaxPercent();
+        BigDecimal tax = baseAmount.multiply(taxPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        BigDecimal total = baseAmount.add(tax);
+
+        if (total.compareTo(BigDecimal.ZERO) > 0) {
+            if (paymentRefRaw == null || paymentRefRaw.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Paid subscription requires Razorpay checkout verification.");
+            }
+            RazorpayPaymentTransaction verifiedTx = razorpayTransactionRepository.findByRazorpayPaymentId(paymentRefRaw.trim())
+                    .filter(tx -> "PAID".equalsIgnoreCase(tx.getStatus()))
+                    .filter(tx -> tx.getPayerUserId() == null || Objects.equals(tx.getPayerUserId(), user.getId()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                            "Unverified payment reference. Complete Razorpay checkout first."));
+            if (verifiedTx.getAmountInr() == null || verifiedTx.getAmountInr().compareTo(total) < 0) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Verified payment amount is lower than subscription total.");
+            }
+        }
+
+        return activateSubscriptionInternal(user, plan, cycle, baseAmount, tax, total,
+                total.compareTo(BigDecimal.ZERO) == 0 ? "FREE_TIER" : paymentRefRaw.trim());
+    }
+
+    @Transactional
+    public Map<String, Object> activateVerifiedSubscription(UserAccount user, Long planId, String billingCycleRaw, String razorpayPaymentId) {
+        SubscriptionPlan plan = resolveAndValidatePlan(user, planId);
+        String cycle = "ANNUAL".equalsIgnoreCase(billingCycleRaw) ? "ANNUAL" : "MONTHLY";
+        BigDecimal baseAmount = "ANNUAL".equals(cycle) ? plan.getAnnualPrice() : plan.getMonthlyPrice();
+        BigDecimal taxPct = plan.getTaxPercent() == null ? new BigDecimal("18.00") : plan.getTaxPercent();
+        BigDecimal tax = baseAmount.multiply(taxPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        BigDecimal total = baseAmount.add(tax);
+        return activateSubscriptionInternal(user, plan, cycle, baseAmount, tax, total, razorpayPaymentId);
+    }
+
+    private SubscriptionPlan resolveAndValidatePlan(UserAccount user, Long planId) {
         SubscriptionPlan plan = planRepository.findById(planId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subscription plan not found."));
         if (plan.getDashboardRole() != effectivePlanRole(user.getRole())) {
@@ -69,12 +111,18 @@ public class SubscriptionService {
         if (!plan.isActive()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected plan is currently inactive.");
         }
+        return plan;
+    }
 
-        String cycle = "ANNUAL".equalsIgnoreCase(billingCycleRaw) ? "ANNUAL" : "MONTHLY";
-        BigDecimal baseAmount = "ANNUAL".equals(cycle) ? plan.getAnnualPrice() : plan.getMonthlyPrice();
-        BigDecimal taxPct = plan.getTaxPercent() == null ? new BigDecimal("18.00") : plan.getTaxPercent();
-        BigDecimal tax = baseAmount.multiply(taxPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-        BigDecimal total = baseAmount.add(tax);
+    private Map<String, Object> activateSubscriptionInternal(
+            UserAccount user,
+            SubscriptionPlan plan,
+            String cycle,
+            BigDecimal baseAmount,
+            BigDecimal tax,
+            BigDecimal total,
+            String paymentReference
+    ) {
         int days = "ANNUAL".equals(cycle) ? 365 : plan.getDurationDays();
 
         subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, "ACTIVE")
@@ -94,11 +142,7 @@ public class SubscriptionService {
         sub.setAmountPaid(baseAmount);
         sub.setTaxAmount(tax);
         sub.setTotalPaid(total);
-        sub.setPaymentReference(
-                paymentRefRaw != null && !paymentRefRaw.isBlank()
-                        ? paymentRefRaw.trim()
-                        : (baseAmount.compareTo(BigDecimal.ZERO) == 0 ? "FREE_TIER" : "SIM-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
-        );
+        sub.setPaymentReference(paymentReference);
         sub.setInvoiceNumber("SUB-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
         sub.setCreatedAt(LocalDateTime.now());
 

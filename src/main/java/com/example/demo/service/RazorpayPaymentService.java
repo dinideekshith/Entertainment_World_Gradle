@@ -1,0 +1,924 @@
+package com.example.demo.service;
+
+import com.example.demo.model.*;
+import com.example.demo.repository.*;
+import com.talentplatform.brand.enums.PlanType;
+import com.talentplatform.brand.model.BrandProfile;
+import com.talentplatform.brand.repository.BrandProfileRepository;
+import in.sp.main.controller.SubscriptionController;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.ProductionExpense;
+import in.sp.main.entity.SubscriptionPass;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.ProductionExpenseRepository;
+import in.sp.main.repository.SubscriptionPassRepository;
+import in.sp.main.service.SessionAuthHelper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+
+/**
+ * Handles real Razorpay order creation, HMAC-SHA256 signature verification,
+ * webhook signature verification, and transactional downstream fulfillment across all portals.
+ */
+@Service
+public class RazorpayPaymentService {
+
+    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
+
+    private final Environment environment;
+    private final RazorpayGatewayClient gatewayClient;
+    private final RazorpayPaymentTransactionRepository transactionRepository;
+    private final SessionAuthService sessionAuthService;
+    private final ObjectMapper objectMapper;
+    private final CastingCompanyRepository castingCompanyRepository;
+    private final SubscriptionPlanRepository subscriptionPlanRepository;
+    private final SubscriptionService subscriptionService;
+    private final SubscriptionPassRepository subscriptionPassRepository;
+    private final SubscriptionController castingSubscriptionController;
+    private final EventRepository eventRepository;
+    private final UserAudienceBookingRepository audienceBookingRepository;
+    private final VendorNotificationRepository vendorNotificationRepository;
+    private final PlatformPaymentRecordRepository platformPaymentRepository;
+    private final InvestorWorkspaceService investorWorkspaceService;
+    private final EventManagementService eventManagementService;
+    private final VendorPortalService vendorPortalService;
+    private final CategoryVendorInvoiceRepository categoryInvoiceRepository;
+    private final ProductionExpenseRepository productionExpenseRepository;
+    private final BrandProfileRepository brandProfileRepository;
+    private final UserAccountRepository userAccountRepository;
+
+    public RazorpayPaymentService(
+            Environment environment,
+            RazorpayGatewayClient gatewayClient,
+            RazorpayPaymentTransactionRepository transactionRepository,
+            SessionAuthService sessionAuthService,
+            ObjectMapper objectMapper,
+            CastingCompanyRepository castingCompanyRepository,
+            SubscriptionPlanRepository subscriptionPlanRepository,
+            SubscriptionService subscriptionService,
+            SubscriptionPassRepository subscriptionPassRepository,
+            SubscriptionController castingSubscriptionController,
+            EventRepository eventRepository,
+            UserAudienceBookingRepository audienceBookingRepository,
+            VendorNotificationRepository vendorNotificationRepository,
+            PlatformPaymentRecordRepository platformPaymentRepository,
+            InvestorWorkspaceService investorWorkspaceService,
+            EventManagementService eventManagementService,
+            VendorPortalService vendorPortalService,
+            CategoryVendorInvoiceRepository categoryInvoiceRepository,
+            ProductionExpenseRepository productionExpenseRepository,
+            BrandProfileRepository brandProfileRepository,
+            UserAccountRepository userAccountRepository
+    ) {
+        this.environment = environment;
+        this.gatewayClient = gatewayClient;
+        this.transactionRepository = transactionRepository;
+        this.sessionAuthService = sessionAuthService;
+        this.objectMapper = objectMapper;
+        this.castingCompanyRepository = castingCompanyRepository;
+        this.subscriptionPlanRepository = subscriptionPlanRepository;
+        this.subscriptionService = subscriptionService;
+        this.subscriptionPassRepository = subscriptionPassRepository;
+        this.castingSubscriptionController = castingSubscriptionController;
+        this.eventRepository = eventRepository;
+        this.audienceBookingRepository = audienceBookingRepository;
+        this.vendorNotificationRepository = vendorNotificationRepository;
+        this.platformPaymentRepository = platformPaymentRepository;
+        this.investorWorkspaceService = investorWorkspaceService;
+        this.eventManagementService = eventManagementService;
+        this.vendorPortalService = vendorPortalService;
+        this.categoryInvoiceRepository = categoryInvoiceRepository;
+        this.productionExpenseRepository = productionExpenseRepository;
+        this.brandProfileRepository = brandProfileRepository;
+        this.userAccountRepository = userAccountRepository;
+    }
+
+    public Map<String, Object> getPublicConfig() {
+        String keyId = resolveKeyIdOptional();
+        String keySecret = resolveKeySecretOptional();
+        Map<String, Object> cfg = new LinkedHashMap<>();
+        cfg.put("configured", !keyId.isBlank() && !keySecret.isBlank());
+        cfg.put("keyId", keyId);
+        return cfg;
+    }
+
+    @Transactional
+    public Map<String, Object> createOrder(HttpServletRequest request, Map<String, Object> body) {
+        PayerIdentity payer = requireAuthenticatedPayer(request);
+        String keyId = requireKeyId();
+        String keySecret = requireKeySecret();
+
+        Map<String, Object> metadata = asMap(body.get("metadata"));
+        String moduleType = nonBlank(str(metadata.get("moduleType")), str(body.get("moduleType")));
+        if (moduleType.isBlank()) moduleType = "GENERAL";
+        moduleType = moduleType.trim().toUpperCase(Locale.ROOT);
+
+        Long referenceId = parseLong(metadata.get("referenceId"));
+        if (referenceId == null) {
+            referenceId = parseLong(metadata.get("targetId"));
+        }
+
+        String currency = nonBlank(str(body.get("currency")), "INR").trim().toUpperCase(Locale.ROOT);
+        BigDecimal requestedAmount = parseDecimal(body.get("amount"));
+        BigDecimal authoritativeInr = resolveAuthoritativeAmount(payer, moduleType, metadata, requestedAmount);
+
+        if (authoritativeInr == null || authoritativeInr.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment amount must be greater than zero INR.");
+        }
+
+        long amountPaise = Math.round(authoritativeInr.doubleValue() * 100.0);
+        if (amountPaise < 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Minimum payable Razorpay amount is ₹1.00 (100 paise).");
+        }
+
+        String internalTxnRef = "RZP-" + LocalDate.now().toString().replace("-", "") + "-"
+                + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        String rawReceipt = nonBlank(str(body.get("receipt")), internalTxnRef);
+        String receipt = rawReceipt.length() > 40 ? rawReceipt.substring(0, 40) : rawReceipt;
+
+        Map<String, String> notes = sanitizeNotes(metadata, moduleType, payer, internalTxnRef);
+        RazorpayGatewayClient.RazorpayOrderResult order = gatewayClient.createOrder(
+                keyId, keySecret, amountPaise, currency, receipt, notes
+        );
+
+        RazorpayPaymentTransaction tx = new RazorpayPaymentTransaction();
+        tx.setInternalTxnRef(internalTxnRef);
+        tx.setRazorpayOrderId(order.orderId());
+        tx.setModuleType(moduleType);
+        tx.setReferenceId(referenceId);
+        tx.setPayerUserId(payer.user() != null ? payer.user().getId() : null);
+        tx.setPayerCompanyId(payer.company() != null ? payer.company().getId() : null);
+        tx.setPayerRole(payer.role());
+        tx.setPayerName(truncate(payer.name(), 160));
+        tx.setPayerEmail(truncate(payer.email(), 160));
+        tx.setAmountInr(authoritativeInr.setScale(2, RoundingMode.HALF_UP));
+        tx.setAmountPaise(order.amountPaise());
+        tx.setCurrency(order.currency());
+        tx.setReceipt(receipt);
+        tx.setMetadataJson(objectMapper.writeValueAsString(metadata));
+        tx.setStatus("CREATED");
+        tx.setCreatedAt(LocalDateTime.now());
+        tx.setUpdatedAt(LocalDateTime.now());
+        transactionRepository.save(tx);
+
+        Map<String, Object> prefill = new LinkedHashMap<>();
+        prefill.put("name", payer.name());
+        prefill.put("email", payer.email());
+        prefill.put("contact", payer.contact());
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("orderId", order.orderId());
+        out.put("amount", order.amountPaise());
+        out.put("amountInr", tx.getAmountInr());
+        out.put("currency", order.currency());
+        out.put("keyId", keyId);
+        out.put("internalTxnRef", internalTxnRef);
+        out.put("receipt", receipt);
+        out.put("moduleType", moduleType);
+        out.put("prefill", prefill);
+        return out;
+    }
+
+    @Transactional
+    public Map<String, Object> verifyPayment(HttpServletRequest request, Map<String, Object> body) {
+        PayerIdentity payer = requireAuthenticatedPayer(request);
+        String keySecret = requireKeySecret();
+
+        String orderId = nonBlank(str(body.get("razorpay_order_id")), str(body.get("razorpayOrderId"))).trim();
+        String paymentId = nonBlank(str(body.get("razorpay_payment_id")), str(body.get("razorpayPaymentId"))).trim();
+        String signature = nonBlank(str(body.get("razorpay_signature")), str(body.get("razorpaySignature"))).trim();
+
+        if (orderId.isBlank() || paymentId.isBlank() || signature.isBlank()) {
+            return Map.of(
+                    "verified", false,
+                    "status", "INVALID_REQUEST",
+                    "message", "razorpay_order_id, razorpay_payment_id, and razorpay_signature are required."
+            );
+        }
+
+        RazorpayPaymentTransaction tx = transactionRepository.findByRazorpayOrderId(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Razorpay order not found."));
+
+        assertOwnership(payer, tx);
+
+        if ("PAID".equalsIgnoreCase(tx.getStatus())) {
+            if (!paymentId.equals(tx.getRazorpayPaymentId())) {
+                return Map.of(
+                        "verified", false,
+                        "status", "CONFLICT",
+                        "message", "Order is already settled with a different Razorpay payment ID."
+                );
+            }
+            return buildVerifyResponse(tx, true, "Payment already verified.", Map.of("alreadySettled", true));
+        }
+
+        String signedPayload = orderId + "|" + paymentId;
+        if (!verifyHmacSha256Signature(signedPayload, signature, keySecret)) {
+            tx.setRazorpayPaymentId(paymentId);
+            tx.setRazorpaySignature(signature);
+            tx.setStatus("SIGNATURE_MISMATCH");
+            tx.setFailureReason("HMAC-SHA256 payment signature verification failed.");
+            tx.setUpdatedAt(LocalDateTime.now());
+            transactionRepository.save(tx);
+            return Map.of(
+                    "verified", false,
+                    "status", "SIGNATURE_MISMATCH",
+                    "orderId", orderId,
+                    "internalTxnRef", tx.getInternalTxnRef(),
+                    "message", "Invalid Razorpay payment signature. Verification rejected."
+            );
+        }
+
+        tx.setRazorpayPaymentId(paymentId);
+        tx.setRazorpaySignature(signature);
+        tx.setStatus("PAID");
+        tx.setFailureReason(null);
+        tx.setVerifiedAt(LocalDateTime.now());
+        tx.setUpdatedAt(LocalDateTime.now());
+        RazorpayPaymentTransaction savedTx = transactionRepository.save(tx);
+
+        Map<String, Object> metadata = parseJsonMap(savedTx.getMetadataJson());
+        Object fulfillmentResult = executeDomainFulfillment(payer, savedTx, metadata);
+
+        return buildVerifyResponse(savedTx, true, "Payment verified successfully via Razorpay.", fulfillmentResult);
+    }
+
+    @Transactional
+    public Map<String, Object> recordFailure(HttpServletRequest request, Map<String, Object> body) {
+        PayerIdentity payer = requireAuthenticatedPayer(request);
+        String orderId = nonBlank(str(body.get("razorpay_order_id")), str(body.get("orderId"))).trim();
+        String reason = nonBlank(str(body.get("reason")), str(body.get("description")));
+        String paymentId = nonBlank(str(body.get("razorpay_payment_id")), str(body.get("paymentId"))).trim();
+        if (orderId.isBlank()) {
+            return Map.of("recorded", false);
+        }
+        RazorpayPaymentTransaction tx = transactionRepository.findByRazorpayOrderId(orderId).orElse(null);
+        if (tx == null) {
+            return Map.of("recorded", false);
+        }
+        assertOwnership(payer, tx);
+        if (!"PAID".equalsIgnoreCase(tx.getStatus())) {
+            tx.setStatus("FAILED");
+            if (!paymentId.isBlank()) tx.setRazorpayPaymentId(paymentId);
+            tx.setFailureReason(truncate(nonBlank(reason, "Payment failed or cancelled by user."), 490));
+            tx.setUpdatedAt(LocalDateTime.now());
+            transactionRepository.save(tx);
+        }
+        return toTransactionMap(tx);
+    }
+
+    @Transactional
+    public Map<String, Object> handleWebhook(String rawBody, String signatureHeader) {
+        String webhookSecret = resolveWebhookSecretOptional();
+        if (webhookSecret.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "RAZORPAY_WEBHOOK_SECRET is not configured on the server.");
+        }
+        if (signatureHeader == null || signatureHeader.isBlank()
+                || !verifyHmacSha256Signature(rawBody, signatureHeader.trim(), webhookSecret)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Razorpay webhook signature.");
+        }
+
+        Map<String, Object> root = parseJsonMap(rawBody);
+        String event = str(root.get("event"));
+        Map<String, Object> payload = asMap(root.get("payload"));
+        Map<String, Object> paymentWrapper = asMap(payload.get("payment"));
+        Map<String, Object> paymentEntity = asMap(paymentWrapper.get("entity"));
+        String orderId = str(paymentEntity.get("order_id"));
+        String paymentId = str(paymentEntity.get("id"));
+        String errorDescription = str(paymentEntity.get("error_description"));
+
+        if (!orderId.isBlank()) {
+            transactionRepository.findByRazorpayOrderId(orderId).ifPresent(tx -> {
+                tx.setWebhookEventId(truncate(event + ":" + paymentId, 118));
+                if ("payment.captured".equalsIgnoreCase(event) || "order.paid".equalsIgnoreCase(event)) {
+                    if (!"PAID".equalsIgnoreCase(tx.getStatus())) {
+                        tx.setStatus("PAID");
+                        tx.setRazorpayPaymentId(paymentId);
+                        tx.setVerifiedAt(LocalDateTime.now());
+                    }
+                } else if ("payment.failed".equalsIgnoreCase(event) && !"PAID".equalsIgnoreCase(tx.getStatus())) {
+                    tx.setStatus("FAILED");
+                    if (!paymentId.isBlank()) tx.setRazorpayPaymentId(paymentId);
+                    tx.setFailureReason(truncate(nonBlank(errorDescription, "Webhook reported payment.failed"), 490));
+                }
+                tx.setUpdatedAt(LocalDateTime.now());
+                transactionRepository.save(tx);
+            });
+        }
+        return Map.of("received", true, "event", event);
+    }
+
+    public List<Map<String, Object>> listMyTransactions(HttpServletRequest request) {
+        PayerIdentity payer = requireAuthenticatedPayer(request);
+        List<RazorpayPaymentTransaction> list;
+        if (payer.user() != null && payer.user().getRole() == UserRole.ADMIN) {
+            list = transactionRepository.findTop100ByOrderByIdDesc();
+        } else if (payer.user() != null && payer.company() != null) {
+            Map<Long, RazorpayPaymentTransaction> merged = new LinkedHashMap<>();
+            for (RazorpayPaymentTransaction t : transactionRepository.findByPayerUserIdOrderByIdDesc(payer.user().getId())) {
+                merged.put(t.getId(), t);
+            }
+            for (RazorpayPaymentTransaction t : transactionRepository.findByPayerCompanyIdOrderByIdDesc(payer.company().getId())) {
+                merged.put(t.getId(), t);
+            }
+            list = merged.values().stream()
+                    .sorted(Comparator.comparing(RazorpayPaymentTransaction::getId).reversed())
+                    .toList();
+        } else if (payer.company() != null) {
+            list = transactionRepository.findByPayerCompanyIdOrderByIdDesc(payer.company().getId());
+        } else {
+            list = transactionRepository.findByPayerUserIdOrderByIdDesc(payer.user().getId());
+        }
+        return list.stream().map(this::toTransactionMap).toList();
+    }
+
+    public Map<String, Object> toTransactionMap(RazorpayPaymentTransaction t) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", t.getId());
+        m.put("internalTxnRef", t.getInternalTxnRef());
+        m.put("razorpayOrderId", t.getRazorpayOrderId());
+        m.put("razorpayPaymentId", t.getRazorpayPaymentId());
+        m.put("moduleType", t.getModuleType());
+        m.put("referenceId", t.getReferenceId());
+        m.put("payerRole", t.getPayerRole());
+        m.put("payerName", t.getPayerName());
+        m.put("payerEmail", t.getPayerEmail());
+        m.put("amountInr", t.getAmountInr());
+        m.put("amountPaise", t.getAmountPaise());
+        m.put("currency", t.getCurrency());
+        m.put("receipt", t.getReceipt());
+        m.put("status", t.getStatus());
+        m.put("failureReason", t.getFailureReason());
+        m.put("createdAt", t.getCreatedAt());
+        m.put("verifiedAt", t.getVerifiedAt());
+        return m;
+    }
+
+    public static boolean verifyHmacSha256Signature(String payload, String hexSignature, String secret) {
+        if (payload == null || hexSignature == null || secret == null || secret.isBlank()) {
+            return false;
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] digest = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+            String expectedHex = HexFormat.of().formatHex(digest);
+            return MessageDigest.isEqual(
+                    expectedHex.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8),
+                    hexSignature.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)
+            );
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    // ==================== AUTHORITATIVE AMOUNT & FULFILLMENT ====================
+
+    private BigDecimal resolveAuthoritativeAmount(
+            PayerIdentity payer,
+            String moduleType,
+            Map<String, Object> metadata,
+            BigDecimal requestedAmount
+    ) {
+        return switch (moduleType) {
+            case "SUBSCRIPTION" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User session required for subscription.");
+                }
+                Long planId = parseLong(metadata.get("planId"));
+                if (planId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "metadata.planId is required.");
+                }
+                SubscriptionPlan plan = subscriptionPlanRepository.findById(planId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subscription plan not found."));
+                String cycle = "ANNUAL".equalsIgnoreCase(str(metadata.get("billingCycle"))) ? "ANNUAL" : "MONTHLY";
+                BigDecimal base = "ANNUAL".equals(cycle) ? plan.getAnnualPrice() : plan.getMonthlyPrice();
+                BigDecimal taxPct = plan.getTaxPercent() == null ? new BigDecimal("18.00") : plan.getTaxPercent();
+                BigDecimal tax = base.multiply(taxPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                yield base.add(tax).setScale(2, RoundingMode.HALF_UP);
+            }
+            case "BRAND_SUBSCRIPTION" -> {
+                String tier = nonBlank(str(metadata.get("subscriptionTier")), str(metadata.get("planType")));
+                PlanType plan = com.talentplatform.brand.controller.BrandPortalController.parsePlanType(tier);
+                BigDecimal base = BigDecimal.valueOf(plan.getMonthlyPriceInr());
+                BigDecimal tax = base.multiply(new BigDecimal("0.18")).setScale(2, RoundingMode.HALF_UP);
+                yield base.add(tax).setScale(2, RoundingMode.HALF_UP);
+            }
+            case "CASTING_PASS" -> {
+                String passCode = str(metadata.get("passCode"));
+                if (passCode.isBlank()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "metadata.passCode is required.");
+                }
+                SubscriptionPass pass = subscriptionPassRepository.findByPassCode(passCode)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subscription pass not found."));
+                int months = parseInt(metadata.get("durationMonths"), 1);
+                BigDecimal[] breakdown = castingSubscriptionController.computePassBreakdown(pass, months);
+                yield breakdown[2];
+            }
+            case "EVENT_PASS" -> {
+                Long eventId = parseLong(metadata.get("targetId"));
+                if (eventId != null) {
+                    Event ev = eventRepository.findById(eventId).orElse(null);
+                    if (ev != null && ev.getBudget() != null && ev.getBudget().compareTo(BigDecimal.ZERO) > 0) {
+                        yield ev.getBudget().setScale(2, RoundingMode.HALF_UP);
+                    }
+                }
+                yield requestedAmount;
+            }
+            default -> requestedAmount;
+        };
+    }
+
+    private Object executeDomainFulfillment(
+            PayerIdentity payer,
+            RazorpayPaymentTransaction tx,
+            Map<String, Object> metadata
+    ) {
+        String module = tx.getModuleType() == null ? "GENERAL" : tx.getModuleType().toUpperCase(Locale.ROOT);
+        return switch (module) {
+            case "SUBSCRIPTION" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User session required.");
+                }
+                Long planId = parseLong(metadata.get("planId"));
+                String cycle = nonBlank(str(metadata.get("billingCycle")), "MONTHLY");
+                yield subscriptionService.activateVerifiedSubscription(
+                        payer.user(), planId, cycle, tx.getRazorpayPaymentId()
+                );
+            }
+            case "BRAND_SUBSCRIPTION" -> {
+                Long brandId = parseLong(metadata.get("brandId"));
+                String tier = nonBlank(str(metadata.get("subscriptionTier")), str(metadata.get("planType")));
+                PlanType plan = com.talentplatform.brand.controller.BrandPortalController.parsePlanType(tier);
+                BrandProfile profile = brandId != null
+                        ? brandProfileRepository.findById(brandId).orElse(null)
+                        : (payer.email().isBlank() ? null : brandProfileRepository.findByAccountEmailIgnoreCase(payer.email()).orElse(null));
+                if (profile != null) {
+                    profile.setPlanType(plan);
+                    brandProfileRepository.save(profile);
+                    if (payer.user() != null) {
+                        vendorNotificationRepository.save(new VendorNotification(
+                                payer.user(),
+                                "Brand Plan Activated (" + plan.name() + ")",
+                                "Payment " + tx.getRazorpayPaymentId() + " (₹" + tx.getAmountInr() + ") verified via Razorpay.",
+                                "RAZORPAY_PAYMENT",
+                                tx.getId()
+                        ));
+                    }
+                    yield Map.of("brandId", profile.getId(), "planType", plan.name());
+                }
+                yield Map.of("planType", plan.name());
+            }
+            case "CASTING_PASS" -> {
+                CastingCompany company = resolveCastingCompany(payer);
+                if (company == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Casting Company session required.");
+                }
+                String passCode = str(metadata.get("passCode"));
+                int months = parseInt(metadata.get("durationMonths"), 1);
+                String chosenMethod = formatPaymentMethodLabel(metadata.get("paymentMethod"), 50);
+                SubscriptionPass pass = subscriptionPassRepository.findByPassCode(passCode)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subscription pass not found."));
+                yield castingSubscriptionController.activatePassForCompany(
+                        company, pass, months, chosenMethod, tx.getRazorpayPaymentId()
+                );
+            }
+            case "EVENT_PASS" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User session required.");
+                }
+                Long targetId = parseLong(metadata.get("targetId"));
+                if (targetId == null) targetId = tx.getReferenceId() != null ? tx.getReferenceId() : 0L;
+                UserAudienceBooking booking = new UserAudienceBooking();
+                booking.setBookingCode("BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
+                booking.setUserAccount(payer.user());
+                booking.setBookingType("EVENT_PASS");
+                booking.setTargetId(targetId);
+                booking.setTitle(truncate(nonBlank(str(metadata.get("title")), "Event Pass"), 180));
+                booking.setVenueOrHost(truncate(str(metadata.get("venueOrHost")), 180));
+                booking.setScheduledSlot(truncate(str(metadata.get("scheduledSlot")), 120));
+                booking.setAmount(tx.getAmountInr());
+                booking.setStatus("CONFIRMED");
+                booking.setTicketCode("EW-PASS-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+                booking.setNotes(truncate("Razorpay Payment ID: " + tx.getRazorpayPaymentId(), 500));
+                booking.setCreatedAt(LocalDateTime.now());
+                UserAudienceBooking savedBooking = audienceBookingRepository.save(booking);
+
+                vendorNotificationRepository.save(new VendorNotification(
+                        payer.user(),
+                        "Event Pass Confirmed: " + savedBooking.getBookingCode(),
+                        "Pass " + savedBooking.getTicketCode() + " paid (₹" + tx.getAmountInr()
+                                + ") via Razorpay Ref " + tx.getRazorpayPaymentId() + ".",
+                        "USER_BOOKING",
+                        savedBooking.getId()
+                ));
+
+                if (targetId > 0) {
+                    eventRepository.findById(targetId).ifPresent(ev -> {
+                        if (ev.getOrganizer() != null) {
+                            recordPlatformSettlement(
+                                    "EVENT_BOOKING", savedBooking.getId(), payer.user(), ev.getOrganizer(),
+                                    tx.getAmountInr(), tx.getRazorpayPaymentId(),
+                                    "Event pass booking for " + ev.getEventName()
+                            );
+                        }
+                    });
+                }
+                yield Map.of(
+                        "bookingId", savedBooking.getId(),
+                        "bookingCode", savedBooking.getBookingCode(),
+                        "ticketCode", savedBooking.getTicketCode()
+                );
+            }
+            case "INVESTOR_COMMITMENT" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Investor session required.");
+                }
+                Long dealId = parseLong(metadata.get("dealId"));
+                Long projectId = parseLong(metadata.get("projectId"));
+                if (dealId != null) {
+                    Map<String, Object> stageBody = new LinkedHashMap<>();
+                    stageBody.put("dealStage", "COMMITTED");
+                    stageBody.put("committedAmount", tx.getAmountInr());
+                    String baseNotes = str(metadata.get("notes"));
+                    stageBody.put("notes", (baseNotes.isBlank() ? "" : baseNotes + " | ") + "Razorpay Paid: " + tx.getRazorpayPaymentId());
+                    yield investorWorkspaceService.updateDealStage(payer.user(), dealId, stageBody);
+                }
+                if (projectId != null) {
+                    Map<String, Object> commitBody = new LinkedHashMap<>();
+                    commitBody.put("commitFunds", true);
+                    commitBody.put("dealStage", "COMMITTED");
+                    commitBody.put("committedAmount", tx.getAmountInr());
+                    commitBody.put("agreedTerms", str(metadata.get("agreedTerms")));
+                    String baseNotes = str(metadata.get("notes"));
+                    commitBody.put("notes", (baseNotes.isBlank() ? "" : baseNotes + " | ") + "Razorpay Paid: " + tx.getRazorpayPaymentId());
+                    yield investorWorkspaceService.expressInterestOrCommit(payer.user(), projectId, commitBody);
+                }
+                yield Map.of("razorpayPaymentId", tx.getRazorpayPaymentId());
+            }
+            case "ORGANIZER_PAYMENT" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Organizer session required.");
+                }
+                Long recId = parseLong(metadata.get("paymentRecordId"));
+                if (recId == null) recId = tx.getReferenceId();
+                Map<String, Object> body = new LinkedHashMap<>();
+                if (recId != null) body.put("id", recId);
+                body.put("paidAmount", tx.getAmountInr());
+                body.put("paymentStatus", "PAID");
+                body.put("notes", "Verified via Razorpay: " + tx.getRazorpayPaymentId());
+                yield eventManagementService.recordPayment(payer.user(), body);
+            }
+            case "VENDOR_INVOICE" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vendor session required.");
+                }
+                Long invoiceId = parseLong(metadata.get("invoiceId"));
+                if (invoiceId == null) invoiceId = tx.getReferenceId();
+                if (invoiceId != null) {
+                    yield vendorPortalService.recordPayment(
+                            payer.user(),
+                            invoiceId,
+                            new com.example.demo.dto.VendorDtos.PaymentRecordRequest(
+                                    tx.getAmountInr(),
+                                    "RAZORPAY",
+                                    tx.getRazorpayPaymentId(),
+                                    "Razorpay Standard Checkout verified payment",
+                                    "PAID"
+                            )
+                    );
+                }
+                yield Map.of("razorpayPaymentId", tx.getRazorpayPaymentId());
+            }
+            case "CATEGORY_INVOICE" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User session required.");
+                }
+                Long invoiceId = parseLong(metadata.get("invoiceId"));
+                if (invoiceId == null) invoiceId = tx.getReferenceId();
+                if (invoiceId != null) {
+                    CategoryVendorInvoice inv = categoryInvoiceRepository.findById(invoiceId)
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
+                    BigDecimal currentPaid = inv.getPaidAmount() == null ? BigDecimal.ZERO : inv.getPaidAmount();
+                    BigDecimal updatedPaid = currentPaid.add(tx.getAmountInr());
+                    inv.setPaidAmount(updatedPaid);
+                    inv.setPaymentStatus(updatedPaid.compareTo(inv.getTotalAmount()) >= 0 ? "PAID" : "PARTIALLY_PAID");
+                    inv.setNotes(truncate("Razorpay Ref: " + tx.getRazorpayPaymentId(), 500));
+                    CategoryVendorInvoice saved = categoryInvoiceRepository.save(inv);
+                    yield Map.of("invoiceId", saved.getId(), "paymentStatus", saved.getPaymentStatus(), "paidAmount", saved.getPaidAmount());
+                }
+                yield Map.of("razorpayPaymentId", tx.getRazorpayPaymentId());
+            }
+            case "CASTING_EXPENSE" -> {
+                CastingCompany company = resolveCastingCompany(payer);
+                Long expenseId = parseLong(metadata.get("expenseId"));
+                if (expenseId == null) expenseId = tx.getReferenceId();
+                if (company != null && expenseId != null) {
+                    ProductionExpense ex = productionExpenseRepository.findByIdAndCompanyId(expenseId, company.getId())
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found."));
+                    ex.setPaymentStatus("PAID");
+                    ex.setPaymentMethod("RAZORPAY");
+                    String prev = ex.getNotes() == null ? "" : ex.getNotes() + " | ";
+                    ex.setNotes(prev + "Razorpay Paid ID: " + tx.getRazorpayPaymentId());
+                    ProductionExpense saved = productionExpenseRepository.save(ex);
+                    yield Map.of("expenseId", saved.getId(), "paymentStatus", saved.getPaymentStatus());
+                }
+                yield Map.of("razorpayPaymentId", tx.getRazorpayPaymentId());
+            }
+            case "BRAND_PAYMENT", "BRAND_ESCROW" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Brand session required.");
+                }
+                Long recId = parseLong(metadata.get("campaignId"));
+                if (recId == null) recId = tx.getReferenceId() != null ? tx.getReferenceId() : payer.user().getId();
+                Long receiverId = parseLong(metadata.get("receiverId"));
+                UserAccount receiver = receiverId != null
+                        ? userAccountRepository.findById(receiverId).orElse(payer.user())
+                        : payer.user();
+                recordPlatformSettlement(
+                        "BRAND_COLLABORATION", recId, payer.user(), receiver,
+                        tx.getAmountInr(), tx.getRazorpayPaymentId(),
+                        nonBlank(str(metadata.get("description")), "Brand campaign Razorpay settlement")
+                );
+                yield Map.of("razorpayPaymentId", tx.getRazorpayPaymentId(), "campaignId", recId);
+            }
+            default -> Map.of("razorpayPaymentId", tx.getRazorpayPaymentId());
+        };
+    }
+
+    private void recordPlatformSettlement(
+            String module,
+            Long recordId,
+            UserAccount payer,
+            UserAccount receiver,
+            BigDecimal amount,
+            String razorpayPaymentId,
+            String description
+    ) {
+        PlatformPaymentRecord rec = new PlatformPaymentRecord();
+        rec.setTransactionReference(truncate(razorpayPaymentId, 40));
+        rec.setRelatedModule(module);
+        rec.setRelatedRecordId(recordId != null ? recordId : 0L);
+        rec.setPayer(payer);
+        rec.setReceiver(receiver);
+        rec.setTotalAmount(amount);
+        rec.setAdvanceAmount(amount);
+        rec.setPaidAmount(amount);
+        rec.setPendingAmount(BigDecimal.ZERO);
+        rec.setPaymentMethod("RAZORPAY");
+        rec.setPaymentDate(LocalDate.now());
+        rec.setPaymentStatus("PAID");
+        rec.setDescription(truncate(description, 500));
+        rec.setCreatedAt(LocalDateTime.now());
+        rec.setUpdatedAt(LocalDateTime.now());
+        platformPaymentRepository.save(rec);
+    }
+
+    private Map<String, Object> buildVerifyResponse(
+            RazorpayPaymentTransaction tx,
+            boolean verified,
+            String message,
+            Object fulfillmentResult
+    ) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("verified", verified);
+        out.put("status", tx.getStatus());
+        out.put("message", message);
+        out.put("orderId", tx.getRazorpayOrderId());
+        out.put("paymentId", tx.getRazorpayPaymentId());
+        out.put("internalTxnRef", tx.getInternalTxnRef());
+        out.put("moduleType", tx.getModuleType());
+        out.put("referenceId", tx.getReferenceId());
+        out.put("amountInr", tx.getAmountInr());
+        out.put("amountPaise", tx.getAmountPaise());
+        out.put("currency", tx.getCurrency());
+        out.put("verifiedAt", tx.getVerifiedAt());
+        out.put("fulfillmentResult", fulfillmentResult);
+        return out;
+    }
+
+    // ==================== AUTH & CREDENTIAL HELPERS ====================
+
+    private PayerIdentity requireAuthenticatedPayer(HttpServletRequest request) {
+        UserAccount user = sessionAuthService.getCurrentUser(request).orElse(null);
+        CastingCompany company = null;
+
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            Object roleAttr = session.getAttribute(SessionAuthHelper.SESSION_ROLE);
+            Object idAttr = session.getAttribute(SessionAuthHelper.SESSION_USER_ID);
+            if (SessionAuthHelper.ROLE_COMPANY.equals(roleAttr) && idAttr instanceof Long cid) {
+                company = castingCompanyRepository.findById(cid).orElse(null);
+            }
+        }
+        if (company == null && user != null && user.getRole() == UserRole.CASTING && user.getEmail() != null) {
+            company = castingCompanyRepository.findByCompanyEmailIgnoreCase(user.getEmail()).orElse(null);
+        }
+
+        if (user == null && company == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in before making a payment.");
+        }
+
+        if (user != null) {
+            return new PayerIdentity(
+                    user,
+                    company,
+                    user.getRole().name(),
+                    nonBlank(user.getFullName(), nonBlank(user.getOrganizationName(), "Entertainment World User")),
+                    nonBlank(user.getEmail(), ""),
+                    nonBlank(user.getPhone(), "")
+            );
+        }
+        return new PayerIdentity(
+                null,
+                company,
+                "CASTING_COMPANY",
+                nonBlank(company.getCompanyName(), nonBlank(company.getRepresentativeName(), "Casting Studio")),
+                nonBlank(company.getCompanyEmail(), ""),
+                nonBlank(company.getContactNumber(), "")
+        );
+    }
+
+    private CastingCompany resolveCastingCompany(PayerIdentity payer) {
+        if (payer.company() != null) return payer.company();
+        if (payer.user() != null && payer.user().getEmail() != null) {
+            return castingCompanyRepository.findByCompanyEmailIgnoreCase(payer.user().getEmail()).orElse(null);
+        }
+        return null;
+    }
+
+    private void assertOwnership(PayerIdentity payer, RazorpayPaymentTransaction tx) {
+        if (payer.user() != null && payer.user().getRole() == UserRole.ADMIN) {
+            return;
+        }
+        boolean userMatch = payer.user() != null && tx.getPayerUserId() != null
+                && Objects.equals(payer.user().getId(), tx.getPayerUserId());
+        boolean companyMatch = payer.company() != null && tx.getPayerCompanyId() != null
+                && Objects.equals(payer.company().getId(), tx.getPayerCompanyId());
+        if (!userMatch && !companyMatch) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to verify this payment order.");
+        }
+    }
+
+    private String resolveKeyIdOptional() {
+        return firstNonBlank(
+                environment.getProperty("RAZORPAY_KEY_ID"),
+                environment.getProperty("razorpay.key.id")
+        );
+    }
+
+    private String resolveKeySecretOptional() {
+        return firstNonBlank(
+                environment.getProperty("RAZORPAY_KEY_SECRET"),
+                environment.getProperty("razorpay.key.secret")
+        );
+    }
+
+    private String resolveWebhookSecretOptional() {
+        return firstNonBlank(
+                environment.getProperty("RAZORPAY_WEBHOOK_SECRET"),
+                environment.getProperty("razorpay.webhook.secret")
+        );
+    }
+
+    private String requireKeyId() {
+        String k = resolveKeyIdOptional();
+        if (k.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Razorpay Key ID is not configured (set RAZORPAY_KEY_ID or razorpay.key.id in .env).");
+        }
+        return k;
+    }
+
+    private String requireKeySecret() {
+        String s = resolveKeySecretOptional();
+        if (s.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Razorpay Key Secret is not configured (set RAZORPAY_KEY_SECRET or razorpay.key.secret in .env).");
+        }
+        return s;
+    }
+
+    private Map<String, String> sanitizeNotes(Map<String, Object> metadata, String moduleType, PayerIdentity payer, String internalTxnRef) {
+        Map<String, String> notes = new LinkedHashMap<>();
+        notes.put("moduleType", truncate(moduleType, 120));
+        notes.put("internalTxnRef", truncate(internalTxnRef, 120));
+        notes.put("payerRole", truncate(payer.role(), 120));
+        if (metadata != null) {
+            for (Map.Entry<String, Object> entry : metadata.entrySet()) {
+                if (notes.size() >= 14) break;
+                if (entry.getKey() == null || entry.getValue() == null) continue;
+                String k = truncate(entry.getKey().trim(), 60);
+                String v = truncate(String.valueOf(entry.getValue()).trim(), 240);
+                if (!k.isBlank() && !v.isBlank()) {
+                    notes.put(k, v);
+                }
+            }
+        }
+        return notes;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> asMap(Object obj) {
+        if (obj instanceof Map<?, ?> raw) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            raw.forEach((k, v) -> {
+                if (k != null) copy.put(String.valueOf(k), v);
+            });
+            return copy;
+        }
+        return new LinkedHashMap<>();
+    }
+
+    private Map<String, Object> parseJsonMap(String json) {
+        if (json == null || json.isBlank()) return new LinkedHashMap<>();
+        try {
+            Map<String, Object> parsed = objectMapper.readValue(json, MAP_TYPE);
+            return parsed != null ? parsed : new LinkedHashMap<>();
+        } catch (Exception ex) {
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private static BigDecimal parseDecimal(Object v) {
+        if (v == null) return null;
+        try {
+            return new BigDecimal(String.valueOf(v).trim());
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private static Long parseLong(Object v) {
+        if (v == null) return null;
+        try {
+            String s = String.valueOf(v).trim();
+            return s.isBlank() ? null : Long.parseLong(s);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private static int parseInt(Object v, int fallback) {
+        if (v == null) return fallback;
+        try {
+            String s = String.valueOf(v).trim();
+            return s.isBlank() ? fallback : Integer.parseInt(s);
+        } catch (Exception ex) {
+            return fallback;
+        }
+    }
+
+    private static String str(Object v) {
+        return v == null ? "" : String.valueOf(v);
+    }
+
+    private static String nonBlank(String value, String fallback) {
+        return value != null && !value.isBlank() ? value : (fallback != null ? fallback : "");
+    }
+
+    private static String firstNonBlank(String a, String b) {
+        if (a != null && !a.isBlank()) return a.trim();
+        if (b != null && !b.isBlank()) return b.trim();
+        return "";
+    }
+
+    private static String truncate(String s, int max) {
+        if (s == null) return "";
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    private static String formatPaymentMethodLabel(Object rawMethod, int maxLen) {
+        String m = rawMethod == null ? "" : String.valueOf(rawMethod).trim().toUpperCase(Locale.ROOT);
+        if (m.isBlank()) return "RAZORPAY";
+        return truncate("RAZORPAY_" + m.replaceAll("[^A-Z0-9_]", "_"), maxLen);
+    }
+
+    private record PayerIdentity(
+            UserAccount user,
+            CastingCompany company,
+            String role,
+            String name,
+            String email,
+            String contact
+    ) {
+    }
+}

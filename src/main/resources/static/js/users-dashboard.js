@@ -430,6 +430,7 @@
                 <p class="ew-meta-note">${esc(b.bookingCode)} • ${esc(b.venueOrHost)} ${b.scheduledSlot ? '• ' + esc(b.scheduledSlot) : ''}</p>
                 <p style="margin-top:8px;">Amount: <strong>₹${Number(b.amount || 0).toLocaleString('en-IN')}</strong> • Status: <strong>${esc(b.status)}</strong></p>
                 ${b.ticketCode ? `<p class="ew-meta-note">Ticket Code: <strong>${esc(b.ticketCode)}</strong></p>` : ''}
+                ${b.notes ? `<p class="ew-meta-note">${esc(b.notes)}</p>` : ''}
                 ${b.refundNote ? `<p class="ew-meta-note">${esc(b.refundNote)}</p>` : ''}
                 ${b.status !== 'CANCELLED_REFUNDED' ? `<div class="ew-card-actions"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-cancel-booking="${b.id}">Cancel Booking</button></div>` : ''}
             </article>`).join('') : '<p class="ew-meta-note">No bookings or event enquiries in your account yet.</p>';
@@ -556,22 +557,47 @@
         if (bookBtn) {
             const ev = state.events.find((x) => Number(x.id) === Number(bookBtn.dataset.bookEvent));
             if (!ev) return;
+            const amount = Number(ev.price || 0);
             try {
-                await api('/api/users/dashboard/bookings', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        bookingType: 'EVENT_PASS',
-                        targetId: ev.id,
-                        title: ev.title,
-                        venueOrHost: `${ev.venue} (${ev.organizer})`,
-                        scheduledSlot: `${ev.date} ${ev.time}`.trim(),
-                        amount: ev.price || 0
-                    })
-                });
-                showToast('Event pass confirmed!');
+                if (amount > 0) {
+                    if (!window.EWRazorpay) {
+                        throw new Error('Razorpay checkout script is not loaded.');
+                    }
+                    await window.EWRazorpay.checkout({
+                        amount,
+                        currency: 'INR',
+                        receipt: `evt_pass_${ev.id}`,
+                        description: `Event Pass: ${ev.title}`,
+                        buttonEl: bookBtn,
+                        metadata: {
+                            moduleType: 'EVENT_PASS',
+                            targetId: ev.id,
+                            title: ev.title,
+                            venueOrHost: `${ev.venue} (${ev.organizer})`,
+                            scheduledSlot: `${ev.date} ${ev.time}`.trim()
+                        }
+                    });
+                    showToast('Razorpay payment verified & Event Pass confirmed!');
+                } else {
+                    await api('/api/users/dashboard/bookings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            bookingType: 'EVENT_PASS',
+                            targetId: ev.id,
+                            title: ev.title,
+                            venueOrHost: `${ev.venue} (${ev.organizer})`,
+                            scheduledSlot: `${ev.date} ${ev.time}`.trim(),
+                            amount: 0
+                        })
+                    });
+                    showToast('Free event pass confirmed!');
+                }
                 await loadOverview();
-            } catch (err) { showToast(err.message); }
+            } catch (err) {
+                if (err && err.cancelled) return;
+                showToast(err.message);
+            }
             return;
         }
 

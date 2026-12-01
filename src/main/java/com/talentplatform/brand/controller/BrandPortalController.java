@@ -1,9 +1,11 @@
 package com.talentplatform.brand.controller;
 
+import com.example.demo.model.RazorpayPaymentTransaction;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VendorNotification;
 import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.RazorpayPaymentTransactionRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorNotificationRepository;
 import com.example.demo.service.PortalBridgeService;
@@ -42,6 +44,7 @@ public class BrandPortalController {
     private final UserAccountRepository userAccountRepository;
     private final PortalBridgeService portalBridgeService;
     private final VendorNotificationRepository vendorNotificationRepository;
+    private final RazorpayPaymentTransactionRepository razorpayTransactionRepository;
 
     public BrandPortalController(BrandProfileRepository brands, TalentProfileRepository talents,
             CampaignRepository campaigns, WishlistItemRepository wishlists, HireRequestRepository requests,
@@ -49,7 +52,8 @@ public class BrandPortalController {
             NotificationRepository notifications, ChatMessageRepository messages, PaymentInvoiceRepository invoices,
             SubscriptionGuardService guard, SessionAuthService sessionAuthService,
             UserAccountRepository userAccountRepository, PortalBridgeService portalBridgeService,
-            VendorNotificationRepository vendorNotificationRepository) {
+            VendorNotificationRepository vendorNotificationRepository,
+            RazorpayPaymentTransactionRepository razorpayTransactionRepository) {
         this.brands = brands;
         this.talents = talents;
         this.campaigns = campaigns;
@@ -66,6 +70,7 @@ public class BrandPortalController {
         this.userAccountRepository = userAccountRepository;
         this.portalBridgeService = portalBridgeService;
         this.vendorNotificationRepository = vendorNotificationRepository;
+        this.razorpayTransactionRepository = razorpayTransactionRepository;
     }
 
     @PostMapping("/auth/sign-in")
@@ -122,8 +127,10 @@ public class BrandPortalController {
         profile.setIndustryCategory(incoming.getIndustryCategory());
         profile.setAboutCompany(incoming.getAboutCompany());
         profile.setWebsiteUrl(incoming.getWebsiteUrl());
+        profile.setContactPerson(incoming.getContactPerson());
         profile.setContactDesignation(incoming.getContactDesignation());
         profile.setInstagramHandle(incoming.getInstagramHandle());
+        profile.setGstin(incoming.getGstin());
         profile.setBillingState(incoming.getBillingState());
         return brands.save(profile);
     }
@@ -137,16 +144,48 @@ public class BrandPortalController {
     }
 
     @PutMapping("/{brandId}/subscription")
-    public BrandProfile changePlan(@PathVariable Long brandId, @RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
+    public Map<String, Object> changePlan(@PathVariable Long brandId, @RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
-        PlanType plan;
-        try {
-            plan = PlanType.valueOf(request.get("planType"));
-        } catch (Exception ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan.");
+        String rawPlan = request.get("planType");
+        if (rawPlan == null || rawPlan.isBlank()) {
+            rawPlan = request.get("subscriptionTier");
+        }
+        PlanType plan = parsePlanType(rawPlan);
+        if (plan.getMonthlyPriceInr() > 0) {
+            String rzpPayId = request.getOrDefault("razorpayPaymentId", "").trim();
+            if (rzpPayId.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Paid Brand subscription requires verified Razorpay checkout.");
+            }
+            RazorpayPaymentTransaction tx = razorpayTransactionRepository.findByRazorpayPaymentId(rzpPayId)
+                    .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                            "Unverified Razorpay payment reference."));
+            if (tx.getAmountInr() == null || tx.getAmountInr().compareTo(BigDecimal.valueOf(plan.getMonthlyPriceInr())) < 0) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Verified payment amount is insufficient for this plan.");
+            }
         }
         profile.setPlanType(plan);
-        return brands.save(profile);
+        BrandProfile saved = brands.save(profile);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", saved.getId());
+        out.put("planType", saved.getPlanType().name());
+        out.put("subscriptionTier", saved.getPlanType() == PlanType.PREMIUM_1499 ? "STARTER"
+                : (saved.getPlanType() == PlanType.PRO_3999 ? "PRO" : "FREE"));
+        out.put("activeCampaignLimit", saved.getActiveCampaignLimit());
+        out.put("teamSeatsLimit", saved.getTeamSeatsLimit());
+        return out;
+    }
+
+    public static PlanType parsePlanType(String rawPlan) {
+        String norm = rawPlan == null ? "" : rawPlan.trim().toUpperCase(Locale.ROOT);
+        return switch (norm) {
+            case "FREE" -> PlanType.FREE;
+            case "STARTER", "PREMIUM", "PREMIUM_1499" -> PlanType.PREMIUM_1499;
+            case "PRO", "ENTERPRISE", "PRO_3999" -> PlanType.PRO_3999;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan: " + rawPlan);
+        };
     }
 
     @GetMapping("/{brandId}/talents")
@@ -444,14 +483,30 @@ public class BrandPortalController {
     @GetMapping("/{brandId}/overview")
     public Map<String, Object> overview(@PathVariable Long brandId, HttpServletRequest httpRequest) {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
-        return Map.of(
-                "activeCampaigns", campaigns.countByBrandIdAndStatus(brandId, "ACTIVE"),
-                "campaignLimit", profile.getActiveCampaignLimit(),
-                "pendingRequests", requests.countByBrandIdAndStatus(brandId, HireRequestStatus.PENDING_RESPONSE),
-                "wishlistedTalent", wishlists.findByBrandId(brandId).size(),
-                "walletBalanceInr", 0,
-                "planType", profile.getPlanType().name()
-        );
+        PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
+        boolean isPro = plan == PlanType.PRO_3999;
+
+        Map<String, Boolean> flags = new LinkedHashMap<>();
+        flags.put("FIND_CREATORS", true);
+        flags.put("WISHLISTED", true);
+        flags.put("PROJECT_POST", true);
+        flags.put("MESSAGES", true);
+        flags.put("REQUEST_ALERTS", true);
+        flags.put("TEAMS", isPro);
+        flags.put("INFLUENCER_TEAM_BUILDER", isPro);
+        flags.put("CREATOR_REVIEW", isPro);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("activeCampaigns", campaigns.countByBrandIdAndStatus(brandId, "ACTIVE"));
+        out.put("campaignLimit", profile.getActiveCampaignLimit());
+        out.put("pendingRequests", requests.countByBrandIdAndStatus(brandId, HireRequestStatus.PENDING_RESPONSE));
+        out.put("wishlistedTalent", wishlists.findByBrandId(brandId).size());
+        out.put("walletBalanceInr", 0);
+        out.put("planType", plan.name());
+        out.put("subscriptionTier", toSubscriptionTier(plan));
+        out.put("isProfileComplete", profile.isProfileComplete());
+        out.put("featureFlags", flags);
+        return out;
     }
 
     private BrandProfile requireOwnedBrand(Long brandId, HttpServletRequest request) {
@@ -463,12 +518,24 @@ public class BrandPortalController {
         return profile;
     }
 
+    private static String toSubscriptionTier(PlanType plan) {
+        if (plan == PlanType.PREMIUM_1499) return "STARTER";
+        if (plan == PlanType.PRO_3999) return "PRO";
+        return "FREE";
+    }
+
     private static Map<String, Object> toBrandSessionSummary(BrandProfile profile) {
+        PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
+        boolean complete = profile.isProfileComplete();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("brandId", profile.getId());
         m.put("brandName", profile.getBrandName());
         m.put("accountEmail", profile.getAccountEmail());
-        m.put("planType", profile.getPlanType() != null ? profile.getPlanType().name() : PlanType.FREE.name());
+        m.put("planType", plan.name());
+        m.put("subscriptionTier", toSubscriptionTier(plan));
+        m.put("isProfileComplete", complete);
+        m.put("profileComplete", complete);
+        m.put("subscriptionSelected", complete || plan != PlanType.FREE);
         return m;
     }
 }

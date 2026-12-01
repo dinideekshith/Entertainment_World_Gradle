@@ -1845,7 +1845,10 @@
     showDashLoading('Loading transaction & unlock history...');
     try {
       const qs = new URLSearchParams({ viewType: state.txViewType, tier: state.txTier, sort: state.txSort });
-      const data = await EW.api(`/api/dashboard/transactions?${qs}`);
+      const [data, rzpRows] = await Promise.all([
+        EW.api(`/api/dashboard/transactions?${qs}`),
+        EW.api('/api/payments/my').catch(() => [])
+      ]);
     const c = data.company;
     const total = Math.max(1, c.contactViewsTotal);
     const rem = c.contactViewsRemaining;
@@ -1880,6 +1883,30 @@
                   <td class="mono">${EW.esc(p.validFrom)} → ${EW.esc(p.validUntil)}</td>
                   <td><span class="badge badge-paid">${EW.esc(p.paymentStatus)}</span></td>
                 </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="card" style="padding:20px; margin-bottom:20px; overflow-x:auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <h3 style="margin:0;">Razorpay Verified Gateway Transactions (${(rzpRows || []).length})</h3>
+            <span class="badge badge-approved">HMAC-SHA256 Verified</span>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
+            <thead>
+              <tr style="text-align:left; border-bottom:1px solid var(--border-light);">
+                <th style="padding:8px;">Ref</th><th>Module</th><th>Order ID</th><th>Razorpay Payment ID</th><th>Amount</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(rzpRows || []).length ? rzpRows.map(r => `
+                <tr style="border-bottom:1px solid var(--border-light);">
+                  <td style="padding:8px;" class="mono"><strong>${EW.esc(r.internalTxnRef)}</strong></td>
+                  <td>${EW.esc(r.moduleType)}</td>
+                  <td class="mono">${EW.esc(r.razorpayOrderId)}</td>
+                  <td class="mono">${EW.esc(r.razorpayPaymentId || '—')}</td>
+                  <td><strong>${EW.formatInr(r.amountInr)}</strong></td>
+                  <td><span class="badge ${r.status === 'PAID' ? 'badge-approved' : 'badge-rejected'}">${EW.esc(r.status)}</span></td>
+                </tr>`).join('') : '<tr><td colspan="6" style="padding:12px; text-align:center; color:var(--text-muted);">No Razorpay transactions yet.</td></tr>'}
             </tbody>
           </table>
         </div>` : ''}

@@ -202,6 +202,7 @@ public class PortalBridgeService {
             BrandProfile profile = new BrandProfile();
             profile.setAccountEmail(email);
             profile.setBrandName(nonBlank(brandUser.getOrganizationName(), brandUser.getFullName()));
+            profile.setContactPerson(brandUser.getFullName());
             profile.setIndustryCategory("Entertainment & Media");
             profile.setAboutCompany(brandUser.getPortfolioOrBio());
             profile.setPlanType(PlanType.FREE);

@@ -50,6 +50,7 @@
         <section id="pricing-cards" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));"></section>
     </main>
 
+    <script src="/js/razorpay-checkout.js?v=2"></script>
     <script>
         (() => {
             const roleSelect = document.getElementById('pricing-role-select');
@@ -57,6 +58,7 @@
             const btnM = document.getElementById('cycle-monthly');
             const btnA = document.getElementById('cycle-annual');
             let cycle = 'MONTHLY';
+            let currentUser = null;
 
             const loginLinks = {
                 ACTOR: '/actors-login.html',
@@ -67,26 +69,67 @@
                 INVESTOR: '/investor-login.html'
             };
 
+            async function detectSession() {
+                try {
+                    const res = await fetch('/api/auth/session', { credentials: 'same-origin' });
+                    if (res.ok) currentUser = await res.json();
+                } catch (_) {}
+            }
+
             async function loadPlans() {
                 const role = roleSelect.value;
                 const res = await fetch(`/api/subscriptions/plans?role=${encodeURIComponent(role)}`);
                 const plans = await res.json();
                 cardsEl.innerHTML = '';
                 plans.forEach((p) => {
-                    const price = cycle === 'ANNUAL' ? p.annualPrice : p.monthlyPrice;
+                    const price = Number(cycle === 'ANNUAL' ? p.annualPrice : p.monthlyPrice || 0);
+                    const totalInclGst = Number((price * (1 + Number(p.taxPercent != null ? p.taxPercent : 18) / 100)).toFixed(2));
                     const suffix = cycle === 'ANNUAL' ? '/year' : '/month';
                     const card = document.createElement('article');
                     card.className = 'studio-work-card';
                     if (p.tier === 'PREMIUM') card.style.borderColor = '#e11d48';
                     const feats = (p.features || []).map((f) => `<li>${f}</li>`).join('');
+                    const signedInSameRole = currentUser && currentUser.role === role;
+                    const actionHtml = signedInSameRole
+                        ? `<button type="button" class="btn-sm btn-primary pricing-pay-btn" style="margin-top:auto; justify-content:center;">${price > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} via Razorpay` : `Activate ${p.tier}`}</button>`
+                        : `<a class="btn-sm btn-primary" style="margin-top:auto; justify-content:center;" href="${loginLinks[role] || '/index.html'}">Sign In to Subscribe</a>`;
                     card.innerHTML = `
                         <span class="module-tag">${p.tier}${p.tier === 'PREMIUM' ? ' &bull; Suggested' : ''}</span>
                         <h3 style="font-size:1.2rem;">${p.planName}</h3>
-                        <p style="font-size:1.8rem; font-weight:800; color:#141219; margin:0.4rem 0;">INR ${price} <small style="font-size:0.85rem; color:#5c5966;">${suffix}</small></p>
+                        <p style="font-size:1.8rem; font-weight:800; color:#141219; margin:0.4rem 0;">INR ${price} <small style="font-size:0.85rem; color:#5c5966;">${suffix}${price > 0 ? ' + GST' : ''}</small></p>
                         <p><small>Limit: ${p.usageLimit} | Team Accounts: ${p.teamAccountsLimit}</small></p>
                         <ul style="margin:0.65rem 0; padding-left:1.1rem; color:#5c5966; font-size:0.86rem; line-height:1.55;">${feats}</ul>
-                        <a class="btn-sm btn-primary" style="margin-top:auto; justify-content:center;" href="${loginLinks[role] || '/index.html'}">Sign In to Subscribe</a>
+                        ${actionHtml}
                     `;
+                    const payBtn = card.querySelector('.pricing-pay-btn');
+                    if (payBtn) {
+                        payBtn.addEventListener('click', async () => {
+                            try {
+                                if (totalInclGst > 0) {
+                                    await window.EWRazorpay.checkout({
+                                        amount: totalInclGst,
+                                        currency: 'INR',
+                                        receipt: `price_${p.id}_${cycle}`,
+                                        description: `${p.planName} (${cycle} incl. GST)`,
+                                        buttonEl: payBtn,
+                                        metadata: { moduleType: 'SUBSCRIPTION', planId: p.id, billingCycle: cycle }
+                                    });
+                                    window.EWRazorpay.notify(`${p.planName} activated via Razorpay!`, 'success');
+                                } else {
+                                    const r = await fetch('/api/subscriptions/subscribe', {
+                                        method: 'POST',
+                                        credentials: 'same-origin',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ planId: p.id, billingCycle: cycle })
+                                    });
+                                    if (!r.ok) throw new Error('Activation failed');
+                                    window.EWRazorpay.notify(`${p.planName} activated!`, 'success');
+                                }
+                            } catch (err) {
+                                if (!err || !err.cancelled) window.EWRazorpay.notify(err.message, 'error');
+                            }
+                        });
+                    }
                     cardsEl.appendChild(card);
                 });
             }
@@ -104,7 +147,7 @@
                 loadPlans();
             });
             roleSelect.addEventListener('change', loadPlans);
-            loadPlans();
+            detectSession().then(loadPlans);
         })();
     </script>
 </body>

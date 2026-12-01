@@ -50,6 +50,7 @@ public class UserAudienceController {
     private final SavedWishlistItemRepository wishlistRepo;
     private final UserAudienceBookingRepository bookingRepo;
     private final VendorNotificationRepository notificationRepo;
+    private final RazorpayPaymentTransactionRepository razorpayTxRepo;
 
     public UserAudienceController(
             SessionAuthService sessionAuthService,
@@ -63,7 +64,8 @@ public class UserAudienceController {
             OrganizerProfileRepository organizerProfileRepo,
             SavedWishlistItemRepository wishlistRepo,
             UserAudienceBookingRepository bookingRepo,
-            VendorNotificationRepository notificationRepo
+            VendorNotificationRepository notificationRepo,
+            RazorpayPaymentTransactionRepository razorpayTxRepo
     ) {
         this.sessionAuthService = sessionAuthService;
         this.userAccountRepo = userAccountRepo;
@@ -77,6 +79,7 @@ public class UserAudienceController {
         this.wishlistRepo = wishlistRepo;
         this.bookingRepo = bookingRepo;
         this.notificationRepo = notificationRepo;
+        this.razorpayTxRepo = razorpayTxRepo;
     }
 
     @GetMapping("/overview")
@@ -146,6 +149,23 @@ public class UserAudienceController {
         }
 
         boolean isEnquiry = "MANAGER_ENQUIRY".equals(bookingType);
+        BigDecimal amount = parseBigDecimal(body.get("amount"), BigDecimal.ZERO);
+        String rzpPayId = str(body.get("razorpayPaymentId"));
+        if (!isEnquiry && amount.compareTo(BigDecimal.ZERO) > 0) {
+            if (rzpPayId.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Paid event pass bookings require verified Razorpay checkout.");
+            }
+            RazorpayPaymentTransaction tx = razorpayTxRepo.findByRazorpayPaymentId(rzpPayId)
+                    .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
+                    .filter(t -> Objects.equals(t.getPayerUserId(), user.getId()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                            "Unverified Razorpay payment reference."));
+            if (tx.getAmountInr() == null || tx.getAmountInr().compareTo(amount) < 0) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Verified payment amount does not cover booking total.");
+            }
+        }
         UserAudienceBooking booking = new UserAudienceBooking();
         booking.setBookingCode((isEnquiry ? "ENQ-" : "BK-") + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
         booking.setUserAccount(user);
@@ -154,7 +174,7 @@ public class UserAudienceController {
         booking.setTitle(truncate(title, 180));
         booking.setVenueOrHost(truncate(str(body.get("venueOrHost")), 180));
         booking.setScheduledSlot(truncate(str(body.get("scheduledSlot")), 120));
-        booking.setAmount(parseBigDecimal(body.get("amount"), BigDecimal.ZERO));
+        booking.setAmount(amount);
         booking.setStatus(isEnquiry ? "ENQUIRY_SENT" : "CONFIRMED");
         booking.setTicketCode(isEnquiry ? null : "EW-PASS-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
         booking.setNotes(truncate(str(body.get("notes")), 500));

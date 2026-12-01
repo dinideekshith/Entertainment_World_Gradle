@@ -1110,7 +1110,7 @@ window.EW_OPS = (() => {
                       <td><span class="badge ${opBadge(e.paymentStatus)}">${EW.esc(e.paymentStatus)}</span></td>
                       <td>
                         <div style="display:flex; gap:6px;">
-                          ${e.paymentStatus === 'PENDING' ? `<button type="button" class="btn btn-dark btn-sm" onclick="EW_OPS.markExpensePaid(${e.id})">Mark Paid</button>` : ''}
+                          ${e.paymentStatus === 'PENDING' ? `<button type="button" class="btn btn-primary btn-sm" onclick="EW_OPS.payExpenseRazorpay(${e.id}, ${Number(e.amountInr || 0)}, '${EW.esc(e.title)}', this)">Pay via Razorpay</button>` : ''}
                           <button type="button" class="btn btn-outline-dark btn-sm" style="color:#9B1C1C;" onclick="EW_OPS.deleteExpense(${e.id})">🗑</button>
                         </div>
                       </td>
@@ -1178,6 +1178,29 @@ window.EW_OPS = (() => {
       renderContractsAndExpenses();
     } catch (err) { EW.toast(err.message, 'error'); }
   }
+  async function payExpenseRazorpay(id, amountInr, title, buttonEl) {
+    try {
+      if (!window.EWRazorpay) {
+        throw new Error('Razorpay Checkout utility is not loaded.');
+      }
+      await window.EWRazorpay.checkout({
+        amount: Number(amountInr || 0),
+        currency: 'INR',
+        receipt: `cast_exp_${id}`,
+        description: `Production Expense: ${title || 'Payout'}`,
+        buttonEl,
+        metadata: {
+          moduleType: 'CASTING_EXPENSE',
+          expenseId: id
+        }
+      });
+      EW.toast('Expense paid & verified via Razorpay!');
+      renderContractsAndExpenses();
+    } catch (err) {
+      if (err && err.cancelled) return;
+      EW.toast(err.message, 'error');
+    }
+  }
   async function markExpensePaid(id) {
     try {
       await EW.api(`/api/dashboard/ops/expenses/${id}`, {
@@ -1226,6 +1249,7 @@ window.EW_OPS = (() => {
     updateContractStatus,
     deleteContract,
     markExpensePaid,
+    payExpenseRazorpay,
     deleteExpense
   };
 })();

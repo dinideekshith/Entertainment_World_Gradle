@@ -1132,30 +1132,53 @@
             container.innerHTML = '';
             plans.forEach((p) => {
                 const isCurrent = active && active.planId === p.id && active.status === 'ACTIVE';
+                const monthly = Number(p.monthlyPrice || 0);
+                const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
+                const totalInclGst = Number((monthly * (1 + taxPct / 100)).toFixed(2));
                 const card = document.createElement('article');
                 card.className = `ew-plan-card ${isCurrent ? 'current' : ''}`;
                 card.innerHTML = `
                     <span class="module-tag">${escapeHtml(p.tier)}</span>
                     <h3>${escapeHtml(p.planName)}</h3>
-                    <div class="ew-plan-price">₹${Number(p.monthlyPrice || 0).toLocaleString('en-IN')} <span>/ month</span></div>
+                    <div class="ew-plan-price">₹${monthly.toLocaleString('en-IN')} <span>/ month${monthly > 0 ? ' + GST' : ''}</span></div>
                     <ul class="ew-plan-features">${(p.features || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
                     <button type="button" class="ew-btn ${isCurrent ? 'ew-btn-outline' : 'ew-btn-primary'} ew-btn-sm" ${isCurrent ? 'disabled' : ''}>
-                        ${isCurrent ? 'Current Plan' : 'Activate Plan'}
+                        ${isCurrent ? 'Current Plan' : (monthly > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} via Razorpay` : 'Activate Plan')}
                     </button>
                 `;
-                card.querySelector('button').addEventListener('click', async () => {
+                const btn = card.querySelector('button');
+                btn.addEventListener('click', async () => {
                     try {
-                        await api('/api/subscriptions/subscribe', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ planId: p.id, billingCycle: 'MONTHLY' })
-                        });
+                        if (totalInclGst > 0) {
+                            if (!window.EWRazorpay) {
+                                throw new Error('Razorpay Checkout utility is not loaded.');
+                            }
+                            await window.EWRazorpay.checkout({
+                                amount: totalInclGst,
+                                currency: 'INR',
+                                receipt: `pro_sub_${p.id}`,
+                                description: `${p.planName} (Monthly incl. GST)`,
+                                buttonEl: btn,
+                                metadata: {
+                                    moduleType: 'SUBSCRIPTION',
+                                    planId: p.id,
+                                    billingCycle: 'MONTHLY'
+                                }
+                            });
+                        } else {
+                            await api('/api/subscriptions/subscribe', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ planId: p.id, billingCycle: 'MONTHLY' })
+                            });
+                        }
                         state.subData = await api('/api/subscriptions/my');
                         renderPlans();
                         renderKpisAndUsage();
                         renderCareerTools();
                         showToast(`Switched to ${p.planName}`);
                     } catch (err) {
+                        if (err && err.cancelled) return;
                         showToast(err.message);
                     }
                 });

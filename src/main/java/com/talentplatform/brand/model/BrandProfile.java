@@ -16,6 +16,7 @@ public class BrandProfile {
     private String industryCategory;
     @Column(length = 2000) private String aboutCompany;
     private String websiteUrl;
+    private String contactPerson;
     private String contactDesignation;
     private String instagramHandle;
     private String gstin;
@@ -43,6 +44,8 @@ public class BrandProfile {
     public void setAboutCompany(String aboutCompany) { this.aboutCompany = aboutCompany; }
     public String getWebsiteUrl() { return websiteUrl; }
     public void setWebsiteUrl(String websiteUrl) { this.websiteUrl = websiteUrl; }
+    public String getContactPerson() { return contactPerson; }
+    public void setContactPerson(String contactPerson) { this.contactPerson = contactPerson; }
     public String getContactDesignation() { return contactDesignation; }
     public void setContactDesignation(String contactDesignation) { this.contactDesignation = contactDesignation; }
     public String getInstagramHandle() { return instagramHandle; }
@@ -55,4 +58,11 @@ public class BrandProfile {
     public void setPlanType(PlanType planType) { this.planType = planType; this.activeCampaignLimit = planType.getActiveCampaignLimit(); this.teamSeatsLimit = planType.getTeamSeatsLimit(); }
     public Integer getTeamSeatsLimit() { return teamSeatsLimit; }
     public Integer getActiveCampaignLimit() { return activeCampaignLimit; }
+
+    @Transient
+    public boolean isProfileComplete() {
+        return brandName != null && !brandName.isBlank()
+                && companyType != null && !companyType.isBlank()
+                && industryCategory != null && !industryCategory.isBlank();
+    }
 }

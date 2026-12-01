@@ -352,22 +352,52 @@
             document.getElementById('mp-commit-form')?.addEventListener('submit', async (ev) => {
                 ev.preventDefault();
                 const commit = document.getElementById('mc-mode').value === 'commit';
+                const amt = Number(document.getElementById('mc-amount').value || 0);
+                const terms = document.getElementById('mc-terms').value;
+                const notes = document.getElementById('mc-notes').value;
+                const submitBtn = ev.target.querySelector('button[type="submit"]');
                 try {
-                    await api(`/api/investor/marketplace/${pid}/express-interest`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            commitFunds: commit,
-                            committedAmount: Number(document.getElementById('mc-amount').value || 0),
-                            agreedTerms: document.getElementById('mc-terms').value,
-                            notes: document.getElementById('mc-notes').value
-                        })
-                    });
+                    if (commit) {
+                        if (amt <= 0) {
+                            throw new Error('Enter a positive INR amount to commit funds via Razorpay.');
+                        }
+                        if (!window.EWRazorpay) {
+                            throw new Error('Razorpay Checkout utility is not loaded.');
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: amt,
+                            currency: 'INR',
+                            receipt: `inv_proj_${pid}`,
+                            description: `Capital Commitment: ${proj.projectTitle}`,
+                            buttonEl: submitBtn,
+                            metadata: {
+                                moduleType: 'INVESTOR_COMMITMENT',
+                                projectId: pid,
+                                agreedTerms: terms,
+                                notes
+                            }
+                        });
+                        showToast('Razorpay escrow verified & funds committed live!');
+                    } else {
+                        await api(`/api/investor/marketplace/${pid}/express-interest`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                commitFunds: false,
+                                committedAmount: 0,
+                                agreedTerms: terms,
+                                notes
+                            })
+                        });
+                        showToast('Interest expressed & Deal Room opened!');
+                    }
                     closeModal();
-                    showToast(commit ? 'Funds committed & reflected live!' : 'Interest expressed & Deal Room opened!');
                     await refreshDashboard();
                     switchView('deals');
-                } catch (err) { showToast(err.message); }
+                } catch (err) {
+                    if (err && err.cancelled) return;
+                    showToast(err.message);
+                }
             });
             return;
         }
@@ -394,17 +424,34 @@
 
         const commitBtn = e.target.closest('[data-commit-deal]');
         if (commitBtn) {
-            const dealId = commitBtn.dataset.commitDeal;
+            const dealId = Number(commitBtn.dataset.commitDeal);
             const amt = Number(document.getElementById(`commit-amt-${dealId}`)?.value || 0);
+            if (amt <= 0) {
+                showToast('Enter a positive INR amount to commit funds via Razorpay.');
+                return;
+            }
             try {
-                await api(`/api/investor/deals/${dealId}/stage`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ dealStage: 'COMMITTED', committedAmount: amt })
+                if (!window.EWRazorpay) {
+                    throw new Error('Razorpay Checkout utility is not loaded.');
+                }
+                const deal = state.deals.find((d) => Number(d.dealId) === dealId);
+                await window.EWRazorpay.checkout({
+                    amount: amt,
+                    currency: 'INR',
+                    receipt: `inv_deal_${dealId}`,
+                    description: `Deal Room Funding: ${(deal && deal.projectTitle) || 'Production Deal'}`,
+                    buttonEl: commitBtn,
+                    metadata: {
+                        moduleType: 'INVESTOR_COMMITMENT',
+                        dealId
+                    }
                 });
-                showToast(`Committed ${inr(amt)} to project!`);
+                showToast(`Committed ${inr(amt)} via verified Razorpay transaction!`);
                 await refreshDashboard();
-            } catch (err) { showToast(err.message); }
+            } catch (err) {
+                if (err && err.cancelled) return;
+                showToast(err.message);
+            }
             return;
         }
 

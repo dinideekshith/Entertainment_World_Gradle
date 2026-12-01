@@ -51,6 +51,7 @@ public class AdminMonitoringService {
     private final CampaignParticipantRepository campaignParticipantRepository;
     private final CampaignDeliverableRepository campaignDeliverableRepository;
     private final PortalBridgeService portalBridgeService;
+    private final RazorpayPaymentTransactionRepository razorpayTransactionRepository;
 
     public AdminMonitoringService(
             UserAccountRepository userAccountRepository,
@@ -81,7 +82,8 @@ public class AdminMonitoringService {
             BrandCampaignRepository brandCampaignRepository,
             CampaignParticipantRepository campaignParticipantRepository,
             CampaignDeliverableRepository campaignDeliverableRepository,
-            PortalBridgeService portalBridgeService
+            PortalBridgeService portalBridgeService,
+            RazorpayPaymentTransactionRepository razorpayTransactionRepository
     ) {
         this.userAccountRepository = userAccountRepository;
         this.eventRepository = eventRepository;
@@ -112,6 +114,7 @@ public class AdminMonitoringService {
         this.campaignParticipantRepository = campaignParticipantRepository;
         this.campaignDeliverableRepository = campaignDeliverableRepository;
         this.portalBridgeService = portalBridgeService;
+        this.razorpayTransactionRepository = razorpayTransactionRepository;
     }
 
     public Map<String, Object> getOverview() {
@@ -187,12 +190,46 @@ public class AdminMonitoringService {
         out.put("confirmedBookings", confirmedBookings);
         out.put("cancelledBookings", cancelledBookings);
 
-        out.put("totalRecordedPayments", platformPayments.size() + eventPaymentRepository.count() + catInvoiceRepository.count());
-        out.put("recordedPaidAmount", recordedPaid);
+        List<RazorpayPaymentTransaction> rzpTxs = razorpayTransactionRepository.findAll();
+        long rzpPaidCount = rzpTxs.stream().filter(t -> "PAID".equalsIgnoreCase(t.getStatus())).count();
+        BigDecimal rzpPaidVolume = rzpTxs.stream()
+                .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
+                .map(RazorpayPaymentTransaction::getAmountInr)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        out.put("totalRecordedPayments", platformPayments.size() + eventPaymentRepository.count() + catInvoiceRepository.count() + rzpPaidCount);
+        out.put("recordedPaidAmount", recordedPaid.add(rzpPaidVolume));
         out.put("recordedPendingAmount", recordedPending);
         out.put("subscriptionRevenue", subscriptionRevenue);
-        out.put("paymentTrackingNote", "Recorded manual/platform payment tracking only (no live payment gateway).");
+        out.put("razorpayTransactionsCount", rzpTxs.size());
+        out.put("razorpayPaidCount", rzpPaidCount);
+        out.put("razorpayPaidVolumeInr", rzpPaidVolume);
+        out.put("paymentTrackingNote", "Razorpay Standard Checkout (HMAC-SHA256 verified) + platform payment tracking active.");
         return out;
+    }
+
+    public List<Map<String, Object>> listRazorpayTransactions() {
+        return razorpayTransactionRepository.findTop100ByOrderByIdDesc().stream()
+                .map(t -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", t.getId());
+                    m.put("internalTxnRef", t.getInternalTxnRef());
+                    m.put("razorpayOrderId", t.getRazorpayOrderId());
+                    m.put("razorpayPaymentId", t.getRazorpayPaymentId());
+                    m.put("moduleType", t.getModuleType());
+                    m.put("payerRole", t.getPayerRole());
+                    m.put("payerName", t.getPayerName());
+                    m.put("payerEmail", t.getPayerEmail());
+                    m.put("amountInr", t.getAmountInr());
+                    m.put("currency", t.getCurrency());
+                    m.put("status", t.getStatus());
+                    m.put("failureReason", t.getFailureReason());
+                    m.put("createdAt", t.getCreatedAt());
+                    m.put("verifiedAt", t.getVerifiedAt());
+                    return m;
+                })
+                .toList();
     }
 
     public List<Map<String, Object>> listUsers(String role, String verificationStatus, String accountStatus, String q) {

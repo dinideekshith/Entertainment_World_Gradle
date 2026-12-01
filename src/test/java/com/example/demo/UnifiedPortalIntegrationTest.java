@@ -137,9 +137,28 @@ class UnifiedPortalIntegrationTest {
 
         mockMvc.perform(get("/api/v1/brand/me").session(brandSession))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.brandName").value("Lumen Consumer " + suffix));
+                .andExpect(jsonPath("$.brandName").value("Lumen Consumer " + suffix))
+                .andExpect(jsonPath("$.subscriptionTier").value("FREE"))
+                .andExpect(jsonPath("$.isProfileComplete").value(false));
 
         BrandProfile brandProfile = brandProfileRepository.findByAccountEmailIgnoreCase(brandUser.getEmail()).orElseThrow();
+
+        mockMvc.perform(put("/api/v1/brand/" + brandProfile.getId() + "/profile")
+                        .session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"brandName\":\"Lumen Consumer " + suffix + "\",\"contactPerson\":\"Brand Lead\",\"companyType\":\"Private Limited\",\"industryCategory\":\"Entertainment & Media\",\"gstin\":\"27AABCU9603R1ZM\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profileComplete").value(true))
+                .andExpect(jsonPath("$.contactPerson").value("Brand Lead"));
+
+        mockMvc.perform(get("/api/v1/brand/" + brandProfile.getId() + "/overview").session(brandSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subscriptionTier").value("FREE"))
+                .andExpect(jsonPath("$.isProfileComplete").value(true))
+                .andExpect(jsonPath("$.featureFlags.PROJECT_POST").value(true));
+
+        mockMvc.perform(get("/brand/dashboard")).andExpect(status().isOk());
+        mockMvc.perform(get("/brand/onboarding")).andExpect(status().isOk());
 
         MvcResult hireRes = mockMvc.perform(post("/api/v1/brand/" + brandProfile.getId() + "/requests")
                         .session(brandSession)

@@ -295,22 +295,48 @@
             <div style="margin-bottom:10px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
                 Current Plan: <strong>${esc(activePlan)}</strong>${activeSub && activeSub.endDate ? ` (until ${esc(activeSub.endDate)})` : ''}
             </div>
-            ${plans.map(p => `
-                <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
-                    <div><strong>${esc(p.planName)}</strong> (₹${esc(p.monthlyPrice)}/mo)</div>
-                    <button type="button" class="ew-sub-btn" data-id="${p.id}" style="padding:5px 10px;border-radius:6px;border:none;background:#0f172a;color:#fff;cursor:pointer;font-size:12px;">Subscribe</button>
-                </div>
-            `).join('')}
+            ${plans.map(p => {
+                const monthly = Number(p.monthlyPrice || 0);
+                const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
+                const totalInclGst = Number((monthly * (1 + taxPct / 100)).toFixed(2));
+                return `
+                <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div><strong>${esc(p.planName)}</strong> (₹${esc(monthly)}/mo${monthly > 0 ? ' + GST' : ''})</div>
+                    <button type="button" class="ew-sub-btn" data-id="${p.id}" data-name="${esc(p.planName)}" data-total="${totalInclGst}" style="padding:5px 10px;border-radius:6px;border:none;background:#0f172a;color:#fff;cursor:pointer;font-size:12px;">${monthly > 0 ? 'Pay &amp; Subscribe' : 'Subscribe'}</button>
+                </div>`;
+            }).join('')}
         `;
         body.querySelectorAll('.ew-sub-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
+                const total = Number(btn.dataset.total || 0);
                 try {
-                    await api('/api/subscriptions/subscribe', {
-                        method: 'POST', body: JSON.stringify({ planId: Number(btn.dataset.id), billingCycle: 'MONTHLY' })
-                    });
+                    if (total > 0) {
+                        if (!window.EWRazorpay) {
+                            throw new Error('Razorpay checkout script missing on this page.');
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: total,
+                            currency: 'INR',
+                            receipt: `hub_sub_${btn.dataset.id}`,
+                            description: `${btn.dataset.name || 'Subscription'} (Monthly incl. GST)`,
+                            buttonEl: btn,
+                            metadata: {
+                                moduleType: 'SUBSCRIPTION',
+                                planId: Number(btn.dataset.id),
+                                billingCycle: 'MONTHLY'
+                            }
+                        });
+                    } else {
+                        await api('/api/subscriptions/subscribe', {
+                            method: 'POST', body: JSON.stringify({ planId: Number(btn.dataset.id), billingCycle: 'MONTHLY' })
+                        });
+                    }
                     showHubMsg('Subscription updated!');
                     await renderSubscriptions(body);
-                } catch (err) { showHubMsg(err.message, true); }
+                } catch (err) {
+                    if (err && err.cancelled) return;
+                    showHubMsg(err.message, true);
+                }
             });
         });
     }

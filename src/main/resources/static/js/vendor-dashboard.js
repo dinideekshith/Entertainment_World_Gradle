@@ -916,15 +916,17 @@
         tbody.innerHTML = '';
         rows.forEach((b) => {
             const tr = document.createElement('tr');
+            const due = Number(b.totalAmount || 0);
             tr.innerHTML = `
                 <td><strong>${esc(b.bookingCode)}</strong></td>
                 <td>${esc(b.customerName)}<br><small>${esc(b.customerEmail)}</small></td>
                 <td>${esc(b.venueName)}</td>
                 <td>${esc(b.eventDate)}</td>
-                <td>₹${Number(b.totalAmount || 0).toLocaleString('en-IN')}<br><small>${esc(b.paymentStatus)}</small></td>
+                <td>₹${due.toLocaleString('en-IN')}<br><small>${esc(b.paymentStatus)}</small></td>
                 <td><span class="pill">${esc(b.status)}</span></td>
                 <td class="btn-row">
-                    <button type="button" class="btn-sm btn-primary b-conf">Confirm</button>
+                    ${due > 0 && b.paymentStatus !== 'PAID' ? '<button type="button" class="btn-sm btn-primary b-rzp">Collect / Pay via Razorpay</button>' : ''}
+                    <button type="button" class="btn-sm btn-secondary b-conf">Confirm</button>
                     <button type="button" class="btn-sm btn-secondary b-comp">Complete</button>
                     <button type="button" class="btn-sm btn-danger b-canc">Cancel</button>
                 </td>
@@ -936,6 +938,38 @@
                     loadBookings();
                 } catch (err) { notify(err.message, 'error'); }
             };
+            const rzpBtn = tr.querySelector('.b-rzp');
+            if (rzpBtn) {
+                rzpBtn.addEventListener('click', async () => {
+                    try {
+                        if (!window.EWRazorpay) throw new Error('Razorpay Checkout utility is not loaded.');
+                        const inv = await api(`/api/vendor/bookings/${b.id}/invoice`, { method: 'POST' });
+                        const payAmt = Number(inv.totalAmount || due || 0) - Number(inv.paidAmount || 0);
+                        if (payAmt <= 0) {
+                            notify('Invoice is already paid.');
+                            loadBookings();
+                            return;
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: payAmt,
+                            currency: 'INR',
+                            receipt: `vnd_inv_${inv.id}`,
+                            description: `Venue Booking ${b.bookingCode} (${inv.invoiceNumber})`,
+                            buttonEl: rzpBtn,
+                            metadata: {
+                                moduleType: 'VENDOR_INVOICE',
+                                invoiceId: inv.id,
+                                bookingId: b.id
+                            }
+                        });
+                        notify(`Razorpay payment verified for ${b.bookingCode}!`);
+                        loadBookings();
+                    } catch (err) {
+                        if (err && err.cancelled) return;
+                        notify(err.message, 'error');
+                    }
+                });
+            }
             tr.querySelector('.b-conf').addEventListener('click', () => upd('CONFIRMED'));
             tr.querySelector('.b-comp').addEventListener('click', () => upd('COMPLETED'));
             tr.querySelector('.b-canc').addEventListener('click', () => upd('CANCELLED'));

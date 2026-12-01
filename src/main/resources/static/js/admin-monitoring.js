@@ -197,14 +197,19 @@
     }
 
     async function loadContractsAndPaymentsMonitor() {
-        const [ctrs, pays] = await Promise.all([
+        const [ctrs, pays, rzp] = await Promise.all([
             api('/api/admin/monitoring/contracts'),
-            api('/api/admin/monitoring/payments')
+            api('/api/admin/monitoring/payments'),
+            api('/api/admin/monitoring/razorpay-transactions').catch(() => [])
         ]);
         const box = document.getElementById('adm-cp-box');
         if (!box) return;
         box.innerHTML = `
-            <h3>Platform Contracts (${ctrs.length})</h3>
+            <h3>Razorpay Verified Gateway Transactions (${rzp.length})</h3>
+            <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Ref</th><th>Module</th><th>Order ID / Payment ID</th><th>Payer</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+                ${rzp.map((t) => `<tr><td><strong>${esc(t.internalTxnRef)}</strong></td><td>${esc(t.moduleType)}</td><td><small>${esc(t.razorpayOrderId)}</small>${t.razorpayPaymentId ? `<br><small style="color:#047857;">${esc(t.razorpayPaymentId)}</small>` : ''}</td><td>${esc(t.payerName)} (${esc(t.payerRole)})</td><td><strong>₹${t.amountInr}</strong></td><td>${esc(t.status)}</td></tr>`).join('') || '<tr><td colspan="6">No Razorpay transactions yet.</td></tr>'}
+            </tbody></table></div>
+            <h3 style="margin-top:16px;">Platform Contracts (${ctrs.length})</h3>
             <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>Number</th><th>Module</th><th>Parties</th><th>Amount</th><th>Status</th></tr></thead><tbody>
                 ${ctrs.map((c) => `<tr><td><strong>${esc(c.contractNumber)}</strong></td><td>${esc(c.relatedModule)} #${c.relatedRecordId}</td><td>${esc(c.firstPartyName)} ↔ ${esc(c.secondPartyName)}</td><td>₹${c.agreedAmount}</td><td>${esc(c.contractStatus)}</td></tr>`).join('') || '<tr><td colspan="5">No contracts yet.</td></tr>'}
             </tbody></table></div>
