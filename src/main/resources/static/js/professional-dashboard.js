@@ -466,16 +466,20 @@
         return hay.includes(c);
     }
 
-    async function applyToOpportunity(opp) {
+    async function applyToOpportunity(opp, extras = {}) {
         const latestVideo = state.videos && state.videos.length ? state.videos[0] : null;
         const res = await api('/api/workflow/professional/apply', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 projectId: opp.backendProjectId,
+                actingRequirementId: opp.actingRequirementId || null,
                 roleName: opp.roleName || opp.category,
-                auditionSubmissionTitle: latestVideo ? latestVideo.title : '',
-                auditionVideoUrl: latestVideo ? latestVideo.videoUrl : ''
+                coverMessage: extras.coverMessage || '',
+                portfolioUrl: extras.portfolioUrl || '',
+                additionalPhotos: extras.additionalPhotos || [],
+                auditionSubmissionTitle: extras.auditionSubmissionTitle || (latestVideo ? latestVideo.title : ''),
+                auditionVideoUrl: extras.auditionVideoUrl || (latestVideo ? latestVideo.videoUrl : '')
             })
         });
         showToast(res.message || 'Application submitted');
@@ -485,11 +489,102 @@
         renderAuditionCastingCalls();
     }
 
+    function openApplyCastingModal(opp) {
+        state.activeInvRef = null;
+        const latestVideo = state.videos && state.videos.length ? state.videos[0] : null;
+        $('#ew-inv-modal-badge').textContent = `Apply for ${opp.roleName || opp.category || 'Role'}`;
+        $('#ew-inv-modal-title').textContent = `${opp.title || 'Casting Call'} — ${opp.roleName || opp.category || 'Role'}`;
+        $('#ew-inv-modal-subtitle').textContent = `${opp.company || 'Studio'} • ${opp.location || 'India'} • ${opp.budget || 'Negotiable'}`;
+        $('#ew-inv-negotiate-form').hidden = true;
+
+        $('#ew-inv-modal-body').innerHTML = `
+            <form id="ew-pro-apply-form" style="display:flex;flex-direction:column;gap:10px;">
+                <div>
+                    <label style="font-weight:700;font-size:0.84rem;">Application Message / Why you fit this role</label>
+                    <textarea id="apply-cover-msg" class="ew-input" rows="3" placeholder="Share relevant acting credits, availability, or language fluency..."></textarea>
+                </div>
+                <div>
+                    <label style="font-weight:700;font-size:0.84rem;">Portfolio / Showreel Link (Optional)</label>
+                    <input type="url" id="apply-portfolio-url" class="ew-input" placeholder="https://..." value="${escapeHtml(state.profile?.portfolioUrl || '')}">
+                </div>
+                <div>
+                    <label style="font-weight:700;font-size:0.84rem;">Audition / Intro Video URL</label>
+                    <input type="url" id="apply-video-url" class="ew-input" placeholder="Existing reel URL or upload below..." value="${escapeHtml(latestVideo ? latestVideo.videoUrl : '')}">
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div>
+                        <label style="font-weight:700;font-size:0.8rem;">Upload Additional Photos</label>
+                        <input type="file" id="apply-extra-photos" class="ew-input" accept="image/*" multiple>
+                    </div>
+                    <div>
+                        <label style="font-weight:700;font-size:0.8rem;">Or Upload Audition Self-Tape</label>
+                        <input type="file" id="apply-video-file" class="ew-input" accept="video/*">
+                    </div>
+                </div>
+            </form>`;
+
+        const actions = $('#ew-inv-modal-actions');
+        actions.innerHTML = '';
+        const submitBtn = document.createElement('button');
+        submitBtn.type = 'button';
+        submitBtn.className = 'ew-btn ew-btn-primary ew-btn-sm';
+        submitBtn.textContent = 'Submit Application →';
+        submitBtn.addEventListener('click', async () => {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+            try {
+                const additionalPhotos = [];
+                const photoInput = document.getElementById('apply-extra-photos');
+                if (photoInput && photoInput.files && photoInput.files.length) {
+                    for (const file of photoInput.files) {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        const upRes = await fetch('/api/workflow/professional/apply/upload', { method: 'POST', credentials: 'include', body: fd });
+                        const upData = await upRes.json();
+                        if (!upRes.ok) throw new Error(upData.message || upData.error || 'Photo upload failed');
+                        if (upData.fileUrl) additionalPhotos.push(upData.fileUrl);
+                    }
+                }
+                let videoUrl = (document.getElementById('apply-video-url')?.value || '').trim();
+                const vidInput = document.getElementById('apply-video-file');
+                if (vidInput && vidInput.files && vidInput.files[0]) {
+                    const fd = new FormData();
+                    fd.append('file', vidInput.files[0]);
+                    const upRes = await fetch('/api/workflow/professional/apply/upload', { method: 'POST', credentials: 'include', body: fd });
+                    const upData = await upRes.json();
+                    if (!upRes.ok) throw new Error(upData.message || upData.error || 'Video upload failed');
+                    if (upData.fileUrl) videoUrl = upData.fileUrl;
+                }
+                await applyToOpportunity(opp, {
+                    coverMessage: (document.getElementById('apply-cover-msg')?.value || '').trim(),
+                    portfolioUrl: (document.getElementById('apply-portfolio-url')?.value || '').trim(),
+                    additionalPhotos,
+                    auditionVideoUrl: videoUrl,
+                    auditionSubmissionTitle: videoUrl ? `${opp.roleName || opp.category} Self-Tape` : ''
+                });
+                $('#ew-inv-modal').hidden = true;
+            } catch (err) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Application →';
+                showToast(err.message);
+            }
+        });
+        actions.appendChild(submitBtn);
+        $('#ew-inv-modal').hidden = false;
+    }
+
+    function isOpportunityApplied(opp) {
+        const activeApps = state.applications.filter((a) => String(a.status || '').toUpperCase() !== 'WITHDRAWN');
+        if (opp.actingRequirementId) {
+            return activeApps.some((a) => String(a.actingRequirementId) === String(opp.actingRequirementId));
+        }
+        return activeApps.some((a) => String(a.backendProjectId) === String(opp.backendProjectId));
+    }
+
     function openOpportunityBriefModal(opp) {
         state.activeInvRef = null;
         const isBrand = opp.sourceType === 'BRAND';
-        const appliedProjectIds = new Set(state.applications.map((a) => String(a.backendProjectId)));
-        const isApplied = !isBrand && appliedProjectIds.has(String(opp.backendProjectId));
+        const isApplied = !isBrand && isOpportunityApplied(opp);
 
         $('#ew-inv-modal-badge').textContent = isBrand ? 'Brand Campaign' : `${opp.category || 'Casting Call'} • ${opp.projectType || 'Project'}`;
         $('#ew-inv-modal-title').textContent = opp.title || 'Casting Call';
@@ -523,16 +618,7 @@
             applyBtn.className = `ew-btn ${isApplied ? 'ew-btn-outline' : 'ew-btn-primary'} ew-btn-sm`;
             applyBtn.disabled = isApplied;
             applyBtn.textContent = isApplied ? 'Already Applied ✓' : 'Apply for This Role →';
-            applyBtn.addEventListener('click', async () => {
-                applyBtn.disabled = true;
-                try {
-                    await applyToOpportunity(opp);
-                    $('#ew-inv-modal').hidden = true;
-                } catch (err) {
-                    applyBtn.disabled = false;
-                    showToast(err.message);
-                }
-            });
+            applyBtn.addEventListener('click', () => openApplyCastingModal(opp));
             actions.appendChild(applyBtn);
             if (opp.companyId && window.EWCastingShowcase) {
                 const studioBtn = document.createElement('button');
@@ -559,7 +645,9 @@
 
     function buildOpportunityCard(opp, appliedProjectIds, wishKeys) {
         const isBrand = opp.sourceType === 'BRAND';
-        const isApplied = !isBrand && appliedProjectIds.has(String(opp.backendProjectId));
+        const isApplied = !isBrand && (opp.actingRequirementId
+            ? isOpportunityApplied(opp)
+            : appliedProjectIds.has(String(opp.backendProjectId)));
         const targetId = isBrand ? opp.campaignId : opp.backendProjectId;
         const itemType = isBrand ? 'BRAND_CAMPAIGN' : 'CASTING_PROJECT';
         const saved = wishKeys.has(`${itemType}:${targetId}`);
@@ -581,13 +669,7 @@
                 <button type="button" class="ew-btn ew-btn-outline ew-btn-sm save-wish-btn" ${saved ? 'disabled' : ''}>${saved ? 'Saved in Wishlist ✓' : 'Save to Wishlist'}</button>
             </div>
         `;
-        card.querySelector('.apply-btn')?.addEventListener('click', async () => {
-            try {
-                await applyToOpportunity(opp);
-            } catch (err) {
-                showToast(err.message);
-            }
-        });
+        card.querySelector('.apply-btn')?.addEventListener('click', () => openApplyCastingModal(opp));
         card.querySelector('.brief-btn')?.addEventListener('click', () => openOpportunityBriefModal(opp));
         card.querySelector('.studio-btn')?.addEventListener('click', () => {
             window.EWCastingShowcase?.openStudioProfileById(opp.companyId, {
@@ -640,24 +722,61 @@
         top.forEach((opp) => box.appendChild(buildOpportunityCard(opp, appliedProjectIds, wishKeys)));
     }
 
+    function ensureOpportunityExtraFilters() {
+        const advEl = document.getElementById('opp-advanced-filter');
+        if (!advEl || !advEl.parentElement) return;
+        if (!document.getElementById('opp-language-filter')) {
+            const langInput = document.createElement('input');
+            langInput.id = 'opp-language-filter';
+            langInput.className = 'ew-input';
+            langInput.placeholder = 'Language (e.g. Hindi, Kannada)';
+            langInput.style.maxWidth = '190px';
+            langInput.addEventListener('input', renderOpportunities);
+            advEl.parentElement.appendChild(langInput);
+        }
+        if (!document.getElementById('opp-sort-filter')) {
+            const sortSel = document.createElement('select');
+            sortSel.id = 'opp-sort-filter';
+            sortSel.className = 'ew-select';
+            sortSel.innerHTML = `
+                <option value="newest">Sort: Newest</option>
+                <option value="deadline">Sort: Deadline Soonest</option>
+                <option value="remuneration">Sort: Highest Remuneration</option>`;
+            sortSel.addEventListener('change', renderOpportunities);
+            advEl.parentElement.appendChild(sortSel);
+        }
+    }
+
     function renderOpportunities() {
         const list = $('#opportunities-list');
         if (!list) return;
+        ensureOpportunityExtraFilters();
         const q = ($('#opp-search')?.value || '').trim().toLowerCase();
         const cat = $('#opp-category')?.value || 'All';
         const adv = $('#opp-advanced-filter')?.value || 'All';
+        const langQ = ($('#opp-language-filter')?.value || '').trim().toLowerCase();
+        const sortBy = $('#opp-sort-filter')?.value || 'newest';
 
-        const appliedProjectIds = new Set(state.applications.map((a) => String(a.backendProjectId)));
+        const appliedProjectIds = new Set(
+            state.applications.filter((a) => String(a.status || '').toUpperCase() !== 'WITHDRAWN').map((a) => String(a.backendProjectId))
+        );
         const wishKeys = new Set(state.wishlist.map((w) => `${w.itemType}:${w.targetId}`));
 
         const filtered = state.opportunities.filter((o) => {
             const mQ = !q || [o.title, o.company, o.location, o.description, o.roleName, o.projectType, o.language, o.tags].join(' ').toLowerCase().includes(q);
             const mCat = matchesCategoryFilter(o, cat);
+            const mLang = !langQ || String(o.language || '').toLowerCase().includes(langQ);
             const mAdv = adv === 'All'
                 || (adv === 'remote' && (String(o.location || '').toLowerCase().includes('remote') || String(o.auditionType || '').toLowerCase().includes('online')))
                 || (adv === 'high' && /\d{2,}/.test(String(o.budget || '')));
-            return mQ && mCat && mAdv;
+            return mQ && mCat && mLang && mAdv;
         });
+
+        if (sortBy === 'deadline') {
+            filtered.sort((a, b) => String(a.lastDateToApply || '9999-99-99').localeCompare(String(b.lastDateToApply || '9999-99-99')));
+        } else if (sortBy === 'remuneration') {
+            filtered.sort((a, b) => Number(b.remunerationNumeric || 0) - Number(a.remunerationNumeric || 0));
+        }
 
         if (!filtered.length) {
             list.innerHTML = '<div class="ew-panel"><p>No approved casting calls or brand campaigns match your filter right now.</p></div>';
@@ -706,15 +825,41 @@
         const filtered = filter === 'All'
             ? state.applications
             : state.applications.filter((a) => String(a.status || '').toLowerCase().includes(filter.toLowerCase()));
-        box.innerHTML = filtered.length ? filtered.map((a) => `
+        box.innerHTML = filtered.length ? filtered.map((a) => {
+            const st = String(a.status || '').toUpperCase();
+            const canWithdraw = !['CONFIRMED', 'CONTRACT_SIGNED', 'WITHDRAWN', 'REJECTED', 'OFFER_DECLINED'].includes(st);
+            return `
             <article class="ew-app-card">
-                <div class="ew-app-info">
-                    <h3>${escapeHtml(a.title)} <span class="module-tag">${escapeHtml(a.roleName || a.category)}</span></h3>
-                    <div class="ew-app-meta">${escapeHtml(a.company)} • ${escapeHtml(a.auditionType)} ${a.auditionDate ? '• Audition ' + escapeHtml(a.auditionDate) : ''}</div>
+                <div class="ew-app-info" style="display:flex;gap:12px;align-items:center;">
+                    ${a.projectPosterPath ? `<img src="${escapeHtml(a.projectPosterPath)}" alt="Poster" style="width:48px;height:48px;border-radius:10px;object-fit:cover;">` : ''}
+                    <div>
+                        <h3>${escapeHtml(a.title)} <span class="module-tag">${escapeHtml(a.roleName || a.category)}</span></h3>
+                        <div class="ew-app-meta">${escapeHtml(a.company)} • ${escapeHtml(a.location || 'India')} • Applied ${escapeHtml(a.appliedAt || '')}${a.updatedAt ? ' • Updated ' + escapeHtml(a.updatedAt) : ''}</div>
+                        ${a.coverMessage ? `<div class="ew-app-meta" style="margin-top:3px;">Note: "${escapeHtml(a.coverMessage)}"</div>` : ''}
+                    </div>
                 </div>
-                <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
-            </article>
-        `).join('') : '<div class="ew-panel"><p>No applications match this filter.</p></div>';
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
+                    ${canWithdraw ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm withdraw-app-btn" data-app-id="${a.applicationId}">Withdraw</button>` : ''}
+                </div>
+            </article>`;
+        }).join('') : '<div class="ew-panel"><p>No applications match this filter.</p></div>';
+
+        box.querySelectorAll('.withdraw-app-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                try {
+                    await api(`/api/workflow/professional/applications/${btn.dataset.appId}/withdraw`, { method: 'POST' });
+                    showToast('Application withdrawn');
+                    await Promise.all([loadApplications(), loadOverview()]);
+                    renderOpportunities();
+                    renderOverviewOpportunities();
+                } catch (err) {
+                    btn.disabled = false;
+                    showToast(err.message || 'Could not withdraw application');
+                }
+            });
+        });
     }
 
     // ==================== INVITATIONS (AUDITION, EVENT, BRAND) ====================
@@ -751,6 +896,8 @@
 
         box.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No studio audition invitations scheduled yet.</p></div>';
         filtered.forEach((item) => {
+            const loc = String(item.locationOrLink || '');
+            const isOnlineLink = /^https?:\/\//i.test(loc);
             const card = document.createElement('article');
             card.className = 'ew-opp-card';
             card.innerHTML = `
@@ -760,13 +907,18 @@
                 </div>
                 <h3>${escapeHtml(item.title)} — ${escapeHtml(item.roleName)}</h3>
                 <div class="ew-app-meta">${escapeHtml(item.studioName)} • ${escapeHtml(item.auditionDate)} at ${escapeHtml(item.auditionTime)}</div>
-                ${item.locationOrLink ? `<div class="ew-app-meta">Location / Link: ${escapeHtml(item.locationOrLink)}</div>` : ''}
+                ${loc ? `<div class="ew-app-meta">Location / Link: ${isOnlineLink ? `<a href="${escapeHtml(loc)}" target="_blank" rel="noopener">Join Online Audition ↗</a>` : escapeHtml(loc)}</div>` : ''}
                 ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
-                ${['SCHEDULED', 'INVITED', 'RESCHEDULED'].includes(String(item.status || '').toUpperCase()) ? `
+                ${item.auditionVideoUrl ? `<div class="ew-app-meta">✓ Self-Tape Uploaded: <a href="${escapeHtml(item.auditionVideoUrl)}" target="_blank" rel="noopener">Watch Self-Tape ↗</a></div>` : ''}
+                ${item.rescheduleRequestedDate || item.rescheduleReason ? `<div class="ew-app-meta">🔄 Reschedule Requested: ${escapeHtml(item.rescheduleRequestedDate || '')} ${escapeHtml(item.rescheduleRequestedTime || '')}</div>` : ''}
+                ${(item.rating || item.feedback) ? `<div style="padding:8px 10px;border-radius:10px;background:#faf6ee;margin-top:6px;font-size:0.84rem;">${item.rating ? `<strong>Panel Rating: ${'★'.repeat(item.rating)} (${item.rating}/5)</strong> ` : ''}${item.feedback ? `<div>"${escapeHtml(item.feedback)}"</div>` : ''}</div>` : ''}
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
-                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-aud-act="CONFIRMED">Confirm Slot</button>
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-act="CANCELLED">Decline</button>
-                </div>` : ''}
+                    ${['SCHEDULED', 'INVITED', 'RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(String(item.status || '').toUpperCase()) ? `
+                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-aud-act="CONFIRMED">Confirm Slot</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-resched="${item.id}">Request Reschedule</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-act="CANCELLED">Decline</button>` : ''}
+                    ${String(item.status || '').toUpperCase() !== 'CANCELLED' ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-selftape="${item.id}">Upload Self-Tape</button>` : ''}
+                </div>
             `;
             card.querySelectorAll('[data-aud-act]').forEach((btn) => {
                 btn.addEventListener('click', async () => {
@@ -788,9 +940,108 @@
                     }
                 });
             });
+            card.querySelector('[data-aud-resched]')?.addEventListener('click', () => openAuditionRescheduleModal(item));
+            card.querySelector('[data-aud-selftape]')?.addEventListener('click', () => openAuditionSelfTapeModal(item));
             box.appendChild(card);
         });
         renderAuditionCastingCalls();
+    }
+
+    function openAuditionRescheduleModal(item) {
+        state.activeInvRef = null;
+        $('#ew-inv-modal-badge').textContent = 'Request Audition Reschedule';
+        $('#ew-inv-modal-title').textContent = `${item.title} — ${item.roleName}`;
+        $('#ew-inv-modal-subtitle').textContent = `Current slot: ${item.auditionDate} at ${item.auditionTime}`;
+        $('#ew-inv-negotiate-form').hidden = true;
+        $('#ew-inv-modal-body').innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <div><label style="font-weight:700;font-size:0.84rem;">Preferred Date *</label><input type="date" id="aud-resched-date" class="ew-input" value="${escapeHtml(item.auditionDate || '')}"></div>
+                <div><label style="font-weight:700;font-size:0.84rem;">Preferred Time *</label><input id="aud-resched-time" class="ew-input" placeholder="e.g. 03:30 PM" value="${escapeHtml(item.auditionTime || '')}"></div>
+                <div><label style="font-weight:700;font-size:0.84rem;">Reason</label><textarea id="aud-resched-reason" class="ew-input" rows="2" placeholder="Conflict with shoot / travel..."></textarea></div>
+            </div>`;
+        const actions = $('#ew-inv-modal-actions');
+        actions.innerHTML = '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ew-btn ew-btn-primary ew-btn-sm';
+        btn.textContent = 'Send Reschedule Request';
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+                await api(`/api/professional/audition-invitations/${item.id}/respond`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        status: 'RESCHEDULE_REQUESTED',
+                        requestedDate: document.getElementById('aud-resched-date')?.value || '',
+                        requestedTime: document.getElementById('aud-resched-time')?.value || '',
+                        reason: document.getElementById('aud-resched-reason')?.value || ''
+                    })
+                });
+                state.auditionInvitations = await api('/api/professional/audition-invitations');
+                updateInvitationBadges();
+                renderAuditionInvitations();
+                $('#ew-inv-modal').hidden = true;
+                showToast('Reschedule request sent to casting studio');
+            } catch (err) {
+                btn.disabled = false;
+                showToast(err.message || 'Could not request reschedule');
+            }
+        });
+        actions.appendChild(btn);
+        $('#ew-inv-modal').hidden = false;
+    }
+
+    function openAuditionSelfTapeModal(item) {
+        state.activeInvRef = null;
+        $('#ew-inv-modal-badge').textContent = 'Upload Audition Self-Tape';
+        $('#ew-inv-modal-title').textContent = `${item.title} — ${item.roleName}`;
+        $('#ew-inv-modal-subtitle').textContent = `${item.studioName} • ${item.auditionMode || 'Online'}`;
+        $('#ew-inv-negotiate-form').hidden = true;
+        $('#ew-inv-modal-body').innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <div><label style="font-weight:700;font-size:0.84rem;">Upload Self-Tape Video (MP4 / WebM / MOV)</label><input type="file" id="aud-selftape-file" class="ew-input" accept="video/*"></div>
+                <div><label style="font-weight:700;font-size:0.84rem;">Or Self-Tape Video URL</label><input type="url" id="aud-selftape-url" class="ew-input" placeholder="https://..." value="${escapeHtml(item.auditionVideoUrl || '')}"></div>
+                <div><label style="font-weight:700;font-size:0.84rem;">Actor Notes for Casting Panel</label><textarea id="aud-selftape-notes" class="ew-input" rows="2" placeholder="Optional take notes or slate details..."></textarea></div>
+            </div>`;
+        const actions = $('#ew-inv-modal-actions');
+        actions.innerHTML = '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ew-btn ew-btn-primary ew-btn-sm';
+        btn.textContent = 'Submit Self-Tape →';
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+                const fd = new FormData();
+                const fileInput = document.getElementById('aud-selftape-file');
+                if (fileInput && fileInput.files && fileInput.files[0]) {
+                    fd.append('file', fileInput.files[0]);
+                }
+                const videoUrl = (document.getElementById('aud-selftape-url')?.value || '').trim();
+                const notes = (document.getElementById('aud-selftape-notes')?.value || '').trim();
+                if (videoUrl) fd.append('videoUrl', videoUrl);
+                if (notes) fd.append('notes', notes);
+                const res = await fetch(`/api/professional/audition-invitations/${item.id}/self-tape`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    body: fd
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || data.error || 'Self-tape upload failed');
+                state.auditionInvitations = await api('/api/professional/audition-invitations');
+                await loadApplications();
+                updateInvitationBadges();
+                renderAuditionInvitations();
+                $('#ew-inv-modal').hidden = true;
+                showToast('Self-tape submitted & casting studio notified');
+            } catch (err) {
+                btn.disabled = false;
+                showToast(err.message || 'Self-tape submission failed');
+            }
+        });
+        actions.appendChild(btn);
+        $('#ew-inv-modal').hidden = false;
     }
 
     function renderAuditionCastingCalls() {

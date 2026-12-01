@@ -1,0 +1,861 @@
+package com.example.demo.service;
+
+import com.example.demo.model.*;
+import com.example.demo.repository.*;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.CastingProject;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.service.CastingMediaJsonHelper;
+import in.sp.main.service.FileStorageService;
+import in.sp.main.service.NotificationService;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * Coordinates Casting Company workflows with Event Managers, Service Vendors,
+ * and Unified Cross-Role Communication (Artists, Event Managers, Vendors, Investors).
+ */
+@Service
+public class CastingCoordinationService {
+
+    private final ProductionCoordinationRequestRepository coordRepo;
+    private final ProductionCoordinationMessageRepository coordMsgRepo;
+    private final CastingProjectRepository projectRepo;
+    private final CastingCompanyRepository companyRepo;
+    private final UserAccountRepository userRepo;
+    private final OrganizerProfileRepository organizerProfileRepo;
+    private final EventRepository eventRepo;
+    private final EventPostRepository eventPostRepo;
+    private final VendorProfileRepository vendorProfileRepo;
+    private final VenueRepository venueRepo;
+    private final VendorServiceRepository vendorServiceRepo;
+    private final CategoryVendorProfileRepository categoryVendorProfileRepo;
+    private final CategoryVendorServiceItemRepository categoryVendorServiceRepo;
+    private final CategoryVendorProjectRepository categoryVendorProjectRepo;
+    private final PartnerWorkReviewRepository partnerReviewRepo;
+    private final VendorNotificationRepository vendorNotificationRepo;
+    private final NotificationService companyNotificationService;
+    private final CategoryVendorService categoryVendorService;
+    private final VenueManagementService venueManagementService;
+    private final PlatformPaymentService platformPaymentService;
+    private final SharedPlatformService sharedPlatformService;
+    private final CastingMediaJsonHelper mediaJsonHelper;
+    private final FileStorageService fileStorage;
+
+    public CastingCoordinationService(
+            ProductionCoordinationRequestRepository coordRepo,
+            ProductionCoordinationMessageRepository coordMsgRepo,
+            CastingProjectRepository projectRepo,
+            CastingCompanyRepository companyRepo,
+            UserAccountRepository userRepo,
+            OrganizerProfileRepository organizerProfileRepo,
+            EventRepository eventRepo,
+            EventPostRepository eventPostRepo,
+            VendorProfileRepository vendorProfileRepo,
+            VenueRepository venueRepo,
+            VendorServiceRepository vendorServiceRepo,
+            CategoryVendorProfileRepository categoryVendorProfileRepo,
+            CategoryVendorServiceItemRepository categoryVendorServiceRepo,
+            CategoryVendorProjectRepository categoryVendorProjectRepo,
+            PartnerWorkReviewRepository partnerReviewRepo,
+            VendorNotificationRepository vendorNotificationRepo,
+            NotificationService companyNotificationService,
+            CategoryVendorService categoryVendorService,
+            VenueManagementService venueManagementService,
+            PlatformPaymentService platformPaymentService,
+            SharedPlatformService sharedPlatformService,
+            CastingMediaJsonHelper mediaJsonHelper,
+            FileStorageService fileStorage
+    ) {
+        this.coordRepo = coordRepo;
+        this.coordMsgRepo = coordMsgRepo;
+        this.projectRepo = projectRepo;
+        this.companyRepo = companyRepo;
+        this.userRepo = userRepo;
+        this.organizerProfileRepo = organizerProfileRepo;
+        this.eventRepo = eventRepo;
+        this.eventPostRepo = eventPostRepo;
+        this.vendorProfileRepo = vendorProfileRepo;
+        this.venueRepo = venueRepo;
+        this.vendorServiceRepo = vendorServiceRepo;
+        this.categoryVendorProfileRepo = categoryVendorProfileRepo;
+        this.categoryVendorServiceRepo = categoryVendorServiceRepo;
+        this.categoryVendorProjectRepo = categoryVendorProjectRepo;
+        this.partnerReviewRepo = partnerReviewRepo;
+        this.vendorNotificationRepo = vendorNotificationRepo;
+        this.companyNotificationService = companyNotificationService;
+        this.categoryVendorService = categoryVendorService;
+        this.venueManagementService = venueManagementService;
+        this.platformPaymentService = platformPaymentService;
+        this.sharedPlatformService = sharedPlatformService;
+        this.mediaJsonHelper = mediaJsonHelper;
+        this.fileStorage = fileStorage;
+    }
+
+    // ==================== 1. EVENT MANAGER COORDINATION ====================
+
+    public List<Map<String, Object>> searchEventManagers(String q, String city) {
+        String qF = str(q).toLowerCase(Locale.ROOT);
+        String cF = str(city).toLowerCase(Locale.ROOT);
+        Map<Long, OrganizerProfile> orgByUserId = organizerProfileRepo.findAll().stream()
+                .filter(p -> p.getUserAccount() != null)
+                .collect(Collectors.toMap(p -> p.getUserAccount().getId(), p -> p, (a, b) -> a));
+
+        List<UserAccount> accounts = userRepo.findByRoleInOrderByIdDesc(List.of(UserRole.EVENT_MANAGEMENT)).stream()
+                .filter(u -> !u.isSuspended() && u.getVerificationStatus() != VerificationStatus.REJECTED)
+                .toList();
+        Map<Long, List<PartnerWorkReview>> reviewsByPartner = partnerReviewRepo
+                .findByPartnerUserIdIn(accounts.stream().map(UserAccount::getId).toList()).stream()
+                .collect(Collectors.groupingBy(PartnerWorkReview::getPartnerUserId));
+
+        return accounts.stream()
+                .map(u -> {
+                    OrganizerProfile prof = orgByUserId.get(u.getId());
+                    List<PartnerWorkReview> revs = reviewsByPartner.getOrDefault(u.getId(), List.of());
+                    Map<String, Object> stats = computePartnerRatingStats(revs);
+                    int eventsCount = eventRepo.findByOrganizerOrderByIdDesc(u).size();
+                    int postsCount = eventPostRepo.findByOrganizerOrderByIdDesc(u).size();
+                    String logoUrl = prof != null && notBlank(prof.getLogoFileName())
+                            ? "/api/organizer/media/" + prof.getLogoFileName()
+                            : (prof != null && notBlank(prof.getCoverImageFileName())
+                                ? "/api/organizer/media/" + prof.getCoverImageFileName() : null);
+                    String coverUrl = prof != null && notBlank(prof.getCoverImageFileName())
+                            ? "/api/organizer/media/" + prof.getCoverImageFileName() : null;
+
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("userId", u.getId());
+                    m.put("fullName", u.getFullName());
+                    m.put("companyName", prof != null && notBlank(prof.getCompanyName()) ? prof.getCompanyName()
+                            : nonBlank(u.getOrganizationName(), u.getFullName()));
+                    m.put("specialization", prof != null ? nonBlank(prof.getSpecialization(), "Film & Live Production") : "Film & Live Production");
+                    m.put("city", prof != null && notBlank(prof.getCity()) ? prof.getCity() : nonBlank(u.getCity(), ""));
+                    m.put("email", u.getEmail());
+                    m.put("phone", prof != null && notBlank(prof.getContactNumber()) ? prof.getContactNumber() : nonBlank(u.getPhone(), ""));
+                    m.put("bio", prof != null && notBlank(prof.getBio()) ? prof.getBio() : nonBlank(u.getPortfolioOrBio(), ""));
+                    m.put("aboutUs", prof != null ? nonBlank(prof.getAboutUs(), "") : "");
+                    m.put("website", prof != null ? nonBlank(prof.getWebsite(), "") : "");
+                    m.put("logoUrl", logoUrl);
+                    m.put("coverImageUrl", coverUrl);
+                    m.put("eventsCount", eventsCount);
+                    m.put("postsCount", postsCount);
+                    m.put("worksCount", eventsCount + postsCount);
+                    m.put("avgRating", stats.get("avgRating"));
+                    m.put("ratingCount", stats.get("ratingCount"));
+                    m.put("commentCount", stats.get("commentCount"));
+                    m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
+                    return m;
+                })
+                .filter(m -> qF.isBlank() || (m.get("fullName") + " " + m.get("companyName") + " " + m.get("specialization") + " " + m.get("bio"))
+                        .toLowerCase(Locale.ROOT).contains(qF))
+                .filter(m -> cF.isBlank() || String.valueOf(m.get("city")).toLowerCase(Locale.ROOT).contains(cF))
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> createEventCoordinationRequest(CastingCompany company, Map<String, Object> body) {
+        Long projectId = parseLong(body.get("projectId"));
+        Long managerUserId = parseLong(body.get("eventManagerUserId"));
+        if (projectId == null || managerUserId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "projectId and eventManagerUserId are required.");
+        }
+        CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found for your casting company."));
+        UserAccount manager = userRepo.findById(managerUserId)
+                .filter(u -> u.getRole() == UserRole.EVENT_MANAGEMENT && !u.isSuspended())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event Manager account not found."));
+
+        ProductionCoordinationRequest req = new ProductionCoordinationRequest();
+        req.setRequestCode("PCR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
+        req.setProject(project);
+        req.setCompany(company);
+        req.setEventManager(manager);
+        req.setRequestType(nonBlank(str(body.get("requestType")), "Shooting Arrangement"));
+        req.setTitle(nonBlank(str(body.get("title")), project.getProjectTitle() + " — " + req.getRequestType()));
+        req.setProjectDetailsSnapshot(nonBlank(str(body.get("projectDetailsSnapshot")),
+                project.getProjectTitle() + " (" + project.getProjectType() + ", " + nonBlank(project.getGenre(), "") + ") — " + project.getProjectDetails()));
+        req.setRequirements(str(body.get("requirements")));
+        req.setLocation(nonBlank(str(body.get("location")), nonBlank(project.getLocation(), company.getCity())));
+        req.setVenueRequirements(str(body.get("venueRequirements")));
+        req.setMeetingLinkOrPlace(str(body.get("meetingLinkOrPlace")));
+
+        String startStr = str(body.get("shootingStartDate"));
+        req.setShootingStartDate(!startStr.isBlank() ? LocalDate.parse(startStr) : project.getShootingStartDate());
+        String endStr = str(body.get("shootingEndDate"));
+        req.setShootingEndDate(!endStr.isBlank() ? LocalDate.parse(endStr) : project.getShootingEndDate());
+        String meetStr = str(body.get("meetingScheduledAt"));
+        if (!meetStr.isBlank()) {
+            req.setMeetingScheduledAt(LocalDateTime.parse(meetStr));
+        }
+
+        req.setStatus("PENDING");
+        req.setCreatedAt(LocalDateTime.now());
+        req.setUpdatedAt(LocalDateTime.now());
+        ProductionCoordinationRequest saved = coordRepo.save(req);
+
+        vendorNotificationRepo.save(new VendorNotification(
+                manager,
+                "New Production Coordination Request: " + project.getProjectTitle(),
+                company.getCompanyName() + " sent a " + saved.getRequestType() + " request (" + saved.getRequestCode() + ").",
+                "CASTING_COORDINATION",
+                saved.getId()
+        ));
+        companyNotificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
+                "Event Coordination Request Sent",
+                "Sent " + saved.getRequestType() + " request to " + manager.getFullName() + " for '" + project.getProjectTitle() + "'.");
+
+        return toCoordMap(saved);
+    }
+
+    public List<Map<String, Object>> listCompanyEventRequests(CastingCompany company, Long projectId, String status) {
+        return coordRepo.findByCompanyIdOrderByCreatedAtDescIdDesc(company.getId()).stream()
+                .filter(r -> projectId == null || (r.getProject() != null && projectId.equals(r.getProject().getId())))
+                .filter(r -> !notBlank(status) || "ALL".equalsIgnoreCase(status) || status.equalsIgnoreCase(r.getStatus()))
+                .map(this::toCoordMap)
+                .toList();
+    }
+
+    public List<Map<String, Object>> listOrganizerEventRequests(UserAccount organizer) {
+        return coordRepo.findByEventManagerIdOrderByCreatedAtDescIdDesc(organizer.getId()).stream()
+                .map(this::toCoordMap)
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> updateEventRequestStatusAsCompany(CastingCompany company, Long requestId, Map<String, Object> body) {
+        ProductionCoordinationRequest req = coordRepo.findByIdAndCompanyId(requestId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coordination request not found."));
+        String nextStatus = str(body.get("status")).toUpperCase(Locale.ROOT);
+        if (notBlank(nextStatus) && Set.of("PENDING", "ACCEPTED", "IN_PROGRESS", "REJECTED", "COMPLETED", "CANCELLED").contains(nextStatus)) {
+            req.setStatus(nextStatus);
+        }
+        String meetStr = str(body.get("meetingScheduledAt"));
+        if (!meetStr.isBlank()) req.setMeetingScheduledAt(LocalDateTime.parse(meetStr));
+        if (body.containsKey("meetingLinkOrPlace")) req.setMeetingLinkOrPlace(str(body.get("meetingLinkOrPlace")));
+        if (body.containsKey("venueRequirements")) req.setVenueRequirements(str(body.get("venueRequirements")));
+        req.setUpdatedAt(LocalDateTime.now());
+        ProductionCoordinationRequest saved = coordRepo.save(req);
+
+        vendorNotificationRepo.save(new VendorNotification(
+                saved.getEventManager(),
+                "Coordination Updated: " + saved.getRequestCode(),
+                company.getCompanyName() + " updated request status to " + saved.getStatus() + ".",
+                "CASTING_COORDINATION_UPDATE",
+                saved.getId()
+        ));
+        return toCoordMap(saved);
+    }
+
+    @Transactional
+    public Map<String, Object> respondEventRequestAsOrganizer(UserAccount organizer, Long requestId, Map<String, Object> body) {
+        ProductionCoordinationRequest req = coordRepo.findByIdAndEventManagerId(requestId, organizer.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coordination request not found."));
+        String action = nonBlank(str(body.get("action")), str(body.get("status"))).toUpperCase(Locale.ROOT);
+        String nextStatus = switch (action) {
+            case "ACCEPT", "ACCEPTED" -> "ACCEPTED";
+            case "REJECT", "DECLINE", "REJECTED" -> "REJECTED";
+            case "IN_PROGRESS" -> "IN_PROGRESS";
+            case "COMPLETE", "COMPLETED" -> "COMPLETED";
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported action: " + action);
+        };
+        req.setStatus(nextStatus);
+        if (body.containsKey("note") || body.containsKey("managerResponseNote")) {
+            req.setManagerResponseNote(nonBlank(str(body.get("note")), str(body.get("managerResponseNote"))));
+        }
+        String meetStr = str(body.get("meetingScheduledAt"));
+        if (!meetStr.isBlank()) req.setMeetingScheduledAt(LocalDateTime.parse(meetStr));
+        if (body.containsKey("meetingLinkOrPlace")) req.setMeetingLinkOrPlace(str(body.get("meetingLinkOrPlace")));
+        req.setUpdatedAt(LocalDateTime.now());
+        ProductionCoordinationRequest saved = coordRepo.save(req);
+
+        companyNotificationService.notifyCompany(saved.getCompany().getId(), saved.getCompany().getCompanyEmail(),
+                "Event Coordination " + nextStatus,
+                organizer.getFullName() + " marked request " + saved.getRequestCode() + " as " + nextStatus + ".");
+        return toCoordMap(saved);
+    }
+
+    @Transactional
+    public Map<String, Object> uploadCoordinationDocument(CastingCompany company, UserAccount organizer, Long requestId, MultipartFile file) {
+        ProductionCoordinationRequest req = company != null
+                ? coordRepo.findByIdAndCompanyId(requestId, company.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."))
+                : coordRepo.findByIdAndEventManagerId(requestId, organizer.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."));
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Document file is required.");
+        }
+        String url = fileStorage.store(file, "docs");
+        List<String> docs = new ArrayList<>(mediaJsonHelper.parsePhotos(req.getSharedDocumentsJson()));
+        docs.add(url);
+        req.setSharedDocumentsJson(mediaJsonHelper.toPhotosJson(docs));
+        req.setUpdatedAt(LocalDateTime.now());
+        return toCoordMap(coordRepo.save(req));
+    }
+
+    public List<Map<String, Object>> listCoordinationMessages(CastingCompany company, UserAccount organizer, Long requestId) {
+        ProductionCoordinationRequest req = company != null
+                ? coordRepo.findByIdAndCompanyId(requestId, company.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."))
+                : coordRepo.findByIdAndEventManagerId(requestId, organizer.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."));
+        return coordMsgRepo.findByRequestIdOrderBySentAtAscIdAsc(req.getId()).stream()
+                .map(this::toCoordMsgMap)
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> postCoordinationMessage(CastingCompany company, UserAccount organizer, Long requestId, Map<String, String> body) {
+        ProductionCoordinationRequest req = company != null
+                ? coordRepo.findByIdAndCompanyId(requestId, company.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."))
+                : coordRepo.findByIdAndEventManagerId(requestId, organizer.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."));
+        String text = str(body.get("messageText"));
+        if (text.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "messageText is required.");
+
+        ProductionCoordinationMessage msg = new ProductionCoordinationMessage();
+        msg.setRequest(req);
+        if (company != null) {
+            UserAccount cu = resolveCastingUserAccount(company);
+            msg.setSenderUserId(cu.getId());
+            msg.setSenderName(company.getCompanyName());
+            msg.setSenderRole("CASTING");
+        } else {
+            msg.setSenderUserId(organizer.getId());
+            msg.setSenderName(organizer.getFullName());
+            msg.setSenderRole("EVENT_MANAGEMENT");
+        }
+        msg.setMessageText(text);
+        msg.setAttachmentUrl(str(body.get("attachmentUrl")));
+        msg.setSentAt(LocalDateTime.now());
+        ProductionCoordinationMessage saved = coordMsgRepo.save(msg);
+
+        if (company != null) {
+            vendorNotificationRepo.save(new VendorNotification(
+                    req.getEventManager(),
+                    "Message from " + company.getCompanyName() + " (" + req.getRequestCode() + ")",
+                    text,
+                    "CASTING_COORDINATION_MSG",
+                    req.getId()
+            ));
+        } else {
+            companyNotificationService.notifyCompany(req.getCompany().getId(), req.getCompany().getCompanyEmail(),
+                    "Message from Event Manager (" + req.getRequestCode() + ")",
+                    organizer.getFullName() + ": " + text);
+        }
+        return toCoordMsgMap(saved);
+    }
+
+    // ==================== 2. VENDOR COORDINATION ====================
+
+    @Transactional
+    public UserAccount resolveCastingUserAccount(CastingCompany company) {
+        String email = company.getCompanyEmail().trim().toLowerCase(Locale.ROOT);
+        return userRepo.findByEmailAndRole(email, UserRole.CASTING).orElseGet(() -> {
+            UserAccount acc = new UserAccount(
+                    nonBlank(company.getRepresentativeName(), company.getCompanyName()),
+                    email,
+                    UUID.randomUUID().toString(),
+                    UserRole.CASTING
+            );
+            acc.setOrganizationName(company.getCompanyName());
+            acc.setCity(company.getCity());
+            acc.setPhone(company.getContactNumber());
+            acc.setVerificationStatus(VerificationStatus.APPROVED);
+            return userRepo.save(acc);
+        });
+    }
+
+    public List<Map<String, Object>> searchVendors(String category, String city, BigDecimal maxPrice, String q) {
+        List<Map<String, Object>> vendors = categoryVendorService.searchServiceVendorsForOrganizer(category, city, maxPrice, q);
+        if (vendors.isEmpty()) return vendors;
+        List<Long> vendorUserIds = vendors.stream()
+                .map(m -> parseLong(m.get("vendorId")))
+                .filter(Objects::nonNull)
+                .toList();
+        Map<Long, List<PartnerWorkReview>> revsByVendor = vendorUserIds.isEmpty() ? Map.of()
+                : partnerReviewRepo.findByPartnerUserIdIn(vendorUserIds).stream()
+                        .collect(Collectors.groupingBy(PartnerWorkReview::getPartnerUserId));
+        return vendors.stream().map(orig -> {
+            Map<String, Object> m = new LinkedHashMap<>(orig);
+            Long vid = parseLong(m.get("vendorId"));
+            Map<String, Object> stats = computePartnerRatingStats(revsByVendor.getOrDefault(vid, List.of()));
+            m.put("partnerRating", stats.get("avgRating"));
+            m.put("partnerRatingCount", stats.get("ratingCount"));
+            m.put("partnerCommentCount", stats.get("commentCount"));
+            if (vid != null) {
+                userRepo.findById(vid).ifPresent(u -> {
+                    m.put("projectsCount", categoryVendorProjectRepo.findByVendorOrderByIdDesc(u).size());
+                });
+            }
+            return m;
+        }).toList();
+    }
+
+    @Transactional
+    public Map<String, Object> sendVendorEnquiry(CastingCompany company, Long vendorId, Map<String, Object> body) {
+        UserAccount castingUser = resolveCastingUserAccount(company);
+        Map<String, Object> payload = new LinkedHashMap<>(body);
+        Long projectId = parseLong(body.get("projectId"));
+        if (projectId != null) {
+            projectRepo.findByIdAndCompanyId(projectId, company.getId()).ifPresent(p -> {
+                payload.putIfAbsent("eventName", p.getProjectTitle());
+                if (!notBlank(str(payload.get("eventDate"))) && p.getShootingStartDate() != null) {
+                    payload.put("eventDate", p.getShootingStartDate().toString());
+                }
+            });
+        }
+        if (!notBlank(str(payload.get("eventDate")))) {
+            payload.put("eventDate", LocalDate.now().plusDays(7).toString());
+        }
+        return categoryVendorService.sendServiceVendorEnquiry(castingUser, vendorId, payload);
+    }
+
+    public List<Map<String, Object>> listVendorBookings(CastingCompany company) {
+        return categoryVendorService.listOrganizerServiceBookings(resolveCastingUserAccount(company));
+    }
+
+    public List<Map<String, Object>> listVendorQuotations(CastingCompany company) {
+        return categoryVendorService.listOrganizerServiceQuotations(resolveCastingUserAccount(company));
+    }
+
+    @Transactional
+    public Map<String, Object> respondVendorQuotation(CastingCompany company, Long quotationId, String action, String note) {
+        return categoryVendorService.respondToServiceQuotation(resolveCastingUserAccount(company), quotationId, action, note);
+    }
+
+    public List<Map<String, Object>> listVendorPayments(CastingCompany company) {
+        UserAccount castingUser = resolveCastingUserAccount(company);
+        return platformPaymentService.listForUser(castingUser, null, null).stream()
+                .filter(p -> "CATEGORY_VENDOR_BOOKING".equalsIgnoreCase(String.valueOf(p.get("relatedModule"))))
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> recordVendorPayment(CastingCompany company, Long paymentId, Map<String, Object> body) {
+        UserAccount castingUser = resolveCastingUserAccount(company);
+        return platformPaymentService.updatePaymentStatus(castingUser, paymentId, body);
+    }
+
+    // ==================== 2B. VENUE VENDOR DISCOVERY, ENQUIRY & BOOKING ====================
+
+    public List<Map<String, Object>> searchVenues(String city, String venueType, Integer guests, BigDecimal maxBudget, String query) {
+        List<Map<String, Object>> list = venueManagementService.searchPublicVenues(city, venueType, guests, maxBudget, query);
+        if (list.isEmpty()) return list;
+        List<Long> venueIds = list.stream().map(m -> parseLong(m.get("id"))).filter(Objects::nonNull).toList();
+        Map<Long, Venue> venueById = venueRepo.findAllById(venueIds).stream()
+                .collect(Collectors.toMap(Venue::getId, v -> v, (a, b) -> a));
+        List<Long> vendorUserIds = venueById.values().stream()
+                .map(v -> v.getVendor() != null ? v.getVendor().getId() : null)
+                .filter(Objects::nonNull)
+                .distinct().toList();
+        Map<Long, VendorProfile> vpByUserId = vendorProfileRepo.findAll().stream()
+                .filter(vp -> vp.getUserAccount() != null && vendorUserIds.contains(vp.getUserAccount().getId()))
+                .collect(Collectors.toMap(vp -> vp.getUserAccount().getId(), vp -> vp, (a, b) -> a));
+        Map<Long, List<PartnerWorkReview>> revsByPartner = vendorUserIds.isEmpty() ? Map.of()
+                : partnerReviewRepo.findByPartnerUserIdIn(vendorUserIds).stream()
+                        .collect(Collectors.groupingBy(PartnerWorkReview::getPartnerUserId));
+
+        return list.stream().map(orig -> {
+            Map<String, Object> m = new LinkedHashMap<>(orig);
+            Venue v = venueById.get(parseLong(m.get("id")));
+            if (v != null && v.getVendor() != null) {
+                Long vendorUid = v.getVendor().getId();
+                VendorProfile vp = vpByUserId.get(vendorUid);
+                m.put("vendorUserId", vendorUid);
+                if (vp != null) {
+                    if (notBlank(vp.getLogoFileName())) {
+                        m.put("vendorLogoUrl", "/api/vendors/logo/" + vp.getLogoFileName());
+                    }
+                    if (notBlank(vp.getCoverImageFileName())) {
+                        m.put("vendorCoverUrl", "/api/vendors/cover/" + vp.getCoverImageFileName());
+                    }
+                    m.put("vendorBio", nonBlank(vp.getBio(), nonBlank(vp.getAboutUs(), "")));
+                }
+                Map<String, Object> stats = computePartnerRatingStats(revsByPartner.getOrDefault(vendorUid, List.of()));
+                m.put("avgRating", stats.get("avgRating"));
+                m.put("ratingCount", stats.get("ratingCount"));
+                m.put("commentCount", stats.get("commentCount"));
+            }
+            return m;
+        }).toList();
+    }
+
+    @Transactional
+    public Map<String, Object> sendVenueEnquiry(CastingCompany company, Long venueId, Map<String, Object> body) {
+        UserAccount castingUser = resolveCastingUserAccount(company);
+        Map<String, Object> payload = new LinkedHashMap<>(body);
+        Long projectId = parseLong(body.get("projectId"));
+        if (projectId != null) {
+            projectRepo.findByIdAndCompanyId(projectId, company.getId()).ifPresent(p -> {
+                payload.putIfAbsent("eventName", p.getProjectTitle());
+                payload.putIfAbsent("eventType", nonBlank(p.getProjectType(), "Film Shoot"));
+                if (!notBlank(str(payload.get("eventDate"))) && p.getShootingStartDate() != null) {
+                    payload.put("eventDate", p.getShootingStartDate().toString());
+                }
+            });
+        }
+        payload.putIfAbsent("customerName", company.getCompanyName());
+        payload.putIfAbsent("customerEmail", company.getCompanyEmail());
+        payload.putIfAbsent("customerMobile", company.getContactNumber());
+        payload.putIfAbsent("requestingModule", "CASTING");
+        if (!notBlank(str(payload.get("eventDate")))) {
+            payload.put("eventDate", LocalDate.now().plusDays(7).toString());
+        }
+        return venueManagementService.submitPublicEnquiry(venueId, castingUser, payload);
+    }
+
+    public List<Map<String, Object>> listVenueEnquiries(CastingCompany company) {
+        return venueManagementService.listRequesterEnquiries(resolveCastingUserAccount(company));
+    }
+
+    public List<Map<String, Object>> listVenueQuotations(CastingCompany company) {
+        return venueManagementService.listOrganizerQuotations(resolveCastingUserAccount(company));
+    }
+
+    @Transactional
+    public Map<String, Object> respondVenueQuotation(
+            CastingCompany company,
+            Long quotationId,
+            String action,
+            BigDecimal counterOfferAmount,
+            String note
+    ) {
+        return venueManagementService.respondToVenueQuotation(
+                resolveCastingUserAccount(company), quotationId, action, counterOfferAmount, note);
+    }
+
+    public List<Map<String, Object>> listVenueBookings(CastingCompany company) {
+        return venueManagementService.listOrganizerBookings(resolveCastingUserAccount(company));
+    }
+
+    @Transactional
+    public Map<String, Object> confirmVenueBooking(CastingCompany company, Long bookingId) {
+        return venueManagementService.confirmVenueBookingByOrganizer(resolveCastingUserAccount(company), bookingId);
+    }
+
+    // ==================== 2C. PARTNER PROFILE PICTURES, WORKS PORTFOLIO & RATINGS ====================
+
+    public Map<String, Object> getPartnerProfileAndWorks(Long partnerUserId, String partnerTypeHint) {
+        UserAccount partner = userRepo.findById(partnerUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Partner company not found."));
+        String inferredType = resolvePartnerType(partner, partnerTypeHint);
+
+        Map<String, Object> profile = new LinkedHashMap<>();
+        profile.put("userId", partner.getId());
+        profile.put("partnerType", inferredType);
+        profile.put("fullName", partner.getFullName());
+        profile.put("email", partner.getEmail());
+        profile.put("verified", partner.getVerificationStatus() == VerificationStatus.APPROVED);
+
+        List<Map<String, Object>> works = new ArrayList<>();
+        if ("EVENT_MANAGER".equals(inferredType)) {
+            OrganizerProfile prof = organizerProfileRepo.findByUserAccount(partner).orElse(null);
+            profile.put("companyName", prof != null && notBlank(prof.getCompanyName())
+                    ? prof.getCompanyName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
+            profile.put("specialization", prof != null ? nonBlank(prof.getSpecialization(), "Film & Live Production") : "Film & Live Production");
+            profile.put("city", prof != null ? nonBlank(prof.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
+            profile.put("bio", prof != null ? nonBlank(prof.getBio(), nonBlank(prof.getAboutUs(), "")) : nonBlank(partner.getPortfolioOrBio(), ""));
+            profile.put("website", prof != null ? nonBlank(prof.getWebsite(), "") : "");
+            profile.put("logoUrl", prof != null && notBlank(prof.getLogoFileName()) ? "/api/organizer/media/" + prof.getLogoFileName() : null);
+            profile.put("coverImageUrl", prof != null && notBlank(prof.getCoverImageFileName()) ? "/api/organizer/media/" + prof.getCoverImageFileName() : null);
+
+            for (Event e : eventRepo.findByOrganizerOrderByIdDesc(partner)) {
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "EVENT");
+                w.put("workId", e.getId());
+                w.put("title", e.getEventName());
+                w.put("category", e.getEventType());
+                w.put("location", nonBlank(e.getCity(), e.getAddress()));
+                w.put("date", e.getEventDate() != null ? e.getEventDate().toString() : "");
+                w.put("status", e.getStatus());
+                w.put("description", nonBlank(e.getDescription(), ""));
+                w.put("imageUrl", notBlank(e.getImageFileName()) ? "/api/organizer/media/" + e.getImageFileName() : null);
+                works.add(w);
+            }
+            for (EventPost p : eventPostRepo.findByOrganizerOrderByIdDesc(partner)) {
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "POST");
+                w.put("workId", p.getId());
+                w.put("title", nonBlank(p.getTitle(), p.getPostType() + " Update"));
+                w.put("category", nonBlank(p.getPostType(), "ANNOUNCEMENT"));
+                w.put("description", nonBlank(p.getDescription(), ""));
+                w.put("date", p.getCreatedAt() != null ? p.getCreatedAt().toLocalDate().toString() : "");
+                w.put("imageUrl", notBlank(p.getMediaFileName()) ? "/api/organizer/media/" + p.getMediaFileName() : null);
+                works.add(w);
+            }
+        } else if ("SERVICE_VENDOR".equals(inferredType)) {
+            CategoryVendorProfile cvp = categoryVendorProfileRepo.findByUserAccount(partner).orElse(null);
+            profile.put("companyName", cvp != null ? cvp.getBusinessName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
+            profile.put("specialization", cvp != null ? cvp.getVendorCategory() : "Production Services");
+            profile.put("city", cvp != null ? nonBlank(cvp.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
+            profile.put("bio", cvp != null ? nonBlank(cvp.getAboutBusiness(), "") : nonBlank(partner.getPortfolioOrBio(), ""));
+            profile.put("website", cvp != null ? nonBlank(cvp.getWebsiteUrl(), "") : "");
+            profile.put("logoUrl", cvp != null && notBlank(cvp.getLogoFileName()) ? "/api/category-vendors/logo/" + cvp.getLogoFileName() : null);
+
+            for (CategoryVendorProject proj : categoryVendorProjectRepo.findByVendorOrderByIdDesc(partner)) {
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "PROJECT");
+                w.put("workId", proj.getId());
+                w.put("title", proj.getProjectName());
+                w.put("category", "Project (" + proj.getStatus() + ")");
+                w.put("description", nonBlank(proj.getDeliverables(), nonBlank(proj.getNotes(), "Client: " + nonBlank(proj.getClientName(), "Production"))));
+                w.put("date", proj.getStartDate() != null ? proj.getStartDate().toString() : "");
+                w.put("status", proj.getStatus());
+                works.add(w);
+            }
+            for (CategoryVendorServiceItem svc : categoryVendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "SERVICE");
+                w.put("workId", svc.getId());
+                w.put("title", svc.getServiceName());
+                w.put("category", nonBlank(cvp != null ? cvp.getVendorCategory() : "", "Service Package"));
+                w.put("description", nonBlank(svc.getDescription(), ""));
+                w.put("price", svc.getPrice());
+                works.add(w);
+            }
+        } else {
+            VendorProfile vp = vendorProfileRepo.findByUserAccount(partner).orElse(null);
+            profile.put("companyName", vp != null ? vp.getCompanyName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
+            profile.put("specialization", "Venues & Production Locations");
+            profile.put("city", vp != null ? nonBlank(vp.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
+            profile.put("bio", vp != null ? nonBlank(vp.getBio(), nonBlank(vp.getAboutUs(), "")) : nonBlank(partner.getPortfolioOrBio(), ""));
+            profile.put("website", vp != null ? nonBlank(vp.getWebsiteUrl(), "") : "");
+            profile.put("logoUrl", vp != null && notBlank(vp.getLogoFileName()) ? "/api/vendors/logo/" + vp.getLogoFileName() : null);
+            profile.put("coverImageUrl", vp != null && notBlank(vp.getCoverImageFileName()) ? "/api/vendors/cover/" + vp.getCoverImageFileName() : null);
+
+            for (Venue v : venueRepo.findByVendorOrderByIdDesc(partner)) {
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "VENUE");
+                w.put("workId", v.getId());
+                w.put("title", v.getVenueName());
+                w.put("category", v.getVenueType());
+                w.put("location", v.getCity());
+                w.put("price", v.getPricePerDay());
+                w.put("description", nonBlank(v.getDescription(), "Capacity: " + v.getMinCapacity() + "-" + v.getMaxCapacity()));
+                w.put("imageUrl", notBlank(v.getCoverImageFileName()) ? "/api/public/venues/media/" + v.getCoverImageFileName() : null);
+                works.add(w);
+            }
+            for (VendorService vs : vendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "SERVICE");
+                w.put("workId", vs.getId());
+                w.put("title", vs.getServiceName());
+                w.put("category", vs.getCategory());
+                w.put("price", vs.getPricePerDay());
+                w.put("description", nonBlank(vs.getDescription(), ""));
+                works.add(w);
+            }
+        }
+
+        List<PartnerWorkReview> allReviews = partnerReviewRepo.findByPartnerUserIdOrderByCreatedAtDescIdDesc(partnerUserId);
+        Map<String, List<PartnerWorkReview>> byWorkKey = allReviews.stream()
+                .collect(Collectors.groupingBy(r -> r.getWorkType() + "::" + (r.getWorkId() != null ? r.getWorkId() : 0L)));
+        for (Map<String, Object> w : works) {
+            String key = w.get("workType") + "::" + (w.get("workId") != null ? w.get("workId") : 0L);
+            Map<String, Object> st = computePartnerRatingStats(byWorkKey.getOrDefault(key, List.of()));
+            w.put("avgRating", st.get("avgRating"));
+            w.put("ratingCount", st.get("ratingCount"));
+            w.put("commentCount", st.get("commentCount"));
+        }
+
+        Map<String, Object> overallStats = computePartnerRatingStats(allReviews);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("profile", profile);
+        out.put("works", works);
+        out.put("avgRating", overallStats.get("avgRating"));
+        out.put("ratingCount", overallStats.get("ratingCount"));
+        out.put("commentCount", overallStats.get("commentCount"));
+        out.put("reviews", allReviews.stream().map(this::toPartnerReviewMap).toList());
+        return out;
+    }
+
+    @Transactional
+    public Map<String, Object> submitPartnerWorkReview(CastingCompany company, Long partnerUserId, Map<String, Object> body) {
+        UserAccount partner = userRepo.findById(partnerUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Partner company not found."));
+        String partnerType = resolvePartnerType(partner, str(body.get("partnerType")));
+        String workType = nonBlank(str(body.get("workType")), "OVERALL").toUpperCase(Locale.ROOT);
+        Long workId = parseLong(body.get("workId"));
+        String workTitle = nonBlank(str(body.get("workTitle")), nonBlank(partner.getOrganizationName(), partner.getFullName()));
+        Integer rating = null;
+        if (body.get("rating") != null && !String.valueOf(body.get("rating")).isBlank()) {
+            rating = Integer.parseInt(String.valueOf(body.get("rating")).trim());
+            if (rating < 1 || rating > 5) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rating must be between 1 and 5.");
+            }
+        }
+        String comment = str(body.get("commentText"));
+        if (rating == null && comment.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide a star rating (1-5) or a review comment.");
+        }
+
+        PartnerWorkReview r = new PartnerWorkReview();
+        r.setPartnerUserId(partnerUserId);
+        r.setPartnerType(partnerType);
+        r.setWorkType(workType);
+        r.setWorkId(workId);
+        r.setWorkTitle(workTitle);
+        r.setReviewerCompanyId(company.getId());
+        r.setReviewerCompanyName(company.getCompanyName());
+        r.setRating(rating);
+        r.setCommentText(comment);
+        r.setCreatedAt(LocalDateTime.now());
+        PartnerWorkReview saved = partnerReviewRepo.save(r);
+
+        vendorNotificationRepo.save(new VendorNotification(
+                partner,
+                "New Casting Rating & Review",
+                company.getCompanyName() + (rating != null ? " rated '" + workTitle + "' " + rating + "★" : " commented on '" + workTitle + "'")
+                        + (comment.isBlank() ? "" : ": \"" + (comment.length() > 80 ? comment.substring(0, 80) + "..." : comment) + "\""),
+                "PARTNER_WORK_REVIEW",
+                saved.getId()
+        ));
+
+        return getPartnerProfileAndWorks(partnerUserId, partnerType);
+    }
+
+    private String resolvePartnerType(UserAccount partner, String hint) {
+        if (notBlank(hint)) {
+            return hint.trim().toUpperCase(Locale.ROOT);
+        }
+        if (partner.getRole() == UserRole.EVENT_MANAGEMENT) return "EVENT_MANAGER";
+        if (categoryVendorProfileRepo.findByUserAccount(partner).isPresent()) return "SERVICE_VENDOR";
+        return "VENUE_VENDOR";
+    }
+
+    private Map<String, Object> computePartnerRatingStats(List<PartnerWorkReview> revs) {
+        List<PartnerWorkReview> rated = revs.stream().filter(r -> r.getRating() != null).toList();
+        double avg = rated.isEmpty() ? 0.0
+                : Math.round(rated.stream().mapToInt(PartnerWorkReview::getRating).average().orElse(0.0) * 10.0) / 10.0;
+        long commentCount = revs.stream().filter(r -> notBlank(r.getCommentText())).count();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("avgRating", avg);
+        m.put("ratingCount", rated.size());
+        m.put("commentCount", commentCount);
+        return m;
+    }
+
+    private Map<String, Object> toPartnerReviewMap(PartnerWorkReview r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", r.getId());
+        m.put("partnerUserId", r.getPartnerUserId());
+        m.put("partnerType", r.getPartnerType());
+        m.put("workType", r.getWorkType());
+        m.put("workId", r.getWorkId());
+        m.put("workTitle", r.getWorkTitle());
+        m.put("reviewerCompanyName", r.getReviewerCompanyName());
+        m.put("rating", r.getRating());
+        m.put("commentText", r.getCommentText());
+        m.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : "");
+        return m;
+    }
+
+    // ==================== 3. CENTRALIZED COMMUNICATION CENTER ====================
+
+    public List<Map<String, Object>> listUnifiedContacts(CastingCompany company, String roleFilter, String q) {
+        UserAccount castingUser = resolveCastingUserAccount(company);
+        String rNorm = str(roleFilter).toUpperCase(Locale.ROOT);
+        String qNorm = str(q).toLowerCase(Locale.ROOT);
+
+        List<UserRole> allowed = switch (rNorm) {
+            case "ARTIST", "ACTOR", "INFLUENCER" -> List.of(UserRole.ACTOR, UserRole.INFLUENCER);
+            case "EVENT_MANAGEMENT", "EVENT_MANAGER" -> List.of(UserRole.EVENT_MANAGEMENT);
+            case "VENDOR" -> List.of(UserRole.VENDOR);
+            case "INVESTOR" -> List.of(UserRole.INVESTOR);
+            default -> List.of(UserRole.ACTOR, UserRole.INFLUENCER, UserRole.EVENT_MANAGEMENT, UserRole.VENDOR, UserRole.INVESTOR);
+        };
+
+        return userRepo.findByRoleInOrderByIdDesc(allowed).stream()
+                .filter(u -> !u.getId().equals(castingUser.getId()) && !u.isSuspended())
+                .filter(u -> u.getVerificationStatus() != VerificationStatus.REJECTED)
+                .filter(u -> qNorm.isBlank()
+                        || str(u.getFullName()).toLowerCase(Locale.ROOT).contains(qNorm)
+                        || str(u.getOrganizationName()).toLowerCase(Locale.ROOT).contains(qNorm)
+                        || str(u.getProfessionalCategory()).toLowerCase(Locale.ROOT).contains(qNorm)
+                        || str(u.getCity()).toLowerCase(Locale.ROOT).contains(qNorm))
+                .limit(80)
+                .map(u -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("userId", u.getId());
+                    m.put("fullName", u.getFullName());
+                    m.put("displayName", notBlank(u.getOrganizationName()) ? u.getOrganizationName() : u.getFullName());
+                    m.put("role", u.getRole().name());
+                    m.put("roleDisplay", u.getRole().getDisplayName());
+                    m.put("category", nonBlank(u.getProfessionalCategory(), u.getRole().getDisplayName()));
+                    m.put("city", nonBlank(u.getCity(), ""));
+                    return m;
+                })
+                .toList();
+    }
+
+    public List<Map<String, Object>> listUnifiedConversations(CastingCompany company) {
+        return sharedPlatformService.listConversations(resolveCastingUserAccount(company));
+    }
+
+    @Transactional
+    public List<Map<String, Object>> getUnifiedConversation(CastingCompany company, Long partnerId) {
+        return sharedPlatformService.getConversationWith(resolveCastingUserAccount(company), partnerId);
+    }
+
+    @Transactional
+    public Map<String, Object> sendUnifiedMessage(CastingCompany company, Long partnerId, Map<String, Object> body) {
+        return sharedPlatformService.sendMessageTo(resolveCastingUserAccount(company), partnerId, body);
+    }
+
+    // ==================== MAPPERS & HELPERS ====================
+
+    private Map<String, Object> toCoordMap(ProductionCoordinationRequest r) {
+        CastingProject p = r.getProject();
+        CastingCompany c = r.getCompany();
+        UserAccount m = r.getEventManager();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", r.getId());
+        out.put("requestCode", r.getRequestCode());
+        out.put("projectId", p != null ? p.getId() : null);
+        out.put("projectTitle", p != null ? p.getProjectTitle() : "");
+        out.put("companyId", c != null ? c.getId() : null);
+        out.put("companyName", c != null ? c.getCompanyName() : "");
+        out.put("eventManagerUserId", m != null ? m.getId() : null);
+        out.put("eventManagerName", m != null ? m.getFullName() : "");
+        out.put("eventManagerOrg", m != null ? nonBlank(m.getOrganizationName(), m.getFullName()) : "");
+        out.put("requestType", r.getRequestType());
+        out.put("title", r.getTitle());
+        out.put("projectDetailsSnapshot", nonBlank(r.getProjectDetailsSnapshot(), ""));
+        out.put("requirements", nonBlank(r.getRequirements(), ""));
+        out.put("shootingStartDate", r.getShootingStartDate() != null ? r.getShootingStartDate().toString() : "");
+        out.put("shootingEndDate", r.getShootingEndDate() != null ? r.getShootingEndDate().toString() : "");
+        out.put("location", nonBlank(r.getLocation(), ""));
+        out.put("venueRequirements", nonBlank(r.getVenueRequirements(), ""));
+        out.put("meetingScheduledAt", r.getMeetingScheduledAt() != null ? r.getMeetingScheduledAt().toString() : "");
+        out.put("meetingLinkOrPlace", nonBlank(r.getMeetingLinkOrPlace(), ""));
+        out.put("sharedDocuments", mediaJsonHelper.parsePhotos(r.getSharedDocumentsJson()));
+        out.put("status", r.getStatus());
+        out.put("managerResponseNote", nonBlank(r.getManagerResponseNote(), ""));
+        out.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : "");
+        return out;
+    }
+
+    private Map<String, Object> toCoordMsgMap(ProductionCoordinationMessage m) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", m.getId());
+        out.put("senderUserId", m.getSenderUserId());
+        out.put("senderName", m.getSenderName());
+        out.put("senderRole", m.getSenderRole());
+        out.put("messageText", m.getMessageText());
+        out.put("attachmentUrl", nonBlank(m.getAttachmentUrl(), ""));
+        out.put("sentAt", m.getSentAt() != null ? m.getSentAt().toString() : "");
+        return out;
+    }
+
+    private static boolean notBlank(String v) { return v != null && !v.isBlank(); }
+    private static String str(Object o) { return o == null ? "" : String.valueOf(o).trim(); }
+    private static String nonBlank(String v, String fb) { return notBlank(v) ? v : fb; }
+    private static Long parseLong(Object o) {
+        try { return o == null || String.valueOf(o).isBlank() ? null : Long.valueOf(String.valueOf(o).trim()); }
+        catch (NumberFormatException ex) { return null; }
+    }
+}

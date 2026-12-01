@@ -7,11 +7,13 @@ import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.PlatformContractRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorNotificationRepository;
+import in.sp.main.entity.ActingRequirement;
 import in.sp.main.entity.ArtistProfile;
 import in.sp.main.entity.AuditionSchedule;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
 import in.sp.main.entity.ProjectApplication;
+import in.sp.main.repository.ActingRequirementRepository;
 import in.sp.main.repository.ArtistProfileRepository;
 import in.sp.main.repository.AuditionScheduleRepository;
 import in.sp.main.repository.CastingCompanyRepository;
@@ -45,6 +47,7 @@ public class CastingPortalBridgeService {
     private final PlatformContractRepository contractRepo;
     private final AuditLogService auditLogService;
     private final InvestorWorkspaceService investorWorkspaceService;
+    private final ActingRequirementRepository actingReqRepo;
 
     public CastingPortalBridgeService(
             CastingCompanyRepository companyRepo,
@@ -58,7 +61,8 @@ public class CastingPortalBridgeService {
             PlatformContractService contractService,
             PlatformContractRepository contractRepo,
             AuditLogService auditLogService,
-            InvestorWorkspaceService investorWorkspaceService
+            InvestorWorkspaceService investorWorkspaceService,
+            ActingRequirementRepository actingReqRepo
     ) {
         this.companyRepo = companyRepo;
         this.projectRepo = projectRepo;
@@ -72,6 +76,7 @@ public class CastingPortalBridgeService {
         this.contractRepo = contractRepo;
         this.auditLogService = auditLogService;
         this.investorWorkspaceService = investorWorkspaceService;
+        this.actingReqRepo = actingReqRepo;
     }
 
     // ==================== IDENTITY BRIDGE ====================
@@ -467,7 +472,35 @@ public class CastingPortalBridgeService {
                 .filter(c -> "Approved".equalsIgnoreCase(c.getAccountStatus()) && !"Suspended".equalsIgnoreCase(c.getAccountSuspension()))
                 .collect(Collectors.toMap(CastingCompany::getId, Function.identity()));
 
-        return projectRepo.findAll().stream()
+        List<Map<String, Object>> out = new ArrayList<>();
+        actingReqRepo.findByStatusIgnoreCaseOrderByIdDesc("PUBLISHED").stream()
+                .filter(r -> r.getProject() != null && approved.containsKey(r.getCompanyId()))
+                .filter(r -> !"CLOSED".equalsIgnoreCase(r.getProject().getStatus()))
+                .filter(r -> r.getApplicationDeadline() == null || !r.getApplicationDeadline().isBefore(today))
+                .filter(r -> locF == null || (r.getLocation() != null && r.getLocation().toLowerCase().contains(locF)))
+                .filter(r -> qF == null || (r.getCharacterName() != null && r.getCharacterName().toLowerCase().contains(qF))
+                        || (r.getRequiredSkills() != null && r.getRequiredSkills().toLowerCase().contains(qF))
+                        || (r.getProject().getProjectTitle() != null && r.getProject().getProjectTitle().toLowerCase().contains(qF)))
+                .forEach(r -> {
+                    CastingProject p = r.getProject();
+                    Map<String, Object> m = toProjectMap(p);
+                    m.put("actingRequirementId", r.getId());
+                    m.put("characterName", r.getCharacterName());
+                    m.put("roleName", r.getCharacterName());
+                    m.put("genderPreference", r.getGenderPreference());
+                    m.put("ageRange", r.getAgeMin() + "-" + r.getAgeMax());
+                    m.put("language", r.getLanguage());
+                    m.put("actingExperience", r.getActingExperience());
+                    m.put("requiredSkills", r.getRequiredSkills());
+                    m.put("remuneration", r.getRemuneration());
+                    m.put("remunerationBasis", r.getRemunerationBasis());
+                    m.put("artistsRequiredCount", r.getArtistsRequiredCount());
+                    m.put("applicationDeadline", r.getApplicationDeadline() != null ? r.getApplicationDeadline().toString() : "");
+                    m.put("companyName", approved.get(r.getCompanyId()).getCompanyName());
+                    out.add(m);
+                });
+
+        projectRepo.findAll().stream()
                 .filter(p -> "ACTIVE".equalsIgnoreCase(p.getStatus()) || "PUBLISHED".equalsIgnoreCase(p.getStatus()))
                 .filter(p -> approved.containsKey(p.getCompanyId()))
                 .filter(p -> p.getLastDateToApply() == null || !p.getLastDateToApply().isBefore(today))
@@ -476,15 +509,21 @@ public class CastingPortalBridgeService {
                 .filter(p -> qF == null || (p.getProjectTitle() != null && p.getProjectTitle().toLowerCase().contains(qF))
                         || (p.getProjectDetails() != null && p.getProjectDetails().toLowerCase().contains(qF)))
                 .sorted(Comparator.comparing(CastingProject::getId).reversed())
-                .map(p -> {
+                .forEach(p -> {
                     Map<String, Object> m = toProjectMap(p);
                     m.put("companyName", approved.get(p.getCompanyId()).getCompanyName());
-                    return m;
-                }).toList();
+                    out.add(m);
+                });
+        return out;
     }
 
     @Transactional
     public Map<String, Object> applyToProject(UserAccount actorUser, Long projectId, String coverMessage) {
+        return applyToProject(actorUser, projectId, null, coverMessage);
+    }
+
+    @Transactional
+    public Map<String, Object> applyToProject(UserAccount actorUser, Long projectId, Long actingRequirementId, String coverMessage) {
         ArtistProfile artist = resolveOrCreateArtistProfile(actorUser);
         CastingProject project = projectRepo.findById(projectId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Casting project not found."));
@@ -494,14 +533,26 @@ public class CastingPortalBridgeService {
         if (project.getLastDateToApply() != null && project.getLastDateToApply().isBefore(LocalDate.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Application deadline has passed.");
         }
-        if (applicationRepo.findByProjectIdAndArtistId(projectId, artist.getId()).isPresent()) {
+        if (actingRequirementId != null) {
+            if (applicationRepo.findByActingRequirementIdAndArtistId(actingRequirementId, artist.getId()).isPresent()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already applied to this acting requirement.");
+            }
+        } else if (applicationRepo.findByProjectIdAndArtistId(projectId, artist.getId()).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already applied to this casting call.");
+        }
+
+        String roleName = notBlank(project.getCharacterName()) ? project.getCharacterName() : strOr(project.getTargetCategory(), "Artist");
+        if (actingRequirementId != null) {
+            ActingRequirement req = actingReqRepo.findById(actingRequirementId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Acting requirement not found."));
+            roleName = req.getCharacterName();
         }
 
         ProjectApplication app = new ProjectApplication();
         app.setProjectId(projectId);
+        app.setActingRequirementId(actingRequirementId);
         app.setArtistId(artist.getId());
-        app.setRoleName(notBlank(project.getCharacterName()) ? project.getCharacterName() : strOr(project.getTargetCategory(), "Artist"));
+        app.setRoleName(roleName);
         app.setStatus("SUBMITTED");
         app.setInternalComment(coverMessage);
         app.setAppliedAt(LocalDateTime.now());

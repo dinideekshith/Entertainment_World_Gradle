@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.model.SavedWishlistItem;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.service.CastingCoordinationService;
 import com.example.demo.service.CategoryVendorService;
 import com.example.demo.service.EventManagementService;
 import com.example.demo.service.SessionAuthService;
@@ -36,6 +37,7 @@ public class EventOrganizerController {
     private final VendorPortalService vendorPortalService;
     private final SubscriptionService subscriptionService;
     private final CategoryVendorService categoryVendorService;
+    private final CastingCoordinationService castingCoordinationService;
 
     public EventOrganizerController(
             SessionAuthService sessionAuthService,
@@ -43,7 +45,8 @@ public class EventOrganizerController {
             VenueManagementService venueService,
             VendorPortalService vendorPortalService,
             SubscriptionService subscriptionService,
-            CategoryVendorService categoryVendorService
+            CategoryVendorService categoryVendorService,
+            CastingCoordinationService castingCoordinationService
     ) {
         this.sessionAuthService = sessionAuthService;
         this.eventService = eventService;
@@ -51,6 +54,7 @@ public class EventOrganizerController {
         this.vendorPortalService = vendorPortalService;
         this.subscriptionService = subscriptionService;
         this.categoryVendorService = categoryVendorService;
+        this.castingCoordinationService = castingCoordinationService;
     }
 
     // ==================== DASHBOARD & PROFILE ====================
@@ -500,5 +504,49 @@ public class EventOrganizerController {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         vendorPortalService.markNotificationRead(org, id);
         return Map.of("read", true);
+    }
+
+    // ==================== CASTING STUDIO COORDINATION REQUESTS ====================
+
+    @GetMapping("/organizer/casting-requests")
+    public List<Map<String, Object>> listCastingRequests(HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return castingCoordinationService.listOrganizerEventRequests(org);
+    }
+
+    @PostMapping("/organizer/casting-requests/{id}/respond")
+    public Map<String, Object> respondCastingRequest(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return castingCoordinationService.respondEventRequestAsOrganizer(org, id, body);
+    }
+
+    @GetMapping("/organizer/casting-requests/{id}/messages")
+    public List<Map<String, Object>> listCastingRequestMessages(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return castingCoordinationService.listCoordinationMessages(null, org, id);
+    }
+
+    @PostMapping("/organizer/casting-requests/{id}/messages")
+    public Map<String, Object> postCastingRequestMessage(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return castingCoordinationService.postCoordinationMessage(null, org, id, body);
+    }
+
+    @PostMapping(value = "/organizer/casting-requests/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadCastingRequestDoc(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return castingCoordinationService.uploadCoordinationDocument(null, org, id, file);
     }
 }

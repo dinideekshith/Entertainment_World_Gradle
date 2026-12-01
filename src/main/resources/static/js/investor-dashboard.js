@@ -212,9 +212,17 @@
                         <strong>${pct}% Funded</strong>
                     </div>
                     <div class="ew-progress-bar"><div class="ew-progress-fill" style="width:${pct}%;"></div></div>
-                    <p class="ew-meta-note">Raised <strong>${inr(p.amountRaised)}</strong> of Goal <strong>${inr(p.fundingGoal)}</strong></p>
-                    <p style="font-size:13px;margin:8px 0;">${esc(p.logline)}</p>
+                    <p class="ew-meta-note">Raised <strong>${inr(p.amountRaised)}</strong> of Goal <strong>${inr(p.fundingGoal)}</strong>${p.totalEstimatedBudget ? ` • Total Budget: <strong>${inr(p.totalEstimatedBudget)}</strong>` : ''}</p>
+                    <p style="font-size:13px;margin:8px 0;">${esc(p.logline || p.investmentProposal || '')}</p>
+                    ${p.investmentPurpose ? `<p class="ew-meta-note"><strong>Purpose:</strong> ${esc(p.investmentPurpose)} ${p.fundingDeadline ? '• <strong>Deadline:</strong> ' + esc(p.fundingDeadline) : ''}</p>` : ''}
                     <p class="ew-meta-note"><strong>Terms:</strong> ${esc(p.equityOrRevShareTerms || 'Negotiable')} ${p.expectedTimeline ? '• <strong>Timeline:</strong> ' + esc(p.expectedTimeline) : ''}</p>
+                    ${Array.isArray(p.budgetBreakdown) && p.budgetBreakdown.length ? `
+                        <details style="margin:6px 0;font-size:12px;">
+                            <summary style="cursor:pointer;font-weight:700;">Budget Breakdown (${p.budgetBreakdown.length} departments)</summary>
+                            <div style="margin-top:6px;display:grid;gap:4px;">
+                                ${p.budgetBreakdown.map(b => `<div>${esc(b.category)}: Planned ${inr(b.plannedAmount)} / Spent ${inr(b.actualSpent)}</div>`).join('')}
+                            </div>
+                        </details>` : ''}
                     <div class="ew-card-actions" style="margin-top:10px;">
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-express-proj="${p.projectId}">Express Interest / Commit Funds</button>
                         ${p.pitchDeckUrl ? `<a href="${esc(p.pitchDeckUrl)}" target="_blank" rel="noopener noreferrer" class="ew-btn ew-btn-outline ew-btn-sm">Pitch Deck ↗</a>` : ''}

@@ -246,16 +246,24 @@
 
     function movieCardHtml(m) {
         const saved = isSaved('USER_WISHLIST_MOVIE', m.id);
+        const avg = Number(m.avgRating || 0).toFixed(1);
+        const rCount = Number(m.ratingCount || 0);
+        const cCount = Number(m.commentCount || 0);
         return `
             <article class="ew-panel">
-                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#0f172a,#312e81);">
-                    <span class="ew-media-pill">${esc(m.genre || 'Showreel')}</span>
+                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#0f172a,#312e81); ${m.thumbUrl ? `background-image:linear-gradient(180deg,rgba(15,23,42,0.35),rgba(15,23,42,0.88)),url('${esc(m.thumbUrl)}');background-size:cover;background-position:center;` : ''}">
+                    <span class="ew-media-pill">${esc(m.genre || 'Showreel')}${m.format && m.format !== m.genre ? ' · ' + esc(m.format) : ''}</span>
                     <strong>${esc(m.title)}</strong>
                 </div>
                 <p class="ew-meta-note">${esc(m.studio)} ${m.releaseLabel ? '• ' + esc(m.releaseLabel) : ''}</p>
+                <div style="display:flex; gap:10px; align-items:center; font-size:12px; margin-top:4px; color:#b45309; font-weight:700;">
+                    <span>★ ${avg} (${rCount} ${rCount === 1 ? 'rating' : 'ratings'})</span>
+                    <span style="color:#475569;">💬 ${cCount} ${cCount === 1 ? 'comment' : 'comments'}</span>
+                </div>
                 <p style="font-size:13px; margin-top:8px;">${esc(m.desc || '')}</p>
                 <div class="ew-card-actions">
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-play-movie="${m.id}">Watch</button>
+                    ${m.companyId && m.movieId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-rate-movie="${m.id}">★ Rate &amp; Comment</button>` : ''}
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_MOVIE" data-id="${m.id}" data-title="${esc(m.title)}" data-sub="${esc(m.studio)}">${saved ? 'Saved ✓' : 'Save'}</button>
                 </div>
             </article>`;
@@ -264,14 +272,19 @@
     function renderMovies() {
         const q = ($('#movie-search-input')?.value || '').trim().toLowerCase();
         const genre = ($('#movie-genre-filter')?.value || '').trim().toLowerCase();
+        const lang = ($('#movie-language-filter')?.value || '').trim().toLowerCase();
         const kindTab = state.tabs.movie;
-        const filtered = state.movies.filter((m) => {
+        let filtered = state.movies.filter((m) => {
             if (kindTab === 'trailers' && m.kind !== 'trailer') return false;
             if (kindTab === 'history' && !state.recentMovieIds.includes(Number(m.id))) return false;
-            if (genre && !String(m.genre || '').toLowerCase().includes(genre)) return false;
-            if (q && ![m.title, m.studio, m.genre, m.desc].join(' ').toLowerCase().includes(q)) return false;
+            if (genre && !`${m.genre || ''} ${m.format || ''} ${m.desc || ''}`.toLowerCase().includes(genre)) return false;
+            if (lang && !`${m.language || ''} ${m.releaseLabel || ''} ${m.desc || ''}`.toLowerCase().includes(lang)) return false;
+            if (q && ![m.title, m.studio, m.genre, m.format, m.language, m.desc].join(' ').toLowerCase().includes(q)) return false;
             return true;
         });
+        if (kindTab === 'top-rated') {
+            filtered = [...filtered].sort((a, b) => Number(b.avgRating || 0) - Number(a.avgRating || 0) || Number(b.ratingCount || 0) - Number(a.ratingCount || 0));
+        }
         const grid = $('#movies-grid');
         if (grid) {
             grid.innerHTML = filtered.length
@@ -540,16 +553,110 @@
         }
 
         const playBtn = e.target.closest('[data-play-movie]');
-        if (playBtn) {
-            const m = state.movies.find((x) => Number(x.id) === Number(playBtn.dataset.playMovie));
+        const rateBtn = e.target.closest('[data-rate-movie]');
+        if (playBtn || rateBtn) {
+            const targetMovieId = Number((playBtn || rateBtn).dataset.playMovie || (playBtn || rateBtn).dataset.rateMovie);
+            const m = state.movies.find((x) => Number(x.id) === targetMovieId);
             if (!m) return;
-            state.recentMovieIds = [Number(m.id), ...state.recentMovieIds.filter((x) => x !== Number(m.id))].slice(0, 6);
+            if (playBtn) {
+                state.recentMovieIds = [Number(m.id), ...state.recentMovieIds.filter((x) => x !== Number(m.id))].slice(0, 6);
+                renderHome();
+            }
             const url = String(m.videoUrl || '');
-            const player = /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url) || url.startsWith('/uploads/')
-                ? `<video controls autoplay style="width:100%;max-height:360px;border-radius:12px;background:#000;" src="${esc(url)}"></video>`
-                : `<p>${url ? `<a class="ew-btn ew-btn-primary ew-btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open Video Link ↗</a>` : 'No video URL uploaded.'}</p>`;
-            openModal(m.title, `${player}<p style="margin-top:12px;"><strong>${esc(m.studio)}</strong></p><p>${esc(m.desc || '')}</p>`);
-            renderHome();
+            const player = playBtn
+                ? (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url) || url.startsWith('/uploads/')
+                    ? `<video controls autoplay style="width:100%;max-height:320px;border-radius:12px;background:#000;" src="${esc(url)}"></video>`
+                    : `<p>${url ? `<a class="ew-btn ew-btn-primary ew-btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open Video Link ↗</a>` : 'No video URL uploaded.'}</p>`)
+                : '';
+
+            const canReview = Boolean(m.companyId && m.movieId);
+            const reviewBoxHtml = canReview ? `
+                <hr style="margin:14px 0;border:none;border-top:1px solid #e2e8f0;">
+                <div id="mv-rev-summary" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <strong>Audience Rating: ★ <span id="mv-rev-avg">${Number(m.avgRating || 0).toFixed(1)}</span> / 5 (<span id="mv-rev-cnt">${Number(m.ratingCount || 0)}</span> ratings)</strong>
+                    <span class="ew-meta-note"><span id="mv-cmt-cnt">${Number(m.commentCount || 0)}</span> comments</span>
+                </div>
+                <form id="mv-review-form" style="display:grid;gap:8px;margin-bottom:12px;padding:10px;background:#f8fafc;border-radius:10px;">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                        <span style="font-size:13px;font-weight:700;">Your Rating:</span>
+                        <div id="mv-star-btns" style="display:flex;gap:4px;">
+                            ${[1, 2, 3, 4, 5].map(n => `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm mv-star-pick" data-val="${n}" style="padding:4px 9px;">${n} ★</button>`).join('')}
+                        </div>
+                        <input type="hidden" id="mv-selected-rating" value="5">
+                    </div>
+                    <textarea id="mv-comment-inp" class="ew-input" rows="2" placeholder="Write your comment or review about this movie..."></textarea>
+                    <div style="display:flex;justify-content:flex-end;">
+                        <button type="submit" class="ew-btn ew-btn-primary ew-btn-sm">Submit Rating &amp; Comment</button>
+                    </div>
+                </form>
+                <div id="mv-reviews-list" style="max-height:220px;overflow-y:auto;display:grid;gap:8px;"><p class="ew-meta-note">Loading comments...</p></div>
+            ` : '';
+
+            openModal(m.title, `${player}<p style="margin-top:10px;"><strong>${esc(m.studio)}</strong> · <span class="ew-meta-note">${esc(m.genre || 'Movie')}</span></p><p>${esc(m.desc || '')}</p>${reviewBoxHtml}`);
+
+            if (canReview) {
+                let chosenRating = 5;
+                const highlightStars = (val) => {
+                    chosenRating = val;
+                    document.getElementById('mv-selected-rating').value = String(val);
+                    document.querySelectorAll('.mv-star-pick').forEach(btn => {
+                        const active = Number(btn.dataset.val) <= val;
+                        btn.style.background = active ? '#f59e0b' : '';
+                        btn.style.color = active ? '#fff' : '';
+                        btn.style.borderColor = active ? '#f59e0b' : '';
+                    });
+                };
+                highlightStars(5);
+                document.querySelectorAll('.mv-star-pick').forEach(btn => btn.addEventListener('click', () => highlightStars(Number(btn.dataset.val))));
+
+                const renderReviewsList = (data) => {
+                    m.avgRating = data.avgRating || 0;
+                    m.ratingCount = data.ratingCount || 0;
+                    m.commentCount = data.commentCount || 0;
+                    const avgEl = document.getElementById('mv-rev-avg');
+                    const cntEl = document.getElementById('mv-rev-cnt');
+                    const cmtEl = document.getElementById('mv-cmt-cnt');
+                    if (avgEl) avgEl.textContent = Number(m.avgRating).toFixed(1);
+                    if (cntEl) cntEl.textContent = String(m.ratingCount);
+                    if (cmtEl) cmtEl.textContent = String(m.commentCount);
+                    const listBox = document.getElementById('mv-reviews-list');
+                    if (listBox) {
+                        const revs = data.reviews || [];
+                        listBox.innerHTML = revs.length ? revs.map(r => `
+                            <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;">
+                                <div style="display:flex;justify-content:space-between;gap:8px;">
+                                    <strong>${esc(r.reviewerName)} <small style="color:#64748b;">(${esc(r.reviewerRole)})</small></strong>
+                                    ${r.rating ? `<span style="color:#b45309;font-weight:700;">${'★'.repeat(r.rating)} (${r.rating}/5)</span>` : ''}
+                                </div>
+                                ${r.commentText ? `<div style="margin-top:4px;">${esc(r.commentText)}</div>` : ''}
+                                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${esc(String(r.createdAt || '').replace('T', ' ').slice(0, 16))}</div>
+                            </div>`).join('') : '<p class="ew-meta-note">No ratings or comments yet. Be the first to rate!</p>';
+                    }
+                    renderMovies();
+                };
+
+                api(`/api/movies/${m.companyId}/${encodeURIComponent(m.movieId)}/reviews`).then(renderReviewsList).catch(() => {});
+
+                document.getElementById('mv-review-form')?.addEventListener('submit', async (ev) => {
+                    ev.preventDefault();
+                    try {
+                        const res = await api(`/api/movies/${m.companyId}/${encodeURIComponent(m.movieId)}/reviews`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                rating: chosenRating,
+                                commentText: document.getElementById('mv-comment-inp')?.value || '',
+                                movieTitle: m.title
+                            })
+                        });
+                        if (document.getElementById('mv-comment-inp')) document.getElementById('mv-comment-inp').value = '';
+                        renderReviewsList(res);
+                        showToast('Thank you! Your rating and comment have been published.');
+                    } catch (err) {
+                        showToast(err.message);
+                    }
+                });
+            }
             return;
         }
 
@@ -653,7 +760,7 @@
         }
     });
 
-    ['movie-view-select', 'movie-genre-filter'].forEach((id) => document.getElementById(id)?.addEventListener('change', (e) => {
+    ['movie-view-select', 'movie-genre-filter', 'movie-language-filter'].forEach((id) => document.getElementById(id)?.addEventListener('change', (e) => {
         if (id === 'movie-view-select') state.tabs.movie = e.target.value;
         renderMovies();
     }));

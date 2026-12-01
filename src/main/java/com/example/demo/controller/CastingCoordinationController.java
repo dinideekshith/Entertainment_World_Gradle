@@ -1,0 +1,328 @@
+package com.example.demo.controller;
+
+import com.example.demo.model.UserAccount;
+import com.example.demo.model.UserRole;
+import com.example.demo.service.CastingCoordinationService;
+import com.example.demo.service.CastingPortalBridgeService;
+import com.example.demo.service.SessionAuthService;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.service.FileStorageService;
+import in.sp.main.service.SessionAuthHelper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/dashboard")
+public class CastingCoordinationController {
+
+    private final CastingCoordinationService coordService;
+    private final SessionAuthHelper authHelper;
+    private final SessionAuthService sessionAuthService;
+    private final CastingPortalBridgeService bridgeService;
+    private final FileStorageService fileStorage;
+
+    public CastingCoordinationController(
+            CastingCoordinationService coordService,
+            SessionAuthHelper authHelper,
+            SessionAuthService sessionAuthService,
+            CastingPortalBridgeService bridgeService,
+            FileStorageService fileStorage
+    ) {
+        this.coordService = coordService;
+        this.authHelper = authHelper;
+        this.sessionAuthService = sessionAuthService;
+        this.bridgeService = bridgeService;
+        this.fileStorage = fileStorage;
+    }
+
+    // ==================== EVENT MANAGER COORDINATION ====================
+
+    @GetMapping("/event-coordination/managers")
+    public List<Map<String, Object>> searchEventManagers(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String city,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        return coordService.searchEventManagers(q, city);
+    }
+
+    @GetMapping("/event-coordination/requests")
+    public List<Map<String, Object>> listEventRequests(
+            @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) String status,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.listCompanyEventRequests(requireCastingCompany(request, session), projectId, status);
+    }
+
+    @PostMapping("/event-coordination/requests")
+    public ResponseEntity<Map<String, Object>> createEventRequest(
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(coordService.createEventCoordinationRequest(requireCastingCompany(request, session), body));
+    }
+
+    @PatchMapping("/event-coordination/requests/{id}/status")
+    public Map<String, Object> updateEventRequestStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.updateEventRequestStatusAsCompany(requireCastingCompany(request, session), id, body);
+    }
+
+    @PostMapping(value = "/event-coordination/requests/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadEventCoordinationDoc(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.uploadCoordinationDocument(requireCastingCompany(request, session), null, id, file);
+    }
+
+    @GetMapping("/event-coordination/requests/{id}/messages")
+    public List<Map<String, Object>> listEventMessages(
+            @PathVariable Long id,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.listCoordinationMessages(requireCastingCompany(request, session), null, id);
+    }
+
+    @PostMapping("/event-coordination/requests/{id}/messages")
+    public Map<String, Object> postEventMessage(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.postCoordinationMessage(requireCastingCompany(request, session), null, id, body);
+    }
+
+    // ==================== VENDOR COORDINATION ====================
+
+    @GetMapping("/vendor-coordination/vendors")
+    public List<Map<String, Object>> searchVendors(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) String q,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        return coordService.searchVendors(category, city, maxPrice, q);
+    }
+
+    @PostMapping("/vendor-coordination/enquiries/{vendorId}")
+    public ResponseEntity<Map<String, Object>> sendVendorEnquiry(
+            @PathVariable Long vendorId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(coordService.sendVendorEnquiry(requireCastingCompany(request, session), vendorId, body));
+    }
+
+    @GetMapping("/vendor-coordination/bookings")
+    public List<Map<String, Object>> listVendorBookings(HttpServletRequest request, HttpSession session) {
+        return coordService.listVendorBookings(requireCastingCompany(request, session));
+    }
+
+    @GetMapping("/vendor-coordination/quotations")
+    public List<Map<String, Object>> listVendorQuotations(HttpServletRequest request, HttpSession session) {
+        return coordService.listVendorQuotations(requireCastingCompany(request, session));
+    }
+
+    @PostMapping("/vendor-coordination/quotations/{id}/respond")
+    public Map<String, Object> respondVendorQuotation(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.respondVendorQuotation(
+                requireCastingCompany(request, session), id, body.get("action"), body.get("note"));
+    }
+
+    @GetMapping("/vendor-coordination/payments")
+    public List<Map<String, Object>> listVendorPayments(HttpServletRequest request, HttpSession session) {
+        return coordService.listVendorPayments(requireCastingCompany(request, session));
+    }
+
+    @PostMapping("/vendor-coordination/payments/{id}/pay")
+    public Map<String, Object> recordVendorPayment(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.recordVendorPayment(requireCastingCompany(request, session), id, body);
+    }
+
+    // ==================== VENUE VENDOR COORDINATION ====================
+
+    @GetMapping("/vendor-coordination/venues")
+    public List<Map<String, Object>> searchVenues(
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String venueType,
+            @RequestParam(required = false) Integer guests,
+            @RequestParam(required = false) BigDecimal maxBudget,
+            @RequestParam(required = false) String query,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        return coordService.searchVenues(city, venueType, guests, maxBudget, query);
+    }
+
+    @PostMapping("/vendor-coordination/venues/{venueId}/enquiries")
+    public ResponseEntity<Map<String, Object>> sendVenueEnquiry(
+            @PathVariable Long venueId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(coordService.sendVenueEnquiry(requireCastingCompany(request, session), venueId, body));
+    }
+
+    @GetMapping("/vendor-coordination/venues/enquiries")
+    public List<Map<String, Object>> listVenueEnquiries(HttpServletRequest request, HttpSession session) {
+        return coordService.listVenueEnquiries(requireCastingCompany(request, session));
+    }
+
+    @GetMapping("/vendor-coordination/venues/quotations")
+    public List<Map<String, Object>> listVenueQuotations(HttpServletRequest request, HttpSession session) {
+        return coordService.listVenueQuotations(requireCastingCompany(request, session));
+    }
+
+    @PostMapping("/vendor-coordination/venues/quotations/{id}/respond")
+    public Map<String, Object> respondVenueQuotation(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        String action = body.get("action") == null ? "" : String.valueOf(body.get("action"));
+        BigDecimal counter = body.get("counterOfferAmount") == null || String.valueOf(body.get("counterOfferAmount")).isBlank()
+                ? null : new BigDecimal(String.valueOf(body.get("counterOfferAmount")));
+        String note = body.get("note") == null ? null : String.valueOf(body.get("note"));
+        return coordService.respondVenueQuotation(requireCastingCompany(request, session), id, action, counter, note);
+    }
+
+    @GetMapping("/vendor-coordination/venues/bookings")
+    public List<Map<String, Object>> listVenueBookings(HttpServletRequest request, HttpSession session) {
+        return coordService.listVenueBookings(requireCastingCompany(request, session));
+    }
+
+    @PostMapping("/vendor-coordination/venues/bookings/{id}/confirm")
+    public Map<String, Object> confirmVenueBooking(
+            @PathVariable Long id,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.confirmVenueBooking(requireCastingCompany(request, session), id);
+    }
+
+    // ==================== PARTNER COMPANY PROFILES, WORKS & RATINGS ====================
+
+    @GetMapping("/partners/{partnerUserId}/works")
+    public Map<String, Object> getPartnerWorks(
+            @PathVariable Long partnerUserId,
+            @RequestParam(required = false) String partnerType,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        return coordService.getPartnerProfileAndWorks(partnerUserId, partnerType);
+    }
+
+    @PostMapping("/partners/{partnerUserId}/works/reviews")
+    public ResponseEntity<Map<String, Object>> submitPartnerReview(
+            @PathVariable Long partnerUserId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(coordService.submitPartnerWorkReview(requireCastingCompany(request, session), partnerUserId, body));
+    }
+
+    // ==================== CENTRALIZED COMMUNICATION CENTER ====================
+
+    @GetMapping("/comms/contacts")
+    public List<Map<String, Object>> listCommsContacts(
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String q,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.listUnifiedContacts(requireCastingCompany(request, session), role, q);
+    }
+
+    @GetMapping("/comms/conversations")
+    public List<Map<String, Object>> listCommsConversations(HttpServletRequest request, HttpSession session) {
+        return coordService.listUnifiedConversations(requireCastingCompany(request, session));
+    }
+
+    @GetMapping("/comms/threads/{partnerId}")
+    public List<Map<String, Object>> getCommsThread(
+            @PathVariable Long partnerId,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.getUnifiedConversation(requireCastingCompany(request, session), partnerId);
+    }
+
+    @PostMapping("/comms/threads/{partnerId}")
+    public Map<String, Object> sendCommsMessage(
+            @PathVariable Long partnerId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.sendUnifiedMessage(requireCastingCompany(request, session), partnerId, body);
+    }
+
+    @PostMapping(value = "/comms/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, String> uploadCommsAttachment(
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        String url = fileStorage.store(file, "docs");
+        Map<String, String> out = new LinkedHashMap<>();
+        out.put("url", url);
+        out.put("fileName", file.getOriginalFilename() != null ? file.getOriginalFilename() : "attachment");
+        return out;
+    }
+
+    private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
+        if (session != null && SessionAuthHelper.ROLE_COMPANY.equals(session.getAttribute(SessionAuthHelper.SESSION_ROLE))) {
+            return authHelper.requirePaidDashboardCompany(session);
+        }
+        UserAccount castingUser = sessionAuthService.requireUser(request, UserRole.CASTING);
+        return bridgeService.resolveOrCreateCastingCompany(castingUser);
+    }
+}

@@ -34,6 +34,15 @@ public class CommunicationMessage {
     @Column(length = 140)
     private String senderName;
 
+    @Column(length = 20)
+    private String senderRole = "CASTING"; // CASTING or ACTOR
+
+    @Column(length = 500)
+    private String attachmentUrl;
+
+    @Column(length = 255)
+    private String attachmentName;
+
     @Column(nullable = false)
     private boolean readByRecipient = false;
 
@@ -69,4 +78,13 @@ public class CommunicationMessage {
 
     public LocalDateTime getSentAt() { return sentAt; }
     public void setSentAt(LocalDateTime sentAt) { this.sentAt = sentAt; }
+
+    public String getSenderRole() { return senderRole; }
+    public void setSenderRole(String senderRole) { this.senderRole = senderRole; }
+
+    public String getAttachmentUrl() { return attachmentUrl; }
+    public void setAttachmentUrl(String attachmentUrl) { this.attachmentUrl = attachmentUrl; }
+
+    public String getAttachmentName() { return attachmentName; }
+    public void setAttachmentName(String attachmentName) { this.attachmentName = attachmentName; }
 }

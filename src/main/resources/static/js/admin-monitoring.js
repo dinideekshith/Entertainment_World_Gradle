@@ -132,7 +132,11 @@
     async function loadCastingMonitor() {
         const box = document.getElementById('adm-casting-box');
         if (!box) return;
-        const d = await api('/api/admin/monitoring/casting');
+        const [d, fundraisingReqs] = await Promise.all([
+            api('/api/admin/monitoring/casting'),
+            api('/api/admin/fundraising-requests').catch(() => [])
+        ]);
+        const pendingFr = (fundraisingReqs || []).filter(r => r.status === 'PENDING_APPROVAL');
         box.innerHTML = `
             <p class="ew-app-meta">${esc(d.syncNote)}</p>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0;">
@@ -141,11 +145,57 @@
                 <div class="ew-panel" style="padding:10px;"><small>Applications</small><div style="font-size:1.2rem;font-weight:700;">${d.applicationsCount}</div></div>
                 <div class="ew-panel" style="padding:10px;"><small>Auditions</small><div style="font-size:1.2rem;font-weight:700;">${d.auditionsCount}</div></div>
                 <div class="ew-panel" style="padding:10px;"><small>Artist Contracts</small><div style="font-size:1.2rem;font-weight:700;">${d.contractsCount}</div></div>
+                <div class="ew-panel" style="padding:10px;"><small>Fundraising Pending</small><div style="font-size:1.2rem;font-weight:700;color:#b45309;">${pendingFr.length}</div></div>
             </div>
+
+            <h3 style="margin-top:16px;">Movie Fundraising Approval Queue (${(fundraisingReqs || []).length})</h3>
+            <p class="ew-app-meta">Only approved fundraising projects become visible in the Investor Dashboard.</p>
+            <div class="ew-table-wrap" style="margin-bottom:18px;"><table class="ew-table"><thead><tr><th>Code</th><th>Movie Project</th><th>Company</th><th>Requested / Budget</th><th>Purpose &amp; Terms</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                ${(fundraisingReqs || []).map((r) => `
+                    <tr>
+                        <td><strong>${esc(r.requestCode)}</strong></td>
+                        <td>${esc(r.projectTitle)}</td>
+                        <td>${esc(r.castingCompanyName)}</td>
+                        <td>₹${Number(r.requiredInvestmentAmount || 0).toLocaleString('en-IN')}<br><small>Budget: ₹${Number(r.totalProjectBudget || 0).toLocaleString('en-IN')}</small></td>
+                        <td><small>${esc(r.investmentPurpose || '')}<br><em>${esc(r.expectedReturns || '')}</em></small></td>
+                        <td><strong>${esc(r.status)}</strong>${r.adminRemarks ? `<br><small>${esc(r.adminRemarks)}</small>` : ''}</td>
+                        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                            ${r.status === 'PENDING_APPROVAL' ? `
+                                <button type="button" class="ew-btn ew-btn-primary ew-btn-sm adm-fr-approve" data-id="${r.id}">Approve &amp; Publish</button>
+                                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm adm-fr-reject" data-id="${r.id}">Reject</button>
+                            ` : '<small>Reviewed</small>'}
+                        </td>
+                    </tr>`).join('') || '<tr><td colspan="7">No fundraising requests submitted yet.</td></tr>'}
+            </tbody></table></div>
+
             <h3>Casting Projects</h3>
             <div class="ew-table-wrap"><table class="ew-table"><thead><tr><th>ID</th><th>Title</th><th>Type</th><th>Location</th><th>Status</th></tr></thead><tbody>
                 ${(d.projects || []).map((p) => `<tr><td>#${p.id}</td><td>${esc(p.title)}</td><td>${esc(p.type)}</td><td>${esc(p.city)}</td><td>${esc(p.status)}</td></tr>`).join('') || '<tr><td colspan="5">No casting projects yet.</td></tr>'}
             </tbody></table></div>`;
+
+        box.querySelectorAll('.adm-fr-approve').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const remarks = prompt('Optional finance approval remarks:', 'Approved for Investor Marketplace listing') ?? 'Approved';
+                await api(`/api/admin/fundraising-requests/${btn.dataset.id}/approve`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ remarks })
+                });
+                showToast('Fundraising request approved — project is now live in Investor Dashboard.');
+                loadCastingMonitor();
+            });
+        });
+        box.querySelectorAll('.adm-fr-reject').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const remarks = prompt('Reason for rejecting fundraising request:', 'Insufficient budget breakdown');
+                if (remarks === null) return;
+                await api(`/api/admin/fundraising-requests/${btn.dataset.id}/reject`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ remarks })
+                });
+                showToast('Fundraising request rejected.');
+                loadCastingMonitor();
+            });
+        });
     }
 
     async function loadBrandsMonitor() {

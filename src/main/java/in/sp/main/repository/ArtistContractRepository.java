@@ -7,5 +7,8 @@ import java.util.Optional;
 
 public interface ArtistContractRepository extends JpaRepository<ArtistContract, Long> {
     List<ArtistContract> findByCompanyIdOrderByIdDesc(Long companyId);
+    List<ArtistContract> findByArtistIdOrderByIdDesc(Long artistId);
+    Optional<ArtistContract> findByOfferId(Long offerId);
     Optional<ArtistContract> findByIdAndCompanyId(Long id, Long companyId);
+    Optional<ArtistContract> findByIdAndArtistId(Long id, Long artistId);
 }

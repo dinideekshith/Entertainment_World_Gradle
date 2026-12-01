@@ -258,6 +258,7 @@ class RazorpayIntegrationTest {
         proj.setTargetCategory("Actor");
         proj.setPostedDate(LocalDate.now());
         proj.setOpenForInvestment(true);
+        proj.setFundraisingApprovalStatus("APPROVED");
         proj.setFundingGoal(new BigDecimal("1000000"));
         proj = castingProjectRepository.save(proj);
 

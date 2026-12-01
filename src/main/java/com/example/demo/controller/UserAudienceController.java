@@ -51,6 +51,7 @@ public class UserAudienceController {
     private final UserAudienceBookingRepository bookingRepo;
     private final VendorNotificationRepository notificationRepo;
     private final RazorpayPaymentTransactionRepository razorpayTxRepo;
+    private final MovieReelReviewRepository movieReelReviewRepo;
 
     public UserAudienceController(
             SessionAuthService sessionAuthService,
@@ -65,7 +66,8 @@ public class UserAudienceController {
             SavedWishlistItemRepository wishlistRepo,
             UserAudienceBookingRepository bookingRepo,
             VendorNotificationRepository notificationRepo,
-            RazorpayPaymentTransactionRepository razorpayTxRepo
+            RazorpayPaymentTransactionRepository razorpayTxRepo,
+            MovieReelReviewRepository movieReelReviewRepo
     ) {
         this.sessionAuthService = sessionAuthService;
         this.userAccountRepo = userAccountRepo;
@@ -80,6 +82,7 @@ public class UserAudienceController {
         this.bookingRepo = bookingRepo;
         this.notificationRepo = notificationRepo;
         this.razorpayTxRepo = razorpayTxRepo;
+        this.movieReelReviewRepo = movieReelReviewRepo;
     }
 
     @GetMapping("/overview")
@@ -271,18 +274,33 @@ public class UserAudienceController {
                 .toList();
         List<Map<String, Object>> items = new ArrayList<>();
         long syntheticSeq = 1;
+        Map<String, List<MovieReelReview>> reviewsByKey = movieReelReviewRepo.findAll().stream()
+                .collect(Collectors.groupingBy(r -> r.getCompanyId() + "::" + r.getMovieId()));
         for (CastingCompany c : studios) {
             List<Map<String, Object>> reels = mediaJsonHelper.parseVideos(c.getShowreelVideosJson());
+            int idx = 0;
             for (Map<String, Object> r : reels) {
+                String movieItemId = String.valueOf(r.getOrDefault("id", "idx-" + idx));
+                idx++;
+                String format = String.valueOf(r.getOrDefault("category", "Showcase"));
+                String genreVal = String.valueOf(r.getOrDefault("genre", "")).trim();
+                String relLabel = String.valueOf(r.getOrDefault("releaseYear", "")).trim();
+                List<MovieReelReview> movieRevs = reviewsByKey.getOrDefault(c.getId() + "::" + movieItemId, List.of());
+                Map<String, Object> stats = MovieReelReviewController.computeRatingStats(movieRevs);
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("id", syntheticSeq++);
                 m.put("companyId", c.getId());
-                m.put("kind", String.valueOf(r.getOrDefault("category", "Showreel")).toLowerCase(Locale.ROOT).contains("trailer") ? "trailer" : "movie");
+                m.put("movieId", movieItemId);
+                m.put("kind", format.toLowerCase(Locale.ROOT).contains("trailer") ? "trailer" : "movie");
+                m.put("format", format);
                 m.put("title", r.getOrDefault("title", c.getCompanyName() + " Showcase"));
                 m.put("studio", c.getCompanyName());
-                m.put("genre", r.getOrDefault("category", "Showcase"));
-                m.put("language", "Multi-lingual");
-                m.put("releaseLabel", r.getOrDefault("releaseYear", ""));
+                m.put("genre", genreVal.isEmpty() ? format : genreVal);
+                m.put("language", !relLabel.isEmpty() ? relLabel : "Multi-lingual");
+                m.put("releaseLabel", relLabel);
+                m.put("avgRating", stats.get("avgRating"));
+                m.put("ratingCount", stats.get("ratingCount"));
+                m.put("commentCount", stats.get("commentCount"));
                 m.put("desc", r.getOrDefault("description", c.getCompanyDescription()));
                 m.put("videoUrl", r.getOrDefault("url", ""));
                 m.put("thumbUrl", r.getOrDefault("thumb", c.getCompanyLogoPath()));

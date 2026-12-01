@@ -159,6 +159,9 @@ public class CastingCompany {
     @Column(columnDefinition = "TEXT")
     private String portfolioPhotosJson;
 
+    @Column(columnDefinition = "TEXT")
+    private String studioPreferencesJson;
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -313,6 +316,9 @@ public class CastingCompany {
 
     public String getPortfolioPhotosJson() { return portfolioPhotosJson; }
     public void setPortfolioPhotosJson(String portfolioPhotosJson) { this.portfolioPhotosJson = portfolioPhotosJson; }
+
+    public String getStudioPreferencesJson() { return studioPreferencesJson; }
+    public void setStudioPreferencesJson(String studioPreferencesJson) { this.studioPreferencesJson = studioPreferencesJson; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

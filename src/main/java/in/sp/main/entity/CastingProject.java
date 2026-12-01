@@ -1,7 +1,12 @@
 package in.sp.main.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Casting call / project posted by a verified & subscribed Casting Company,
@@ -232,6 +237,61 @@ public class CastingProject {
     @Column(length = 500)
     private String pitchDeckUrl;
 
+    // 10. Movie Project & Controlled External Fundraising Metadata
+    @Column(columnDefinition = "TEXT")
+    private String storyline;
+
+    @Column(length = 100)
+    private String genre;
+
+    @Column(length = 150)
+    private String directorName;
+
+    @Column(length = 150)
+    private String producerName;
+
+    @Column(precision = 15, scale = 2)
+    private BigDecimal totalEstimatedBudget;
+
+    @Column(nullable = false)
+    private boolean requiresExternalInvestment = false;
+
+    @Column(precision = 15, scale = 2)
+    private BigDecimal alreadyRaisedAmount = BigDecimal.ZERO;
+
+    @Column(precision = 15, scale = 2)
+    private BigDecimal requiredInvestmentAmount;
+
+    @Column(length = 1000)
+    private String investmentPurpose;
+
+    private LocalDate fundingDeadline;
+
+    @Column(columnDefinition = "TEXT")
+    private String investmentProposal;
+
+    @Column(length = 1000)
+    private String expectedReturns;
+
+    @Column(length = 30)
+    private String investmentVisibility = "PUBLIC"; // PUBLIC, INVITE_ONLY
+
+    @Column(length = 30)
+    private String fundraisingApprovalStatus = "NOT_REQUIRED"; // NOT_REQUIRED, DRAFT, PENDING_APPROVAL, APPROVED, REJECTED
+
+    @Column(length = 1000)
+    private String fundraisingAdminRemarks;
+
+    private LocalDateTime fundraisingSubmittedAt;
+    private LocalDateTime fundraisingReviewedAt;
+
+    @Column(length = 150)
+    private String fundraisingReviewedBy;
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ActingRequirement> actingRequirements = new ArrayList<>();
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -444,4 +504,61 @@ public class CastingProject {
 
     public String getPitchDeckUrl() { return pitchDeckUrl; }
     public void setPitchDeckUrl(String pitchDeckUrl) { this.pitchDeckUrl = pitchDeckUrl; }
+
+    public String getStoryline() { return storyline; }
+    public void setStoryline(String storyline) { this.storyline = storyline; }
+
+    public String getGenre() { return genre; }
+    public void setGenre(String genre) { this.genre = genre; }
+
+    public String getDirectorName() { return directorName; }
+    public void setDirectorName(String directorName) { this.directorName = directorName; }
+
+    public String getProducerName() { return producerName; }
+    public void setProducerName(String producerName) { this.producerName = producerName; }
+
+    public BigDecimal getTotalEstimatedBudget() { return totalEstimatedBudget; }
+    public void setTotalEstimatedBudget(BigDecimal totalEstimatedBudget) { this.totalEstimatedBudget = totalEstimatedBudget; }
+
+    public boolean isRequiresExternalInvestment() { return requiresExternalInvestment; }
+    public void setRequiresExternalInvestment(boolean requiresExternalInvestment) { this.requiresExternalInvestment = requiresExternalInvestment; }
+
+    public BigDecimal getAlreadyRaisedAmount() { return alreadyRaisedAmount; }
+    public void setAlreadyRaisedAmount(BigDecimal alreadyRaisedAmount) { this.alreadyRaisedAmount = alreadyRaisedAmount; }
+
+    public BigDecimal getRequiredInvestmentAmount() { return requiredInvestmentAmount; }
+    public void setRequiredInvestmentAmount(BigDecimal requiredInvestmentAmount) { this.requiredInvestmentAmount = requiredInvestmentAmount; }
+
+    public String getInvestmentPurpose() { return investmentPurpose; }
+    public void setInvestmentPurpose(String investmentPurpose) { this.investmentPurpose = investmentPurpose; }
+
+    public LocalDate getFundingDeadline() { return fundingDeadline; }
+    public void setFundingDeadline(LocalDate fundingDeadline) { this.fundingDeadline = fundingDeadline; }
+
+    public String getInvestmentProposal() { return investmentProposal; }
+    public void setInvestmentProposal(String investmentProposal) { this.investmentProposal = investmentProposal; }
+
+    public String getExpectedReturns() { return expectedReturns; }
+    public void setExpectedReturns(String expectedReturns) { this.expectedReturns = expectedReturns; }
+
+    public String getInvestmentVisibility() { return investmentVisibility; }
+    public void setInvestmentVisibility(String investmentVisibility) { this.investmentVisibility = investmentVisibility; }
+
+    public String getFundraisingApprovalStatus() { return fundraisingApprovalStatus; }
+    public void setFundraisingApprovalStatus(String fundraisingApprovalStatus) { this.fundraisingApprovalStatus = fundraisingApprovalStatus; }
+
+    public String getFundraisingAdminRemarks() { return fundraisingAdminRemarks; }
+    public void setFundraisingAdminRemarks(String fundraisingAdminRemarks) { this.fundraisingAdminRemarks = fundraisingAdminRemarks; }
+
+    public LocalDateTime getFundraisingSubmittedAt() { return fundraisingSubmittedAt; }
+    public void setFundraisingSubmittedAt(LocalDateTime fundraisingSubmittedAt) { this.fundraisingSubmittedAt = fundraisingSubmittedAt; }
+
+    public LocalDateTime getFundraisingReviewedAt() { return fundraisingReviewedAt; }
+    public void setFundraisingReviewedAt(LocalDateTime fundraisingReviewedAt) { this.fundraisingReviewedAt = fundraisingReviewedAt; }
+
+    public String getFundraisingReviewedBy() { return fundraisingReviewedBy; }
+    public void setFundraisingReviewedBy(String fundraisingReviewedBy) { this.fundraisingReviewedBy = fundraisingReviewedBy; }
+
+    public List<ActingRequirement> getActingRequirements() { return actingRequirements; }
+    public void setActingRequirements(List<ActingRequirement> actingRequirements) { this.actingRequirements = actingRequirements; }
 }

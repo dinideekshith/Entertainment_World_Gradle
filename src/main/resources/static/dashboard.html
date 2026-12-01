@@ -375,59 +375,56 @@
 
   <div class="dash-shell">
     <aside class="dash-sidebar">
-      <div class="side-group-label">Casting Desk</div>
+      <div class="side-group-label">Movie Projects &amp; Casting</div>
       <button class="side-link active" data-sec="dashboard" onclick="switchSection('dashboard')">
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-          <span>Dashboard Overview</span>
-        </span>
-      </button>
-      <button class="side-link" data-sec="post-project" onclick="switchSection('post-project')">
-        <span class="side-link-left">
-          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-          <span>Post Casting Call</span>
+          <span>Overview Dashboard</span>
         </span>
       </button>
       <button class="side-link" data-sec="projects" onclick="switchSection('projects')">
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-          <span>Casting Projects</span>
+          <span>My Movie Projects</span>
         </span>
         <span id="side-badge-projects" class="badge badge-showcase" style="font-size:0.65rem; padding:2px 6px;">0</span>
+      </button>
+      <button class="side-link" data-sec="post-project" onclick="switchSection('post-project')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span>Create New Project</span>
+        </span>
+      </button>
+      <button class="side-link" data-sec="acting-requirements" onclick="switchSection('acting-requirements')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span>Acting Requirements</span>
+        </span>
       </button>
       <button class="side-link" data-sec="applications" onclick="switchSection('applications')">
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-          <span>Applications</span>
+          <span>Talent Applications</span>
         </span>
         <span id="side-badge-apps" class="badge badge-neutral" style="font-size:0.65rem; padding:2px 6px;">0</span>
       </button>
-      <button class="side-link" data-sec="movies-reels" onclick="switchSection('movies-reels')">
-        <span class="side-link-left">
-          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 16 12 10 15 10 9"/></svg>
-          <span>Add Movies &amp; Reels</span>
-        </span>
-        <span id="side-badge-reels" class="badge badge-neutral" style="font-size:0.65rem; padding:2px 6px;">0</span>
-      </button>
-
-      <div class="side-group-label">Talent &amp; Auditions</div>
       <button class="side-link" data-sec="auditions" onclick="switchSection('auditions')">
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-          <span>Audition Management</span>
+          <span>Auditions &amp; Screen Tests</span>
         </span>
         <span id="side-badge-auds" class="badge badge-neutral" style="font-size:0.65rem; padding:2px 6px;">0</span>
       </button>
       <button class="side-link" data-sec="selection" onclick="switchSection('selection')">
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>
-          <span>Shortlist &amp; Selection</span>
+          <span>Shortlisted Artists</span>
         </span>
       </button>
       <button class="side-link" data-sec="search" onclick="switchSection('search')">
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <span>Actor Directory</span>
+          <span>Talent &amp; Artist Mgmt</span>
         </span>
       </button>
       <button class="side-link" data-sec="my-artists" onclick="switchSection('my-artists')">
@@ -438,22 +435,60 @@
       </button>
       <button class="side-link" data-sec="recommended" onclick="switchSection('recommended')">
         <span class="side-link-left">
-          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/></svg>
           <span>AI &amp; Recommended</span>
         </span>
       </button>
-
-      <div class="side-group-label">Operations &amp; Billing</div>
-      <button class="side-link" data-sec="messages" onclick="switchSection('messages')">
+      <button class="side-link" data-sec="contracts" onclick="switchSection('contracts')">
         <span class="side-link-left">
-          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>Messages &amp; Invites</span>
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span>Artist Agreements</span>
+        </span>
+      </button>
+      <button class="side-link" data-sec="my-cast-actors" onclick="switchSection('my-cast-actors')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>My Actors &amp; Payments</span>
+        </span>
+      </button>
+
+      <div class="side-group-label">Production &amp; Partners</div>
+      <button class="side-link" data-sec="event-coordination" onclick="switchSection('event-coordination')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/></svg>
+          <span>Event Coordination</span>
+        </span>
+      </button>
+      <button class="side-link" data-sec="vendor-coordination" onclick="switchSection('vendor-coordination')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>Vendor Coordination</span>
+        </span>
+      </button>
+      <button class="side-link" data-sec="production-schedule" onclick="switchSection('production-schedule')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Production Scheduling</span>
+        </span>
+      </button>
+      <button class="side-link" data-sec="budget" onclick="switchSection('budget')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Project Budget Mgmt</span>
         </span>
       </button>
       <button class="side-link" data-sec="investors" onclick="switchSection('investors')">
         <span class="side-link-left">
-          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-          <span>Find &amp; Pitch Investors</span>
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+          <span>Fundraising &amp; Investors</span>
+        </span>
+      </button>
+
+      <div class="side-group-label">Comms &amp; Studio Admin</div>
+      <button class="side-link" data-sec="comms" onclick="switchSection('comms')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Communication Center</span>
         </span>
       </button>
       <button class="side-link" data-sec="reports" onclick="switchSection('reports')">
@@ -462,17 +497,24 @@
           <span>Reports &amp; Analytics</span>
         </span>
       </button>
-      <button class="side-link" data-sec="team" onclick="switchSection('team')">
+      <button class="side-link" data-sec="notifications" onclick="switchSection('notifications')">
         <span class="side-link-left">
-          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>Casting Team</span>
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Notifications</span>
         </span>
       </button>
-      <button class="side-link" data-sec="contracts" onclick="switchSection('contracts')">
+      <button class="side-link" data-sec="team" onclick="switchSection('team')">
         <span class="side-link-left">
-          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-          <span>Contracts &amp; Expenses</span>
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span>Team Management</span>
         </span>
+      </button>
+      <button class="side-link" data-sec="movies-reels" onclick="switchSection('movies-reels')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 16 12 10 15 10 9"/></svg>
+          <span>Movies &amp; Reels Showcase</span>
+        </span>
+        <span id="side-badge-reels" class="badge badge-neutral" style="font-size:0.65rem; padding:2px 6px;">0</span>
       </button>
       <button class="side-link" data-sec="package" onclick="switchSection('package')">
         <span class="side-link-left">
@@ -484,6 +526,12 @@
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8z"/></svg>
           <span>Transaction History</span>
+        </span>
+      </button>
+      <button class="side-link" data-sec="settings" onclick="switchSection('settings')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
         </span>
       </button>
     </aside>
@@ -582,8 +630,9 @@
 
   <script src="/js/ew-core.js"></script>
   <script src="/js/razorpay-checkout.js?v=2"></script>
-  <script src="/js/ew-dashboard-ops.js"></script>
-  <script src="/js/ew-dashboard.js?v=4"></script>
+  <script src="/js/ew-dashboard-ops.js?v=3"></script>
+  <script src="/js/ew-casting-modules.js?v=3"></script>
+  <script src="/js/ew-dashboard.js?v=10"></script>
   <script src="/js/shared-platform-hub.js?v=2"></script>
 </body>
 </html>
