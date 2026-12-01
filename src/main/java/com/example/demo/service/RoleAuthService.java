@@ -64,6 +64,7 @@ public class RoleAuthService {
     private final InvestorProfileRepository investorProfileRepository;
     private final SessionAuthService sessionAuthService;
     private final PortalBridgeService portalBridgeService;
+    private final EmailOtpService emailOtpService;
 
     public RoleAuthService(
             UserAccountRepository userAccountRepository,
@@ -72,7 +73,8 @@ public class RoleAuthService {
             PlatformSettingRepository platformSettingRepository,
             InvestorProfileRepository investorProfileRepository,
             SessionAuthService sessionAuthService,
-            PortalBridgeService portalBridgeService) {
+            PortalBridgeService portalBridgeService,
+            EmailOtpService emailOtpService) {
         this.userAccountRepository = userAccountRepository;
         this.vendorProfileRepository = vendorProfileRepository;
         this.categoryVendorProfileRepository = categoryVendorProfileRepository;
@@ -80,6 +82,7 @@ public class RoleAuthService {
         this.investorProfileRepository = investorProfileRepository;
         this.sessionAuthService = sessionAuthService;
         this.portalBridgeService = portalBridgeService;
+        this.emailOtpService = emailOtpService;
     }
 
     public ResponseEntity<AuthResponse> registerProfessional(
@@ -124,6 +127,8 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, "Please upload a profile photo (JPG, PNG, or WEBP).");
         }
 
+        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.ACTOR);
+
         String storedPhoto;
         try {
             storedPhoto = storeFile(photoFile, PHOTO_DIR);
@@ -141,13 +146,17 @@ public class RoleAuthService {
         account.setPhone(phone);
         account.setCity(city);
         account.setPortfolioOrBio(portfolioOrBio);
-        account.setVerificationStatus(VerificationStatus.APPROVED);
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(java.time.LocalDateTime.now());
+        account.setCreatedAt(java.time.LocalDateTime.now());
+        account.setVerificationStatus(VerificationStatus.PENDING);
 
         UserAccount saved = userAccountRepository.save(account);
         portalBridgeService.syncProfessionalProfiles(saved);
+        emailOtpService.notifyAdminsOfNewRegistration(saved);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
-                category + " profile created successfully!",
+                category + " registration submitted! Your email is verified and your account is waiting for Admin approval.",
                 saved.getFullName(),
                 saved.getEmail(),
                 UserRole.ACTOR.name(),
@@ -361,6 +370,8 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, "Please upload a verification document (PDF, JPG, or PNG).");
         }
 
+        emailOtpService.consumeVerifiedEmailOtp(email, role);
+
         String storedFileName;
         try {
             storedFileName = storeFile(documentFile, UPLOAD_DIR);
@@ -373,16 +384,17 @@ public class RoleAuthService {
         account.setDocumentType(documentType);
         account.setDocumentNumber(documentNumber);
         account.setDocumentFileName(storedFileName);
-        boolean autoApproveVendor = (role == UserRole.VENDOR);
-        account.setVerificationStatus(autoApproveVendor ? VerificationStatus.APPROVED : VerificationStatus.PENDING);
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(java.time.LocalDateTime.now());
+        account.setCreatedAt(java.time.LocalDateTime.now());
+        account.setVerificationStatus(VerificationStatus.PENDING);
 
         UserAccount saved = userAccountRepository.save(account);
         if (role == UserRole.CASTING) {
             portalBridgeService.ensureCastingCompanyForUser(saved, password);
         }
-        String msg = autoApproveVendor
-                ? "Vendor registration successful! You can now sign in to Vendors Management Dashboard."
-                : "Registration submitted! Your documents are pending Admin verification before you can log in.";
+        emailOtpService.notifyAdminsOfNewRegistration(saved);
+        String msg = "Registration submitted! Your email is verified and your account is waiting for Admin approval.";
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
                 msg,
@@ -534,20 +546,18 @@ public class RoleAuthService {
                     "Your account has been suspended by Admin. Please contact support.");
         }
         VerificationStatus status = user.getVerificationStatus();
-        boolean docGateEnabled = platformSettingRepository.findById("docGateEnabled")
-                .map(s -> !"false".equalsIgnoreCase(s.getSettingValue()))
-                .orElse(true);
-        if (docGateEnabled && role != UserRole.VENDOR && role != UserRole.USER && role != UserRole.INVESTOR) {
+        if (role != UserRole.ADMIN) {
             if (status == VerificationStatus.PENDING) {
                 return error(HttpStatus.FORBIDDEN,
-                        "Your account and documents are pending Admin verification. You can log in once approved.");
+                        "Your registration is waiting for Admin approval.");
             }
             if (status == VerificationStatus.REJECTED) {
+                String reason = user.getRejectionReason();
                 return error(HttpStatus.FORBIDDEN,
-                        "Your verification request was rejected by Admin.");
+                        "Your registration was rejected by Admin"
+                                + (reason != null && !reason.isBlank() ? ": " + reason : ".")
+                                + " Please contact support for assistance.");
             }
-        } else if (status == VerificationStatus.REJECTED) {
-            return error(HttpStatus.FORBIDDEN, "Your verification request was rejected by Admin.");
         }
 
         String redirectUrl = role.getDashboardUrl();

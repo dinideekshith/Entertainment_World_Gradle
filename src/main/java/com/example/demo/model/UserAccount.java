@@ -89,6 +89,19 @@ public class UserAccount {
     @Column(length = 40)
     private String availabilityLabel = "Available Now";
 
+    private Boolean emailVerified = false;
+    private java.time.LocalDateTime emailVerifiedAt;
+
+    @Column(length = 500)
+    private String rejectionReason;
+
+    private java.time.LocalDateTime verifiedAt;
+
+    @Column(length = 120)
+    private String verifiedBy;
+
+    private java.time.LocalDateTime createdAt;
+
     protected UserAccount() {
     }
 
@@ -279,4 +292,17 @@ public class UserAccount {
     public void setAvailabilityLabel(String availabilityLabel) {
         this.availabilityLabel = availabilityLabel;
     }
+
+    public boolean isEmailVerified() { return Boolean.TRUE.equals(emailVerified); }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+    public java.time.LocalDateTime getEmailVerifiedAt() { return emailVerifiedAt; }
+    public void setEmailVerifiedAt(java.time.LocalDateTime emailVerifiedAt) { this.emailVerifiedAt = emailVerifiedAt; }
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public java.time.LocalDateTime getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(java.time.LocalDateTime verifiedAt) { this.verifiedAt = verifiedAt; }
+    public String getVerifiedBy() { return verifiedBy; }
+    public void setVerifiedBy(String verifiedBy) { this.verifiedBy = verifiedBy; }
+    public java.time.LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(java.time.LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

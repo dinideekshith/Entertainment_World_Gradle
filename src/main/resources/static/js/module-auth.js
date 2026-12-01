@@ -222,8 +222,24 @@
         regStartAgeEl?.addEventListener('input', applyAgeAndExperienceRestriction);
     }
 
+    const useDeferredOtp = role === 'VENDOR' || role === 'EVENT_MANAGEMENT';
+
+    const otpGate = (window.EWEmailOtpGate && registerForm && role && role !== 'ADMIN')
+        ? window.EWEmailOtpGate.attach({
+            formId: 'panel-register',
+            emailInputId: 'register-email',
+            submitBtnId: 'register-submit',
+            role: role,
+            deferUntilSubmit: useDeferredOtp
+        })
+        : null;
+
     registerForm.addEventListener('submit', (event) => {
         event.preventDefault();
+        if (!useDeferredOtp && otpGate && !otpGate.isVerified()) {
+            showStatus('Please verify your email address with OTP before completing registration.', 'error');
+            return;
+        }
         const fullName = document.getElementById('register-name').value.trim();
         const email = document.getElementById('register-email').value.trim();
         const password = document.getElementById('register-password').value;
@@ -433,20 +449,28 @@
             if (registerTerms) formData.append('acceptedTerms', String(registerTerms.checked));
             if (registerPrivacy) formData.append('acceptedPrivacyPolicy', String(registerPrivacy.checked));
 
-            sendRequest(
-                `${apiBase}/register`,
-                {
-                    method: 'POST',
-                    body: formData
-                },
-                submitBtn,
-                (data) => {
-                    registerForm.reset();
-                    switchTab('login');
-                    document.getElementById('login-email').value = data.email;
-                    showStatus(data.message, 'success');
-                }
-            );
+            const submitVendorDocRegistration = () => {
+                sendRequest(
+                    `${apiBase}/register`,
+                    {
+                        method: 'POST',
+                        body: formData
+                    },
+                    submitBtn,
+                    (data) => {
+                        registerForm.reset();
+                        otpGate?.reset?.();
+                        switchTab('login');
+                        document.getElementById('login-email').value = data.email;
+                        showStatus(data.message || 'Registration submitted and sent for Admin approval.', 'success');
+                    }
+                );
+            };
+            if (useDeferredOtp && otpGate && !otpGate.isVerified()) {
+                otpGate.requireOtpAndRun(submitVendorDocRegistration, (errMsg) => showStatus(errMsg, 'error'));
+                return;
+            }
+            submitVendorDocRegistration();
             return;
         }
 

@@ -551,12 +551,16 @@
             <section id="view-analytics" class="view-section" hidden>
                 <div class="panel-card">
                     <div class="panel-header">
-                        <h2>Booking &amp; Revenue Analytics</h2>
+                        <div>
+                            <h2>Booking &amp; Revenue Analytics</h2>
+                            <span class="brand-subtitle" id="analytics-gate-msg"></span>
+                        </div>
                         <div class="btn-row">
                             <button type="button" class="btn-sm btn-secondary an-range" data-range="7d">7 Days</button>
                             <button type="button" class="btn-sm btn-primary an-range" data-range="30d">30 Days</button>
                             <button type="button" class="btn-sm btn-secondary an-range" data-range="3m">3 Months</button>
                             <button type="button" class="btn-sm btn-secondary an-range" data-range="6m">6 Months</button>
+                            <button type="button" id="an-export-btn" class="btn-sm btn-primary">Export Report (CSV)</button>
                         </div>
                     </div>
                     <div class="btn-row" style="margin-bottom:1rem;">
@@ -734,7 +738,7 @@
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/subscription-widget.js?v=5"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
-    <script src="/js/vendor-dashboard.js?v=12"></script>
-    <script src="/js/shared-platform-hub.js?v=2"></script>
+    <script src="/js/vendor-dashboard.js?v=13"></script>
+    <script src="/js/shared-platform-hub.js?v=8"></script>
 </body>
 </html>

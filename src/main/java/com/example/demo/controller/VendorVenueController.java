@@ -323,6 +323,20 @@ public class VendorVenueController {
         return venueService.getAnalytics(vendor, range, from, to);
     }
 
+    @GetMapping(value = "/analytics/export", produces = "text/csv")
+    public ResponseEntity<String> exportAnalytics(
+            @RequestParam(defaultValue = "30d") String range,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to,
+            HttpServletRequest request
+    ) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        String csv = venueService.exportAnalyticsCsv(vendor, range, from, to);
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"vendor-analytics-report.csv\"")
+                .body(csv);
+    }
+
     @GetMapping("/subscriptions")
     public Map<String, Object> subscriptions(HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);

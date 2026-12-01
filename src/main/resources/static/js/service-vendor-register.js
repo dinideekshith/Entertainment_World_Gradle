@@ -127,6 +127,16 @@
             + `</div>`;
     });
 
+    const svOtpGate = (window.EWEmailOtpGate && form)
+        ? window.EWEmailOtpGate.attach({
+            formId: 'cat-reg-form',
+            emailInputId: 'cr-email',
+            submitBtnId: 'cr-submit',
+            role: 'VENDOR',
+            deferUntilSubmit: true
+        })
+        : null;
+
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         banner.hidden = true;
@@ -210,34 +220,43 @@
         const logo = document.getElementById('cr-logo').files[0];
         if (logo) fd.append('logoFile', logo);
 
-        const submitBtn = document.getElementById('cr-submit');
-        if (submitBtn) submitBtn.disabled = true;
+        const submitServiceVendor = async () => {
+            const submitBtn = document.getElementById('cr-submit');
+            if (submitBtn) submitBtn.disabled = true;
 
-        try {
-            const res = await fetch('/api/category-vendors/register', { method: 'POST', body: fd });
-            const contentType = res.headers.get('content-type') || '';
-            let data = {};
-            if (contentType.includes('application/json')) {
-                data = await res.json().catch(() => ({}));
-            } else {
-                const rawText = await res.text().catch(() => '');
-                data = rawText ? { message: rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220) } : {};
+            try {
+                const res = await fetch('/api/category-vendors/register', { method: 'POST', body: fd });
+                const contentType = res.headers.get('content-type') || '';
+                let data = {};
+                if (contentType.includes('application/json')) {
+                    data = await res.json().catch(() => ({}));
+                } else {
+                    const rawText = await res.text().catch(() => '');
+                    data = rawText ? { message: rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220) } : {};
+                }
+                if (!res.ok) throw new Error(data.message || data.error || `Registration failed (${res.status}).`);
+
+                const registeredEmail = data.email || emailVal;
+                form.reset();
+                svOtpGate?.reset?.();
+                box.hidden = true;
+                box.innerHTML = '';
+                document.getElementById('tab-login')?.click();
+                const loginEmailEl = document.getElementById('login-email');
+                if (loginEmailEl) loginEmailEl.value = registeredEmail;
+                showBanner(data.message || 'Service vendor registration submitted and sent for Admin approval.', 'success');
+                document.getElementById('login-password')?.focus();
+            } catch (err) {
+                showBanner(err.message || 'Registration failed. Please try again.', 'error');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
             }
-            if (!res.ok) throw new Error(data.message || data.error || `Registration failed (${res.status}).`);
+        };
 
-            const registeredEmail = data.email || emailVal;
-            form.reset();
-            box.hidden = true;
-            box.innerHTML = '';
-            document.getElementById('tab-login')?.click();
-            const loginEmailEl = document.getElementById('login-email');
-            if (loginEmailEl) loginEmailEl.value = registeredEmail;
-            showBanner(`${data.message} You can now sign in below.`, 'success');
-            document.getElementById('login-password')?.focus();
-        } catch (err) {
-            showBanner(err.message || 'Registration failed. Please try again.', 'error');
-        } finally {
-            if (submitBtn) submitBtn.disabled = false;
+        if (svOtpGate && !svOtpGate.isVerified()) {
+            svOtpGate.requireOtpAndRun(submitServiceVendor, (errMsg) => showBanner(errMsg, 'error'));
+            return;
         }
+        await submitServiceVendor();
     });
 })();
