@@ -171,8 +171,7 @@ public class BrandPortalController {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", saved.getId());
         out.put("planType", saved.getPlanType().name());
-        out.put("subscriptionTier", saved.getPlanType() == PlanType.PREMIUM_1499 ? "STARTER"
-                : (saved.getPlanType() == PlanType.PRO_3999 ? "PRO" : "FREE"));
+        out.put("subscriptionTier", toSubscriptionTier(saved.getPlanType()));
         out.put("activeCampaignLimit", saved.getActiveCampaignLimit());
         out.put("teamSeatsLimit", saved.getTeamSeatsLimit());
         return out;
@@ -484,17 +483,6 @@ public class BrandPortalController {
     public Map<String, Object> overview(@PathVariable Long brandId, HttpServletRequest httpRequest) {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
         PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
-        boolean isPro = plan == PlanType.PRO_3999;
-
-        Map<String, Boolean> flags = new LinkedHashMap<>();
-        flags.put("FIND_CREATORS", true);
-        flags.put("WISHLISTED", true);
-        flags.put("PROJECT_POST", true);
-        flags.put("MESSAGES", true);
-        flags.put("REQUEST_ALERTS", true);
-        flags.put("TEAMS", isPro);
-        flags.put("INFLUENCER_TEAM_BUILDER", isPro);
-        flags.put("CREATOR_REVIEW", isPro);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("activeCampaigns", campaigns.countByBrandIdAndStatus(brandId, "ACTIVE"));
@@ -505,7 +493,7 @@ public class BrandPortalController {
         out.put("planType", plan.name());
         out.put("subscriptionTier", toSubscriptionTier(plan));
         out.put("isProfileComplete", profile.isProfileComplete());
-        out.put("featureFlags", flags);
+        out.put("featureFlags", featureFlagsFor(plan));
         return out;
     }
 
@@ -524,6 +512,20 @@ public class BrandPortalController {
         return "FREE";
     }
 
+    private static Map<String, Boolean> featureFlagsFor(PlanType plan) {
+        PlanType effective = plan != null ? plan : PlanType.FREE;
+        Map<String, Boolean> flags = new LinkedHashMap<>();
+        flags.put("FIND_CREATORS", true);
+        flags.put("WISHLISTED", true);
+        flags.put("PROJECT_POST", true);
+        flags.put("MESSAGES", true);
+        flags.put("REQUEST_ALERTS", true);
+        flags.put("TEAMS", effective == PlanType.PRO_3999);
+        flags.put("CREATOR_REVIEW", effective == PlanType.PRO_3999);
+        flags.put("INFLUENCER_TEAM_BUILDER", effective == PlanType.PRO_3999);
+        return flags;
+    }
+
     private static Map<String, Object> toBrandSessionSummary(BrandProfile profile) {
         PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
         boolean complete = profile.isProfileComplete();
@@ -536,6 +538,7 @@ public class BrandPortalController {
         m.put("isProfileComplete", complete);
         m.put("profileComplete", complete);
         m.put("subscriptionSelected", complete || plan != PlanType.FREE);
+        m.put("featureFlags", featureFlagsFor(plan));
         return m;
     }
 }

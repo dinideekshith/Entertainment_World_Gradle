@@ -1146,3 +1146,41 @@ body.vendor-shell {
     color: var(--ew-dark);
     cursor: pointer;
 }
+
+/* Professional UI Polish (preserves existing layout & design) */
+body {
+    text-rendering: optimizeLegibility;
+}
+
+.ew-sidebar,
+.ew-modal-card,
+.table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(20, 18, 25, 0.18) transparent;
+}
+
+:focus-visible {
+    outline: 2px solid var(--ew-crimson, #e11d48);
+    outline-offset: 2px;
+}
+
+.kpi-card strong,
+.pill,
+table td {
+    font-variant-numeric: tabular-nums;
+}
+
+.btn-sm,
+.btn-primary,
+.btn-secondary,
+.nav-item,
+input,
+select,
+textarea {
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

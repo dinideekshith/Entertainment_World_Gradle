@@ -177,13 +177,13 @@ public class CastingPortalIntegrationController {
             @RequestParam(required = false) String q,
             HttpServletRequest request
     ) {
-        sessionAuthService.requireUser(request, UserRole.ACTOR);
+        sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         return bridgeService.listPublishedOpportunities(category, location, q);
     }
 
     @PostMapping("/api/professional/casting/apply")
     public ResponseEntity<Map<String, Object>> applyToCasting(@RequestBody Map<String, Object> body, HttpServletRequest request) {
-        UserAccount actor = sessionAuthService.requireUser(request, UserRole.ACTOR);
+        UserAccount actor = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         Object pidRaw = body.get("projectId");
         if (pidRaw == null || String.valueOf(pidRaw).isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "projectId is required."));
@@ -195,32 +195,32 @@ public class CastingPortalIntegrationController {
 
     @GetMapping("/api/professional/casting/applications")
     public List<Map<String, Object>> myCastingApplications(HttpServletRequest request) {
-        return bridgeService.listMyApplications(sessionAuthService.requireUser(request, UserRole.ACTOR));
+        return bridgeService.listMyApplications(sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER));
     }
 
     @GetMapping("/api/professional/casting/auditions")
     public List<Map<String, Object>> myAuditions(HttpServletRequest request) {
-        return bridgeService.listMyAuditions(sessionAuthService.requireUser(request, UserRole.ACTOR));
+        return bridgeService.listMyAuditions(sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER));
     }
 
     @PostMapping("/api/professional/casting/auditions/{id}/respond")
     public Map<String, Object> respondToAudition(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
-        return bridgeService.respondToAudition(sessionAuthService.requireUser(request, UserRole.ACTOR), id, body.get("action"), body.get("reason"));
+        return bridgeService.respondToAudition(sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER), id, body.get("action"), body.get("reason"));
     }
 
     @GetMapping("/api/professional/casting/contracts")
     public List<Map<String, Object>> myContracts(HttpServletRequest request) {
-        return contractService.listForUser(sessionAuthService.requireUser(request, UserRole.ACTOR), null, null);
+        return contractService.listForUser(sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER), null, null);
     }
 
     @GetMapping("/api/professional/casting/notifications")
     public List<Map<String, Object>> myNotifications(HttpServletRequest request) {
-        return bridgeService.listMyNotifications(sessionAuthService.requireUser(request, UserRole.ACTOR));
+        return bridgeService.listMyNotifications(sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER));
     }
 
     @PostMapping("/api/professional/casting/notifications/{id}/read")
     public Map<String, Boolean> markProfessionalNotifRead(@PathVariable Long id, HttpServletRequest request) {
-        bridgeService.markNotificationRead(sessionAuthService.requireUser(request, UserRole.ACTOR), id);
+        bridgeService.markNotificationRead(sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER), id);
         return Map.of("read", true);
     }
 }

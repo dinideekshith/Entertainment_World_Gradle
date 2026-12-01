@@ -1818,3 +1818,33 @@ body.ew-portal-home .module-cta {
         display: none;
     }
 }
+
+/* Professional UI Polish (preserves existing layout & design) */
+body {
+    text-rendering: optimizeLegibility;
+}
+
+.terms-modal-body {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent, #ff4d6d);
+    outline-offset: 2px;
+}
+
+.submit-btn,
+.tab-btn,
+.tour-ctrl-btn,
+input,
+select,
+textarea {
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+button:disabled,
+.submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

@@ -3,7 +3,6 @@ package in.sp.main.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
-import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.nio.file.Path;
@@ -24,11 +23,5 @@ public class WebConfig implements WebMvcConfigurer {
         String location = uploadPath.toUri().toString();
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations(location);
-    }
-
-    @Override
-    public void addViewControllers(ViewControllerRegistry registry) {
-        registry.addViewController("/brand/dashboard").setViewName("forward:/dashboards/brands.html");
-        registry.addViewController("/brand/onboarding").setViewName("forward:/dashboards/brands.html");
     }
 }

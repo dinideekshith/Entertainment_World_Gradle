@@ -99,7 +99,7 @@ class RazorpayIntegrationTest {
         mockMvc.perform(get("/api/payments/config"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.configured").value(true))
-                .andExpect(jsonPath("$.keyId").value("rzp_test_RIID5bEKRjyn3h"))
+                .andExpect(jsonPath("$.keyId").value("rzp_test_RILD5bEKRjyn3h"))
                 .andExpect(jsonPath("$.keySecret").doesNotExist());
 
         // 2. Unauthenticated order creation is rejected
@@ -150,7 +150,7 @@ class RazorpayIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"amount\":1,\"currency\":\"INR\",\"receipt\":\"sub_test_" + suffix + "\",\"metadata\":{\"moduleType\":\"SUBSCRIPTION\",\"planId\":" + paidPlan.getId() + ",\"billingCycle\":\"MONTHLY\"}}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.keyId").value("rzp_test_RIID5bEKRjyn3h"))
+                .andExpect(jsonPath("$.keyId").value("rzp_test_RILD5bEKRjyn3h"))
                 .andExpect(jsonPath("$.currency").value("INR"))
                 .andExpect(jsonPath("$.prefill.email").value(actor.getEmail()))
                 .andReturn();

@@ -253,8 +253,29 @@ public class AuthAndPublicController {
 
         Optional<CastingCompany> companyOpt = companyRepo.findByCompanyEmailIgnoreCase(email);
         if (companyOpt.isEmpty() || !passwordService.matches(password, companyOpt.get().getPasswordHash())) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "Invalid business email or password."));
+            Optional<com.example.demo.model.UserAccount> castingUserOpt =
+                    portalBridgeService.findAuthenticatedCastingUser(email, password);
+            if (castingUserOpt.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("error", "Invalid business email or password."));
+            }
+            com.example.demo.model.UserAccount castingUser = castingUserOpt.get();
+            if (castingUser.isSuspended()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("error", "Your account has been suspended by Admin."));
+            }
+            if (castingUser.getVerificationStatus() == com.example.demo.model.VerificationStatus.REJECTED) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("error", "Your verification request was rejected by Admin."));
+            }
+            String redirectTarget = portalBridgeService.establishUnifiedSession(request, castingUser, password);
+            CastingCompany bridgedCompany = companyRepo.findByCompanyEmailIgnoreCase(email.trim().toLowerCase())
+                    .orElseGet(() -> portalBridgeService.ensureCastingCompanyForUser(castingUser, password));
+            return ResponseEntity.ok(Map.of(
+                    "role", SessionAuthHelper.ROLE_COMPANY,
+                    "company", authHelper.toSafeCompanyMap(bridgedCompany),
+                    "redirectTarget", redirectTarget
+            ));
         }
 
         CastingCompany company = companyOpt.get();
