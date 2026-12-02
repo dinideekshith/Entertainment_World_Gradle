@@ -7,6 +7,9 @@ import com.example.demo.model.VendorNotification;
 import com.example.demo.repository.EmailOtpVerificationRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorNotificationRepository;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.service.PasswordService;
 import jakarta.annotation.PostConstruct;
 import jakarta.mail.SendFailedException;
 import jakarta.mail.internet.AddressException;
@@ -14,6 +17,7 @@ import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailAuthenticationException;
@@ -51,6 +55,8 @@ public class EmailOtpService {
     private final VendorNotificationRepository notificationRepository;
     private final AuditLogService auditLogService;
     private final JavaMailSender mailSender;
+    private final CastingCompanyRepository castingCompanyRepository;
+    private final PasswordService passwordService;
 
     @Value("${app.mail.enabled:true}")
     private boolean mailEnabled;
@@ -76,11 +82,25 @@ public class EmailOtpService {
             VendorNotificationRepository notificationRepository,
             AuditLogService auditLogService,
             ObjectProvider<JavaMailSender> mailSenderProvider) {
+        this(otpRepository, userAccountRepository, notificationRepository, auditLogService, mailSenderProvider, null, null);
+    }
+
+    @Autowired
+    public EmailOtpService(
+            EmailOtpVerificationRepository otpRepository,
+            UserAccountRepository userAccountRepository,
+            VendorNotificationRepository notificationRepository,
+            AuditLogService auditLogService,
+            ObjectProvider<JavaMailSender> mailSenderProvider,
+            ObjectProvider<CastingCompanyRepository> castingCompanyRepositoryProvider,
+            ObjectProvider<PasswordService> passwordServiceProvider) {
         this.otpRepository = otpRepository;
         this.userAccountRepository = userAccountRepository;
         this.notificationRepository = notificationRepository;
         this.auditLogService = auditLogService;
         this.mailSender = mailSenderProvider.getIfAvailable();
+        this.castingCompanyRepository = castingCompanyRepositoryProvider != null ? castingCompanyRepositoryProvider.getIfAvailable() : null;
+        this.passwordService = passwordServiceProvider != null ? passwordServiceProvider.getIfAvailable() : null;
     }
 
     @PostConstruct
@@ -452,5 +472,208 @@ public class EmailOtpService {
     private static String escapeHtml(String s) {
         if (s == null) return "";
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    // ==================== FORGOT PASSWORD OTP & RESET ====================
+
+    @Transactional
+    public Map<String, Object> sendPasswordResetOtp(String emailRaw, String roleRaw) {
+        String email = normalizeEmail(emailRaw);
+        UserRole role = parseRegistrableRole(roleRaw);
+
+        boolean exists = userAccountRepository.findByEmailAndRole(email, role).isPresent()
+                || (role == UserRole.CASTING && castingCompanyRepository != null
+                && castingCompanyRepository.findByCompanyEmailIgnoreCase(email).isPresent());
+        if (!exists) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "No " + role.getDisplayName() + " account found with this email address.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        otpRepository.findFirstByEmailAndRoleAndInvalidatedFalseAndUsedFalseOrderByIdDesc(email, role)
+                .ifPresent(latest -> {
+                    if (latest.getResendAvailableAt() != null && latest.getResendAvailableAt().isAfter(now)) {
+                        long wait = Math.max(1, Duration.between(now, latest.getResendAvailableAt()).getSeconds());
+                        throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                                "Please wait " + wait + " seconds before requesting another OTP.");
+                    }
+                });
+
+        List<EmailOtpVerification> previous = otpRepository.findByEmailAndRoleAndInvalidatedFalseAndUsedFalse(email, role);
+        for (EmailOtpVerification prev : previous) {
+            prev.setInvalidated(true);
+        }
+        if (!previous.isEmpty()) {
+            otpRepository.saveAll(previous);
+        }
+
+        String otp = String.format("%06d", 100000 + SECURE_RANDOM.nextInt(900000));
+        EmailOtpVerification entity = new EmailOtpVerification();
+        entity.setEmail(email);
+        entity.setRole(role);
+        entity.setOtpHash(sha256Hex("RESET:" + email + ":" + role.name() + ":" + otp));
+        entity.setCreatedAt(now);
+        entity.setExpiresAt(now.plusMinutes(OTP_EXPIRY_MINUTES));
+        entity.setResendAvailableAt(now.plusSeconds(RESEND_COOLDOWN_SECONDS));
+        entity.setFailedAttempts(0);
+        entity.setVerified(false);
+        entity.setUsed(false);
+        entity.setInvalidated(false);
+        EmailOtpVerification saved = otpRepository.save(entity);
+
+        if (!isSmtpConfigured()) {
+            saved.setInvalidated(true);
+            otpRepository.save(saved);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Email service is currently unavailable. Please check MAIL_USERNAME and MAIL_PASSWORD.");
+        }
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(resolveFromAddress());
+            helper.setTo(email);
+            helper.setSubject("Entertainment World — Password Reset OTP (" + role.getDisplayName() + ")");
+            helper.setText(
+                    "<div style='font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #ece6de;border-radius:14px;'>"
+                            + "<h2 style='margin:0 0 8px;color:#141418;'>Password Reset Verification</h2>"
+                            + "<p style='color:#4b5563;font-size:14px;'>Use the OTP below to reset your <strong>"
+                            + escapeHtml(role.getDisplayName()) + "</strong> password:</p>"
+                            + "<div style='margin:18px 0;padding:14px;text-align:center;background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;font-size:28px;font-weight:800;letter-spacing:6px;color:#e11d48;'>"
+                            + otp + "</div>"
+                            + "<p style='color:#6b7280;font-size:12px;'>This OTP expires in 5 minutes. If you did not request a password reset, ignore this email.</p>"
+                            + "</div>",
+                    true);
+            mailSender.send(message);
+        } catch (Exception ex) {
+            saved.setInvalidated(true);
+            otpRepository.save(saved);
+            throw translateSmtpException(ex);
+        }
+
+        return Map.of(
+                "success", true,
+                "email", email,
+                "role", role.name(),
+                "message", "Password reset OTP sent to " + email + ". Please check your inbox."
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> verifyPasswordResetOtp(String emailRaw, String roleRaw, String otpRaw) {
+        String email = normalizeEmail(emailRaw);
+        UserRole role = parseRegistrableRole(roleRaw);
+        String otp = otpRaw == null ? "" : otpRaw.trim();
+        if (!otp.matches("^\\d{6}$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid 6-digit OTP.");
+        }
+
+        EmailOtpVerification record = otpRepository
+                .findFirstByEmailAndRoleAndInvalidatedFalseAndUsedFalseOrderByIdDesc(email, role)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "No active OTP found for this email. Please request a new OTP."));
+
+        LocalDateTime now = LocalDateTime.now();
+        if (!record.getExpiresAt().isAfter(now)) {
+            record.setInvalidated(true);
+            otpRepository.save(record);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "OTP has expired. Please request a new OTP.");
+        }
+        if (record.getFailedAttempts() >= MAX_FAILED_ATTEMPTS) {
+            record.setInvalidated(true);
+            otpRepository.save(record);
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Maximum incorrect attempts exceeded. Please request a new OTP.");
+        }
+
+        String candidateHash = sha256Hex("RESET:" + email + ":" + role.name() + ":" + otp);
+        boolean matches = MessageDigest.isEqual(
+                record.getOtpHash().getBytes(StandardCharsets.UTF_8),
+                candidateHash.getBytes(StandardCharsets.UTF_8));
+        if (!matches) {
+            int attempts = record.getFailedAttempts() + 1;
+            record.setFailedAttempts(attempts);
+            if (attempts >= MAX_FAILED_ATTEMPTS) {
+                record.setInvalidated(true);
+            }
+            otpRepository.save(record);
+            int remaining = Math.max(0, MAX_FAILED_ATTEMPTS - attempts);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    remaining > 0
+                            ? "Invalid OTP. " + remaining + " attempt(s) remaining."
+                            : "Invalid OTP. Maximum attempts exceeded. Please request a new OTP.");
+        }
+
+        record.setVerified(true);
+        record.setVerifiedAt(now);
+        otpRepository.save(record);
+
+        return Map.of(
+                "success", true,
+                "verified", true,
+                "email", email,
+                "role", role.name(),
+                "message", "OTP verified! Now enter your new password."
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> resetPasswordWithOtp(
+            String emailRaw, String roleRaw, String newPassword, String confirmPassword) {
+        String email = normalizeEmail(emailRaw);
+        UserRole role = parseRegistrableRole(roleRaw);
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New password must be at least 6 characters.");
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New password and Confirm password do not match.");
+        }
+
+        EmailOtpVerification record = otpRepository
+                .findFirstByEmailAndRoleAndInvalidatedFalseAndUsedFalseOrderByIdDesc(email, role)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Please verify your email OTP before resetting your password."));
+
+        LocalDateTime now = LocalDateTime.now();
+        if (!record.isVerified()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please verify your OTP first.");
+        }
+        if (!record.getExpiresAt().isAfter(now)) {
+            record.setInvalidated(true);
+            otpRepository.save(record);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "OTP has expired. Please request a new OTP.");
+        }
+
+        boolean updated = false;
+        Optional<UserAccount> userOpt = userAccountRepository.findByEmailAndRole(email, role);
+        if (userOpt.isPresent()) {
+            UserAccount user = userOpt.get();
+            user.setPassword(newPassword);
+            userAccountRepository.save(user);
+            updated = true;
+            auditLogService.record(user, "PASSWORD_RESET", role.name(), user.getId(), null, "RESET",
+                    "User reset password via Email OTP");
+        }
+        if (role == UserRole.CASTING && castingCompanyRepository != null && passwordService != null) {
+            Optional<CastingCompany> ccOpt = castingCompanyRepository.findByCompanyEmailIgnoreCase(email);
+            if (ccOpt.isPresent()) {
+                CastingCompany cc = ccOpt.get();
+                cc.setPasswordHash(passwordService.hash(newPassword));
+                castingCompanyRepository.save(cc);
+                updated = true;
+            }
+        }
+        if (!updated) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "No " + role.getDisplayName() + " account found with this email.");
+        }
+
+        record.setUsed(true);
+        otpRepository.save(record);
+
+        return Map.of(
+                "success", true,
+                "message", "Password reset successful! You can now sign in with your new password."
+        );
     }
 }

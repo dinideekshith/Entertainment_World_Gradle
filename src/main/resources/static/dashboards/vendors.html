@@ -192,7 +192,6 @@
                             <option value="90d">Last 90 Days</option>
                             <option value="all">All Time</option>
                         </select>
-                        <button type="button" class="vp-btn-primary" id="mc-hero-add-cat-btn">+ Add Category</button>
                     </div>
                 </div>
 
@@ -990,15 +989,12 @@
                 <button type="button" class="nav-item ew-nav-item" data-view="reviews"><span>⭐</span><span>Reviews &amp; Ratings</span></button>
                 <button type="button" class="nav-item ew-nav-item" data-view="analytics"><span>📊</span><span>Analytics &amp; Reports</span></button>
                 <button type="button" class="nav-item ew-nav-item" data-view="subscription"><span>💎</span><span>Subscription</span></button>
-                <button type="button" class="nav-item ew-nav-item" data-view="settings"><span>🔔</span><span>Notifications</span><span id="notif-badge" class="ew-nav-badge" hidden>0</span></button>
-                <button type="button" class="nav-item ew-nav-item" data-view="settings"><span>⚙️</span><span>Settings</span></button>
-                <button type="button" class="nav-item ew-nav-item" id="mc-sidebar-support-btn" data-view="settings"><span>🛟</span><span>Help &amp; Support</span></button>
+                <button type="button" class="nav-item ew-nav-item" data-view="settings"><span>🔔</span><span>Notifications &amp; Settings</span><span id="notif-badge" class="ew-nav-badge" hidden>0</span></button>
             </nav>
 
             <button type="button" id="mc-open-add-category-btn" class="vp-add-cat-cta">+ Add New Category</button>
             <div class="ew-sidebar-footer">
-                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-jump="profile" style="width: 100%;">Vendor Profile</button>
-                <button type="button" id="signout-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="width: 100%; margin-top: 8px;">Logout</button>
+                <button type="button" id="signout-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="width: 100%;">Logout</button>
                 <span class="ew-category-pill" id="mc-sidebar-code-pill" style="display:block;text-align:center;margin-top:8px;">Multi-Category Portal</span>
             </div>
         </aside>
@@ -1032,8 +1028,9 @@
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/subscription-widget.js?v=5"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
-    <script src="/js/vendor-dashboard.js?v=16"></script>
-    <script src="/js/vendor-category-management.js?v=3"></script>
+    <style>button:disabled,select:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(25%);}</style>
+    <script src="/js/vendor-dashboard.js?v=17"></script>
+    <script src="/js/vendor-category-management.js?v=4"></script>
     <script src="/js/brand-pitch-bridge.js?v=1"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>
 </body>

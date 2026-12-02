@@ -29,4 +29,28 @@ public class EmailOtpController {
         String otp = body == null || body.get("otp") == null ? "" : String.valueOf(body.get("otp"));
         return emailOtpService.verifyOtp(email, role, otp);
     }
+
+    @PostMapping("/forgot/send")
+    public Map<String, Object> sendForgotPasswordOtp(@RequestBody Map<String, Object> body) {
+        String email = body == null || body.get("email") == null ? "" : String.valueOf(body.get("email"));
+        String role = body == null || body.get("role") == null ? "" : String.valueOf(body.get("role"));
+        return emailOtpService.sendPasswordResetOtp(email, role);
+    }
+
+    @PostMapping("/forgot/verify")
+    public Map<String, Object> verifyForgotPasswordOtp(@RequestBody Map<String, Object> body) {
+        String email = body == null || body.get("email") == null ? "" : String.valueOf(body.get("email"));
+        String role = body == null || body.get("role") == null ? "" : String.valueOf(body.get("role"));
+        String otp = body == null || body.get("otp") == null ? "" : String.valueOf(body.get("otp"));
+        return emailOtpService.verifyPasswordResetOtp(email, role, otp);
+    }
+
+    @PostMapping("/forgot/reset")
+    public Map<String, Object> resetPasswordWithOtp(@RequestBody Map<String, Object> body) {
+        String email = body == null || body.get("email") == null ? "" : String.valueOf(body.get("email"));
+        String role = body == null || body.get("role") == null ? "" : String.valueOf(body.get("role"));
+        String newPassword = body == null || body.get("newPassword") == null ? "" : String.valueOf(body.get("newPassword"));
+        String confirmPassword = body == null || body.get("confirmPassword") == null ? "" : String.valueOf(body.get("confirmPassword"));
+        return emailOtpService.resetPasswordWithOtp(email, role, newPassword, confirmPassword);
+    }
 }

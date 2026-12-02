@@ -876,6 +876,11 @@
             if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7">No booking enquiries yet.</td></tr>'; return; }
             tbody.innerHTML = '';
             rows.forEach((e) => {
+                const st = String(e.status || '').toUpperCase();
+                const isClosed = ['QUOTATION_SENT', 'ACCEPTED', 'CONFIRMED', 'COMPLETED', 'REJECTED', 'DECLINED', 'CANCELLED'].includes(st);
+                const canReview = !isClosed && st !== 'UNDER_REVIEW';
+                const canQuote = !isClosed;
+                const canReject = !isClosed;
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td><strong>${esc(e.enquiryCode)}</strong></td>
@@ -885,22 +890,32 @@
                     <td>${e.guestCount || '-'} guests<br><small>₹${Number(e.budget || 0).toLocaleString('en-IN')}</small></td>
                     <td><span class="pill">${esc(e.status)}</span></td>
                     <td class="btn-row">
-                        <button type="button" class="btn-sm btn-secondary e-rev">Review</button>
-                        <button type="button" class="btn-sm btn-primary e-qtn">Send Quotation</button>
-                        <button type="button" class="btn-sm btn-danger e-rej">Reject</button>
+                        <button type="button" class="btn-sm btn-secondary e-rev" ${canReview ? '' : 'disabled'}>${st === 'UNDER_REVIEW' ? 'Reviewed' : 'Review'}</button>
+                        <button type="button" class="btn-sm btn-primary e-qtn" ${canQuote ? '' : 'disabled'}>${st === 'QUOTATION_SENT' ? 'Quote Sent' : 'Send Quotation'}</button>
+                        <button type="button" class="btn-sm btn-danger e-rej" ${canReject ? '' : 'disabled'}>${st === 'REJECTED' ? 'Rejected' : 'Reject'}</button>
                     </td>
                 `;
+                const lockRowBtns = (busy) => tr.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
                 tr.querySelector('.e-rev').addEventListener('click', async () => {
-                    await api(`/api/vendor/enquiries/${e.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'UNDER_REVIEW' }) });
-                    notify('Enquiry marked UNDER_REVIEW.');
-                    loadEnquiries();
+                    if (!canReview) return;
+                    lockRowBtns(true);
+                    try {
+                        await api(`/api/vendor/enquiries/${e.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'UNDER_REVIEW' }) });
+                        notify('Enquiry marked UNDER_REVIEW.');
+                        loadEnquiries();
+                    } catch (err) { lockRowBtns(false); notify(err.message, 'error'); }
                 });
                 tr.querySelector('.e-rej').addEventListener('click', async () => {
-                    await api(`/api/vendor/enquiries/${e.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'REJECTED' }) });
-                    notify('Enquiry rejected.');
-                    loadEnquiries();
+                    if (!canReject) return;
+                    lockRowBtns(true);
+                    try {
+                        await api(`/api/vendor/enquiries/${e.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'REJECTED' }) });
+                        notify('Enquiry rejected.');
+                        loadEnquiries();
+                    } catch (err) { lockRowBtns(false); notify(err.message, 'error'); }
                 });
                 tr.querySelector('.e-qtn').addEventListener('click', async () => {
+                    if (!canQuote) return;
                     await openSection('quotations');
                     document.getElementById('qt-enq-id').value = e.id;
                     document.getElementById('qt-venue').value = e.venueId;
@@ -1038,6 +1053,10 @@
             termsAndConditions: document.getElementById('qt-terms').value,
             status
         };
+        const sendBtn = document.getElementById('qt-send-btn');
+        const draftBtn = document.querySelector('#quotation-form button[type="submit"]');
+        if (sendBtn) sendBtn.disabled = true;
+        if (draftBtn) draftBtn.disabled = true;
         try {
             await api(id ? `/api/vendor/quotations/${id}` : '/api/vendor/quotations', {
                 method: id ? 'PUT' : 'POST',
@@ -1048,7 +1067,12 @@
             document.getElementById('quotation-form').reset();
             document.getElementById('qt-id').value = '';
             loadQuotations();
-        } catch (err) { notify(err.message, 'error'); }
+        } catch (err) {
+            notify(err.message, 'error');
+        } finally {
+            if (sendBtn) sendBtn.disabled = false;
+            if (draftBtn) draftBtn.disabled = false;
+        }
     }
 
     document.getElementById('quotation-form')?.addEventListener('submit', (e) => { e.preventDefault(); saveQuotation('DRAFT'); });
@@ -1061,6 +1085,8 @@
         if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7">No quotations created yet.</td></tr>'; return; }
         tbody.innerHTML = '';
         rows.forEach((q) => {
+            const st = String(q.status || '').toUpperCase();
+            const canAccept = ['DRAFT', 'SENT', 'VIEWED', 'REVISION_REQUESTED'].includes(st);
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><strong>${esc(q.quotationCode)}</strong></td>
@@ -1071,13 +1097,23 @@
                 <td><span class="pill">${esc(q.status)}</span></td>
                 <td class="btn-row">
                     <a href="${q.pdfUrl}" target="_blank" class="btn-sm btn-secondary">PDF</a>
-                    <button type="button" class="btn-sm btn-primary q-acc">Customer Accepted</button>
+                    <button type="button" class="btn-sm ${canAccept ? 'btn-primary' : 'btn-secondary'} q-acc" ${canAccept ? '' : 'disabled'}>${st === 'ACCEPTED' ? 'Accepted' : (canAccept ? 'Customer Accepted' : esc(st))}</button>
                 </td>
             `;
-            tr.querySelector('.q-acc').addEventListener('click', async () => {
-                await api(`/api/vendor/quotations/${q.id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'ACCEPTED' }) });
-                notify('Quotation accepted and pending booking created.');
-                loadQuotations();
+            tr.querySelector('.q-acc').addEventListener('click', async (evClick) => {
+                if (!canAccept) return;
+                const btn = evClick.currentTarget;
+                btn.disabled = true;
+                btn.textContent = 'Updating...';
+                try {
+                    await api(`/api/vendor/quotations/${q.id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'ACCEPTED' }) });
+                    notify('Quotation accepted and pending booking created.');
+                    loadQuotations();
+                } catch (err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Customer Accepted';
+                    notify(err.message, 'error');
+                }
             });
             tbody.appendChild(tr);
         });
