@@ -411,4 +411,57 @@ class EmailOtpAndApprovalIntegrationTest {
                         .content("{\"email\":\"" + eventEmail + "\",\"password\":\"Secret123!\"}"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void testCastingCompanyRegistrationRequiresOtpAndMarksEmailVerified() throws Exception {
+        String castingEmail = uniqueEmail("casting");
+        MockMultipartFile logoFile = new MockMultipartFile(
+                "companyLogo", "studio-logo.png", "image/png", "PNG-LOGO".getBytes(StandardCharsets.UTF_8));
+
+        MockMultipartHttpServletRequestBuilder withoutOtp = (MockMultipartHttpServletRequestBuilder) multipart("/api/auth/register")
+                .file(logoFile)
+                .param("representativeName", "Meera Kapoor")
+                .param("companyName", "Spotlight Casting")
+                .param("companyEmail", castingEmail)
+                .param("contactNumber", "+91 9876543210")
+                .param("password", "Secret123!")
+                .param("confirmPassword", "Secret123!")
+                .param("companyAddress", "12 Film Nagar")
+                .param("city", "Mumbai")
+                .param("state", "Maharashtra")
+                .param("country", "India")
+                .param("companyDescription", "Feature film casting studio")
+                .param("termsAccepted", "true");
+
+        mockMvc.perform(withoutOtp)
+                .andExpect(status().isForbidden());
+
+        String otp = sendAndCaptureOtp(castingEmail, "CASTING");
+        verifyOtp(castingEmail, "CASTING", otp);
+
+        MvcResult created = mockMvc.perform(multipart("/api/auth/register")
+                        .file(logoFile)
+                        .param("representativeName", "Meera Kapoor")
+                        .param("companyName", "Spotlight Casting")
+                        .param("companyEmail", castingEmail)
+                        .param("contactNumber", "+91 9876543210")
+                        .param("password", "Secret123!")
+                        .param("confirmPassword", "Secret123!")
+                        .param("companyAddress", "12 Film Nagar")
+                        .param("city", "Mumbai")
+                        .param("state", "Maharashtra")
+                        .param("country", "India")
+                        .param("companyDescription", "Feature film casting studio")
+                        .param("termsAccepted", "true"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.company.emailVerification").value("Verified"))
+                .andReturn();
+
+        Matcher logoMatcher = Pattern.compile("\"companyLogoPath\":\"([^\"]+)\"")
+                .matcher(created.getResponse().getContentAsString());
+        if (logoMatcher.find()) {
+            java.nio.file.Path diskPath = java.nio.file.Paths.get("." + logoMatcher.group(1)).toAbsolutePath().normalize();
+            java.nio.file.Files.deleteIfExists(diskPath);
+        }
+    }
 }

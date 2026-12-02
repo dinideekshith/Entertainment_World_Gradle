@@ -205,7 +205,7 @@ public class AuthAndPublicController {
 
         // Strict initial verification state awaiting Super Admin
         c.setAccountStatus("Pending");
-        c.setEmailVerification("Not verified");
+        c.setEmailVerification("Verified");
         c.setMobileVerification("Not verified");
         c.setDocumentVerification("Pending");
         c.setAccountSuspension("Active");

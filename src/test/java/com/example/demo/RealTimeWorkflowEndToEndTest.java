@@ -313,7 +313,7 @@ class RealTimeWorkflowEndToEndTest {
 
         mockMvc.perform(put("/api/v1/brand/" + brandId + "/profile").session(brandSession)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"brandName\":\"RT Brand House " + suffix + "\",\"legalEntityName\":\"RT Brand Pvt Ltd\",\"companyType\":\"Pvt Ltd\",\"industryCategory\":\"Fashion & Lifestyle\",\"establishedYear\":2018,\"aboutCompany\":\"Leading creator brand partner\",\"websiteUrl\":\"https://rtbrand.example.com\",\"instagramHandle\":\"@rtbrand\",\"contactDesignation\":\"Brand Lead\",\"billingState\":\"Maharashtra\"}"))
+                        .content("{\"brandName\":\"RT Brand House " + suffix + "\",\"legalEntityName\":\"RT Brand Pvt Ltd\",\"companyType\":\"Pvt Ltd\",\"industryCategory\":\"Fashion & Lifestyle\",\"establishedYear\":2018,\"aboutCompany\":\"Leading creator brand partner\",\"websiteUrl\":\"https://rtbrand.example.com\",\"instagramHandle\":\"@rtbrand\",\"contactDesignation\":\"Brand Lead\",\"billingState\":\"Maharashtra\",\"logoUrl\":\"https://rtbrand.example.com/logo.png\",\"permanentAddress\":\"12 Brand Avenue, Mumbai\"}"))
                 .andExpect(status().isOk());
 
         MvcResult campRes = mockMvc.perform(post("/api/v1/brand/" + brandId + "/campaigns").session(brandSession)

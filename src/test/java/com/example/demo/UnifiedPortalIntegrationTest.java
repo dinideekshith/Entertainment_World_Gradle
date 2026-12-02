@@ -146,7 +146,7 @@ class UnifiedPortalIntegrationTest {
         mockMvc.perform(put("/api/v1/brand/" + brandProfile.getId() + "/profile")
                         .session(brandSession)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"brandName\":\"Lumen Consumer " + suffix + "\",\"contactPerson\":\"Brand Lead\",\"companyType\":\"Private Limited\",\"industryCategory\":\"Entertainment & Media\",\"gstin\":\"27AABCU9603R1ZM\"}"))
+                        .content("{\"brandName\":\"Lumen Consumer " + suffix + "\",\"contactPerson\":\"Brand Lead\",\"companyType\":\"Private Limited\",\"industryCategory\":\"Entertainment & Media\",\"gstin\":\"27AABCU9603R1ZM\",\"logoUrl\":\"https://lumen.example.com/logo.png\",\"permanentAddress\":\"42 Studio Road, Mumbai\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.profileComplete").value(true))
                 .andExpect(jsonPath("$.contactPerson").value("Brand Lead"));
