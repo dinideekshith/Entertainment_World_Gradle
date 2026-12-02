@@ -373,7 +373,7 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 <button class="module-card" type="button" data-page="company"><div class="module-card-head"><span class="module-icon">⚙</span><span class="module-count" id="ovProfileStatus">Setup</span></div><strong>My Profile / Company Profile</strong><small>View or update your brand identity, address, and industry.</small></button>
 <button class="module-card" type="button" data-page="subscription"><div class="module-card-head"><span class="module-icon">✦</span><span class="module-count" id="ovPlanName">No plan</span></div><strong>Subscription Plan</strong><small>View or change your chosen Brand subscription tier.</small></button>
 <button class="module-card" type="button" data-page="campaigns" data-feature="PROJECT_POST"><div class="module-card-head"><span class="module-icon">▤</span><span class="module-count" id="ovCampaignCount">0</span></div><strong>Campaign Post</strong><small>Create and manage campaign posts and shoot coordinates.</small></button>
-<button class="module-card" type="button" data-page="direct-hire" data-feature="PROJECT_POST"><div class="module-card-head"><span class="module-icon">🎯</span></div><strong>Brand Direct Hire</strong><small>Manage active campaigns and multi-slot briefs.</small></button>
+<button class="module-card" type="button" data-page="direct-hire" data-feature="PROJECT_POST"><div class="module-card-head"><span class="module-icon">🎯</span><span class="module-count" id="ovPitchCount">0</span></div><strong>Brand Direct Hire</strong><small>Manage active campaigns and review Applicant Inbox pitches.</small></button>
 <button class="module-card" type="button" data-page="talents" data-feature="FIND_CREATORS"><div class="module-card-head"><span class="module-icon">⌕</span></div><strong>Find Creators</strong><small>Search and connect with professionals and influencers.</small></button>
 <button class="module-card" type="button" data-page="wishlist" data-feature="WISHLISTED"><div class="module-card-head"><span class="module-icon">♡</span><span class="module-count" id="ovWishlistCount">0</span></div><strong>Wishlisted</strong><small>Open your saved creators and shortlists.</small></button>
 <button class="module-card" type="button" data-page="team-seats" data-feature="TEAMS"><div class="module-card-head"><span class="module-icon">♙</span></div><strong>Teams</strong><small>Manage your workspace roster and talent teams.</small></button>
@@ -460,6 +460,16 @@ body { margin: 0; background: #faf7f2; color: #141219; }
         </div>
         <div id="dhCampaignBanner" style="margin-top:16px;padding-top:16px;border-top:1px solid #f3f4f6;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px"></div>
     </div>
+
+    <!-- Applicant Inbox (Incoming Pitches from Professionals, Vendors & Event Managers) -->
+    <div style="margin-top:30px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div>
+            <h2 style="margin:0;font-size:20px">Applicant Inbox</h2>
+            <div class="muted" style="font-size:13px">Incoming pitches and quotes from Professionals, Vendors, and Event Managers.</div>
+        </div>
+        <button id="dhRefreshPitchesBtn" class="button secondary" type="button" style="padding:8px 14px;font-size:12.5px">Refresh Inbox</button>
+    </div>
+    <div id="dhApplicantInboxList" class="campaign-list" style="margin-top:14px"></div>
 </section>
 </main>
 
@@ -624,7 +634,7 @@ const industryBackgrounds={
 'Other':'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1400&q=80'
 };
 function applyIndustryTheme(industry){const url=industryBackgrounds[industry]||'';const root=document.documentElement;if(url){root.style.setProperty('--industry-header-bg','linear-gradient(120deg, rgba(22,21,31,0.84), rgba(32,28,43,0.72)), url("'+url+'")');root.style.setProperty('--industry-campaign-bg','linear-gradient(120deg, rgba(22,21,31,0.86), rgba(76,17,48,0.74)), url("'+url+'")')}else{root.style.removeProperty('--industry-header-bg');root.style.removeProperty('--industry-campaign-bg')}}
-async function refreshWorkspaceSummary(overviewData){const active=catalogPlan(current);const planText=(!subscriptionSelected&&current==='FREE')?'No plan':active.name;if($('#ovPlanName'))$('#ovPlanName').textContent=planText;if($('#ovProfileStatus'))$('#ovProfileStatus').textContent=profileComplete?'Complete':'Setup';try{const [ov,campaigns]=await Promise.all([overviewData?Promise.resolve(overviewData):api('/overview'),api('/campaigns').catch(()=>[])]);if($('#ovCampaignCount'))$('#ovCampaignCount').textContent=String(Array.isArray(campaigns)?campaigns.length:0);if($('#ovWishlistCount')&&ov.wishlistedTalent!=null)$('#ovWishlistCount').textContent=String(ov.wishlistedTalent);const notifTotal=Number(ov.unreadNotifications||0)+Number(ov.pendingRequests||0);if($('#ovNotificationCount'))$('#ovNotificationCount').textContent=String(notifTotal);if($('#sidebarNotificationCount')){$('#sidebarNotificationCount').textContent=String(notifTotal);$('#sidebarNotificationCount').hidden=false}const msgTotal=Number(ov.messageCount||0);if($('#ovMessageCount'))$('#ovMessageCount').textContent=String(msgTotal);if($('#sidebarMessageCount')){$('#sidebarMessageCount').textContent=String(msgTotal);$('#sidebarMessageCount').hidden=false}}catch{}}
+async function refreshWorkspaceSummary(overviewData){const active=catalogPlan(current);const planText=(!subscriptionSelected&&current==='FREE')?'No plan':active.name;if($('#ovPlanName'))$('#ovPlanName').textContent=planText;if($('#ovProfileStatus'))$('#ovProfileStatus').textContent=profileComplete?'Complete':'Setup';try{const [ov,campaigns]=await Promise.all([overviewData?Promise.resolve(overviewData):api('/overview'),api('/campaigns').catch(()=>[])]);if($('#ovCampaignCount'))$('#ovCampaignCount').textContent=String(Array.isArray(campaigns)?campaigns.length:0);if($('#ovWishlistCount')&&ov.wishlistedTalent!=null)$('#ovWishlistCount').textContent=String(ov.wishlistedTalent);const notifTotal=Number(ov.unreadNotifications||0)+Number(ov.pendingRequests||0);if($('#ovNotificationCount'))$('#ovNotificationCount').textContent=String(notifTotal);if($('#sidebarNotificationCount')){$('#sidebarNotificationCount').textContent=String(notifTotal);$('#sidebarNotificationCount').hidden=false}const msgTotal=Number(ov.messageCount||0);if($('#ovMessageCount'))$('#ovMessageCount').textContent=String(msgTotal);if($('#sidebarMessageCount')){$('#sidebarMessageCount').textContent=String(msgTotal);$('#sidebarMessageCount').hidden=false}if($('#ovPitchCount')&&ov.pendingPitches!=null)$('#ovPitchCount').textContent=String(ov.pendingPitches)}catch{}}
 function renderPlans(){const active=catalogPlan(current);const isAdsPlan=adsPlans.some(p=>p.code===current);$('#sidebarPlan').textContent=active.name;$('#currentPlan').textContent=(!subscriptionSelected&&current==='FREE')?'No plan selected':active.name+(isAdsPlan&&savedBillingCycle==='ANNUAL'?' · Annual':'');if($('#ovPlanName'))$('#ovPlanName').textContent=(!subscriptionSelected&&current==='FREE')?'No plan':active.name;$('#adsPlans').innerHTML=adsPlans.map(p=>planCard(p,true)).join('');const monthlyBtn=$('#cycleMonthly'),annualBtn=$('#cycleAnnual');if(monthlyBtn&&annualBtn){monthlyBtn.className='button'+(billingCycle==='MONTHLY'?' is-on':' secondary');annualBtn.className='button'+(billingCycle==='ANNUAL'?' is-on':' secondary')}if(window.EWRazorpay&&$('#brand-razorpay-sub-history')){window.EWRazorpay.renderHistoryPanel('#brand-razorpay-sub-history','Verified Brand Razorpay Payments').catch(()=>{})}document.querySelectorAll('#adsPlans [data-plan]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const planCode=b.dataset.plan;const cycle=b.dataset.ads==='1'?billingCycle:'MONTHLY';const planMeta=catalogPlan(planCode);const baseAmt=(cycle==='ANNUAL'&&planMeta.annualPrice)?Number(planMeta.annualPrice):Number(planMeta.price||0);if(baseAmt>0){if(!window.EWRazorpay)throw new Error('Razorpay Checkout utility is not loaded.');const totalInr=Math.round((baseAmt*1.18)*100)/100;$('#subscriptionMessage').textContent='Opening Razorpay Checkout for '+planMeta.name+' ('+money(totalInr)+' incl. 18% GST)...';const verifyRes=await window.EWRazorpay.checkout({amount:totalInr,currency:'INR',receipt:'brand_sub_'+brandId+'_'+planCode,description:'Brand Promotion '+planMeta.name+' ('+cycle+' · Incl. 18% GST)',buttonEl:b,metadata:{moduleType:'BRAND_SUBSCRIPTION',brandId,planType:planCode,subscriptionTier:planCode,billingCycle:cycle}});const fr=verifyRes?.fulfillmentResult||{};current=fr.subscriptionTier||fr.planType||planCode;rememberCycle(fr);subscriptionSelected=true;applyPlanEntitlements();renderPlans();try{const ov=await api('/overview');featureFlags={...featureFlags,...(ov.featureFlags||{})};rememberCycle(ov);applyPlanEntitlements();applyFeatureNavigation();refreshWorkspaceSummary(ov)}catch{}$('#subscriptionMessage').textContent='Plan activated via Razorpay: '+planMeta.name+' (Payment ID: '+(verifyRes.paymentId||'')+').'}else{const p=await api('/subscription',{method:'PUT',body:JSON.stringify({planType:planCode,subscriptionTier:planCode,billingCycle:cycle})});current=p.subscriptionTier||p.planType||planCode;rememberCycle(p);subscriptionSelected=true;applyPlanEntitlements();renderPlans();$('#subscriptionMessage').textContent='Plan saved: '+planMeta.name+'.'}if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your company details to open your workspace.'}else{setPage('overview')}}catch(e){if(e&&e.cancelled){$('#subscriptionMessage').textContent='Payment cancelled. Your plan was not changed.';b.disabled=false;return}$('#subscriptionMessage').textContent=e.message;b.disabled=false}})}
 function applyPlanEntitlements(){const code=current;const teams=['PRO','ENTERPRISE','PRO_3999','BRAND_GROWTH','BRAND_AGENCY'].includes(code);const full=['PRO','ENTERPRISE','PRO_3999','BRAND_AGENCY'].includes(code);featureFlags={FIND_CREATORS:true,WISHLISTED:true,TEAMS:teams,PROJECT_POST:true,INFLUENCER_TEAM_BUILDER:full,MESSAGES:true,CREATOR_REVIEW:full,REQUEST_ALERTS:true};applyFeatureNavigation()}
 $('#cycleMonthly').onclick=()=>{billingCycle='MONTHLY';renderPlans()};$('#cycleAnnual').onclick=()=>{billingCycle='ANNUAL';renderPlans()};
@@ -680,7 +690,62 @@ async function dhFetch(path, options = {}) {
     return res.json();
 }
 
+async function loadApplicantInbox() {
+    const box = $('#dhApplicantInboxList');
+    if (!box) return;
+    box.innerHTML = '<div class="empty">Loading incoming pitches…</div>';
+    try {
+        const items = await api('/pitches');
+        if (!items.length) {
+            box.innerHTML = '<div class="empty">No pitches received yet. Professionals, Vendors, and Event Managers can Apply / Pitch from their dashboards.</div>';
+            return;
+        }
+        box.innerHTML = items.map(p => `
+            <article class="card">
+                <div class="card-top">
+                    <div>
+                        <h3>${esc(p.applicantName || 'Applicant')}</h3>
+                        <div class="muted">${esc(p.applicantRole || 'PARTNER')} &bull; ${esc(p.applicantEmail || '')}</div>
+                    </div>
+                    <span class="badge">${esc(p.status || 'PENDING')}</span>
+                </div>
+                <p class="sub" style="margin:10px 0 6px"><b>Campaign:</b> ${esc(p.campaignTitle || 'Brand Campaign')}</p>
+                <div>
+                    <span class="tag">Quote: ${money(p.quoteInr || 0)}</span>
+                    ${p.portfolioUrl ? `<a class="tag" href="${esc(p.portfolioUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🔗 Portfolio / Proposal</a>` : ''}
+                </div>
+                ${p.pitchMessage ? `<p class="muted" style="font-size:13px;margin-top:8px">${esc(p.pitchMessage)}</p>` : ''}
+                <div class="card-actions">
+                    <button class="button light" type="button" data-pitch-id="${p.id}" data-pitch-status="SHORTLISTED">Shortlist</button>
+                    <button class="button" type="button" data-pitch-id="${p.id}" data-pitch-status="ACCEPTED">Accept</button>
+                    <button class="button secondary" type="button" data-pitch-id="${p.id}" data-pitch-status="DECLINED">Decline</button>
+                </div>
+            </article>
+        `).join('');
+        box.querySelectorAll('[data-pitch-id]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                try {
+                    await api('/pitches/' + btn.dataset.pitchId + '/status', {
+                        method: 'PATCH',
+                        body: JSON.stringify({ status: btn.dataset.pitchStatus })
+                    });
+                    await loadApplicantInbox();
+                    refreshWorkspaceSummary();
+                } catch (err) {
+                    alert(err.message);
+                    btn.disabled = false;
+                }
+            });
+        });
+    } catch (err) {
+        box.innerHTML = '<div class="empty">' + esc(err.message) + '</div>';
+    }
+}
+$('#dhRefreshPitchesBtn')?.addEventListener('click', loadApplicantInbox);
+
 async function loadDirectHire() {
+    loadApplicantInbox();
     const select = $('#dhCampaignSelect');
     try {
         const campaigns = await dhFetch('/brands/' + brandId + '/campaigns');

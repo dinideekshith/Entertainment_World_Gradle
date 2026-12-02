@@ -47,6 +47,7 @@
                 <button type="button" class="nav-item" data-view="manage-events"><span class="nav-item-label">📅 Manage Events</span></button>
                 <button type="button" class="nav-item" data-view="professionals"><span class="nav-item-label">🎭 Professional Search</span></button>
                 <button type="button" class="nav-item" data-view="casting-studios"><span class="nav-item-label">🎬 Casting Studios &amp; Reels</span></button>
+                <button type="button" class="nav-item" data-view="brand-campaigns"><span class="nav-item-label">📢 Brand Campaigns</span></button>
                 <button type="button" class="nav-item" data-view="prof-bookings"><span class="nav-item-label">🤝 Hire &amp; Responses</span></button>
                 <button type="button" class="nav-item" data-view="shortlist"><span class="nav-item-label">⭐ Shortlist &amp; Compare</span></button>
                 <button type="button" class="nav-item" data-view="venues"><span class="nav-item-label">🏛️ Venue Search &amp; Booking</span></button>
@@ -329,6 +330,11 @@
                 </div>
             </section>
 
+            <!-- 10C. BRAND CAMPAIGNS & SPONSORSHIPS -->
+            <section id="view-brand-campaigns" class="view-section" hidden>
+                <div id="brand-pitch-root"></div>
+            </section>
+
             <!-- 11. EVENT TEAM BUILDER -->
             <section id="view-team-builder" class="view-section" hidden>
                 <div class="panel-card">
@@ -447,7 +453,9 @@
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/subscription-widget.js?v=5"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
-    <script src="/js/events-dashboard.js?v=6"></script>
+    <style>button:disabled,select:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(25%);}</style>
+    <script src="/js/events-dashboard.js?v=7"></script>
+    <script src="/js/brand-pitch-bridge.js?v=1"></script>
     <script src="/js/organizer-professionals-bridge.js?v=1"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>
 </body>

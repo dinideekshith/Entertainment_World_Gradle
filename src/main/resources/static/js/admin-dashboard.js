@@ -11,6 +11,7 @@
     let cachedPayments = [];
     let cachedAnalytics = null;
     let cachedComplaints = [];
+    let cachedContactEnquiries = [];
     let cachedAnnouncements = [];
     let cachedSettings = { docGateEnabled: true, emailDispatchEnabled: false, maintenanceBanner: false, mailConfigured: false };
 
@@ -577,7 +578,70 @@
         }
     });
 
-    // ==================== COMPLAINTS & SUPPORT ====================
+    // ==================== CONTACT ENQUIRIES & COMPLAINTS ====================
+    function updateComplaintsBadge() {
+        const openTickets = cachedComplaints.filter((t) => String(t.status || '').toUpperCase() !== 'RESOLVED').length;
+        const newEnquiries = cachedContactEnquiries.filter((e) => String(e.status || '').toUpperCase() !== 'RESOLVED').length;
+        const totalOpen = openTickets + newEnquiries;
+        const kpi = document.getElementById('admin-kpi-complaints');
+        const badge = document.getElementById('admin-complaints-badge');
+        if (kpi) kpi.textContent = String(totalOpen);
+        if (badge) badge.textContent = String(totalOpen);
+    }
+
+    async function loadContactEnquiries() {
+        try {
+            cachedContactEnquiries = await api('/api/admin/contact-enquiries');
+            renderContactEnquiries();
+        } catch (err) {
+            const c = document.getElementById('admin-contact-enquiries-list');
+            if (c) c.innerHTML = `<p class="ew-app-meta">${escapeHtml(err.message)}</p>`;
+        }
+    }
+
+    function renderContactEnquiries() {
+        const container = document.getElementById('admin-contact-enquiries-list');
+        updateComplaintsBadge();
+        if (!container) return;
+        if (!cachedContactEnquiries.length) {
+            container.innerHTML = '<p class="ew-app-meta">No Contact Us enquiries received yet.</p>';
+            return;
+        }
+        container.innerHTML = '';
+        cachedContactEnquiries.forEach((enq) => {
+            const isResolved = String(enq.status || '').toUpperCase() === 'RESOLVED';
+            const card = document.createElement('article');
+            card.className = 'ew-app-card';
+            card.innerHTML = `
+                <div class="ew-app-info">
+                    <h3>${escapeHtml(enq.name)} <span class="module-tag">Contact Enquiry</span></h3>
+                    <div class="ew-app-meta"><a href="mailto:${escapeHtml(enq.email)}">${escapeHtml(enq.email)}</a> • ${escapeHtml((enq.createdAt || '').slice(0, 16).replace('T', ' '))}</div>
+                    <p class="ew-app-note">${escapeHtml(enq.message)}</p>
+                    ${enq.adminNotes ? `<div class="ew-app-meta">Admin Note: ${escapeHtml(enq.adminNotes)}</div>` : ''}
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="ew-badge ${isResolved ? 'shortlisted' : 'audition'}">${escapeHtml(enq.status)}</span>
+                    ${isResolved ? '' : '<button type="button" class="ew-btn ew-btn-primary ew-btn-sm">Mark Resolved</button>'}
+                </div>
+            `;
+            const btn = card.querySelector('button');
+            btn?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/admin/contact-enquiries/${enq.id}/resolve`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ notes: 'Reviewed by Super Admin' })
+                    });
+                    showToast('Contact enquiry marked resolved');
+                    await loadContactEnquiries();
+                } catch (err) {
+                    showToast(err.message);
+                }
+            });
+            container.appendChild(card);
+        });
+    }
+
     async function loadComplaints() {
         try {
             cachedComplaints = await api('/api/admin/support-tickets');
@@ -590,12 +654,8 @@
 
     function renderComplaints() {
         const container = document.getElementById('admin-complaints-list');
+        updateComplaintsBadge();
         if (!container) return;
-        const openCount = cachedComplaints.filter((t) => String(t.status || '').toUpperCase() !== 'RESOLVED').length;
-        const kpi = document.getElementById('admin-kpi-complaints');
-        const badge = document.getElementById('admin-complaints-badge');
-        if (kpi) kpi.textContent = String(openCount);
-        if (badge) badge.textContent = String(openCount);
 
         if (!cachedComplaints.length) {
             container.innerHTML = '<div class="ew-panel"><p>No support tickets or complaints raised yet.</p></div>';
@@ -745,6 +805,7 @@
             loadUsers(),
             loadPlansCatalog(),
             loadRevenueAndPayments(),
+            loadContactEnquiries(),
             loadComplaints(),
             loadAnnouncements(),
             loadSettings()

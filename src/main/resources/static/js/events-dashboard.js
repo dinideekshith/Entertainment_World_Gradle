@@ -499,10 +499,15 @@
             api('/api/organizer/venues/bookings')
         ]);
 
+        const terminalStatuses = new Set(['CANCELLED', 'REJECTED', 'DECLINED']);
         const grid = document.getElementById('org-venues-grid');
         grid.innerHTML = '';
         if (!venues.length) grid.innerHTML = '<p class="brand-subtitle">No approved venues match your filters.</p>';
         venues.forEach((v) => {
+            const activeBk = bookings.find((b) => (b.venueId === v.id || b.venueName === v.venueName) && !terminalStatuses.has(String(b.status || '').toUpperCase()));
+            const activeEnq = enquiries.find((e) => (e.venueId === v.id || e.venueName === v.venueName) && !terminalStatuses.has(String(e.status || '').toUpperCase()));
+            const enqDone = Boolean(activeBk || activeEnq);
+            const enqLabel = activeBk ? 'Booked' : (activeEnq ? 'Enquiry Sent' : 'Send Enquiry');
             const card = document.createElement('article');
             card.className = 'studio-work-card';
             card.innerHTML = `
@@ -512,14 +517,18 @@
                 <p>${esc(v.areaLocality ? v.areaLocality + ', ' : '')}${esc(v.city)} • Cap: ${v.minCapacity}-${v.maxCapacity}</p>
                 <p><strong>₹${Number(v.pricePerDay || 0).toLocaleString('en-IN')}/day</strong></p>
                 <div class="btn-row">
-                    <button type="button" class="btn-sm btn-primary v-enq">Send Enquiry</button>
+                    <button type="button" class="btn-sm ${enqDone ? 'btn-secondary' : 'btn-primary'} v-enq" ${enqDone ? 'disabled' : ''}>${enqLabel}</button>
                     <button type="button" class="btn-sm btn-secondary v-wish">Wishlist</button>
                 </div>
             `;
-            card.querySelector('.v-enq').addEventListener('click', async () => {
+            card.querySelector('.v-enq').addEventListener('click', async (evClick) => {
+                const btn = evClick.currentTarget;
+                if (btn.disabled) return;
                 const ev = eventsCache[0];
                 const d = prompt(`Booking Date (YYYY-MM-DD) for ${v.venueName}:`, ev?.eventDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
                 if (!d) return;
+                btn.disabled = true;
+                btn.textContent = 'Sending...';
                 try {
                     const res = await api(`/api/organizer/venues/${v.id}/enquiries`, {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -527,7 +536,11 @@
                     });
                     notify(`Enquiry ${res.enquiryCode} sent to ${v.venueName}!`);
                     loadVenuesWorkflow();
-                } catch (err) { notify(err.message, 'error'); }
+                } catch (err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Send Enquiry';
+                    notify(err.message, 'error');
+                }
             });
             card.querySelector('.v-wish').addEventListener('click', async () => {
                 try {
@@ -550,17 +563,26 @@
                 <td><strong>${esc(q.quotationCode)}</strong></td><td>${esc(q.venueName)}</td><td>${esc(q.eventDate)}</td>
                 <td>₹${q.totalAmount} (Adv ₹${q.advanceAmount})</td><td><span class="pill">${esc(q.status)}</span></td>
                 <td class="btn-row">
-                    ${q.status === 'SENT' ? '<button type="button" class="btn-sm btn-primary q-acc">Accept</button><button type="button" class="btn-sm btn-danger q-rej">Reject</button>' : ''}
+                    ${q.status === 'SENT'
+                        ? '<button type="button" class="btn-sm btn-primary q-acc">Accept</button><button type="button" class="btn-sm btn-danger q-rej">Reject</button>'
+                        : `<button type="button" class="btn-sm btn-secondary" disabled>${esc(q.status)}</button>`}
                 </td>
             `;
+            const lockVenueQtnBtns = (busy) => tr.querySelectorAll('.q-acc, .q-rej').forEach((b) => { b.disabled = busy; });
             tr.querySelector('.q-acc')?.addEventListener('click', async () => {
-                await api(`/api/organizer/venues/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
-                notify('Quotation accepted! Confirm booking in My Venue Bookings below.');
-                loadVenuesWorkflow();
+                lockVenueQtnBtns(true);
+                try {
+                    await api(`/api/organizer/venues/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
+                    notify('Quotation accepted! Confirm booking in My Venue Bookings below.');
+                    loadVenuesWorkflow();
+                } catch (err) { lockVenueQtnBtns(false); notify(err.message, 'error'); }
             });
             tr.querySelector('.q-rej')?.addEventListener('click', async () => {
-                await api(`/api/organizer/venues/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
-                loadVenuesWorkflow();
+                lockVenueQtnBtns(true);
+                try {
+                    await api(`/api/organizer/venues/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
+                    loadVenuesWorkflow();
+                } catch (err) { lockVenueQtnBtns(false); notify(err.message, 'error'); }
             });
             qBody.appendChild(tr);
         });
@@ -572,14 +594,23 @@
             tr.innerHTML = `
                 <td><strong>${esc(b.bookingCode)}</strong></td><td>${esc(b.eventName || b.eventType)}</td><td>${esc(b.venueName)}</td>
                 <td>${esc(b.eventDate)}</td><td>₹${b.totalAmount}</td><td><span class="pill">${esc(b.status)}</span></td>
-                <td>${b.status === 'PENDING' ? '<button type="button" class="btn-sm btn-primary vb-conf">Confirm Booking</button>' : ''}</td>
+                <td>${b.status === 'PENDING'
+                    ? '<button type="button" class="btn-sm btn-primary vb-conf">Confirm Booking</button>'
+                    : `<button type="button" class="btn-sm btn-secondary" disabled>${esc(b.status)}</button>`}</td>
             `;
-            tr.querySelector('.vb-conf')?.addEventListener('click', async () => {
+            tr.querySelector('.vb-conf')?.addEventListener('click', async (evClick) => {
+                const btn = evClick.currentTarget;
+                btn.disabled = true;
+                btn.textContent = 'Confirming...';
                 try {
                     await api(`/api/organizer/venues/bookings/${b.id}/confirm`, { method: 'POST' });
                     notify(`Booking ${b.bookingCode} CONFIRMED and venue date blocked!`);
                     loadVenuesWorkflow();
-                } catch (err) { notify(err.message, 'error'); }
+                } catch (err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Confirm Booking';
+                    notify(err.message, 'error');
+                }
             });
             bBody.appendChild(tr);
         });
@@ -824,12 +855,16 @@
             api('/api/organizer/service-vendors/bookings')
         ]);
 
+        const terminalStatuses = new Set(['CANCELLED', 'REJECTED', 'DECLINED']);
         const grid = document.getElementById('org-sv-grid');
         grid.innerHTML = '';
         if (!vendors.length) grid.innerHTML = '<p class="brand-subtitle">No service vendors match your filters.</p>';
         const today = new Date().toISOString().slice(0, 10);
 
         vendors.forEach((v) => {
+            const activeSvBk = bookings.find((b) => (b.vendorId === v.vendorId || b.vendorName === v.businessName) && !terminalStatuses.has(String(b.status || '').toUpperCase()));
+            const svDone = Boolean(activeSvBk);
+            const svDoneLabel = activeSvBk && ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(String(activeSvBk.status || '').toUpperCase()) ? 'Booked' : 'Enquiry Sent';
             const card = document.createElement('article');
             card.className = 'studio-work-card';
             const svcList = (v.services || []).slice(0, 3).map((s) => `${esc(s.serviceName)} (₹${Number(s.price || 0).toLocaleString('en-IN')})`).join(' • ') || 'Custom Packages';
@@ -841,11 +876,12 @@
                 <p><small>${svcList}</small></p>
                 <p><strong>Starting ₹${Number(v.startingPrice || 0).toLocaleString('en-IN')}</strong></p>
                 <div class="btn-row">
-                    <button type="button" class="btn-sm btn-primary sv-enq">Send Enquiry</button>
+                    <button type="button" class="btn-sm ${svDone ? 'btn-secondary' : 'btn-primary'} sv-enq" ${svDone ? 'disabled' : ''}>${svDone ? svDoneLabel : 'Send Enquiry'}</button>
                     <button type="button" class="btn-sm btn-secondary sv-wish">Wishlist</button>
                 </div>
             `;
             card.querySelector('.sv-enq').addEventListener('click', () => {
+                if (svDone) return;
                 const evOpts = eventsCache.map((ev) => `<option value="${ev.id}" data-date="${ev.eventDate}" data-city="${esc(ev.city || '')}">${esc(ev.eventName)} (${esc(ev.eventDate)})</option>`).join('');
                 const svcOpts = `<option value="">Custom Package / General</option>` + (v.services || []).map((s) => `<option value="${s.id}">${esc(s.serviceName)} — ₹${s.price}</option>`).join('');
                 const defEv = eventsCache[0];
@@ -863,6 +899,8 @@
                 `);
                 document.getElementById('sv-enq-modal-form').addEventListener('submit', async (e) => {
                     e.preventDefault();
+                    const submitBtn = e.target.querySelector('button[type="submit"]');
+                    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending...'; }
                     try {
                         const evSel = document.getElementById('m-sv-ev');
                         const res = await api(`/api/organizer/service-vendors/${v.vendorId}/enquiries`, {
@@ -881,7 +919,10 @@
                         document.getElementById('org-modal').hidden = true;
                         notify(`Enquiry ${res.bookingCode} sent to ${v.businessName}!`);
                         loadServiceVendorsWorkflow();
-                    } catch (err) { notify(err.message, 'error'); }
+                    } catch (err) {
+                        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Submit Enquiry'; }
+                        notify(err.message, 'error');
+                    }
                 });
             });
             card.querySelector('.sv-wish').addEventListener('click', async () => {
@@ -907,28 +948,38 @@
                 <td><small>${esc(q.deliveryTimeline || 'Standard')}<br>${esc(q.termsAndConditions || '')}</small></td>
                 <td><span class="pill">${esc(q.status)}</span></td>
                 <td class="btn-row">
-                    ${canRespond ? '<button type="button" class="btn-sm btn-primary svq-acc">Accept</button><button type="button" class="btn-sm btn-secondary svq-rev">Revision</button><button type="button" class="btn-sm btn-danger svq-rej">Reject</button>' : ''}
+                    ${canRespond
+                        ? '<button type="button" class="btn-sm btn-primary svq-acc">Accept</button><button type="button" class="btn-sm btn-secondary svq-rev">Revision</button><button type="button" class="btn-sm btn-danger svq-rej">Reject</button>'
+                        : `<button type="button" class="btn-sm btn-secondary" disabled>${esc(q.status)}</button>`}
                     <a href="${q.pdfUrl}" target="_blank" class="btn-sm btn-secondary">PDF</a>
                 </td>
             `;
+            const lockSvQtnBtns = (busy) => tr.querySelectorAll('.svq-acc, .svq-rev, .svq-rej').forEach((b) => { b.disabled = busy; });
             tr.querySelector('.svq-acc')?.addEventListener('click', async () => {
+                lockSvQtnBtns(true);
                 try {
                     await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
                     notify(`Quotation ${q.quotationCode} accepted! Booking confirmed and added to Event Budget.`);
                     loadServiceVendorsWorkflow();
-                } catch (err) { notify(err.message, 'error'); }
+                } catch (err) { lockSvQtnBtns(false); notify(err.message, 'error'); }
             });
             tr.querySelector('.svq-rev')?.addEventListener('click', async () => {
                 const note = prompt('Enter revision note for vendor:', 'Please review pricing / delivery terms');
                 if (note === null) return;
-                await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REVISION', note }) });
-                notify('Revision request sent.');
-                loadServiceVendorsWorkflow();
+                lockSvQtnBtns(true);
+                try {
+                    await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REVISION', note }) });
+                    notify('Revision request sent.');
+                    loadServiceVendorsWorkflow();
+                } catch (err) { lockSvQtnBtns(false); notify(err.message, 'error'); }
             });
             tr.querySelector('.svq-rej')?.addEventListener('click', async () => {
-                await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
-                notify('Quotation rejected.');
-                loadServiceVendorsWorkflow();
+                lockSvQtnBtns(true);
+                try {
+                    await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
+                    notify('Quotation rejected.');
+                    loadServiceVendorsWorkflow();
+                } catch (err) { lockSvQtnBtns(false); notify(err.message, 'error'); }
             });
             qBody.appendChild(tr);
         });

@@ -125,9 +125,29 @@
             if (userEl) userEl.textContent = `${p.fullName} (${p.roleDisplay})`;
             const total = Number(n.unreadCount || 0);
             const badge = document.getElementById('ew-hub-badge');
+            const hubBtn = document.getElementById('ew-shared-hub-btn');
+            const notifTab = document.querySelector('.ew-hub-tab[data-tab="notifications"]');
             if (badge) {
                 badge.textContent = String(total);
                 badge.style.display = total > 0 ? 'inline-block' : 'none';
+            }
+            if (hubBtn) hubBtn.classList.toggle('ew-hub-blinking', total > 0);
+            if (notifTab) notifTab.classList.toggle('ew-hub-tab-blinking', total > 0);
+            if (!window.__ewHubNotifPoll) {
+                window.__ewHubNotifPoll = setInterval(() => {
+                    api('/api/platform/notifications/unread-count').then((u) => {
+                        const cnt = Number((u && u.unreadCount) || 0);
+                        const b = document.getElementById('ew-hub-badge');
+                        const hb = document.getElementById('ew-shared-hub-btn');
+                        const nt = document.querySelector('.ew-hub-tab[data-tab="notifications"]');
+                        if (b) {
+                            b.textContent = String(cnt);
+                            b.style.display = cnt > 0 ? 'inline-block' : 'none';
+                        }
+                        if (hb) hb.classList.toggle('ew-hub-blinking', cnt > 0);
+                        if (nt) nt.classList.toggle('ew-hub-tab-blinking', cnt > 0);
+                    }).catch(() => {});
+                }, 8000);
             }
             await mountProfileReferralCards();
             await refreshWorkflowChatWidget();
@@ -391,6 +411,106 @@
             .ew-emoji-pick {
                 transition: transform 0.14s ease, background 0.14s ease;
             }
+            @keyframes ewHubNotifBlink {
+                0%, 100% { box-shadow: 0 8px 24px rgba(225,29,72,0.45), 0 0 0 0 rgba(225,29,72,0.65); transform: scale(1); }
+                50% { box-shadow: 0 10px 30px rgba(225,29,72,0.75), 0 0 0 10px rgba(225,29,72,0); transform: scale(1.04); background: #be123c !important; }
+            }
+            @keyframes ewTabNotifBlink {
+                0%, 100% { box-shadow: 0 0 0 0 rgba(225,29,72,0.45); }
+                50% { box-shadow: 0 0 0 5px rgba(225,29,72,0.18); border-color: #e11d48 !important; }
+            }
+            #ew-shared-hub-btn.ew-hub-blinking {
+                animation: ewHubNotifBlink 1.25s infinite ease-in-out !important;
+            }
+            .ew-hub-tab.ew-hub-tab-blinking {
+                animation: ewTabNotifBlink 1.25s infinite ease-in-out !important;
+            }
+            .ew-notif-bar-head {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 8px 12px;
+                margin-bottom: 10px;
+                border-radius: 10px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+            }
+            .ew-notif-unread-pill {
+                font-size: 12px;
+                font-weight: 700;
+                color: #0f172a;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .ew-notif-unread-pill.has-unread {
+                color: #be123c;
+            }
+            .ew-notif-readall-btn {
+                padding: 5px 12px;
+                border-radius: 999px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #0f172a;
+                cursor: pointer;
+                font-size: 11.5px;
+                font-weight: 700;
+                transition: all 0.15s ease;
+            }
+            .ew-notif-readall-btn:hover {
+                background: #0f172a;
+                color: #ffffff;
+                border-color: #0f172a;
+            }
+            .ew-notif-card {
+                display: flex;
+                gap: 10px;
+                align-items: flex-start;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                padding: 11px 12px;
+                margin-bottom: 8px;
+                background: #ffffff;
+                transition: transform 0.14s ease, box-shadow 0.14s ease;
+            }
+            .ew-notif-card:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+            }
+            .ew-notif-card.unread {
+                background: linear-gradient(135deg, #fff1f2 0%, #ffffff 70%);
+                border-color: #fecdd3;
+                border-left: 4px solid #e11d48;
+            }
+            .ew-notif-icon {
+                width: 32px;
+                height: 32px;
+                border-radius: 9px;
+                background: #f1f5f9;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 15px;
+                flex-shrink: 0;
+            }
+            .ew-notif-card.unread .ew-notif-icon {
+                background: #ffe4e6;
+            }
+            .ew-notif-readone {
+                font-size: 11px;
+                font-weight: 700;
+                padding: 3px 9px;
+                border-radius: 999px;
+                border: 1px solid #fecdd3;
+                background: #fff1f2;
+                color: #be123c;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+            .ew-notif-readone:hover {
+                background: #e11d48;
+                color: #ffffff;
+            }
         `;
         document.head.appendChild(st);
     }
@@ -551,20 +671,36 @@
     async function renderNotifications(body) {
         const data = await api('/api/platform/notifications?size=25');
         const items = data.items || [];
+        const unreadCnt = Number(data.unreadCount || 0);
+        const pickIcon = (title = '') => {
+            const t = title.toLowerCase();
+            if (t.includes('payment') || t.includes('txn')) return '💳';
+            if (t.includes('quotation') || t.includes('quote')) return '📄';
+            if (t.includes('enquiry') || t.includes('booking')) return '📅';
+            if (t.includes('subscription') || t.includes('plan')) return '💎';
+            if (t.includes('approved') || t.includes('verified')) return '✅';
+            return '🔔';
+        };
         body.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <strong>Unread: ${esc(data.unreadCount)}</strong>
-                <button type="button" id="ew-notif-readall" style="padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;font-size:12px;">Mark All Read</button>
+            <div class="ew-notif-bar-head">
+                <span class="ew-notif-unread-pill ${unreadCnt > 0 ? 'has-unread' : ''}">
+                    <span>${unreadCnt > 0 ? '🔴' : '✅'}</span>
+                    <span>Unread: ${esc(unreadCnt)}</span>
+                </span>
+                <button type="button" id="ew-notif-readall" class="ew-notif-readall-btn">Mark All Read</button>
             </div>
             ${items.length ? items.map(n => `
-                <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin-bottom:6px;background:${n.read ? '#fff' : '#eff6ff'};">
-                    <div style="display:flex;justify-content:space-between;gap:6px;">
-                        <strong>${esc(n.title)}</strong>
-                        ${n.read ? '<span style="font-size:11px;color:#64748b;">Read</span>' : `<button type="button" class="ew-notif-readone" data-id="${n.id}" style="font-size:11px;padding:2px 6px;border-radius:5px;border:1px solid #93c5fd;background:#dbeafe;cursor:pointer;">Read</button>`}
+                <div class="ew-notif-card ${n.read ? 'read' : 'unread'}">
+                    <div class="ew-notif-icon">${pickIcon(n.title)}</div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                            <strong style="font-size:13px;color:#0f172a;">${esc(n.title)}</strong>
+                            ${n.read ? '<span style="font-size:11px;color:#64748b;font-weight:600;">Read</span>' : `<button type="button" class="ew-notif-readone" data-id="${n.id}">Mark Read</button>`}
+                        </div>
+                        <div style="font-size:12px;color:#475569;margin-top:3px;line-height:1.4;">${esc(n.message)}</div>
                     </div>
-                    <div style="font-size:12px;color:#475569;margin-top:2px;">${esc(n.message)}</div>
                 </div>
-            `).join('') : '<p style="color:#64748b;">No notifications yet.</p>'}
+            `).join('') : '<p style="color:#64748b;text-align:center;padding:18px 0;">No workflow notifications yet.</p>'}
         `;
         document.getElementById('ew-notif-readall')?.addEventListener('click', async () => {
             await api('/api/platform/notifications/read-all', { method: 'POST' });

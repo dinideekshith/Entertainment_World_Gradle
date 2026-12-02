@@ -348,12 +348,18 @@
                         <td><strong>${money(r.amount)}</strong></td>
                         <td><span class="vp-status-pill ${statusPillClass(r.status)}">${esc(r.status)}</span></td>
                         <td>
-                            ${r.source !== 'LEGACY_BOOKING' ? `<select class="vp-range-select mc-bk-status-sel" data-src="${esc(r.source)}" data-id="${r.id}" style="padding:4px 8px;font-size:0.76rem;">
-                                ${['ENQUIRY','PENDING','QUOTATION_SENT','CONFIRMED','IN_PROGRESS','COMPLETED','CANCELLED'].map((opt) =>
-                                    `<option value="${opt}" ${r.status === opt ? 'selected' : ''}>${opt}</option>`
-                                ).join('')}
-                            </select>` : '<small>Legacy</small>'}
-                            ${r.source === 'CATEGORY_BOOKING' ? `<button type="button" class="vp-btn-outline mc-send-cat-quote" data-id="${r.id}" style="padding:4px 8px;font-size:0.74rem;margin-left:4px;">Send Quote</button>` : ''}
+                            ${(() => {
+                                const st = String(r.status || '').toUpperCase();
+                                const isTerminal = ['COMPLETED', 'CANCELLED', 'REJECTED', 'DECLINED'].includes(st);
+                                const quoteSent = ['QUOTATION_SENT', 'ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED', 'DECLINED'].includes(st);
+                                const selHtml = r.source !== 'LEGACY_BOOKING' ? `<select class="vp-range-select mc-bk-status-sel" data-src="${esc(r.source)}" data-id="${r.id}" ${isTerminal ? 'disabled' : ''} style="padding:4px 8px;font-size:0.76rem;">
+                                    ${['ENQUIRY','PENDING','QUOTATION_SENT','CONFIRMED','IN_PROGRESS','COMPLETED','CANCELLED'].map((opt) =>
+                                        `<option value="${opt}" ${r.status === opt ? 'selected' : ''}>${opt}</option>`
+                                    ).join('')}
+                                </select>` : '<small>Legacy</small>';
+                                const qtnHtml = r.source === 'CATEGORY_BOOKING' ? `<button type="button" class="vp-btn-outline mc-send-cat-quote" data-id="${r.id}" ${quoteSent ? 'disabled' : ''} style="padding:4px 8px;font-size:0.74rem;margin-left:4px;">${quoteSent ? 'Quote Sent' : 'Send Quote'}</button>` : '';
+                                return selHtml + qtnHtml;
+                            })()}
                         </td>
                     </tr>`).join('')}
                 </tbody>
@@ -812,6 +818,8 @@
         modal.hidden = false;
         $('mc-cat-quote-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending...'; }
             try {
                 await api('/api/category-vendors/quotations', {
                     method: 'POST',
@@ -834,6 +842,7 @@
                 await loadUnifiedQuotations();
                 await loadOverview();
             } catch (err) {
+                if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Send Quotation to Organizer'; }
                 alert(err.message);
             }
         });

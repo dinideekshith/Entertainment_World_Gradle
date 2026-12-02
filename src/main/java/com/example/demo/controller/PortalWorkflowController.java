@@ -5,8 +5,10 @@ import com.example.demo.model.UserRole;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.service.PortalBridgeService;
 import com.example.demo.service.SessionAuthService;
+import com.talentplatform.brand.model.BrandCampaignPitch;
 import com.talentplatform.brand.model.BrandProfile;
 import com.talentplatform.brand.model.Campaign;
+import com.talentplatform.brand.repository.BrandCampaignPitchRepository;
 import com.talentplatform.brand.repository.BrandProfileRepository;
 import com.talentplatform.brand.repository.CampaignRepository;
 import com.talentplatform.brand.repository.NotificationRepository;
@@ -51,6 +53,7 @@ public class PortalWorkflowController {
     private final CampaignRepository campaignRepo;
     private final BrandProfileRepository brandRepo;
     private final NotificationRepository brandNotificationRepo;
+    private final BrandCampaignPitchRepository brandPitchRepo;
     private final ArtistProfileRepository artistRepo;
     private final ProjectApplicationRepository applicationRepo;
     private final UserAccountRepository userAccountRepo;
@@ -67,6 +70,7 @@ public class PortalWorkflowController {
             CampaignRepository campaignRepo,
             BrandProfileRepository brandRepo,
             NotificationRepository brandNotificationRepo,
+            BrandCampaignPitchRepository brandPitchRepo,
             ArtistProfileRepository artistRepo,
             ProjectApplicationRepository applicationRepo,
             UserAccountRepository userAccountRepo,
@@ -82,6 +86,7 @@ public class PortalWorkflowController {
         this.campaignRepo = campaignRepo;
         this.brandRepo = brandRepo;
         this.brandNotificationRepo = brandNotificationRepo;
+        this.brandPitchRepo = brandPitchRepo;
         this.artistRepo = artistRepo;
         this.applicationRepo = applicationRepo;
         this.userAccountRepo = userAccountRepo;
@@ -144,6 +149,79 @@ public class PortalWorkflowController {
                 });
 
         return result;
+    }
+
+    @GetMapping("/brand-campaigns")
+    public List<Map<String, Object>> listOpenBrandCampaigns(HttpServletRequest request) {
+        UserAccount user = sessionAuthService.requireUser(request);
+        Map<Long, BrandProfile> brandsById = brandRepo.findAll().stream()
+                .collect(Collectors.toMap(BrandProfile::getId, Function.identity()));
+        return campaignRepo.findAll().stream()
+                .filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus())
+                        || "ACCEPTING_APPLICATIONS".equalsIgnoreCase(c.getStatus())
+                        || "PUBLISHED".equalsIgnoreCase(c.getStatus()))
+                .map(c -> {
+                    BrandProfile brand = brandsById.get(c.getBrandId());
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", c.getId());
+                    item.put("brandId", c.getBrandId());
+                    item.put("brandName", brand != null && brand.getBrandName() != null ? brand.getBrandName() : "Brand Partner");
+                    item.put("title", c.getTitle());
+                    item.put("shootType", c.getShootType() != null ? c.getShootType() : "Brand Campaign");
+                    String loc = (c.getShootCity() != null && !c.getShootCity().isBlank()) ? c.getShootCity()
+                            : (c.getLocation() != null && !c.getLocation().isBlank() ? c.getLocation() : "Remote");
+                    item.put("location", loc);
+                    item.put("professionalTypes", c.getProfessionalTypes() != null ? c.getProfessionalTypes() : "All Professionals");
+                    item.put("budgetPerTalent", c.getBudgetPerTalent() != null ? c.getBudgetPerTalent() : java.math.BigDecimal.ZERO);
+                    item.put("deliverables", c.getDeliverables() != null ? c.getDeliverables() : "");
+                    item.put("brief", c.getBrief() != null ? c.getBrief() : "");
+                    item.put("startDate", c.getStartDate() != null ? c.getStartDate() : "");
+                    item.put("endDate", c.getEndDate() != null ? c.getEndDate() : "");
+                    item.put("alreadyPitched", brandPitchRepo.existsByCampaignIdAndApplicantUserId(c.getId(), user.getId()));
+                    return item;
+                })
+                .toList();
+    }
+
+    @PostMapping("/brand-campaigns/{campaignId}/pitch")
+    public Map<String, Object> pitchBrandCampaign(
+            @PathVariable Long campaignId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request) {
+        UserAccount user = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.VENDOR, UserRole.EVENT_MANAGEMENT);
+        Campaign campaign = campaignRepo.findById(campaignId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand campaign not found."));
+
+        BrandCampaignPitch pitch = new BrandCampaignPitch();
+        pitch.setBrandId(campaign.getBrandId());
+        pitch.setCampaignId(campaign.getId());
+        pitch.setCampaignTitle(campaign.getTitle());
+        pitch.setApplicantUserId(user.getId());
+        String name = user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail();
+        pitch.setApplicantName(name);
+        pitch.setApplicantEmail(user.getEmail());
+        pitch.setApplicantRole(user.getRole().name());
+        pitch.setPortfolioUrl(String.valueOf(body.getOrDefault("portfolioUrl", "")).trim());
+        Object rawQuote = body.get("quoteInr");
+        try {
+            pitch.setQuoteInr(rawQuote != null && !String.valueOf(rawQuote).isBlank()
+                    ? new java.math.BigDecimal(String.valueOf(rawQuote))
+                    : java.math.BigDecimal.ZERO);
+        } catch (Exception ignored) {
+            pitch.setQuoteInr(java.math.BigDecimal.ZERO);
+        }
+        pitch.setPitchMessage(String.valueOf(body.getOrDefault("pitchMessage", "")).trim());
+        pitch.setStatus("PENDING");
+        BrandCampaignPitch saved = brandPitchRepo.save(pitch);
+
+        com.talentplatform.brand.model.Notification note = new com.talentplatform.brand.model.Notification();
+        note.setBrandId(campaign.getBrandId());
+        note.setType("APPLICANT_PITCH");
+        note.setMessage(name + " (" + user.getRole().name() + ") pitched for \"" + campaign.getTitle() + "\" with quote ₹" + saved.getQuoteInr().toPlainString() + ".");
+        note.setRead(false);
+        brandNotificationRepo.save(note);
+
+        return Map.of("ok", true, "pitchId", saved.getId(), "message", "Pitch sent to Brand Applicant Inbox!");
     }
 
     @PostMapping("/brand-campaigns/{campaignId}/interest")
