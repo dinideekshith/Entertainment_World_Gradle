@@ -37,6 +37,7 @@ public class BrandPortalController {
     private final NotificationRepository notifications;
     private final ChatMessageRepository messages;
     private final PaymentInvoiceRepository invoices;
+    private final BrandCampaignPitchRepository pitches;
     private final SubscriptionGuardService guard;
     private final SessionAuthService sessionAuthService;
     private final UserAccountRepository userAccountRepository;
@@ -47,7 +48,7 @@ public class BrandPortalController {
             CampaignRepository campaigns, WishlistItemRepository wishlists, HireRequestRepository requests,
             TeamMemberRepository members, InfluencerTeamSquadRepository squads, TalentReviewRepository reviews,
             NotificationRepository notifications, ChatMessageRepository messages, PaymentInvoiceRepository invoices,
-            SubscriptionGuardService guard, SessionAuthService sessionAuthService,
+            BrandCampaignPitchRepository pitches, SubscriptionGuardService guard, SessionAuthService sessionAuthService,
             UserAccountRepository userAccountRepository, PortalBridgeService portalBridgeService,
             VendorNotificationRepository vendorNotificationRepository) {
         this.brands = brands;
@@ -61,6 +62,7 @@ public class BrandPortalController {
         this.notifications = notifications;
         this.messages = messages;
         this.invoices = invoices;
+        this.pitches = pitches;
         this.guard = guard;
         this.sessionAuthService = sessionAuthService;
         this.userAccountRepository = userAccountRepository;
@@ -495,6 +497,29 @@ public class BrandPortalController {
         return invoices.save(invoice);
     }
 
+    @GetMapping("/{brandId}/pitches")
+    public List<BrandCampaignPitch> listPitches(@PathVariable Long brandId, HttpServletRequest httpRequest) {
+        requireOwnedBrand(brandId, httpRequest);
+        return pitches.findByBrandIdOrderByCreatedAtDesc(brandId);
+    }
+
+    @PatchMapping("/{brandId}/pitches/{pitchId}/status")
+    public BrandCampaignPitch updatePitchStatus(@PathVariable Long brandId, @PathVariable Long pitchId,
+            @RequestBody Map<String, String> body, HttpServletRequest httpRequest) {
+        requireOwnedBrand(brandId, httpRequest);
+        BrandCampaignPitch pitch = pitches.findById(pitchId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pitch not found."));
+        if (!Objects.equals(pitch.getBrandId(), brandId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        String status = body.getOrDefault("status", "SHORTLISTED").trim().toUpperCase(Locale.ROOT);
+        if (!List.of("PENDING", "SHORTLISTED", "ACCEPTED", "DECLINED").contains(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pitch status.");
+        }
+        pitch.setStatus(status);
+        return pitches.save(pitch);
+    }
+
     @GetMapping("/{brandId}/overview")
     public Map<String, Object> overview(@PathVariable Long brandId, HttpServletRequest httpRequest) {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
@@ -515,6 +540,7 @@ public class BrandPortalController {
         map.put("logoUrl", profile.getLogoUrl());
         map.put("unreadNotifications", notifications.findByBrandIdOrderByCreatedAtDesc(brandId).stream().filter(n -> !n.isRead()).count());
         map.put("messageCount", messages.countByBrandId(brandId));
+        map.put("pendingPitches", pitches.countByBrandIdAndStatus(brandId, "PENDING"));
         map.put("featureFlags", featureFlagsFor(effective));
         return map;
     }

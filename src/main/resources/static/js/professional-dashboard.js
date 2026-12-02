@@ -579,7 +579,7 @@
                 ${!isBrand ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm brief-btn">View Brief</button>` : ''}
                 ${!isBrand && opp.companyId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm studio-btn">Studio Profile${opp.studioMoviesCount ? ` (${opp.studioMoviesCount} Reels)` : ''}</button>` : ''}
                 <button type="button" class="ew-btn ew-btn-outline ew-btn-sm save-wish-btn" ${saved ? 'disabled' : ''}>${saved ? 'Saved in Wishlist ✓' : 'Save to Wishlist'}</button>
-                ${isBrand ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm show-interest-btn">Show Interest</button>` : ''}
+                ${isBrand ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm apply-pitch-btn">Apply / Pitch</button><button type="button" class="ew-btn ew-btn-outline ew-btn-sm show-interest-btn">Show Interest</button>` : ''}
             </div>
         `;
         card.querySelector('.apply-btn')?.addEventListener('click', async () => {
@@ -601,6 +601,32 @@
                     renderAuditionCastingCalls();
                 }
             }).catch((err) => showToast(err.message));
+        });
+        card.querySelector('.apply-pitch-btn')?.addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            const portfolioUrl = window.prompt('Enter your Portfolio / Showreel URL:', 'https://entertainmentworld.in/portfolio');
+            if (portfolioUrl === null) return;
+            const quoteStr = window.prompt('Enter your Quote (₹ INR):', String(opp.budget || '').replace(/[^\d.]/g, '') || '25000');
+            if (quoteStr === null) return;
+            const pitchMessage = window.prompt('Pitch message for the Brand:', `Interested in "${opp.title}". Available for the campaign.`);
+            if (pitchMessage === null) return;
+            btn.disabled = true;
+            try {
+                const res = await api(`/api/workflow/brand-campaigns/${opp.campaignId}/pitch`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        portfolioUrl: portfolioUrl.trim(),
+                        quoteInr: Number(quoteStr || 0),
+                        pitchMessage: pitchMessage.trim()
+                    })
+                });
+                btn.textContent = 'Pitched ✓';
+                showToast(res.message || 'Pitch sent to Brand Applicant Inbox!');
+            } catch (err) {
+                btn.disabled = false;
+                showToast(err.message);
+            }
         });
         card.querySelector('.show-interest-btn')?.addEventListener('click', async (e) => {
             const btn = e.currentTarget;
