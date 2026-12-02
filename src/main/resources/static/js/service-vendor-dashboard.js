@@ -460,9 +460,41 @@
 
     async function loadInvoices() {
         const rows = await api('/api/category-vendors/invoices');
-        document.getElementById('cv-inv-tbody').innerHTML = rows.length
-            ? rows.map((i) => `<tr><td><strong>${esc(i.invoiceNumber)}</strong></td><td>${esc(i.customerName)}</td><td>${esc(i.serviceName)}</td><td>₹${i.totalAmount}</td><td>₹${i.paidAmount}</td><td><span class="pill">${esc(i.paymentStatus)}</span></td><td><a href="${i.pdfUrl}" target="_blank" class="btn-sm btn-secondary">PDF</a></td></tr>`).join('')
-            : '<tr><td colspan="7">No invoices created yet.</td></tr>';
+        const tb = document.getElementById('cv-inv-tbody');
+        tb.innerHTML = rows.length ? '' : '<tr><td colspan="7">No invoices created yet.</td></tr>';
+        rows.forEach((i) => {
+            const due = Number((Number(i.totalAmount || 0) - Number(i.paidAmount || 0)).toFixed(2));
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td><strong>${esc(i.invoiceNumber)}</strong></td><td>${esc(i.customerName)}</td><td>${esc(i.serviceName)}</td><td>₹${i.totalAmount}</td><td>₹${i.paidAmount}</td><td><span class="pill">${esc(i.paymentStatus)}</span></td><td class="btn-row"><a href="${i.pdfUrl}" target="_blank" class="btn-sm btn-secondary">PDF</a>${due > 0 && i.paymentStatus !== 'PAID' ? '<button type="button" class="btn-sm btn-primary cv-inv-pay">Pay via Razorpay</button>' : ''}</td>`;
+            const payBtn = tr.querySelector('.cv-inv-pay');
+            if (payBtn) {
+                payBtn.addEventListener('click', async () => {
+                    try {
+                        if (!window.EWRazorpay) {
+                            throw new Error('Razorpay Checkout utility is not loaded.');
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: due,
+                            currency: 'INR',
+                            receipt: `cv_inv_${i.id}`,
+                            description: `Invoice ${i.invoiceNumber}: ${i.serviceName}`,
+                            buttonEl: payBtn,
+                            metadata: {
+                                moduleType: 'CATEGORY_INVOICE',
+                                invoiceId: i.id,
+                                invoiceNumber: i.invoiceNumber
+                            }
+                        });
+                        notify('Razorpay invoice payment verified!');
+                        loadInvoices();
+                    } catch (err) {
+                        if (err && err.cancelled) return;
+                        notify(err.message, 'error');
+                    }
+                });
+            }
+            tb.appendChild(tr);
+        });
     }
     document.getElementById('cv-inv-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();

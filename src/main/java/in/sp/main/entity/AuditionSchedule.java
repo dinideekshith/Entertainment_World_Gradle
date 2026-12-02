@@ -59,6 +59,17 @@ public class AuditionSchedule {
     private String feedback;
 
     @Column(nullable = false)
+    private boolean shareEvaluationWithActor = true;
+
+    private LocalDate rescheduleRequestedDate;
+
+    @Column(length = 40)
+    private String rescheduleRequestedTime;
+
+    @Column(length = 500)
+    private String rescheduleReason;
+
+    @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt;
@@ -116,4 +127,16 @@ public class AuditionSchedule {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public boolean isShareEvaluationWithActor() { return shareEvaluationWithActor; }
+    public void setShareEvaluationWithActor(boolean shareEvaluationWithActor) { this.shareEvaluationWithActor = shareEvaluationWithActor; }
+
+    public LocalDate getRescheduleRequestedDate() { return rescheduleRequestedDate; }
+    public void setRescheduleRequestedDate(LocalDate rescheduleRequestedDate) { this.rescheduleRequestedDate = rescheduleRequestedDate; }
+
+    public String getRescheduleRequestedTime() { return rescheduleRequestedTime; }
+    public void setRescheduleRequestedTime(String rescheduleRequestedTime) { this.rescheduleRequestedTime = rescheduleRequestedTime; }
+
+    public String getRescheduleReason() { return rescheduleReason; }
+    public void setRescheduleReason(String rescheduleReason) { this.rescheduleReason = rescheduleReason; }
 }

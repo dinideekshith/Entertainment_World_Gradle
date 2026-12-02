@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import com.example.demo.service.InvestorWorkspaceService;
 import com.example.demo.service.PortalBridgeService;
 import com.example.demo.service.SessionAuthService;
 import com.example.demo.service.SubscriptionService;
@@ -41,6 +42,7 @@ public class AdminGovernanceController {
     private final PlatformSettingRepository settingRepository;
     private final PortalBridgeService portalBridgeService;
     private final SubscriptionService subscriptionService;
+    private final InvestorWorkspaceService investorWorkspaceService;
     private final boolean mailEnabled;
 
     public AdminGovernanceController(
@@ -57,6 +59,7 @@ public class AdminGovernanceController {
             PlatformSettingRepository settingRepository,
             PortalBridgeService portalBridgeService,
             SubscriptionService subscriptionService,
+            InvestorWorkspaceService investorWorkspaceService,
             @Value("${app.mail.enabled:false}") boolean mailEnabled
     ) {
         this.sessionAuthService = sessionAuthService;
@@ -72,6 +75,7 @@ public class AdminGovernanceController {
         this.settingRepository = settingRepository;
         this.portalBridgeService = portalBridgeService;
         this.subscriptionService = subscriptionService;
+        this.investorWorkspaceService = investorWorkspaceService;
         this.mailEnabled = mailEnabled;
     }
 
@@ -241,6 +245,37 @@ public class AdminGovernanceController {
 
         rows.sort((a, b) -> String.valueOf(b.get("date")).compareTo(String.valueOf(a.get("date"))));
         return rows;
+    }
+
+    @GetMapping("/api/admin/fundraising-requests")
+    public List<Map<String, Object>> listFundraisingRequests(
+            @RequestParam(required = false) String status,
+            HttpServletRequest request
+    ) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return investorWorkspaceService.listAdminFundraisingRequests(status);
+    }
+
+    @PostMapping("/api/admin/fundraising-requests/{id}/approve")
+    public Map<String, Object> approveFundraisingRequest(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        String remarks = body != null ? body.get("remarks") : "";
+        return investorWorkspaceService.reviewFundraisingRequest(admin, id, true, remarks);
+    }
+
+    @PostMapping("/api/admin/fundraising-requests/{id}/reject")
+    public Map<String, Object> rejectFundraisingRequest(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        String remarks = body != null ? body.get("remarks") : "";
+        return investorWorkspaceService.reviewFundraisingRequest(admin, id, false, remarks);
     }
 
     @GetMapping("/api/admin/announcements")

@@ -4,8 +4,10 @@ import com.example.demo.model.*;
 import com.example.demo.repository.*;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
+import in.sp.main.entity.ProjectBudgetItem;
 import in.sp.main.repository.CastingCompanyRepository;
 import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.repository.ProjectBudgetItemRepository;
 import in.sp.main.service.NotificationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,8 @@ public class InvestorWorkspaceService {
     private final VendorNotificationRepository vendorNotificationRepo;
     private final NotificationService companyNotificationService;
     private final PortalBridgeService portalBridgeService;
+    private final FundraisingRequestRepository fundraisingRepo;
+    private final ProjectBudgetItemRepository budgetItemRepo;
 
     public InvestorWorkspaceService(
             InvestorProfileRepository investorProfileRepo,
@@ -46,7 +50,9 @@ public class InvestorWorkspaceService {
             UserAccountRepository userAccountRepo,
             VendorNotificationRepository vendorNotificationRepo,
             NotificationService companyNotificationService,
-            PortalBridgeService portalBridgeService
+            PortalBridgeService portalBridgeService,
+            FundraisingRequestRepository fundraisingRepo,
+            ProjectBudgetItemRepository budgetItemRepo
     ) {
         this.investorProfileRepo = investorProfileRepo;
         this.requestRepo = requestRepo;
@@ -58,6 +64,8 @@ public class InvestorWorkspaceService {
         this.vendorNotificationRepo = vendorNotificationRepo;
         this.companyNotificationService = companyNotificationService;
         this.portalBridgeService = portalBridgeService;
+        this.fundraisingRepo = fundraisingRepo;
+        this.budgetItemRepo = budgetItemRepo;
     }
 
     // ==================== INVESTOR DASHBOARD & PROFILE ====================
@@ -243,6 +251,8 @@ public class InvestorWorkspaceService {
 
         return projectRepo.findByOpenForInvestmentTrueOrderByPostedDateDescIdDesc().stream()
                 .filter(p -> activeCompanies.containsKey(p.getCompanyId()))
+                .filter(p -> "APPROVED".equalsIgnoreCase(p.getFundraisingApprovalStatus()))
+                .filter(p -> !"INVITE_ONLY".equalsIgnoreCase(p.getInvestmentVisibility()))
                 .filter(p -> !"CLOSED".equalsIgnoreCase(p.getStatus()) && !"CANCELLED".equalsIgnoreCase(p.getStatus()))
                 .filter(p -> {
                     CastingCompany c = activeCompanies.get(p.getCompanyId());
@@ -283,8 +293,8 @@ public class InvestorWorkspaceService {
     public Map<String, Object> expressInterestOrCommit(UserAccount investorUser, Long projectId, Map<String, Object> body) {
         CastingProject project = projectRepo.findById(projectId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found."));
-        if (!project.isOpenForInvestment()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This project is not currently open for investment.");
+        if (!project.isOpenForInvestment() || !"APPROVED".equalsIgnoreCase(project.getFundraisingApprovalStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This project is not approved and open for investment.");
         }
         CastingCompany company = companyRepo.findById(project.getCompanyId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Casting studio not found."));
@@ -531,7 +541,7 @@ public class InvestorWorkspaceService {
 
     @Transactional
     public void notifyInvestorsOfOpenProject(CastingProject project, CastingCompany company) {
-        if (project == null || !project.isOpenForInvestment()) return;
+        if (project == null || !project.isOpenForInvestment() || !"APPROVED".equalsIgnoreCase(project.getFundraisingApprovalStatus())) return;
         List<UserAccount> investors = userAccountRepo.findByRoleInOrderByIdDesc(List.of(UserRole.INVESTOR)).stream()
                 .filter(u -> !u.isSuspended() && u.getVerificationStatus() != VerificationStatus.REJECTED)
                 .toList();
@@ -546,6 +556,193 @@ public class InvestorWorkspaceService {
             );
             vendorNotificationRepo.save(n);
         }
+    }
+
+    // ==================== FUNDRAISING REQUESTS & ADMIN APPROVAL ====================
+
+    @Transactional
+    public Map<String, Object> submitFundraisingRequest(CastingCompany company, Map<String, Object> body) {
+        Long projectId = parseLong(body.get("projectId"));
+        if (projectId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "projectId is required.");
+        }
+        CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found for your casting company."));
+
+        boolean requiresInvestment = body.containsKey("requiresExternalInvestment")
+                ? Boolean.TRUE.equals(body.get("requiresExternalInvestment")) || "true".equalsIgnoreCase(str(body.get("requiresExternalInvestment")))
+                : project.isRequiresExternalInvestment();
+        if (!requiresInvestment) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "External investment must be enabled before submitting a fundraising request.");
+        }
+
+        BigDecimal totalBudget = parseBigDecimal(body.get("totalProjectBudget"));
+        if (totalBudget == null) totalBudget = project.getTotalEstimatedBudget();
+        BigDecimal alreadyRaised = parseBigDecimal(body.get("alreadyRaisedAmount"));
+        if (alreadyRaised == null) alreadyRaised = project.getAlreadyRaisedAmount() != null ? project.getAlreadyRaisedAmount() : BigDecimal.ZERO;
+        BigDecimal requiredAmt = parseBigDecimal(body.get("requiredInvestmentAmount"));
+        if (requiredAmt == null) requiredAmt = parseBigDecimal(body.get("fundingGoal"));
+        if (requiredAmt == null) requiredAmt = project.getRequiredInvestmentAmount() != null ? project.getRequiredInvestmentAmount() : project.getFundingGoal();
+        if (requiredAmt == null || requiredAmt.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Required investment amount must be greater than zero.");
+        }
+
+        String purpose = nonBlank(str(body.get("investmentPurpose")), nonBlank(project.getInvestmentPurpose(), "Movie production & casting"));
+        String proposal = nonBlank(str(body.get("investmentProposal")), nonBlank(project.getInvestmentProposal(), project.getLogline()));
+        String expectedReturns = nonBlank(str(body.get("expectedReturns")), nonBlank(project.getExpectedReturns(), project.getEquityOrRevShareTerms()));
+        String proposedTerms = nonBlank(str(body.get("proposedTerms")), nonBlank(expectedReturns, "Equity / Revenue Share"));
+        String visibility = nonBlank(str(body.get("investmentVisibility")), nonBlank(project.getInvestmentVisibility(), "PUBLIC")).toUpperCase(Locale.ROOT);
+        if (!Set.of("PUBLIC", "INVITE_ONLY").contains(visibility)) visibility = "PUBLIC";
+
+        java.time.LocalDate deadline = project.getFundingDeadline();
+        String dlStr = str(body.get("fundingDeadline"));
+        if (!dlStr.isBlank()) {
+            deadline = java.time.LocalDate.parse(dlStr);
+        }
+
+        // Sync project fields and enforce Admin approval gate (never auto-publish)
+        project.setRequiresExternalInvestment(true);
+        project.setTotalEstimatedBudget(totalBudget);
+        project.setAlreadyRaisedAmount(alreadyRaised);
+        project.setRequiredInvestmentAmount(requiredAmt);
+        project.setFundingGoal(requiredAmt);
+        project.setInvestmentPurpose(truncate(purpose, 1000));
+        project.setInvestmentProposal(proposal);
+        project.setExpectedReturns(truncate(expectedReturns, 1000));
+        project.setEquityOrRevShareTerms(truncate(proposedTerms, 1000));
+        project.setInvestmentVisibility(visibility);
+        project.setFundingDeadline(deadline);
+        project.setOpenForInvestment(false);
+        project.setFundraisingApprovalStatus("PENDING_APPROVAL");
+        project.setFundraisingSubmittedAt(LocalDateTime.now());
+        projectRepo.save(project);
+
+        FundraisingRequest fr = fundraisingRepo.findTopByProjectIdOrderByIdDesc(project.getId())
+                .filter(existing -> "PENDING_APPROVAL".equalsIgnoreCase(existing.getStatus()))
+                .orElseGet(FundraisingRequest::new);
+        fr.setProject(project);
+        fr.setCompany(company);
+        fr.setTotalProjectBudget(totalBudget);
+        fr.setAlreadyRaisedAmount(alreadyRaised);
+        fr.setRequiredInvestmentAmount(requiredAmt);
+        fr.setInvestmentPurpose(truncate(purpose, 1000));
+        fr.setFundingDeadline(deadline);
+        fr.setInvestmentProposal(proposal);
+        fr.setExpectedReturns(truncate(expectedReturns, 1000));
+        fr.setProposedTerms(truncate(proposedTerms, 1000));
+        fr.setInvestmentVisibility(visibility);
+        fr.setStatus("PENDING_APPROVAL");
+        fr.setSubmittedAt(LocalDateTime.now());
+        fr.setUpdatedAt(LocalDateTime.now());
+        FundraisingRequest saved = fundraisingRepo.save(fr);
+
+        final BigDecimal reqAmountFinal = requiredAmt;
+        userAccountRepo.findByRoleInOrderByIdDesc(List.of(UserRole.ADMIN)).forEach(admin ->
+                vendorNotificationRepo.save(new VendorNotification(
+                        admin,
+                        "Fundraising Approval Needed: " + project.getProjectTitle(),
+                        company.getCompanyName() + " submitted a fundraising request for ₹" + reqAmountFinal.toPlainString() + ".",
+                        "FUNDRAISING_APPROVAL",
+                        saved.getId()
+                )));
+
+        companyNotificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
+                "Fundraising Request Submitted",
+                "Fundraising request for '" + project.getProjectTitle() + "' (₹" + requiredAmt.toPlainString() + ") is pending Admin approval.");
+
+        return toFundraisingRequestMap(saved);
+    }
+
+    public List<Map<String, Object>> listCompanyFundraisingRequests(CastingCompany company) {
+        return fundraisingRepo.findByCompanyIdOrderBySubmittedAtDescIdDesc(company.getId()).stream()
+                .map(this::toFundraisingRequestMap)
+                .toList();
+    }
+
+    public List<Map<String, Object>> listAdminFundraisingRequests(String statusFilter) {
+        List<FundraisingRequest> rows = (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter))
+                ? fundraisingRepo.findByStatusIgnoreCaseOrderBySubmittedAtDescIdDesc(statusFilter.trim())
+                : fundraisingRepo.findAllByOrderBySubmittedAtDescIdDesc();
+        return rows.stream().map(this::toFundraisingRequestMap).toList();
+    }
+
+    @Transactional
+    public Map<String, Object> reviewFundraisingRequest(UserAccount admin, Long requestId, boolean approved, String remarks) {
+        FundraisingRequest fr = fundraisingRepo.findById(requestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fundraising request not found."));
+        CastingProject project = fr.getProject();
+        CastingCompany company = fr.getCompany();
+
+        String status = approved ? "APPROVED" : "REJECTED";
+        fr.setStatus(status);
+        fr.setAdminRemarks(truncate(str(remarks), 1000));
+        fr.setReviewedBy(admin.getFullName() + " (" + admin.getEmail() + ")");
+        fr.setReviewedAt(LocalDateTime.now());
+        fr.setUpdatedAt(LocalDateTime.now());
+        FundraisingRequest saved = fundraisingRepo.save(fr);
+
+        project.setFundraisingApprovalStatus(status);
+        project.setFundraisingAdminRemarks(fr.getAdminRemarks());
+        project.setFundraisingReviewedBy(fr.getReviewedBy());
+        project.setFundraisingReviewedAt(fr.getReviewedAt());
+        project.setOpenForInvestment(approved);
+        if (approved && project.getFundingGoal() == null) {
+            project.setFundingGoal(fr.getRequiredInvestmentAmount());
+        }
+        projectRepo.save(project);
+
+        notifyCompanyParties(company,
+                "Fundraising Request " + status + ": " + project.getProjectTitle(),
+                approved
+                        ? "Approved by Admin! Your project is now live on the Investor Dashboard."
+                        : "Rejected by Admin." + (notBlank(remarks) ? " Remarks: " + remarks : ""),
+                "FUNDRAISING_" + status,
+                saved.getId());
+
+        if (approved) {
+            notifyInvestorsOfOpenProject(project, company);
+        }
+        return toFundraisingRequestMap(saved);
+    }
+
+    public List<Map<String, Object>> getProjectBudgetBreakdown(Long projectId) {
+        return budgetItemRepo.findByProjectIdOrderByIdDesc(projectId).stream().map(b -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", b.getId());
+            m.put("category", b.getCategory());
+            m.put("lineItemTitle", b.getLineItemTitle());
+            m.put("allocatedAmount", b.getAllocatedAmount());
+            m.put("spentAmount", b.getSpentAmount());
+            m.put("notes", nonBlank(b.getNotes(), ""));
+            return m;
+        }).toList();
+    }
+
+    private Map<String, Object> toFundraisingRequestMap(FundraisingRequest fr) {
+        CastingProject p = fr.getProject();
+        CastingCompany c = fr.getCompany();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", fr.getId());
+        m.put("projectId", p != null ? p.getId() : null);
+        m.put("projectTitle", p != null ? p.getProjectTitle() : "");
+        m.put("genre", p != null ? nonBlank(p.getGenre(), nonBlank(p.getProjectType(), "")) : "");
+        m.put("companyId", c != null ? c.getId() : null);
+        m.put("companyName", c != null ? c.getCompanyName() : "");
+        m.put("totalProjectBudget", fr.getTotalProjectBudget() != null ? fr.getTotalProjectBudget() : BigDecimal.ZERO);
+        m.put("alreadyRaisedAmount", fr.getAlreadyRaisedAmount() != null ? fr.getAlreadyRaisedAmount() : BigDecimal.ZERO);
+        m.put("requiredInvestmentAmount", fr.getRequiredInvestmentAmount() != null ? fr.getRequiredInvestmentAmount() : BigDecimal.ZERO);
+        m.put("investmentPurpose", nonBlank(fr.getInvestmentPurpose(), ""));
+        m.put("fundingDeadline", fr.getFundingDeadline() != null ? fr.getFundingDeadline().toString() : "");
+        m.put("investmentProposal", nonBlank(fr.getInvestmentProposal(), ""));
+        m.put("expectedReturns", nonBlank(fr.getExpectedReturns(), ""));
+        m.put("proposedTerms", nonBlank(fr.getProposedTerms(), ""));
+        m.put("investmentVisibility", nonBlank(fr.getInvestmentVisibility(), "PUBLIC"));
+        m.put("status", fr.getStatus());
+        m.put("adminRemarks", nonBlank(fr.getAdminRemarks(), ""));
+        m.put("reviewedBy", nonBlank(fr.getReviewedBy(), ""));
+        m.put("submittedAt", fr.getSubmittedAt() != null ? fr.getSubmittedAt().toString() : "");
+        m.put("reviewedAt", fr.getReviewedAt() != null ? fr.getReviewedAt().toString() : "");
+        return m;
     }
 
     // ==================== SHARED HELPERS ====================
@@ -700,8 +897,11 @@ public class InvestorWorkspaceService {
     }
 
     private Map<String, Object> toMarketplaceProjectMap(CastingProject p, CastingCompany c) {
-        BigDecimal goal = p.getFundingGoal() != null ? p.getFundingGoal() : BigDecimal.ZERO;
-        BigDecimal raised = p.getAmountRaised() != null ? p.getAmountRaised() : BigDecimal.ZERO;
+        BigDecimal goal = p.getFundingGoal() != null ? p.getFundingGoal()
+                : (p.getRequiredInvestmentAmount() != null ? p.getRequiredInvestmentAmount() : BigDecimal.ZERO);
+        BigDecimal dealRaised = p.getAmountRaised() != null ? p.getAmountRaised() : BigDecimal.ZERO;
+        BigDecimal initialRaised = p.getAlreadyRaisedAmount() != null ? p.getAlreadyRaisedAmount() : BigDecimal.ZERO;
+        BigDecimal raised = dealRaised.compareTo(BigDecimal.ZERO) > 0 ? dealRaised : initialRaised;
         int pct = goal.compareTo(BigDecimal.ZERO) > 0
                 ? raised.multiply(BigDecimal.valueOf(100)).divide(goal, 0, RoundingMode.HALF_UP).min(BigDecimal.valueOf(100)).intValue()
                 : 0;
@@ -713,17 +913,32 @@ public class InvestorWorkspaceService {
         m.put("companyVerified", c != null && c.isVerifiedBadge());
         m.put("projectTitle", p.getProjectTitle());
         m.put("projectType", nonBlank(p.getProjectType(), ""));
+        m.put("genre", nonBlank(p.getGenre(), nonBlank(p.getProjectType(), "")));
+        m.put("directorName", nonBlank(p.getDirectorName(), ""));
+        m.put("producerName", nonBlank(p.getProducerName(), ""));
         m.put("projectLanguage", nonBlank(p.getProjectLanguage(), ""));
+        m.put("storyline", nonBlank(p.getStoryline(), nonBlank(p.getProjectDetails(), "")));
         m.put("logline", nonBlank(p.getLogline(), nonBlank(p.getProjectDetails(), "")));
         m.put("productionStage", nonBlank(p.getProductionStage(), nonBlank(p.getProjectStage(), "")));
         m.put("expectedTimeline", nonBlank(p.getExpectedTimeline(), ""));
+        m.put("totalEstimatedBudget", p.getTotalEstimatedBudget() != null ? p.getTotalEstimatedBudget() : BigDecimal.ZERO);
+        m.put("alreadyRaisedAmount", initialRaised);
+        m.put("requiredInvestmentAmount", p.getRequiredInvestmentAmount() != null ? p.getRequiredInvestmentAmount() : goal);
+        m.put("investmentPurpose", nonBlank(p.getInvestmentPurpose(), ""));
+        m.put("fundingDeadline", p.getFundingDeadline() != null ? p.getFundingDeadline().toString() : "");
+        m.put("investmentProposal", nonBlank(p.getInvestmentProposal(), ""));
+        m.put("expectedReturns", nonBlank(p.getExpectedReturns(), nonBlank(p.getEquityOrRevShareTerms(), "")));
+        m.put("investmentVisibility", nonBlank(p.getInvestmentVisibility(), "PUBLIC"));
+        m.put("fundraisingApprovalStatus", nonBlank(p.getFundraisingApprovalStatus(), "NOT_REQUIRED"));
         m.put("fundingGoal", goal);
         m.put("amountRaised", raised);
         m.put("fundingProgressPct", pct);
         m.put("equityOrRevShareTerms", nonBlank(p.getEquityOrRevShareTerms(), ""));
         m.put("pitchDeckUrl", nonBlank(p.getPitchDeckUrl(), ""));
+        m.put("projectPosterPath", nonBlank(p.getProjectPosterPath(), ""));
         m.put("tags", nonBlank(p.getTags(), ""));
         m.put("postedDate", p.getPostedDate() != null ? p.getPostedDate().toString() : "");
+        m.put("budgetBreakdown", getProjectBudgetBreakdown(p.getId()));
         return m;
     }
 
@@ -744,6 +959,7 @@ public class InvestorWorkspaceService {
         m.put("websiteUrl", nonBlank(p.getWebsiteUrl(), ""));
         m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED && !u.isSuspended());
         m.put("verificationStatus", u.getVerificationStatus() != null ? u.getVerificationStatus().name() : VerificationStatus.PENDING.name());
+        PortalBridgeService.populateReferralFields(u, userAccountRepo, m);
         return m;
     }
 

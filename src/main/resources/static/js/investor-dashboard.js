@@ -212,9 +212,17 @@
                         <strong>${pct}% Funded</strong>
                     </div>
                     <div class="ew-progress-bar"><div class="ew-progress-fill" style="width:${pct}%;"></div></div>
-                    <p class="ew-meta-note">Raised <strong>${inr(p.amountRaised)}</strong> of Goal <strong>${inr(p.fundingGoal)}</strong></p>
-                    <p style="font-size:13px;margin:8px 0;">${esc(p.logline)}</p>
+                    <p class="ew-meta-note">Raised <strong>${inr(p.amountRaised)}</strong> of Goal <strong>${inr(p.fundingGoal)}</strong>${p.totalEstimatedBudget ? ` • Total Budget: <strong>${inr(p.totalEstimatedBudget)}</strong>` : ''}</p>
+                    <p style="font-size:13px;margin:8px 0;">${esc(p.logline || p.investmentProposal || '')}</p>
+                    ${p.investmentPurpose ? `<p class="ew-meta-note"><strong>Purpose:</strong> ${esc(p.investmentPurpose)} ${p.fundingDeadline ? '• <strong>Deadline:</strong> ' + esc(p.fundingDeadline) : ''}</p>` : ''}
                     <p class="ew-meta-note"><strong>Terms:</strong> ${esc(p.equityOrRevShareTerms || 'Negotiable')} ${p.expectedTimeline ? '• <strong>Timeline:</strong> ' + esc(p.expectedTimeline) : ''}</p>
+                    ${Array.isArray(p.budgetBreakdown) && p.budgetBreakdown.length ? `
+                        <details style="margin:6px 0;font-size:12px;">
+                            <summary style="cursor:pointer;font-weight:700;">Budget Breakdown (${p.budgetBreakdown.length} departments)</summary>
+                            <div style="margin-top:6px;display:grid;gap:4px;">
+                                ${p.budgetBreakdown.map(b => `<div>${esc(b.category)}: Planned ${inr(b.plannedAmount)} / Spent ${inr(b.actualSpent)}</div>`).join('')}
+                            </div>
+                        </details>` : ''}
                     <div class="ew-card-actions" style="margin-top:10px;">
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-express-proj="${p.projectId}">Express Interest / Commit Funds</button>
                         ${p.pitchDeckUrl ? `<a href="${esc(p.pitchDeckUrl)}" target="_blank" rel="noopener noreferrer" class="ew-btn ew-btn-outline ew-btn-sm">Pitch Deck ↗</a>` : ''}
@@ -352,22 +360,52 @@
             document.getElementById('mp-commit-form')?.addEventListener('submit', async (ev) => {
                 ev.preventDefault();
                 const commit = document.getElementById('mc-mode').value === 'commit';
+                const amt = Number(document.getElementById('mc-amount').value || 0);
+                const terms = document.getElementById('mc-terms').value;
+                const notes = document.getElementById('mc-notes').value;
+                const submitBtn = ev.target.querySelector('button[type="submit"]');
                 try {
-                    await api(`/api/investor/marketplace/${pid}/express-interest`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            commitFunds: commit,
-                            committedAmount: Number(document.getElementById('mc-amount').value || 0),
-                            agreedTerms: document.getElementById('mc-terms').value,
-                            notes: document.getElementById('mc-notes').value
-                        })
-                    });
+                    if (commit) {
+                        if (amt <= 0) {
+                            throw new Error('Enter a positive INR amount to commit funds via Razorpay.');
+                        }
+                        if (!window.EWRazorpay) {
+                            throw new Error('Razorpay Checkout utility is not loaded.');
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: amt,
+                            currency: 'INR',
+                            receipt: `inv_proj_${pid}`,
+                            description: `Capital Commitment: ${proj.projectTitle}`,
+                            buttonEl: submitBtn,
+                            metadata: {
+                                moduleType: 'INVESTOR_COMMITMENT',
+                                projectId: pid,
+                                agreedTerms: terms,
+                                notes
+                            }
+                        });
+                        showToast('Razorpay escrow verified & funds committed live!');
+                    } else {
+                        await api(`/api/investor/marketplace/${pid}/express-interest`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                commitFunds: false,
+                                committedAmount: 0,
+                                agreedTerms: terms,
+                                notes
+                            })
+                        });
+                        showToast('Interest expressed & Deal Room opened!');
+                    }
                     closeModal();
-                    showToast(commit ? 'Funds committed & reflected live!' : 'Interest expressed & Deal Room opened!');
                     await refreshDashboard();
                     switchView('deals');
-                } catch (err) { showToast(err.message); }
+                } catch (err) {
+                    if (err && err.cancelled) return;
+                    showToast(err.message);
+                }
             });
             return;
         }
@@ -394,17 +432,34 @@
 
         const commitBtn = e.target.closest('[data-commit-deal]');
         if (commitBtn) {
-            const dealId = commitBtn.dataset.commitDeal;
+            const dealId = Number(commitBtn.dataset.commitDeal);
             const amt = Number(document.getElementById(`commit-amt-${dealId}`)?.value || 0);
+            if (amt <= 0) {
+                showToast('Enter a positive INR amount to commit funds via Razorpay.');
+                return;
+            }
             try {
-                await api(`/api/investor/deals/${dealId}/stage`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ dealStage: 'COMMITTED', committedAmount: amt })
+                if (!window.EWRazorpay) {
+                    throw new Error('Razorpay Checkout utility is not loaded.');
+                }
+                const deal = state.deals.find((d) => Number(d.dealId) === dealId);
+                await window.EWRazorpay.checkout({
+                    amount: amt,
+                    currency: 'INR',
+                    receipt: `inv_deal_${dealId}`,
+                    description: `Deal Room Funding: ${(deal && deal.projectTitle) || 'Production Deal'}`,
+                    buttonEl: commitBtn,
+                    metadata: {
+                        moduleType: 'INVESTOR_COMMITMENT',
+                        dealId
+                    }
                 });
-                showToast(`Committed ${inr(amt)} to project!`);
+                showToast(`Committed ${inr(amt)} via verified Razorpay transaction!`);
                 await refreshDashboard();
-            } catch (err) { showToast(err.message); }
+            } catch (err) {
+                if (err && err.cancelled) return;
+                showToast(err.message);
+            }
             return;
         }
 

@@ -1,0 +1,355 @@
+package com.example.demo;
+
+import com.example.demo.model.*;
+import com.example.demo.repository.*;
+import com.example.demo.service.RazorpayGatewayClient;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.CastingProject;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.service.PasswordService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(classes = EntertainmentWorldApplication.class)
+@TestPropertySource(properties = {
+        "razorpay.key.id=rzp_test_RILD5bEKRjyn3h",
+        "razorpay.key.secret=Ltg6uo9vI8TiFMVfj2cGm4I8",
+        "razorpay.webhook.secret=whsec_test_rzp_unit"
+})
+@Transactional
+class RazorpayIntegrationTest {
+
+    private static final String TEST_SECRET = "Ltg6uo9vI8TiFMVfj2cGm4I8";
+    private static final String WEBHOOK_SECRET = "whsec_test_rzp_unit";
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private SubscriptionPlanRepository subscriptionPlanRepository;
+
+    @Autowired
+    private UserSubscriptionRepository userSubscriptionRepository;
+
+    @Autowired
+    private RazorpayPaymentTransactionRepository razorpayTxRepository;
+
+    @Autowired
+    private CastingCompanyRepository castingCompanyRepository;
+
+    @Autowired
+    private CastingProjectRepository castingProjectRepository;
+
+    @Autowired
+    private EventRepository eventRepository;
+
+    @Autowired
+    private PasswordService passwordService;
+
+    @MockitoBean
+    private RazorpayGatewayClient razorpayGatewayClient;
+
+    private static String hmacHex(String payload, String secret) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void razorpayCreateOrderVerifyHmacRejectInvalidAndFulfillAcrossModules() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        // 1. Config endpoint exposes keyId only and never keySecret
+        mockMvc.perform(get("/api/payments/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true))
+                .andExpect(jsonPath("$.keyId").value("rzp_test_RILD5bEKRjyn3h"))
+                .andExpect(jsonPath("$.keySecret").doesNotExist());
+
+        // 2. Unauthenticated order creation is rejected
+        mockMvc.perform(post("/api/payments/create-order")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":199,\"currency\":\"INR\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Stub Razorpay Orders API response
+        when(razorpayGatewayClient.createOrder(anyString(), anyString(), anyLong(), anyString(), anyString(), anyMap()))
+                .thenAnswer(inv -> new RazorpayGatewayClient.RazorpayOrderResult(
+                        "order_" + UUID.randomUUID().toString().replace("-", "").substring(0, 14),
+                        inv.getArgument(2),
+                        inv.getArgument(3),
+                        inv.getArgument(4),
+                        "created"
+                ));
+
+        // 3. Authenticate Actor & verify direct paid subscription bypass is blocked (402 PAYMENT_REQUIRED)
+        UserAccount actor = new UserAccount("Riya Sharma " + suffix, "actor-rzp-" + suffix + "@example.org", "Secret123!", UserRole.ACTOR);
+        actor.setPhone("+91 9811100001");
+        actor.setVerificationStatus(VerificationStatus.APPROVED);
+        actor = userAccountRepository.save(actor);
+
+        MvcResult actorLogin = mockMvc.perform(post("/api/auth/actors/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + actor.getEmail() + "\",\"password\":\"Secret123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession actorSession = (MockHttpSession) actorLogin.getRequest().getSession(false);
+
+        List<SubscriptionPlan> actorPlans = subscriptionPlanRepository
+                .findByDashboardRoleAndActiveTrueAndVisibleTrueOrderByMonthlyPriceAsc(UserRole.ACTOR);
+        SubscriptionPlan paidPlan = actorPlans.stream()
+                .filter(p -> p.getMonthlyPrice() != null && p.getMonthlyPrice().compareTo(BigDecimal.ZERO) > 0)
+                .findFirst()
+                .orElseThrow();
+
+        mockMvc.perform(post("/api/subscriptions/subscribe")
+                        .session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"planId\":" + paidPlan.getId() + ",\"billingCycle\":\"MONTHLY\"}"))
+                .andExpect(status().isPaymentRequired());
+
+        // 4. Create Razorpay order -> reject invalid signature -> accept valid HMAC-SHA256 signature & activate subscription
+        MvcResult orderRes = mockMvc.perform(post("/api/payments/create-order")
+                        .session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":1,\"currency\":\"INR\",\"receipt\":\"sub_test_" + suffix + "\",\"metadata\":{\"moduleType\":\"SUBSCRIPTION\",\"planId\":" + paidPlan.getId() + ",\"billingCycle\":\"MONTHLY\"}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.keyId").value("rzp_test_RILD5bEKRjyn3h"))
+                .andExpect(jsonPath("$.currency").value("INR"))
+                .andExpect(jsonPath("$.prefill.email").value(actor.getEmail()))
+                .andReturn();
+        JsonNode orderJson = objectMapper.readTree(orderRes.getResponse().getContentAsString());
+        String orderId = orderJson.get("orderId").asText();
+        long expectedPaise = paidPlan.getMonthlyPrice()
+                .add(paidPlan.getMonthlyPrice().multiply(new BigDecimal("0.18")).setScale(2, java.math.RoundingMode.HALF_UP))
+                .multiply(BigDecimal.valueOf(100))
+                .longValue();
+        assertEquals(expectedPaise, orderJson.get("amount").asLong());
+
+        // Invalid signature must fail with 400 and NOT activate subscription
+        mockMvc.perform(post("/api/payments/verify")
+                        .session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razorpay_order_id\":\"" + orderId + "\",\"razorpay_payment_id\":\"pay_fake_123\",\"razorpay_signature\":\"tampered_sig\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.verified").value(false))
+                .andExpect(jsonPath("$.status").value("SIGNATURE_MISMATCH"));
+
+        assertTrue(userSubscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(actor, "ACTIVE").isEmpty());
+
+        // Valid signature must succeed and activate subscription
+        String paymentId = "pay_valid_" + suffix;
+        String validSig = hmacHex(orderId + "|" + paymentId, TEST_SECRET);
+        mockMvc.perform(post("/api/payments/verify")
+                        .session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razorpay_order_id\":\"" + orderId + "\",\"razorpay_payment_id\":\"" + paymentId + "\",\"razorpay_signature\":\"" + validSig + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.status").value("PAID"))
+                .andExpect(jsonPath("$.paymentId").value(paymentId));
+
+        UserSubscription activeSub = userSubscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(actor, "ACTIVE").orElseThrow();
+        assertEquals(paidPlan.getId(), activeSub.getPlan().getId());
+        assertEquals(paymentId, activeSub.getPaymentReference());
+
+        // 5. Casting Company pass purchase via Razorpay unlocks dashboard & entitlements
+        CastingCompany studio = new CastingCompany();
+        studio.setRepresentativeName("Studio Exec " + suffix);
+        studio.setCompanyName("Narmada Films " + suffix);
+        studio.setCompanyLogoPath("/uploads/logos/test.png");
+        studio.setCompanyEmail("cast-rzp-" + suffix + "@example.org");
+        studio.setContactNumber("+91 9822200001");
+        studio.setPasswordHash(passwordService.hash("Secret123!"));
+        studio.setCompanyAddress("Bandra");
+        studio.setCity("Mumbai");
+        studio.setState("Maharashtra");
+        studio.setCountry("India");
+        studio.setCompanyDescription("Feature film casting");
+        studio.setAccountStatus("Approved");
+        studio.setSubscriptionActive(false);
+        studio = castingCompanyRepository.save(studio);
+
+        MvcResult castLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + studio.getCompanyEmail() + "\",\"password\":\"Secret123!\",\"portal\":\"COMPANY\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession castSession = (MockHttpSession) castLogin.getRequest().getSession(false);
+
+        MvcResult passOrder = mockMvc.perform(post("/api/payments/create-order")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":3538.82,\"currency\":\"INR\",\"metadata\":{\"moduleType\":\"CASTING_PASS\",\"passCode\":\"PASS_1_CONTACT\",\"durationMonths\":3}}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String passOrderId = objectMapper.readTree(passOrder.getResponse().getContentAsString()).get("orderId").asText();
+        String passPayId = "pay_cast_" + suffix;
+        String passSig = hmacHex(passOrderId + "|" + passPayId, TEST_SECRET);
+
+        mockMvc.perform(post("/api/payments/verify")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razorpay_order_id\":\"" + passOrderId + "\",\"razorpay_payment_id\":\"" + passPayId + "\",\"razorpay_signature\":\"" + passSig + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true));
+
+        CastingCompany updatedStudio = castingCompanyRepository.findById(studio.getId()).orElseThrow();
+        assertTrue(updatedStudio.isSubscriptionActive());
+        assertEquals("PASS_1_CONTACT", updatedStudio.getActivePassCode());
+
+        // 6. Investor commitment via Razorpay updates CastingProject.amountRaised
+        UserAccount investor = new UserAccount("Angel Backer " + suffix, "inv-rzp-" + suffix + "@example.org", "Secret123!", UserRole.INVESTOR);
+        investor.setVerificationStatus(VerificationStatus.APPROVED);
+        investor = userAccountRepository.save(investor);
+
+        MvcResult invLogin = mockMvc.perform(post("/api/auth/investors/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + investor.getEmail() + "\",\"password\":\"Secret123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession invSession = (MockHttpSession) invLogin.getRequest().getSession(false);
+
+        CastingProject proj = new CastingProject();
+        proj.setCompanyId(updatedStudio.getId());
+        proj.setProjectTitle("Malabar Horizon " + suffix);
+        proj.setProjectType("Feature Film");
+        proj.setProductionHouseName(updatedStudio.getCompanyName());
+        proj.setCastingCompanyName(updatedStudio.getCompanyName());
+        proj.setProjectDetails("Open for verified capital escrow.");
+        proj.setProjectLanguage("Hindi");
+        proj.setProjectStage("Pre-production");
+        proj.setTargetCategory("Actor");
+        proj.setPostedDate(LocalDate.now());
+        proj.setOpenForInvestment(true);
+        proj.setFundraisingApprovalStatus("APPROVED");
+        proj.setFundingGoal(new BigDecimal("1000000"));
+        proj = castingProjectRepository.save(proj);
+
+        MvcResult invOrder = mockMvc.perform(post("/api/payments/create-order")
+                        .session(invSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":25000,\"currency\":\"INR\",\"metadata\":{\"moduleType\":\"INVESTOR_COMMITMENT\",\"projectId\":" + proj.getId() + ",\"notes\":\"Tranche 1\"}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value(2500000L))
+                .andReturn();
+        String invOrderId = objectMapper.readTree(invOrder.getResponse().getContentAsString()).get("orderId").asText();
+        String invPayId = "pay_inv_" + suffix;
+        String invSig = hmacHex(invOrderId + "|" + invPayId, TEST_SECRET);
+
+        mockMvc.perform(post("/api/payments/verify")
+                        .session(invSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razorpay_order_id\":\"" + invOrderId + "\",\"razorpay_payment_id\":\"" + invPayId + "\",\"razorpay_signature\":\"" + invSig + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true));
+
+        CastingProject fundedProj = castingProjectRepository.findById(proj.getId()).orElseThrow();
+        assertEquals(0, fundedProj.getAmountRaised().compareTo(new BigDecimal("25000")));
+
+        // 7. Audience paid Event Pass requires Razorpay verification (402 if bypassed) & confirms via /verify
+        UserAccount org = new UserAccount("Org Host " + suffix, "org-rzp-" + suffix + "@example.org", "Secret123!", UserRole.EVENT_MANAGEMENT);
+        org.setVerificationStatus(VerificationStatus.APPROVED);
+        org = userAccountRepository.save(org);
+
+        Event paidEvent = new Event();
+        paidEvent.setOrganizer(org);
+        paidEvent.setEventName("Premiere Night " + suffix);
+        paidEvent.setEventType("Premiere");
+        paidEvent.setCity("Mumbai");
+        paidEvent.setEventDate(LocalDate.now().plusDays(10));
+        paidEvent.setStatus("PUBLISHED");
+        paidEvent.setBudget(new BigDecimal("499.00"));
+        paidEvent.setCreatedAt(LocalDateTime.now());
+        paidEvent = eventRepository.save(paidEvent);
+
+        UserAccount audience = new UserAccount("Audience Fan " + suffix, "aud-rzp-" + suffix + "@example.org", "Secret123!", UserRole.USER);
+        audience.setVerificationStatus(VerificationStatus.APPROVED);
+        audience = userAccountRepository.save(audience);
+
+        MvcResult audLogin = mockMvc.perform(post("/api/auth/users/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + audience.getEmail() + "\",\"password\":\"Secret123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession audSession = (MockHttpSession) audLogin.getRequest().getSession(false);
+
+        mockMvc.perform(post("/api/users/dashboard/bookings")
+                        .session(audSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookingType\":\"EVENT_PASS\",\"targetId\":" + paidEvent.getId() + ",\"title\":\"Premiere Pass\",\"amount\":499}"))
+                .andExpect(status().isPaymentRequired());
+
+        MvcResult evtOrder = mockMvc.perform(post("/api/payments/create-order")
+                        .session(audSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":499,\"currency\":\"INR\",\"metadata\":{\"moduleType\":\"EVENT_PASS\",\"targetId\":" + paidEvent.getId() + ",\"title\":\"Premiere Night " + suffix + "\"}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value(49900L))
+                .andReturn();
+        String evtOrderId = objectMapper.readTree(evtOrder.getResponse().getContentAsString()).get("orderId").asText();
+        String evtPayId = "pay_evt_" + suffix;
+        String evtSig = hmacHex(evtOrderId + "|" + evtPayId, TEST_SECRET);
+
+        mockMvc.perform(post("/api/payments/verify")
+                        .session(audSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razorpay_order_id\":\"" + evtOrderId + "\",\"razorpay_payment_id\":\"" + evtPayId + "\",\"razorpay_signature\":\"" + evtSig + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.fulfillmentResult.ticketCode").exists());
+
+        // Webhook HMAC-SHA256 verification test
+        String webhookBody = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_wh_" + suffix + "\",\"order_id\":\"" + orderId + "\"}}}}";
+        mockMvc.perform(post("/api/payments/webhook")
+                        .header("X-Razorpay-Signature", "invalid_wh_sig")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(webhookBody))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/payments/webhook")
+                        .header("X-Razorpay-Signature", hmacHex(webhookBody, WEBHOOK_SECRET))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(webhookBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.received").value(true));
+
+        assertTrue(razorpayTxRepository.findByRazorpayOrderId(orderId).isPresent());
+    }
+}

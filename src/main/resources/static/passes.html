@@ -113,22 +113,28 @@
       <div id="checkout-summary" style="background:var(--bg-ivory); border:1px solid var(--border-light); border-radius:14px; padding:16px; margin-bottom:18px;"></div>
 
       <div style="margin-bottom:18px;">
-        <label class="form-label">Select Payment Method</label>
-        <select id="checkout-method" class="form-select">
+        <label class="form-label" for="checkout-method">Select Payment Type</label>
+        <select id="checkout-method" class="form-select" style="margin-bottom:10px;">
           <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
           <option value="Card">Corporate Credit / Debit Card</option>
           <option value="NetBanking">NetBanking</option>
+          <option value="Wallet">Wallets (Paytm / Amazon Pay / PhonePe)</option>
         </select>
+        <p style="margin:0; font-size:0.84rem; color:var(--text-muted); line-height:1.5;">
+          Secured by <strong>Razorpay Standard Checkout</strong>. Your studio pass activates automatically after cryptographic signature verification.
+        </p>
       </div>
       <button type="button" id="pay-now-btn" onclick="confirmPayment()" class="btn btn-primary" style="width:100%; padding:14px; font-size:0.98rem;">
-        Pay Now &amp; Unlock Dashboard →
+        Pay with Razorpay &amp; Unlock Dashboard →
       </button>
     </div>
   </div>
 
   <script src="/js/ew-core.js"></script>
+  <script src="/js/razorpay-checkout.js?v=2"></script>
   <script>
     let passesData = [];
+    let activeCompany = null;
     let selectedDuration = 3;
     let chosenPass = null;
 
@@ -229,24 +235,39 @@
     async function confirmPayment() {
       if (!chosenPass) return;
       const btn = document.getElementById('pay-now-btn');
-      btn.disabled = true;
-      btn.textContent = 'Processing Payment...';
+      const selectedMethod = document.getElementById('checkout-method')?.value || 'UPI';
+      const base = computePassPrice(chosenPass, selectedDuration);
+      const gst = Math.round(base * 0.18);
+      const total = base + gst;
       try {
-        const res = await EW.api('/api/subscription/checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const res = await window.EWRazorpay.checkout({
+          amount: total,
+          currency: 'INR',
+          receipt: `pass_${chosenPass.passCode}_${selectedDuration}m`,
+          description: `${chosenPass.passName} (${selectedDuration} mo incl. GST)`,
+          paymentMethod: selectedMethod,
+          showMethodPicker: false,
+          buttonEl: btn,
+          loadingText: 'Opening Razorpay...',
+          metadata: {
+            moduleType: 'CASTING_PASS',
             passCode: chosenPass.passCode,
             durationMonths: selectedDuration,
-            paymentMethod: document.getElementById('checkout-method').value
-          })
+            paymentMethod: selectedMethod
+          },
+          prefill: activeCompany ? {
+            name: activeCompany.companyName || activeCompany.representativeName || '',
+            email: activeCompany.companyEmail || '',
+            contact: activeCompany.contactNumber || ''
+          } : undefined
         });
-        EW.toast(res.message, 'success');
-        setTimeout(() => { window.location.href = res.redirectTarget || '/dashboard.html'; }, 800);
+        const redirectTarget = (res.fulfillmentResult && res.fulfillmentResult.redirectTarget) || '/dashboard.html';
+        EW.toast('Razorpay payment verified! Pass activated — redirecting...', 'success');
+        setTimeout(() => { window.location.href = redirectTarget; }, 700);
       } catch (err) {
-        EW.toast(err.message, 'error');
-        btn.disabled = false;
-        btn.textContent = 'Pay Now & Unlock Dashboard →';
+        if (!err || !err.cancelled) {
+          EW.toast((err && err.message) || 'Payment failed.', 'error');
+        }
       }
     }
 
@@ -254,6 +275,7 @@
       try {
         const res = await EW.api('/api/subscription/passes');
         passesData = res.passes || [];
+        activeCompany = res.company || null;
         document.getElementById('hdr-company').textContent = res.company.companyName;
         if (res.company.subscriptionActive) {
           document.getElementById('already-active-btn').innerHTML =

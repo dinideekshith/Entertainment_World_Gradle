@@ -72,7 +72,13 @@ public class BrandProfile {
                 && companyType != null && !companyType.isBlank()
                 && industryCategory != null && !industryCategory.isBlank());
     }
+    @JsonProperty("isProfileComplete")
     public void setProfileComplete(boolean profileComplete) { isProfileComplete = profileComplete; }
+    @Transient
+    @JsonProperty("profileComplete")
+    public boolean getProfileCompletedFlag() {
+        return isProfileComplete();
+    }
     public boolean isSubscriptionSelected() { return subscriptionSelected; }
     public void setSubscriptionSelected(boolean subscriptionSelected) { this.subscriptionSelected = subscriptionSelected; }
     public Long getSubscriptionPlanId() { return subscriptionPlanId; }

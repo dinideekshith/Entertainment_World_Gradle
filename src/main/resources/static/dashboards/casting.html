@@ -825,7 +825,7 @@
             </div>
             <div>
               <label class="form-label">Company email <span class="req">*</span> <span class="opt">(Official business email)</span></label>
-              <input type="email" class="form-control" name="companyEmail" required placeholder="casting@yourstudio.in">
+              <input type="email" class="form-control" name="companyEmail" id="reg-company-email" required placeholder="casting@yourstudio.in">
             </div>
             <div>
               <label class="form-label">Contact number <span class="req">*</span> <span class="opt">(Business mobile number)</span></label>
@@ -889,6 +889,10 @@
             <div class="doc-upload-card reg-span-2">
               <label class="form-label">Authorization letter <span class="opt">(Confirm representative's authority, if needed)</span></label>
               <input type="file" class="form-control" name="authorizationLetter" accept=".pdf,image/*">
+            </div>
+            <div class="reg-span-2">
+              <label class="form-label">Referral Code <span class="opt">(Optional)</span></label>
+              <input type="text" class="form-control" name="referralCode" placeholder="Enter referral code (e.g. EW-A1B2C3)" autocomplete="off">
             </div>
 
             <div class="reg-span-2" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-top:6px;">
@@ -984,6 +988,7 @@
   </div>
 
   <script src="/js/ew-core.js"></script>
+  <script src="/js/email-otp-verification.js?v=2"></script>
   <script>
     const FEATURES = {
       auditions: {
@@ -1127,26 +1132,57 @@
       }
     }
 
+    const castingOtpGate = window.EWEmailOtpGate
+      ? window.EWEmailOtpGate.attach({
+          formId: 'company-register-form',
+          emailInputId: 'reg-company-email',
+          submitBtnId: 'reg-submit-btn',
+          role: 'CASTING',
+          deferUntilSubmit: true
+        })
+      : null;
+
     document.getElementById('company-register-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const form = ev.target;
       const btn = document.getElementById('reg-submit-btn');
-      btn.disabled = true;
-      btn.textContent = 'Submitting Registration...';
-      try {
-        const fd = new FormData(form);
-        const res = await EW.api('/api/auth/register', { method: 'POST', body: fd });
-        EW.toast(res.message || 'Registration submitted!', 'success');
-        setTimeout(() => { window.location.href = res.redirectTarget || '/company-status.html'; }, 900);
-      } catch (err) {
-        EW.toast(err.message, 'error');
-        btn.disabled = false;
-        btn.textContent = 'Submit Registration for Verification →';
+      const pwd = (form.elements.password && form.elements.password.value) || '';
+      const confirmPwd = (form.elements.confirmPassword && form.elements.confirmPassword.value) || '';
+      if (pwd.length < 8) {
+        EW.toast('Password must contain at least 8 characters.', 'error');
+        return;
       }
+      if (pwd !== confirmPwd) {
+        EW.toast('Password and Confirm Password do not match.', 'error');
+        return;
+      }
+
+      const submitRegistration = async () => {
+        btn.disabled = true;
+        btn.textContent = 'Submitting Registration...';
+        try {
+          const fd = new FormData(form);
+          const res = await EW.api('/api/auth/register', { method: 'POST', body: fd });
+          castingOtpGate?.reset?.();
+          EW.toast(res.message || 'Registration submitted!', 'success');
+          setTimeout(() => { window.location.href = res.redirectTarget || '/company-status.html'; }, 900);
+        } catch (err) {
+          EW.toast(err.message, 'error');
+          btn.disabled = false;
+          btn.textContent = 'Submit Registration for Verification →';
+        }
+      };
+
+      if (castingOtpGate && !castingOtpGate.isVerified()) {
+        castingOtpGate.requireOtpAndRun(submitRegistration, (errMsg) => EW.toast(errMsg, 'error'));
+        return;
+      }
+      await submitRegistration();
     });
 
     loadLandingData();
   </script>
-<script src="/js/shared-platform-hub.js?v=2"></script>
+<script src="/js/razorpay-checkout.js?v=2"></script>
+<script src="/js/shared-platform-hub.js?v=10"></script>
 </body>
 </html>

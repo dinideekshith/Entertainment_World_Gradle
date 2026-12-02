@@ -89,6 +89,41 @@ public class UserAccount {
     @Column(length = 40)
     private String availabilityLabel = "Available Now";
 
+    private Boolean emailVerified = false;
+    private java.time.LocalDateTime emailVerifiedAt;
+
+    @Column(length = 500)
+    private String rejectionReason;
+
+    private java.time.LocalDateTime verifiedAt;
+
+    @Column(length = 120)
+    private String verifiedBy;
+
+    private java.time.LocalDateTime createdAt;
+
+    @Column(unique = true, length = 32)
+    private String referralCode;
+
+    @Column(length = 32)
+    private String referredByCode;
+
+    private Integer referralCount = 0;
+
+    @jakarta.persistence.PrePersist
+    public void ensureReferralCodeOnPersist() {
+        if (this.referralCode == null || this.referralCode.isBlank()) {
+            this.referralCode = generateReferralCode();
+        }
+        if (this.referralCount == null) {
+            this.referralCount = 0;
+        }
+    }
+
+    public static String generateReferralCode() {
+        return "EW-" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+    }
+
     protected UserAccount() {
     }
 
@@ -279,4 +314,23 @@ public class UserAccount {
     public void setAvailabilityLabel(String availabilityLabel) {
         this.availabilityLabel = availabilityLabel;
     }
+
+    public boolean isEmailVerified() { return Boolean.TRUE.equals(emailVerified); }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+    public java.time.LocalDateTime getEmailVerifiedAt() { return emailVerifiedAt; }
+    public void setEmailVerifiedAt(java.time.LocalDateTime emailVerifiedAt) { this.emailVerifiedAt = emailVerifiedAt; }
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public java.time.LocalDateTime getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(java.time.LocalDateTime verifiedAt) { this.verifiedAt = verifiedAt; }
+    public String getVerifiedBy() { return verifiedBy; }
+    public void setVerifiedBy(String verifiedBy) { this.verifiedBy = verifiedBy; }
+    public java.time.LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(java.time.LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public String getReferralCode() { return referralCode; }
+    public void setReferralCode(String referralCode) { this.referralCode = referralCode; }
+    public String getReferredByCode() { return referredByCode; }
+    public void setReferredByCode(String referredByCode) { this.referredByCode = referredByCode; }
+    public int getReferralCount() { return referralCount == null ? 0 : referralCount; }
+    public void setReferralCount(Integer referralCount) { this.referralCount = referralCount == null ? 0 : referralCount; }
 }

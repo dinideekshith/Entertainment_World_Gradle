@@ -1,0 +1,113 @@
+package com.example.demo.service;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Production Razorpay REST API client using Java HttpClient and HTTP Basic Auth.
+ */
+@Service
+public class HttpRazorpayGatewayClient implements RazorpayGatewayClient {
+
+    private static final URI ORDERS_URI = URI.create("https://api.razorpay.com/v1/orders");
+    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
+
+    private final HttpClient httpClient;
+    private final ObjectMapper objectMapper;
+
+    public HttpRazorpayGatewayClient(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .build();
+    }
+
+    @Override
+    public RazorpayOrderResult createOrder(
+            String keyId,
+            String keySecret,
+            long amountPaise,
+            String currency,
+            String receipt,
+            Map<String, String> notes
+    ) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("amount", amountPaise);
+        payload.put("currency", currency);
+        if (receipt != null && !receipt.isBlank()) {
+            payload.put("receipt", receipt.length() > 40 ? receipt.substring(0, 40) : receipt);
+        }
+        if (notes != null && !notes.isEmpty()) {
+            payload.put("notes", notes);
+        }
+
+        String jsonBody = objectMapper.writeValueAsString(payload);
+        String basicToken = Base64.getEncoder()
+                .encodeToString((keyId + ":" + keySecret).getBytes(StandardCharsets.UTF_8));
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(ORDERS_URI)
+                .timeout(Duration.ofSeconds(20))
+                .header("Authorization", "Basic " + basicToken)
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
+                .build();
+
+        try {
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                String reason = extractRazorpayError(response.body(), response.statusCode());
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, reason);
+            }
+            Map<String, Object> parsed = objectMapper.readValue(response.body(), MAP_TYPE);
+            String orderId = parsed != null && parsed.get("id") != null ? String.valueOf(parsed.get("id")) : "";
+            if (orderId.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Razorpay API returned an empty order ID.");
+            }
+            long returnedAmount = parsed.get("amount") != null ? Long.parseLong(String.valueOf(parsed.get("amount"))) : amountPaise;
+            String returnedCurrency = parsed.get("currency") != null ? String.valueOf(parsed.get("currency")) : currency;
+            String returnedReceipt = parsed.get("receipt") != null ? String.valueOf(parsed.get("receipt")) : (receipt != null ? receipt : "");
+            String status = parsed.get("status") != null ? String.valueOf(parsed.get("status")) : "created";
+            return new RazorpayOrderResult(orderId, returnedAmount, returnedCurrency, returnedReceipt, status);
+        } catch (ResponseStatusException ex) {
+            throw ex;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Razorpay request was interrupted.");
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to reach Razorpay API: " + ex.getMessage());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private String extractRazorpayError(String body, int statusCode) {
+        try {
+            if (body != null && !body.isBlank()) {
+                Map<String, Object> root = objectMapper.readValue(body, MAP_TYPE);
+                if (root != null && root.get("error") instanceof Map<?, ?> errMap) {
+                    Object desc = errMap.get("description");
+                    if (desc != null && !String.valueOf(desc).isBlank()) {
+                        return "Razorpay order creation failed (" + statusCode + "): " + desc;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "Razorpay order creation failed with HTTP " + statusCode + ".";
+    }
+}

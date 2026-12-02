@@ -189,8 +189,10 @@ public class CastingPortalIntegrationController {
             return ResponseEntity.badRequest().body(Map.of("message", "projectId is required."));
         }
         Long projectId = Long.valueOf(String.valueOf(pidRaw));
+        Long actingReqId = body.get("actingRequirementId") == null || String.valueOf(body.get("actingRequirementId")).isBlank()
+                ? null : Long.valueOf(String.valueOf(body.get("actingRequirementId")));
         String cover = body.get("coverMessage") == null ? null : String.valueOf(body.get("coverMessage"));
-        return ResponseEntity.status(HttpStatus.CREATED).body(bridgeService.applyToProject(actor, projectId, cover));
+        return ResponseEntity.status(HttpStatus.CREATED).body(bridgeService.applyToProject(actor, projectId, actingReqId, cover));
     }
 
     @GetMapping("/api/professional/casting/applications")

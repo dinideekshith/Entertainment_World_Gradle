@@ -28,6 +28,7 @@ public class CategoryVendorService {
     public static final Path CAT_DOC_DIR = Paths.get("uploads", "category-vendor-docs").toAbsolutePath().normalize();
 
     public static final Set<String> ALLOWED_CATEGORIES = Set.of(
+            "Venue & Studio Services",
             "Production & Camera Services",
             "Video Editing & Post-Production",
             "Audio & Music Production",
@@ -58,6 +59,7 @@ public class CategoryVendorService {
     private final AuditLogService auditLogService;
     private final PlatformPaymentService platformPaymentService;
     private final PlatformPaymentRecordRepository platformPaymentRepository;
+    private final EmailOtpService emailOtpService;
 
     public CategoryVendorService(
             UserAccountRepository userAccountRepository,
@@ -79,7 +81,8 @@ public class CategoryVendorService {
             BookingReviewRepository reviewRepository,
             AuditLogService auditLogService,
             PlatformPaymentService platformPaymentService,
-            PlatformPaymentRecordRepository platformPaymentRepository
+            PlatformPaymentRecordRepository platformPaymentRepository,
+            EmailOtpService emailOtpService
     ) {
         this.userAccountRepository = userAccountRepository;
         this.profileRepository = profileRepository;
@@ -101,6 +104,7 @@ public class CategoryVendorService {
         this.auditLogService = auditLogService;
         this.platformPaymentService = platformPaymentService;
         this.platformPaymentRepository = platformPaymentRepository;
+        this.emailOtpService = emailOtpService;
     }
 
     @Transactional
@@ -109,6 +113,19 @@ public class CategoryVendorService {
             String phone, String password, String confirmPassword, String country, String state,
             String city, String areaLocality, String address, String pincode, String mapLink,
             String aboutBusiness, String categoryDetailsJson, MultipartFile logoFile
+    ) {
+        return registerCategoryVendor(
+                vendorCategory, businessName, contactPerson, emailRaw, phone, password, confirmPassword,
+                country, state, city, areaLocality, address, pincode, mapLink, aboutBusiness, categoryDetailsJson, logoFile, null
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> registerCategoryVendor(
+            String vendorCategory, String businessName, String contactPerson, String emailRaw,
+            String phone, String password, String confirmPassword, String country, String state,
+            String city, String areaLocality, String address, String pincode, String mapLink,
+            String aboutBusiness, String categoryDetailsJson, MultipartFile logoFile, String referralCodeRaw
     ) {
         if (!isNotBlank(vendorCategory) || !ALLOWED_CATEGORIES.contains(vendorCategory.trim())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a valid new vendor category.");
@@ -152,14 +169,22 @@ public class CategoryVendorService {
         if (userAccountRepository.existsByEmailAndRole(email, UserRole.VENDOR)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists in Vendors.");
         }
+        UserAccount referrer = PortalBridgeService.resolveValidReferrer(referralCodeRaw, userAccountRepository);
+
+        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.VENDOR);
 
         UserAccount account = new UserAccount(contactPerson.trim(), email, password, UserRole.VENDOR);
         account.setOrganizationName(truncate(businessName.trim(), 150));
         account.setPhone(normalizedPhone);
         account.setCity(truncate(city.trim(), 80));
         account.setPortfolioOrBio(truncate(aboutBusiness.trim(), 480));
-        account.setVerificationStatus(VerificationStatus.APPROVED);
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(LocalDateTime.now());
+        account.setCreatedAt(LocalDateTime.now());
+        account.setVerificationStatus(VerificationStatus.PENDING);
         UserAccount savedAccount = userAccountRepository.save(account);
+        PortalBridgeService.applyValidatedReferral(savedAccount, referrer, userAccountRepository, notificationRepository);
+        emailOtpService.notifyAdminsOfNewRegistration(savedAccount);
 
         CategoryVendorProfile profile = new CategoryVendorProfile();
         profile.setUserAccount(savedAccount);
@@ -298,6 +323,9 @@ public class CategoryVendorService {
         if (isNotBlank(str(body.get("mapLink")))) p.setMapLink(str(body.get("mapLink")).trim());
         if (isNotBlank(str(body.get("aboutBusiness")))) p.setAboutBusiness(str(body.get("aboutBusiness")).trim());
         if (body.containsKey("websiteUrl")) p.setWebsiteUrl(str(body.get("websiteUrl")));
+        if (isNotBlank(str(body.get("vendorCategory"))) && ALLOWED_CATEGORIES.contains(str(body.get("vendorCategory")).trim())) {
+            p.setVendorCategory(str(body.get("vendorCategory")).trim());
+        }
         if (body.containsKey("socialLinks")) p.setSocialLinks(str(body.get("socialLinks")));
         if (body.containsKey("workingHours")) p.setWorkingHours(str(body.get("workingHours")));
         if (body.containsKey("serviceAreas")) p.setServiceAreas(str(body.get("serviceAreas")));
@@ -310,6 +338,56 @@ public class CategoryVendorService {
         p.setUpdatedAt(LocalDateTime.now());
         Map<String, Object> m = toProfileMap(profileRepository.save(p), vendor);
         m.put("profileCompletion", computeProfileCompletion(p));
+        return m;
+    }
+
+    public Map<String, Object> getOrEmptyCategorySelection(UserAccount vendor) {
+        return profileRepository.findByUserAccount(vendor)
+                .map(p -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("vendorCategory", p.getVendorCategory());
+                    m.put("categoryDetailsJson", p.getCategoryDetailsJson() == null ? "{}" : p.getCategoryDetailsJson());
+                    m.put("businessName", p.getBusinessName());
+                    return m;
+                })
+                .orElseGet(() -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("vendorCategory", "");
+                    m.put("categoryDetailsJson", "{}");
+                    m.put("businessName", vendor.getOrganizationName() != null && !vendor.getOrganizationName().isBlank()
+                            ? vendor.getOrganizationName() : vendor.getFullName());
+                    return m;
+                });
+    }
+
+    @Transactional
+    public Map<String, Object> saveCategorySelection(UserAccount vendor, String vendorCategory, String categoryDetailsJson) {
+        if (!isNotBlank(vendorCategory) || !ALLOWED_CATEGORIES.contains(vendorCategory.trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a valid vendor category.");
+        }
+        CategoryVendorProfile p = profileRepository.findByUserAccount(vendor).orElseGet(() -> {
+            CategoryVendorProfile created = new CategoryVendorProfile();
+            created.setUserAccount(vendor);
+            created.setBusinessName(vendor.getOrganizationName() != null && !vendor.getOrganizationName().isBlank()
+                    ? vendor.getOrganizationName() : vendor.getFullName());
+            created.setContactPerson(vendor.getFullName());
+            created.setEmail(vendor.getEmail());
+            created.setPhone(vendor.getPhone());
+            created.setCity(vendor.getCity());
+            created.setProfileVisible(true);
+            created.setCreatedAt(LocalDateTime.now());
+            return created;
+        });
+        p.setVendorCategory(vendorCategory.trim());
+        p.setCategoryDetailsJson(isNotBlank(categoryDetailsJson) ? categoryDetailsJson : "{}");
+        p.setUpdatedAt(LocalDateTime.now());
+        CategoryVendorProfile saved = profileRepository.save(p);
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("saved", true);
+        m.put("vendorCategory", saved.getVendorCategory());
+        m.put("categoryDetailsJson", saved.getCategoryDetailsJson());
+        m.put("message", "Vendor category and details saved successfully.");
         return m;
     }
 
@@ -845,6 +923,7 @@ public class CategoryVendorService {
         m.put("logoUrl", isNotBlank(p.getLogoFileName()) ? "/api/category-vendors/logo/" + p.getLogoFileName() : null);
         m.put("coverImageUrl", isNotBlank(p.getCoverImageFileName()) ? "/api/category-vendors/logo/" + p.getCoverImageFileName() : null);
         m.put("verificationStatus", v.getVerificationStatus() != null ? v.getVerificationStatus().name() : "APPROVED");
+        PortalBridgeService.populateReferralFields(v, userAccountRepository, m);
         return m;
     }
 
@@ -967,13 +1046,18 @@ public class CategoryVendorService {
         return profileRepository.findAll().stream()
                 .filter(p -> p.isProfileVisible() && p.getUserAccount() != null && !p.getUserAccount().isSuspended())
                 .filter(p -> p.getUserAccount().getVerificationStatus() == null || p.getUserAccount().getVerificationStatus() == VerificationStatus.APPROVED)
-                .filter(p -> catF == null || p.getVendorCategory().toLowerCase().contains(catF))
                 .filter(p -> cityF == null || (p.getCity() != null && p.getCity().toLowerCase().contains(cityF)) || (p.getServiceAreas() != null && p.getServiceAreas().toLowerCase().contains(cityF)))
                 .map(p -> {
                     UserAccount v = p.getUserAccount();
                     List<CategoryVendorServiceItem> activeServices = serviceRepository.findByVendorOrderByIdDesc(v).stream()
                             .filter(CategoryVendorServiceItem::isActive)
                             .toList();
+                    boolean categoryMatches = catF == null
+                            || (p.getVendorCategory() != null && p.getVendorCategory().toLowerCase().contains(catF))
+                            || activeServices.stream().anyMatch(s -> s.getVendorCategory() != null && s.getVendorCategory().toLowerCase().contains(catF));
+                    if (!categoryMatches) {
+                        return null;
+                    }
                     BigDecimal minPrice = activeServices.stream()
                             .map(CategoryVendorServiceItem::getPrice)
                             .filter(Objects::nonNull)

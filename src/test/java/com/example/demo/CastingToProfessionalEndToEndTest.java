@@ -4,6 +4,7 @@ import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.repository.VendorNotificationRepository;
 import com.example.demo.service.PortalBridgeService;
 import com.talentplatform.brand.repository.TalentProfileRepository;
 import in.sp.main.entity.CastingCompany;
@@ -66,6 +67,9 @@ class CastingToProfessionalEndToEndTest {
 
     @Autowired
     private UserAccountRepository userAccountRepo;
+
+    @Autowired
+    private VendorNotificationRepository vendorNotificationRepo;
 
     @Autowired
     private PortalBridgeService portalBridgeService;
@@ -376,19 +380,23 @@ class CastingToProfessionalEndToEndTest {
             }
             userAccountRepo.findByEmailAndRole(companyEmail, UserRole.CASTING).ifPresent(userAccountRepo::delete);
             if (actorUser != null) {
+                vendorNotificationRepo.deleteAll(vendorNotificationRepo.findByRecipientOrderByCreatedAtDesc(actorUser));
                 artistRepo.findByEmailIgnoreCase(actorEmail).ifPresent(artistRepo::delete);
                 talentRepo.findByAccountEmailIgnoreCase(actorEmail).ifPresent(talentRepo::delete);
                 userAccountRepo.findById(actorUser.getId()).ifPresent(userAccountRepo::delete);
             }
             if (infUser != null) {
+                vendorNotificationRepo.deleteAll(vendorNotificationRepo.findByRecipientOrderByCreatedAtDesc(infUser));
                 artistRepo.findByEmailIgnoreCase(influencerEmail).ifPresent(artistRepo::delete);
                 talentRepo.findByAccountEmailIgnoreCase(influencerEmail).ifPresent(talentRepo::delete);
                 userAccountRepo.findById(infUser.getId()).ifPresent(userAccountRepo::delete);
             }
             if (eventUser != null) {
+                vendorNotificationRepo.deleteAll(vendorNotificationRepo.findByRecipientOrderByCreatedAtDesc(eventUser));
                 userAccountRepo.findById(eventUser.getId()).ifPresent(userAccountRepo::delete);
             }
             if (vendorUser != null) {
+                vendorNotificationRepo.deleteAll(vendorNotificationRepo.findByRecipientOrderByCreatedAtDesc(vendorUser));
                 userAccountRepo.findById(vendorUser.getId()).ifPresent(userAccountRepo::delete);
             }
         }

@@ -12,22 +12,28 @@ import com.talentplatform.brand.repository.BrandCampaignPitchRepository;
 import com.talentplatform.brand.repository.BrandProfileRepository;
 import com.talentplatform.brand.repository.CampaignRepository;
 import com.talentplatform.brand.repository.NotificationRepository;
+import in.sp.main.entity.ActingRequirement;
 import in.sp.main.entity.ArtistProfile;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
 import in.sp.main.entity.ProjectApplication;
+import in.sp.main.repository.ActingRequirementRepository;
 import in.sp.main.repository.ArtistProfileRepository;
 import in.sp.main.repository.CastingCompanyRepository;
 import in.sp.main.repository.CastingProjectRepository;
 import in.sp.main.repository.ProjectApplicationRepository;
 import in.sp.main.service.CastingMediaJsonHelper;
+import in.sp.main.service.FileStorageService;
 import in.sp.main.service.NotificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -53,6 +59,8 @@ public class PortalWorkflowController {
     private final UserAccountRepository userAccountRepo;
     private final NotificationService notificationService;
     private final CastingMediaJsonHelper mediaJsonHelper;
+    private final ActingRequirementRepository actingReqRepo;
+    private final FileStorageService fileStorage;
 
     public PortalWorkflowController(
             SessionAuthService sessionAuthService,
@@ -67,7 +75,9 @@ public class PortalWorkflowController {
             ProjectApplicationRepository applicationRepo,
             UserAccountRepository userAccountRepo,
             NotificationService notificationService,
-            CastingMediaJsonHelper mediaJsonHelper
+            CastingMediaJsonHelper mediaJsonHelper,
+            ActingRequirementRepository actingReqRepo,
+            FileStorageService fileStorage
     ) {
         this.sessionAuthService = sessionAuthService;
         this.portalBridgeService = portalBridgeService;
@@ -82,6 +92,8 @@ public class PortalWorkflowController {
         this.userAccountRepo = userAccountRepo;
         this.notificationService = notificationService;
         this.mediaJsonHelper = mediaJsonHelper;
+        this.actingReqRepo = actingReqRepo;
+        this.fileStorage = fileStorage;
     }
 
     /**
@@ -98,6 +110,11 @@ public class PortalWorkflowController {
                 .collect(Collectors.toMap(CastingCompany::getId, Function.identity()));
 
         List<Map<String, Object>> result = new ArrayList<>();
+        actingReqRepo.findByStatusIgnoreCaseOrderByIdDesc("PUBLISHED").stream()
+                .filter(req -> req.getProject() != null && approvedCompanies.containsKey(req.getCompanyId()))
+                .filter(req -> !"CLOSED".equalsIgnoreCase(req.getProject().getStatus()))
+                .forEach(req -> result.add(toActingRequirementOpportunityMap(req, approvedCompanies.get(req.getCompanyId()))));
+
         projectRepo.findByStatusIgnoreCaseOrderByPostedDateDescIdDesc("ACTIVE").stream()
                 .filter(p -> approvedCompanies.containsKey(p.getCompanyId()))
                 .forEach(p -> result.add(toCastingOpportunityMap(p, approvedCompanies.get(p.getCompanyId()))));
@@ -362,6 +379,47 @@ public class PortalWorkflowController {
         return item;
     }
 
+    private Map<String, Object> toActingRequirementOpportunityMap(ActingRequirement req, CastingCompany studio) {
+        CastingProject p = req.getProject();
+        String companyTitle = (p.getCastingCompanyName() != null && !p.getCastingCompanyName().isBlank())
+                ? p.getCastingCompanyName()
+                : studio.getCompanyName();
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", "ar-" + req.getId());
+        item.put("sourceType", "ACTING_REQUIREMENT");
+        item.put("actingRequirementId", req.getId());
+        item.put("backendProjectId", p.getId());
+        item.put("projectTitle", p.getProjectTitle());
+        item.put("title", p.getProjectTitle() + " — " + req.getCharacterName());
+        item.put("projectType", p.getProjectType() != null ? p.getProjectType() : "Movie Project");
+        item.put("genre", p.getGenre() != null ? p.getGenre() : p.getProjectType());
+        item.put("productionHouseName", p.getProductionHouseName() != null ? p.getProductionHouseName() : companyTitle);
+        item.put("company", companyTitle);
+        item.put("companyId", studio.getId());
+        item.put("companyLogoPath", studio.getCompanyLogoPath() != null ? studio.getCompanyLogoPath() : "");
+        item.put("companyVerified", studio.isVerifiedBadge());
+        item.put("location", req.getLocation() != null && !req.getLocation().isBlank() ? req.getLocation() : studio.getCity());
+        item.put("language", req.getLanguage() != null ? req.getLanguage() : "Hindi");
+        item.put("category", "Acting Role");
+        item.put("roleName", req.getCharacterName());
+        item.put("characterName", req.getCharacterName());
+        item.put("targetGender", req.getGenderPreference() != null ? req.getGenderPreference() : "Any");
+        item.put("ageRange", req.getAgeMin() + " - " + req.getAgeMax() + " yrs");
+        item.put("ageMin", req.getAgeMin());
+        item.put("ageMax", req.getAgeMax());
+        item.put("experienceLevel", req.getActingExperience() != null ? req.getActingExperience() : "Any");
+        item.put("requiredSkills", req.getRequiredSkills() != null ? req.getRequiredSkills() : "");
+        item.put("artistsRequiredCount", req.getArtistsRequiredCount());
+        item.put("remunerationNumeric", req.getRemuneration() != null ? req.getRemuneration() : 0);
+        item.put("budget", req.getRemuneration() != null ? "₹" + req.getRemuneration().toPlainString() + " (" + req.getRemunerationBasis() + ")" : "Negotiable");
+        item.put("lastDateToApply", req.getApplicationDeadline() != null ? req.getApplicationDeadline().toString() : "");
+        item.put("description", req.getDescription() != null && !req.getDescription().isBlank() ? req.getDescription() : p.getProjectDetails());
+        item.put("referenceMaterials", mediaJsonHelper.parsePhotos(req.getReferenceMaterialPathsJson()));
+        item.put("projectPosterPath", p.getProjectPosterPath() != null ? p.getProjectPosterPath() : "");
+        item.put("postedAt", req.getCreatedAt() != null ? req.getCreatedAt().toLocalDate().toString() : "Active");
+        return item;
+    }
+
     /**
      * Returns all casting applications for the authenticated Professional.
      */
@@ -385,15 +443,33 @@ public class PortalWorkflowController {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("applicationId", app.getId());
                     row.put("backendProjectId", app.getProjectId());
+                    row.put("actingRequirementId", app.getActingRequirementId());
                     row.put("title", project != null ? project.getProjectTitle() : app.getRoleName());
+                    row.put("companyId", studio != null ? studio.getId() : null);
                     row.put("company", studio != null ? studio.getCompanyName() : "Casting Studio");
+                    row.put("projectPosterPath", project != null && project.getProjectPosterPath() != null ? project.getProjectPosterPath() : "");
                     row.put("location", project != null && project.getLocation() != null ? project.getLocation() : "India");
                     row.put("category", project != null ? project.getTargetCategory() : "Acting");
                     row.put("roleName", app.getRoleName());
                     row.put("status", app.getStatus());
+                    row.put("coverMessage", app.getCoverMessage() != null ? app.getCoverMessage() : "");
+                    row.put("portfolioUrl", app.getPortfolioUrl() != null ? app.getPortfolioUrl() : "");
+                    row.put("auditionVideoUrl", app.getAuditionVideoUrl() != null ? app.getAuditionVideoUrl() : "");
+                    row.put("projectType", project != null && project.getProjectType() != null ? project.getProjectType() : "Feature Film");
+                    row.put("projectStatus", project != null && project.getStatus() != null ? project.getStatus() : "ACTIVE");
+                    row.put("projectStage", project != null && project.getProjectStage() != null ? project.getProjectStage() : "");
+                    boolean completed = project != null && (
+                            "COMPLETED".equalsIgnoreCase(project.getStatus())
+                            || "Completed".equalsIgnoreCase(project.getProjectStage())
+                            || "COMPLETED".equalsIgnoreCase(app.getStatus())
+                    );
+                    boolean eligible = completed && ("SELECTED".equalsIgnoreCase(app.getStatus()) || "COMPLETED".equalsIgnoreCase(app.getStatus()));
+                    row.put("completed", completed);
+                    row.put("reviewEligible", eligible);
                     row.put("auditionType", project != null ? project.getAuditionType() : "Online");
                     row.put("auditionDate", project != null && project.getAuditionDate() != null ? project.getAuditionDate().toString() : "");
                     row.put("appliedAt", app.getAppliedAt() != null ? app.getAppliedAt().toLocalDate().toString() : "Recently");
+                    row.put("updatedAt", app.getUpdatedAt() != null ? app.getUpdatedAt().toLocalDate().toString() : (app.getAppliedAt() != null ? app.getAppliedAt().toLocalDate().toString() : ""));
                     return row;
                 })
                 .toList();
@@ -428,8 +504,15 @@ public class PortalWorkflowController {
         portalBridgeService.syncProfessionalProfiles(me);
         ArtistProfile artist = artistRepo.findByEmailIgnoreCase(me.getEmail()).orElseThrow();
 
-        Optional<ProjectApplication> existing = applicationRepo.findByProjectIdAndArtistId(projectId, artist.getId());
-        if (existing.isPresent()) {
+        Long actingReqId = null;
+        if (payload.get("actingRequirementId") != null && !String.valueOf(payload.get("actingRequirementId")).isBlank()) {
+            actingReqId = Long.valueOf(String.valueOf(payload.get("actingRequirementId")));
+        }
+
+        Optional<ProjectApplication> existing = actingReqId != null
+                ? applicationRepo.findByActingRequirementIdAndArtistId(actingReqId, artist.getId())
+                : applicationRepo.findByProjectIdAndArtistId(projectId, artist.getId());
+        if (existing.isPresent() && !"WITHDRAWN".equalsIgnoreCase(existing.get().getStatus())) {
             return ResponseEntity.ok(Map.of(
                     "message", "Already applied to this casting call.",
                     "applicationId", existing.get().getId(),
@@ -437,14 +520,28 @@ public class PortalWorkflowController {
             ));
         }
 
-        ProjectApplication app = new ProjectApplication();
+        ProjectApplication app = existing.orElseGet(ProjectApplication::new);
         app.setProjectId(projectId);
+        app.setActingRequirementId(actingReqId);
         app.setArtistId(artist.getId());
         String roleName = stringVal(payload.get("roleName"));
+        if (roleName.isBlank() && actingReqId != null) {
+            roleName = actingReqRepo.findById(actingReqId).map(ActingRequirement::getCharacterName).orElse("");
+        }
         app.setRoleName(!roleName.isBlank() ? roleName : project.getTargetCategory());
         app.setStatus("APPLIED");
+        app.setAppliedAt(LocalDateTime.now());
+        app.setUpdatedAt(LocalDateTime.now());
         String subTitle = stringVal(payload.get("auditionSubmissionTitle"));
         String subVideo = stringVal(payload.get("auditionVideoUrl"));
+        String coverMsg = stringVal(payload.get("coverMessage"));
+        String portfolioUrl = stringVal(payload.get("portfolioUrl"));
+        if (!coverMsg.isBlank()) app.setCoverMessage(coverMsg);
+        if (!portfolioUrl.isBlank()) app.setPortfolioUrl(portfolioUrl);
+        if (payload.get("additionalPhotos") instanceof Collection<?> rawPhotos) {
+            List<String> photoUrls = rawPhotos.stream().map(String::valueOf).filter(s -> !s.isBlank()).toList();
+            if (!photoUrls.isEmpty()) app.setAdditionalPhotoPathsJson(mediaJsonHelper.toPhotosJson(photoUrls));
+        }
         app.setAuditionSubmissionTitle(!subTitle.isBlank() ? subTitle : (artist.isHasVideo() && artist.getVideoTitle() != null ? artist.getVideoTitle() : "Professional Application"));
         app.setAuditionVideoUrl(!subVideo.isBlank() ? subVideo : artist.getVideoUrl());
         ProjectApplication saved = applicationRepo.save(app);
@@ -455,12 +552,56 @@ public class PortalWorkflowController {
                 "New Talent Application: " + project.getProjectTitle(),
                 artist.getFullName() + " (" + artist.getCategory() + ") applied for " + saved.getRoleName() + "."
         );
+        notificationService.notifyActor(
+                artist,
+                "Application Submitted: " + project.getProjectTitle(),
+                "Your application for '" + saved.getRoleName() + "' was sent to " + company.getCompanyName() + ".",
+                "CASTING_APPLIED",
+                saved.getId()
+        );
 
         return ResponseEntity.ok(Map.of(
                 "message", "Application submitted to " + company.getCompanyName(),
                 "applicationId", saved.getId(),
                 "status", saved.getStatus()
         ));
+    }
+
+    @PostMapping(value = "/professional/apply/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadApplicationMedia(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "kind", defaultValue = "photo") String kind,
+            HttpServletRequest request
+    ) {
+        sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "File is required."));
+        }
+        String folder = "video".equalsIgnoreCase(kind) ? "reels" : "projects";
+        String url = fileStorage.store(file, folder);
+        return ResponseEntity.ok(Map.of("url", url, "fileName", file.getOriginalFilename() != null ? file.getOriginalFilename() : "media"));
+    }
+
+    @PostMapping("/professional/applications/{applicationId}/withdraw")
+    public ResponseEntity<?> withdrawApplication(@PathVariable Long applicationId, HttpServletRequest request) {
+        UserAccount me = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
+        ArtistProfile artist = artistRepo.findByEmailIgnoreCase(me.getEmail()).orElse(null);
+        ProjectApplication app = applicationRepo.findById(applicationId).orElse(null);
+        if (app == null || artist == null || !Objects.equals(app.getArtistId(), artist.getId())) {
+            return ResponseEntity.notFound().build();
+        }
+        if ("CONFIRMED".equalsIgnoreCase(app.getStatus()) || "CONTRACT_SIGNED".equalsIgnoreCase(app.getStatus())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Cannot withdraw after contract signing or confirmation."));
+        }
+        app.setStatus("WITHDRAWN");
+        app.setUpdatedAt(LocalDateTime.now());
+        applicationRepo.save(app);
+        projectRepo.findById(app.getProjectId()).ifPresent(proj ->
+                companyRepo.findById(proj.getCompanyId()).ifPresent(company ->
+                        notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
+                                "Application Withdrawn: " + proj.getProjectTitle(),
+                                me.getFullName() + " withdrew their application for '" + app.getRoleName() + "'.")));
+        return ResponseEntity.ok(Map.of("applicationId", app.getId(), "status", "WITHDRAWN"));
     }
 
     /**

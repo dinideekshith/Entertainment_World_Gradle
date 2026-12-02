@@ -40,7 +40,9 @@ public class CastingOperationsController {
     private final CommunicationMessageRepository messageRepo;
     private final CastingTeamMemberRepository teamRepo;
     private final ArtistContractRepository contractRepo;
+    private final ActorOfferRepository offerRepo;
     private final ProductionExpenseRepository expenseRepo;
+    private final ProductionScheduleItemRepository scheduleRepo;
     private final SubscriptionPaymentRepository paymentRepo;
     private final ContactPortfolioHistoryRepository historyRepo;
     private final ArtistFolderItemRepository folderItemRepo;
@@ -57,7 +59,9 @@ public class CastingOperationsController {
                                        CommunicationMessageRepository messageRepo,
                                        CastingTeamMemberRepository teamRepo,
                                        ArtistContractRepository contractRepo,
+                                       ActorOfferRepository offerRepo,
                                        ProductionExpenseRepository expenseRepo,
+                                       ProductionScheduleItemRepository scheduleRepo,
                                        SubscriptionPaymentRepository paymentRepo,
                                        ContactPortfolioHistoryRepository historyRepo,
                                        ArtistFolderItemRepository folderItemRepo,
@@ -73,7 +77,9 @@ public class CastingOperationsController {
         this.messageRepo = messageRepo;
         this.teamRepo = teamRepo;
         this.contractRepo = contractRepo;
+        this.offerRepo = offerRepo;
         this.expenseRepo = expenseRepo;
+        this.scheduleRepo = scheduleRepo;
         this.paymentRepo = paymentRepo;
         this.historyRepo = historyRepo;
         this.folderItemRepo = folderItemRepo;
@@ -162,14 +168,21 @@ public class CastingOperationsController {
         au.setInvitationMessage(inviteMsg);
         au.setInvitationSent(true);
         au.setAuditionVideoUrl(str(body.get("auditionVideoUrl"), artist.getVideoUrl()));
+        if (body.containsKey("shareEvaluationWithActor") && body.get("shareEvaluationWithActor") != null) {
+            au.setShareEvaluationWithActor(Boolean.parseBoolean(String.valueOf(body.get("shareEvaluationWithActor"))));
+        }
         au.setStatus("SCHEDULED");
         au.setCreatedAt(LocalDateTime.now());
         AuditionSchedule saved = auditionRepo.save(au);
 
-        // Update matching application status to INVITED if still APPLIED / SUGGESTED
-        appRepo.findByProjectIdAndArtistId(project.getId(), artist.getId()).ifPresent(pa -> {
-            if ("APPLIED".equalsIgnoreCase(pa.getStatus()) || "SUGGESTED".equalsIgnoreCase(pa.getStatus())) {
-                pa.setStatus("INVITED");
+        // Update matching application status to AUDITION_INVITED if still initial stage
+        Optional<ProjectApplication> linkedApp = saved.getApplicationId() != null
+                ? appRepo.findById(saved.getApplicationId())
+                : appRepo.findByProjectIdAndArtistId(project.getId(), artist.getId());
+        linkedApp.ifPresent(pa -> {
+            String cur = pa.getStatus() == null ? "" : pa.getStatus().toUpperCase(Locale.ROOT);
+            if (Set.of("APPLIED", "SUBMITTED", "UNDER_REVIEW", "SHORTLISTED", "SUGGESTED").contains(cur)) {
+                pa.setStatus("AUDITION_INVITED");
                 pa.setUpdatedAt(LocalDateTime.now());
                 appRepo.save(pa);
             }
@@ -184,11 +197,18 @@ public class CastingOperationsController {
         msg.setSubject("Audition Invitation: " + project.getProjectTitle());
         msg.setMessageBody(inviteMsg + " Venue/Link: " + au.getLocationOrLink());
         msg.setSenderName(company.getRepresentativeName() + " (" + company.getCompanyName() + ")");
+        msg.setSenderRole("CASTING");
         messageRepo.save(msg);
 
         notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
                 "Audition Scheduled",
                 "Scheduled " + au.getAuditionMode() + " audition for " + artist.getFullName() + " on " + au.getAuditionDate() + ".");
+        notificationService.notifyActor(artist,
+                "Audition Invitation: " + project.getProjectTitle(),
+                company.getCompanyName() + " invited you for " + au.getAuditionMode() + " audition (" + roleName + ") on "
+                        + au.getAuditionDate() + " at " + au.getAuditionTime() + ".",
+                "AUDITION_INVITED",
+                saved.getId());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toAuditionMap(saved, project, artist));
     }
@@ -201,6 +221,7 @@ public class CastingOperationsController {
         AuditionSchedule au = auditionRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Audition not found"));
 
+        String prevStatus = au.getStatus();
         if (body.containsKey("auditionMode")) au.setAuditionMode(str(body.get("auditionMode"), au.getAuditionMode()));
         if (body.containsKey("auditionDate")) au.setAuditionDate(parseDate(body.get("auditionDate"), au.getAuditionDate()));
         if (body.containsKey("auditionTime")) au.setAuditionTime(str(body.get("auditionTime"), au.getAuditionTime()));
@@ -211,17 +232,103 @@ public class CastingOperationsController {
             au.setRating(Math.max(1, Math.min(5, r)));
         }
         if (body.containsKey("feedback")) au.setFeedback(str(body.get("feedback"), null));
+        if (body.containsKey("shareEvaluationWithActor") && body.get("shareEvaluationWithActor") != null) {
+            au.setShareEvaluationWithActor(Boolean.parseBoolean(String.valueOf(body.get("shareEvaluationWithActor"))));
+        }
         if (body.containsKey("auditionVideoUrl")) au.setAuditionVideoUrl(str(body.get("auditionVideoUrl"), au.getAuditionVideoUrl()));
         au.setUpdatedAt(LocalDateTime.now());
         AuditionSchedule saved = auditionRepo.save(au);
 
         CastingProject project = projectRepo.findById(saved.getProjectId()).orElse(null);
         ArtistProfile artist = artistRepo.findById(saved.getArtistId()).orElse(null);
-        if (artist != null && ("RESCHEDULED".equalsIgnoreCase(saved.getStatus()) || "CANCELLED".equalsIgnoreCase(saved.getStatus()))) {
-            notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
-                    "Audition " + saved.getStatus(),
-                    artist.getFullName() + " audition (" + (project != null ? project.getProjectTitle() : "Project")
-                            + ") marked " + saved.getStatus() + " for " + saved.getAuditionDate() + " " + saved.getAuditionTime() + ".");
+
+        if ("COMPLETED".equalsIgnoreCase(saved.getStatus()) && (body.get("candidateDecision") == null || String.valueOf(body.get("candidateDecision")).isBlank())) {
+            Optional<ProjectApplication> linked = saved.getApplicationId() != null
+                    ? appRepo.findById(saved.getApplicationId())
+                    : appRepo.findByProjectIdAndArtistId(saved.getProjectId(), saved.getArtistId());
+            linked.ifPresent(pa -> {
+                String st = pa.getStatus() == null ? "" : pa.getStatus().toUpperCase(Locale.ROOT);
+                if (Set.of("APPLIED", "SUBMITTED", "SHORTLISTED", "INVITED", "AUDITION_INVITED", "RESCHEDULED").contains(st)) {
+                    pa.setStatus("AUDITION_COMPLETED");
+                    if (saved.getRating() != null) pa.setRating(saved.getRating());
+                    pa.setUpdatedAt(LocalDateTime.now());
+                    appRepo.save(pa);
+                }
+            });
+        } else if ("RESCHEDULED".equalsIgnoreCase(saved.getStatus())) {
+            appRepo.findByProjectIdAndArtistId(saved.getProjectId(), saved.getArtistId()).ifPresent(pa -> {
+                if (!Set.of("SELECTED", "OFFER_SENT", "OFFER_ACCEPTED", "CONTRACT_SIGNED", "CONFIRMED").contains(pa.getStatus().toUpperCase(Locale.ROOT))) {
+                    pa.setStatus("RESCHEDULED");
+                    pa.setUpdatedAt(LocalDateTime.now());
+                    appRepo.save(pa);
+                }
+            });
+        }
+
+        String candidateDecision = str(body.get("candidateDecision"), "").toUpperCase(Locale.ROOT);
+        if (!candidateDecision.isBlank() && project != null && artist != null) {
+            ProjectApplication pa = (saved.getApplicationId() != null
+                    ? appRepo.findById(saved.getApplicationId())
+                    : appRepo.findByProjectIdAndArtistId(saved.getProjectId(), saved.getArtistId()))
+                    .orElseGet(() -> {
+                        ProjectApplication npa = new ProjectApplication();
+                        npa.setProjectId(saved.getProjectId());
+                        npa.setArtistId(saved.getArtistId());
+                        npa.setRoleName(saved.getRoleName() != null ? saved.getRoleName() : project.getTargetCategory());
+                        npa.setStatus("APPLIED");
+                        npa.setAppliedAt(LocalDateTime.now());
+                        return npa;
+                    });
+            if ("BACKUP".equals(candidateDecision)) {
+                pa.setStatus("SHORTLISTED");
+                pa.setBackupCandidate(true);
+            } else {
+                pa.setStatus(candidateDecision);
+                if ("SELECTED".equals(candidateDecision) || "REJECTED".equals(candidateDecision)) {
+                    pa.setBackupCandidate(false);
+                }
+            }
+            if (saved.getRating() != null) pa.setRating(saved.getRating());
+            if (body.containsKey("assignedRole") && !str(body.get("assignedRole"), "").isBlank()) {
+                pa.setAssignedRole(str(body.get("assignedRole"), pa.getRoleName()));
+            } else if (pa.getAssignedRole() == null || pa.getAssignedRole().isBlank()) {
+                pa.setAssignedRole(saved.getRoleName());
+            }
+            if (saved.getFeedback() != null && (pa.getInternalComment() == null || pa.getInternalComment().isBlank())) {
+                pa.setInternalComment(saved.getFeedback());
+            }
+            pa.setUpdatedAt(LocalDateTime.now());
+            ProjectApplication updatedApp = appRepo.save(pa);
+            if (saved.getApplicationId() == null) {
+                saved.setApplicationId(updatedApp.getId());
+                auditionRepo.save(saved);
+            }
+            notificationService.notifyActor(artist,
+                    "Post-Audition Decision: " + project.getProjectTitle(),
+                    company.getCompanyName() + " marked your audition for '"
+                            + (updatedApp.getAssignedRole() != null ? updatedApp.getAssignedRole() : saved.getRoleName())
+                            + "' as " + ("BACKUP".equals(candidateDecision) ? "BACKUP_SHORTLISTED" : updatedApp.getStatus()) + ".",
+                    "APPLICATION_" + updatedApp.getStatus(),
+                    updatedApp.getId());
+        }
+
+        if (artist != null) {
+            if ("RESCHEDULED".equalsIgnoreCase(saved.getStatus()) || "CANCELLED".equalsIgnoreCase(saved.getStatus())) {
+                notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
+                        "Audition " + saved.getStatus(),
+                        artist.getFullName() + " audition (" + (project != null ? project.getProjectTitle() : "Project")
+                                + ") marked " + saved.getStatus() + " for " + saved.getAuditionDate() + " " + saved.getAuditionTime() + ".");
+            }
+            if (saved.getStatus() != null && !saved.getStatus().equalsIgnoreCase(prevStatus) || saved.getRating() != null) {
+                String note = saved.isShareEvaluationWithActor() && saved.getRating() != null
+                        ? "Score: " + saved.getRating() + "/5" + (saved.getFeedback() != null ? " — " + saved.getFeedback() : "")
+                        : "Date: " + saved.getAuditionDate() + " at " + saved.getAuditionTime();
+                notificationService.notifyActor(artist,
+                        "Audition " + saved.getStatus() + ": " + (project != null ? project.getProjectTitle() : "Project"),
+                        company.getCompanyName() + " updated your audition (" + saved.getStatus() + "). " + note,
+                        "AUDITION_" + saved.getStatus(),
+                        saved.getId());
+            }
         }
         return ResponseEntity.ok(toAuditionMap(saved, project, artist));
     }
@@ -336,10 +443,15 @@ public class CastingOperationsController {
         List<AuditionSchedule> auds = auditionRepo.findByCompanyIdOrderByAuditionDateAscIdDesc(company.getId());
 
         List<Map<String, Object>> shortlisted = new ArrayList<>();
+        List<Map<String, Object>> auditionCompleted = new ArrayList<>();
         List<Map<String, Object>> selected = new ArrayList<>();
+        List<Map<String, Object>> confirmed = new ArrayList<>();
         List<Map<String, Object>> backups = new ArrayList<>();
         List<Map<String, Object>> invited = new ArrayList<>();
         List<Map<String, Object>> rejected = new ArrayList<>();
+
+        Map<Long, ActorOffer> offerByAppId = offerRepo.findByCompanyIdOrderByIdDesc(company.getId()).stream()
+                .collect(Collectors.toMap(ActorOffer::getApplicationId, o -> o, (a, b) -> a));
 
         for (ProjectApplication pa : apps) {
             ArtistProfile a = artistById.get(pa.getArtistId());
@@ -349,6 +461,7 @@ public class CastingOperationsController {
             AuditionSchedule latestAud = auds.stream()
                     .filter(au -> p.getId().equals(au.getProjectId()) && a.getId().equals(au.getArtistId()))
                     .findFirst().orElse(null);
+            ActorOffer offer = offerByAppId.get(pa.getId());
 
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("applicationId", pa.getId());
@@ -363,6 +476,8 @@ public class CastingOperationsController {
             item.put("auditionVideoUrl", pa.getAuditionVideoUrl());
             item.put("auditionDate", latestAud != null ? latestAud.getAuditionDate() : null);
             item.put("auditionStatus", latestAud != null ? latestAud.getStatus() : null);
+            item.put("offerId", offer != null ? offer.getId() : null);
+            item.put("offerStatus", offer != null ? offer.getStatus() : null);
             item.put("appliedAt", pa.getAppliedAt());
             item.put("artistId", a.getId());
             item.put("artistName", a.getFullName());
@@ -381,22 +496,26 @@ public class CastingOperationsController {
             }
             String st = pa.getStatus() == null ? "" : pa.getStatus().toUpperCase(Locale.ROOT);
             switch (st) {
-                case "SELECTED" -> { if (!pa.isBackupCandidate()) selected.add(item); }
+                case "CONFIRMED" -> confirmed.add(item);
+                case "SELECTED", "OFFER_SENT", "OFFER_ACCEPTED", "CONTRACT_SIGNED" -> { if (!pa.isBackupCandidate()) selected.add(item); }
+                case "AUDITION_COMPLETED" -> auditionCompleted.add(item);
                 case "SHORTLISTED" -> shortlisted.add(item);
-                case "INVITED" -> invited.add(item);
-                case "REJECTED" -> rejected.add(item);
+                case "INVITED", "AUDITION_INVITED", "RESCHEDULED" -> invited.add(item);
+                case "REJECTED", "OFFER_DECLINED" -> rejected.add(item);
                 default -> { }
             }
         }
 
-        return ResponseEntity.ok(Map.of(
-                "projects", projects.stream().map(this::toCompactProject).toList(),
-                "shortlisted", shortlisted,
-                "selected", selected,
-                "backups", backups,
-                "invited", invited,
-                "rejected", rejected
-        ));
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("projects", projects.stream().map(this::toCompactProject).toList());
+        summary.put("shortlisted", shortlisted);
+        summary.put("auditionCompleted", auditionCompleted);
+        summary.put("selected", selected);
+        summary.put("confirmed", confirmed);
+        summary.put("backups", backups);
+        summary.put("invited", invited);
+        summary.put("rejected", rejected);
+        return ResponseEntity.ok(summary);
     }
 
     // ==================== 3. COMMUNICATION & NOTIFICATIONS ====================
@@ -434,6 +553,9 @@ public class CastingOperationsController {
                     row.put("subject", m.getSubject());
                     row.put("messageBody", m.getMessageBody());
                     row.put("senderName", m.getSenderName());
+                    row.put("senderRole", m.getSenderRole() != null ? m.getSenderRole() : "CASTING");
+                    row.put("attachmentUrl", m.getAttachmentUrl());
+                    row.put("attachmentName", m.getAttachmentName());
                     row.put("readByRecipient", m.isReadByRecipient());
                     row.put("sentAt", m.getSentAt());
                     return row;
@@ -480,14 +602,35 @@ public class CastingOperationsController {
         m.setSubject(subject);
         m.setMessageBody(msgBody);
         m.setSenderName(company.getRepresentativeName() + " (" + company.getCompanyName() + ")");
+        m.setSenderRole("CASTING");
+        m.setAttachmentUrl(str(body.get("attachmentUrl"), null));
+        m.setAttachmentName(str(body.get("attachmentName"), null));
         m.setSentAt(LocalDateTime.now());
         CommunicationMessage saved = messageRepo.save(m);
 
         notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
                 "Message Sent to " + artist.getFullName(),
                 "[" + channel + "] " + subject);
+        notificationService.notifyActor(artist,
+                "Message from " + company.getCompanyName() + ": " + subject,
+                msgBody,
+                channel,
+                saved.getId());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    @PostMapping(value = "/messages/attachment", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadMessageAttachment(@RequestParam("file") MultipartFile file, HttpSession session) {
+        authHelper.requirePaidDashboardCompany(session);
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Attachment file is required."));
+        }
+        String url = fileStorage.store(file, "docs");
+        return ResponseEntity.ok(Map.of(
+                "url", url,
+                "fileName", file.getOriginalFilename() != null ? file.getOriginalFilename() : "attachment"
+        ));
     }
 
     // ==================== 4. REPORTS & ANALYTICS (JSON / EXCEL / PDF) ====================
@@ -815,7 +958,316 @@ public class CastingOperationsController {
             c.setDocumentPath(fileStorage.store(document, "contracts"));
         }
         ArtistContract saved = contractRepo.save(c);
+        if ("SENT".equalsIgnoreCase(saved.getContractStatus())) {
+            notificationService.notifyActor(artist,
+                    "Contract Available: " + project.getProjectTitle(),
+                    company.getCompanyName() + " shared contract '" + saved.getContractTitle() + "' for your signature.",
+                    "CONTRACT_SENT",
+                    saved.getId());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(toContractMap(saved, project, artist));
+    }
+
+    // ==================== 6B. ACTOR ROLE OFFERS ====================
+
+    @GetMapping("/cast-actors-hub")
+    public ResponseEntity<?> getCastActorsHub(
+            @RequestParam(value = "projectId", required = false) Long projectId,
+            @RequestParam(value = "stage", required = false, defaultValue = "ALL") String stage,
+            @RequestParam(value = "q", required = false, defaultValue = "") String q,
+            HttpSession session
+    ) {
+        CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        List<CastingProject> projects = projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId());
+        Map<Long, CastingProject> projMap = projects.stream().collect(Collectors.toMap(CastingProject::getId, p -> p));
+        List<Long> companyProjIds = projects.stream().map(CastingProject::getId).toList();
+        List<Long> targetProjIds = projectId != null
+                ? (projMap.containsKey(projectId) ? List.of(projectId) : List.of())
+                : companyProjIds;
+
+        Map<Long, ArtistProfile> artistMap = artistRepo.findAll().stream()
+                .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        List<ProjectApplication> apps = targetProjIds.isEmpty() ? List.of() : appRepo.findByProjectIdInOrderByAppliedAtDesc(targetProjIds);
+        List<AuditionSchedule> auditions = auditionRepo.findByCompanyIdOrderByAuditionDateAscIdDesc(company.getId());
+        List<ActorOffer> offers = offerRepo.findByCompanyIdOrderByIdDesc(company.getId());
+        List<ArtistContract> contracts = contractRepo.findByCompanyIdOrderByIdDesc(company.getId());
+        List<ProductionExpense> expenses = expenseRepo.findByCompanyIdOrderByExpenseDateDescIdDesc(company.getId());
+        List<ProductionScheduleItem> schedules = scheduleRepo.findByCompanyIdOrderByScheduleDateAscIdDesc(company.getId());
+        List<CommunicationMessage> messages = messageRepo.findByCompanyIdOrderBySentAtDesc(company.getId());
+
+        Set<Long> actorIds = new LinkedHashSet<>();
+        apps.forEach(a -> actorIds.add(a.getArtistId()));
+        auditions.stream().filter(au -> projectId == null || projectId.equals(au.getProjectId())).forEach(au -> actorIds.add(au.getArtistId()));
+        offers.stream().filter(o -> projectId == null || projectId.equals(o.getProjectId())).forEach(o -> actorIds.add(o.getArtistId()));
+        contracts.stream().filter(c -> projectId == null || projectId.equals(c.getProjectId())).forEach(c -> actorIds.add(c.getArtistId()));
+        expenses.stream().filter(e -> e.getArtistId() != null && (projectId == null || projectId.equals(e.getProjectId()))).forEach(e -> actorIds.add(e.getArtistId()));
+
+        String query = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        List<Map<String, Object>> dossiers = new ArrayList<>();
+        BigDecimal totalContracted = BigDecimal.ZERO;
+        BigDecimal totalPaid = BigDecimal.ZERO;
+        BigDecimal totalPending = BigDecimal.ZERO;
+        int confirmedCount = 0;
+        int selectedCount = 0;
+
+        for (Long artistId : actorIds) {
+            ArtistProfile a = artistMap.get(artistId);
+            if (a == null) continue;
+
+            List<ProjectApplication> actorApps = apps.stream().filter(pa -> artistId.equals(pa.getArtistId())).toList();
+            List<AuditionSchedule> actorAuds = auditions.stream().filter(au -> artistId.equals(au.getArtistId()) && (projectId == null || projectId.equals(au.getProjectId()))).toList();
+            List<ActorOffer> actorOffers = offers.stream().filter(o -> artistId.equals(o.getArtistId()) && (projectId == null || projectId.equals(o.getProjectId()))).toList();
+            List<ArtistContract> actorContracts = contracts.stream().filter(c -> artistId.equals(c.getArtistId()) && (projectId == null || projectId.equals(c.getProjectId()))).toList();
+            List<ProductionExpense> actorExpenses = expenses.stream().filter(e -> artistId.equals(e.getArtistId()) && (projectId == null || projectId.equals(e.getProjectId()))).toList();
+            List<ProductionScheduleItem> actorSchedules = schedules.stream()
+                    .filter(s -> (projectId == null || (s.getProject() != null && projectId.equals(s.getProject().getId())))
+                            && s.getAssignedArtists().stream().anyMatch(sa -> artistId.equals(sa.getId())))
+                    .toList();
+            List<CommunicationMessage> actorMsgs = messages.stream().filter(m -> artistId.equals(m.getArtistId())).toList();
+
+            ProjectApplication latestApp = actorApps.isEmpty() ? null : actorApps.get(0);
+            AuditionSchedule latestAud = actorAuds.isEmpty() ? null : actorAuds.get(0);
+            ActorOffer latestOffer = actorOffers.isEmpty() ? null : actorOffers.get(0);
+            ArtistContract latestContract = actorContracts.isEmpty() ? null : actorContracts.get(0);
+
+            String pipelineStage = latestOffer != null && "CONFIRMED".equalsIgnoreCase(latestOffer.getStatus()) ? "CONFIRMED"
+                    : (latestApp != null ? latestApp.getStatus()
+                    : (latestContract != null ? latestContract.getContractStatus()
+                    : (latestAud != null ? "AUDITION_" + latestAud.getStatus() : "ACTIVE")));
+
+            if (!"ALL".equalsIgnoreCase(stage)) {
+                String stUpper = stage.trim().toUpperCase(Locale.ROOT);
+                boolean matchedStage = pipelineStage != null && pipelineStage.toUpperCase(Locale.ROOT).contains(stUpper);
+                if ("BACKUP".equals(stUpper) && latestApp != null && latestApp.isBackupCandidate()) matchedStage = true;
+                if (!matchedStage) continue;
+            }
+
+            if (!query.isEmpty()) {
+                String hay = String.join(" ",
+                        String.valueOf(a.getFullName()),
+                        String.valueOf(a.getCity()),
+                        String.valueOf(a.getCategory()),
+                        String.valueOf(a.getLanguages()),
+                        String.valueOf(a.getSkills()),
+                        latestApp != null ? String.valueOf(latestApp.getRoleName()) : "",
+                        latestApp != null && projMap.get(latestApp.getProjectId()) != null ? projMap.get(latestApp.getProjectId()).getProjectTitle() : ""
+                ).toLowerCase(Locale.ROOT);
+                if (!hay.contains(query)) continue;
+            }
+
+            BigDecimal contracted = BigDecimal.ZERO;
+            if (!actorContracts.isEmpty()) {
+                for (ArtistContract c : actorContracts) {
+                    if (c.getCompensationAmount() != null) contracted = contracted.add(c.getCompensationAmount());
+                }
+            } else if (latestOffer != null && latestOffer.getRemuneration() != null) {
+                contracted = latestOffer.getRemuneration();
+            }
+
+            BigDecimal paid = BigDecimal.ZERO;
+            BigDecimal loggedPending = BigDecimal.ZERO;
+            for (ProductionExpense e : actorExpenses) {
+                BigDecimal amt = e.getAmountInr() != null ? e.getAmountInr() : BigDecimal.ZERO;
+                if ("PAID".equalsIgnoreCase(e.getPaymentStatus()) || "REIMBURSED".equalsIgnoreCase(e.getPaymentStatus())) {
+                    paid = paid.add(amt);
+                } else {
+                    loggedPending = loggedPending.add(amt);
+                }
+            }
+            BigDecimal pending = contracted.compareTo(BigDecimal.ZERO) > 0
+                    ? contracted.subtract(paid).max(BigDecimal.ZERO)
+                    : loggedPending;
+
+            totalContracted = totalContracted.add(contracted);
+            totalPaid = totalPaid.add(paid);
+            totalPending = totalPending.add(pending);
+            if ("CONFIRMED".equalsIgnoreCase(pipelineStage)) confirmedCount++;
+            if (Set.of("SELECTED", "OFFER_SENT", "OFFER_ACCEPTED", "CONTRACT_SIGNED", "CONFIRMED").contains(String.valueOf(pipelineStage).toUpperCase(Locale.ROOT))) {
+                selectedCount++;
+            }
+
+            Long refProjectId = latestApp != null ? latestApp.getProjectId()
+                    : (latestOffer != null ? latestOffer.getProjectId()
+                    : (latestContract != null ? latestContract.getProjectId()
+                    : (latestAud != null ? latestAud.getProjectId() : (projects.isEmpty() ? null : projects.get(0).getId()))));
+            CastingProject refProj = refProjectId != null ? projMap.get(refProjectId) : null;
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("artistId", a.getId());
+            row.put("fullName", a.getFullName());
+            row.put("avatarUrl", a.getAvatarUrl());
+            row.put("category", a.getCategory());
+            row.put("secondaryRoles", a.getSecondaryRoles());
+            row.put("city", a.getCity());
+            row.put("age", a.getAge());
+            row.put("gender", a.getGender());
+            row.put("languages", a.getLanguages());
+            row.put("expertise", a.getExpertise());
+            row.put("skills", a.getSkills());
+            row.put("bio", a.getBio());
+            row.put("email", a.getEmail());
+            row.put("phone", a.getPhone());
+            row.put("agencyName", a.getAgencyName());
+            row.put("portfolioUrl", a.getPortfolioUrl());
+            row.put("videoUrl", a.getVideoUrl());
+            row.put("hasVideo", a.isHasVideo());
+            row.put("profileVerified", a.isProfileVerified());
+
+            row.put("projectId", refProjectId);
+            row.put("projectTitle", refProj != null ? refProj.getProjectTitle() : "Studio Engagement");
+            row.put("applicationId", latestApp != null ? latestApp.getId() : null);
+            row.put("roleName", latestApp != null && latestApp.getAssignedRole() != null ? latestApp.getAssignedRole()
+                    : (latestApp != null ? latestApp.getRoleName()
+                    : (latestOffer != null ? latestOffer.getRoleName()
+                    : (latestContract != null ? latestContract.getRoleName()
+                    : (latestAud != null ? latestAud.getRoleName() : a.getCategory())))));
+            row.put("pipelineStage", pipelineStage);
+            row.put("backupCandidate", latestApp != null && latestApp.isBackupCandidate());
+
+            row.put("auditionId", latestAud != null ? latestAud.getId() : null);
+            row.put("auditionStatus", latestAud != null ? latestAud.getStatus() : null);
+            row.put("auditionDate", latestAud != null ? latestAud.getAuditionDate() : null);
+            row.put("auditionTime", latestAud != null ? latestAud.getAuditionTime() : null);
+            row.put("auditionMode", latestAud != null ? latestAud.getAuditionMode() : null);
+            row.put("auditionRating", latestAud != null ? latestAud.getRating() : (latestApp != null ? latestApp.getRating() : null));
+            row.put("auditionFeedback", latestAud != null ? latestAud.getFeedback() : (latestApp != null ? latestApp.getInternalComment() : null));
+            row.put("auditionVideoUrl", latestAud != null && latestAud.getAuditionVideoUrl() != null ? latestAud.getAuditionVideoUrl()
+                    : (latestApp != null ? latestApp.getAuditionVideoUrl() : null));
+
+            row.put("offerId", latestOffer != null ? latestOffer.getId() : null);
+            row.put("offerStatus", latestOffer != null ? latestOffer.getStatus() : null);
+            row.put("remuneration", latestOffer != null ? latestOffer.getRemuneration() : (latestContract != null ? latestContract.getCompensationAmount() : null));
+            row.put("remunerationBasis", latestOffer != null ? latestOffer.getRemunerationBasis() : null);
+            row.put("shootingDates", latestOffer != null && latestOffer.getShootingDates() != null ? latestOffer.getShootingDates()
+                    : (latestContract != null ? latestContract.getShootingDates() : null));
+            row.put("workingConditions", latestOffer != null && latestOffer.getWorkingConditions() != null ? latestOffer.getWorkingConditions()
+                    : (latestContract != null ? latestContract.getWorkingConditions() : null));
+
+            row.put("contractId", latestContract != null ? latestContract.getId() : null);
+            row.put("contractTitle", latestContract != null ? latestContract.getContractTitle() : null);
+            row.put("contractStatus", latestContract != null ? latestContract.getContractStatus() : null);
+            row.put("paymentTerms", latestContract != null ? latestContract.getPaymentTerms() : null);
+            row.put("contractDocumentPath", latestContract != null ? latestContract.getDocumentPath() : null);
+            row.put("actorSignatureName", latestContract != null ? latestContract.getActorSignatureName() : null);
+            row.put("actorSignedAt", latestContract != null ? latestContract.getActorSignedAt() : null);
+
+            row.put("contractedInr", contracted);
+            row.put("paidInr", paid);
+            row.put("pendingInr", pending);
+            row.put("payments", actorExpenses.stream()
+                    .map(e -> toExpenseMap(e, projMap.get(e.getProjectId()), a))
+                    .toList());
+            row.put("shootSchedules", actorSchedules.stream().map(s -> Map.<String, Object>of(
+                    "id", s.getId(),
+                    "sceneTitle", s.getSceneTitle() != null ? s.getSceneTitle() : "Shoot Day",
+                    "scheduleDate", s.getScheduleDate() != null ? s.getScheduleDate().toString() : "",
+                    "callTime", s.getCallTime() != null ? s.getCallTime() : "",
+                    "locationName", s.getLocationName() != null ? s.getLocationName() : "",
+                    "status", s.getStatus() != null ? s.getStatus() : "SCHEDULED"
+            )).toList());
+            row.put("messagesCount", actorMsgs.size());
+            dossiers.add(row);
+        }
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalActors", dossiers.size());
+        summary.put("confirmedCount", confirmedCount);
+        summary.put("selectedCount", selectedCount);
+        summary.put("totalContractedInr", totalContracted);
+        summary.put("totalPaidInr", totalPaid);
+        summary.put("totalPendingInr", totalPending);
+
+        return ResponseEntity.ok(Map.of(
+                "summary", summary,
+                "actors", dossiers,
+                "projects", projects.stream().map(this::toCompactProject).toList()
+        ));
+    }
+
+    @GetMapping("/offers")
+    public ResponseEntity<?> listActorOffers(HttpSession session) {
+        CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        Map<Long, CastingProject> projMap = projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId())
+                .stream().collect(Collectors.toMap(CastingProject::getId, p -> p));
+        Map<Long, ArtistProfile> artistMap = artistRepo.findAll().stream()
+                .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        Map<Long, ArtistContract> contractByOfferId = contractRepo.findByCompanyIdOrderByIdDesc(company.getId()).stream()
+                .filter(c -> c.getOfferId() != null)
+                .collect(Collectors.toMap(ArtistContract::getOfferId, c -> c, (a, b) -> a));
+
+        List<Map<String, Object>> list = offerRepo.findByCompanyIdOrderByIdDesc(company.getId()).stream()
+                .map(o -> toOfferMap(o, projMap.get(o.getProjectId()), artistMap.get(o.getArtistId()), contractByOfferId.get(o.getId())))
+                .toList();
+        return ResponseEntity.ok(Map.of("offers", list));
+    }
+
+    @PostMapping("/offers")
+    public ResponseEntity<?> sendActorOffer(@RequestBody Map<String, Object> body, HttpSession session) {
+        CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        Long appId = parseLong(body.get("applicationId"));
+        if (appId == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "applicationId is required."));
+        }
+        ProjectApplication app = appRepo.findById(appId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found"));
+        CastingProject project = projectRepo.findByIdAndCompanyId(app.getProjectId(), company.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Unauthorized project access"));
+        ArtistProfile artist = artistRepo.findById(app.getArtistId())
+                .orElseThrow(() -> new IllegalArgumentException("Artist not found"));
+
+        ActorOffer offer = offerRepo.findByApplicationId(app.getId()).orElseGet(ActorOffer::new);
+        offer.setCompanyId(company.getId());
+        offer.setProjectId(project.getId());
+        offer.setActingRequirementId(app.getActingRequirementId());
+        offer.setApplicationId(app.getId());
+        offer.setArtistId(artist.getId());
+        offer.setRoleName(str(body.get("roleName"), app.getAssignedRole() != null ? app.getAssignedRole() : app.getRoleName()));
+        offer.setRoleDetails(str(body.get("roleDetails"), "Character role offer for " + project.getProjectTitle()));
+        offer.setRemuneration(parseDecimal(body.get("remuneration"), new BigDecimal("50000")));
+        offer.setRemunerationBasis(str(body.get("remunerationBasis"), "Per Project"));
+        offer.setShootingDates(str(body.get("shootingDates"),
+                project.getShootingStartDate() != null ? project.getShootingStartDate().toString() : "TBD"));
+        offer.setWorkingConditions(str(body.get("workingConditions"), "Standard call sheet & production safety terms."));
+        offer.setOfferMessage(str(body.get("offerMessage"), "We are delighted to offer you this role!"));
+        offer.setStatus("OFFER_SENT");
+        offer.setUpdatedAt(LocalDateTime.now());
+        ActorOffer saved = offerRepo.save(offer);
+
+        app.setStatus("OFFER_SENT");
+        app.setAssignedRole(saved.getRoleName());
+        app.setUpdatedAt(LocalDateTime.now());
+        appRepo.save(app);
+
+        ArtistContract linkedContract = contractRepo.findByOfferId(saved.getId()).orElse(null);
+        if (Boolean.parseBoolean(String.valueOf(body.getOrDefault("createContract", "true"))) && linkedContract == null) {
+            ArtistContract c = new ArtistContract();
+            c.setCompanyId(company.getId());
+            c.setProjectId(project.getId());
+            c.setArtistId(artist.getId());
+            c.setApplicationId(app.getId());
+            c.setOfferId(saved.getId());
+            c.setRoleName(saved.getRoleName());
+            c.setContractTitle(str(body.get("contractTitle"), project.getProjectTitle() + " — " + saved.getRoleName() + " Agreement"));
+            c.setCompensationAmount(saved.getRemuneration());
+            c.setPaymentTerms(str(body.get("paymentTerms"), "50% advance, 50% on wrap"));
+            c.setWorkingConditions(saved.getWorkingConditions());
+            c.setShootingDates(saved.getShootingDates());
+            c.setContractStatus("SENT");
+            c.setStartDate(project.getShootingStartDate() != null ? project.getShootingStartDate() : LocalDate.now());
+            c.setEndDate(project.getShootingEndDate() != null ? project.getShootingEndDate() : LocalDate.now().plusMonths(1));
+            c.setNotes(saved.getWorkingConditions());
+            linkedContract = contractRepo.save(c);
+        }
+
+        notificationService.notifyActor(artist,
+                "Role Offer Received: " + project.getProjectTitle(),
+                company.getCompanyName() + " sent a role offer for '" + saved.getRoleName() + "' (₹"
+                        + saved.getRemuneration() + "). Review, accept, and sign your contract to confirm.",
+                "ROLE_OFFER_SENT",
+                saved.getId());
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(toOfferMap(saved, project, artist, linkedContract));
     }
 
     @PutMapping("/contracts/{id}")
@@ -1115,6 +1567,12 @@ public class CastingOperationsController {
     }
 
     private Map<String, Object> toAuditionMap(AuditionSchedule au, CastingProject p, ArtistProfile a) {
+        ProjectApplication linkedApp = (au.getApplicationId() != null
+                ? appRepo.findById(au.getApplicationId())
+                : appRepo.findByProjectIdAndArtistId(au.getProjectId(), au.getArtistId())).orElse(null);
+        ActorOffer linkedOffer = linkedApp != null
+                ? offerRepo.findByApplicationId(linkedApp.getId()).orElse(null)
+                : null;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", au.getId());
         m.put("projectId", au.getProjectId());
@@ -1124,7 +1582,12 @@ public class CastingOperationsController {
         m.put("artistCategory", a != null ? a.getCategory() : "");
         m.put("artistCity", a != null ? a.getCity() : "");
         m.put("artistAvatar", a != null ? a.getAvatarUrl() : "/assets/images/cat-actor.jpg");
-        m.put("applicationId", au.getApplicationId());
+        m.put("applicationId", linkedApp != null ? linkedApp.getId() : au.getApplicationId());
+        m.put("applicationStatus", linkedApp != null ? linkedApp.getStatus() : null);
+        m.put("assignedRole", linkedApp != null && linkedApp.getAssignedRole() != null ? linkedApp.getAssignedRole() : au.getRoleName());
+        m.put("backupCandidate", linkedApp != null && linkedApp.isBackupCandidate());
+        m.put("offerId", linkedOffer != null ? linkedOffer.getId() : null);
+        m.put("offerStatus", linkedOffer != null ? linkedOffer.getStatus() : null);
         m.put("roleName", au.getRoleName());
         m.put("auditionMode", au.getAuditionMode());
         m.put("auditionDate", au.getAuditionDate());
@@ -1136,8 +1599,38 @@ public class CastingOperationsController {
         m.put("status", au.getStatus());
         m.put("rating", au.getRating());
         m.put("feedback", au.getFeedback());
+        m.put("shareEvaluationWithActor", au.isShareEvaluationWithActor());
+        m.put("rescheduleRequestedDate", au.getRescheduleRequestedDate());
+        m.put("rescheduleRequestedTime", au.getRescheduleRequestedTime());
+        m.put("rescheduleReason", au.getRescheduleReason());
         m.put("createdAt", au.getCreatedAt());
         m.put("updatedAt", au.getUpdatedAt());
+        return m;
+    }
+
+    private Map<String, Object> toOfferMap(ActorOffer o, CastingProject p, ArtistProfile a, ArtistContract c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", o.getId());
+        m.put("companyId", o.getCompanyId());
+        m.put("projectId", o.getProjectId());
+        m.put("projectTitle", p != null ? p.getProjectTitle() : "Project #" + o.getProjectId());
+        m.put("applicationId", o.getApplicationId());
+        m.put("artistId", o.getArtistId());
+        m.put("artistName", a != null ? a.getFullName() : "Artist #" + o.getArtistId());
+        m.put("artistAvatar", a != null ? a.getAvatarUrl() : "/assets/images/cat-actor.jpg");
+        m.put("roleName", o.getRoleName());
+        m.put("roleDetails", o.getRoleDetails());
+        m.put("remuneration", o.getRemuneration());
+        m.put("remunerationBasis", o.getRemunerationBasis());
+        m.put("shootingDates", o.getShootingDates());
+        m.put("workingConditions", o.getWorkingConditions());
+        m.put("offerMessage", o.getOfferMessage());
+        m.put("status", o.getStatus());
+        m.put("actorNote", o.getActorNote());
+        m.put("respondedAt", o.getRespondedAt());
+        m.put("contractId", c != null ? c.getId() : null);
+        m.put("contractStatus", c != null ? c.getContractStatus() : null);
+        m.put("documentPath", c != null ? c.getDocumentPath() : null);
         return m;
     }
 
@@ -1159,6 +1652,12 @@ public class CastingOperationsController {
         m.put("endDate", c.getEndDate());
         m.put("documentPath", c.getDocumentPath());
         m.put("notes", c.getNotes());
+        m.put("applicationId", c.getApplicationId());
+        m.put("offerId", c.getOfferId());
+        m.put("workingConditions", c.getWorkingConditions());
+        m.put("shootingDates", c.getShootingDates());
+        m.put("actorSignedAt", c.getActorSignedAt());
+        m.put("actorSignatureName", c.getActorSignatureName());
         m.put("createdAt", c.getCreatedAt());
         return m;
     }

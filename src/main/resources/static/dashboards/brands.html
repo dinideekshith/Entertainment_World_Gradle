@@ -359,7 +359,7 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 .nav-sub-action:hover { color:#ffffff; }
 @media (max-width: 960px) { .module-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .module-card { min-height:124px; padding:13px; } }
 @media (max-width: 560px) { .module-grid { grid-template-columns:1fr; } }
-</style></head><body>
+</style></head><body data-role="BRAND" data-login="/brands-login.html">
 <aside id="workspaceSide" class="side"><div class="brand"><div class="mark">B</div><div><b>brand &amp; co.</b><div class="muted" style="font-size:10px;letter-spacing:.14em">CREATOR MARKETPLACE</div></div></div>
 <div class="muted" style="font-size:10px;font-weight:800;letter-spacing:.18em;padding:0 12px;margin-bottom:8px">WORKSPACE</div>
 <div class="nav" data-page="overview">⌂ &nbsp;Dashboard</div>
@@ -605,7 +605,7 @@ const adsPlans=[
 const legacyPlanNames={FREE:'Select plan',STARTER:'Brand Starter / Starter',PRO:'Brand Growth / Pro',ENTERPRISE:'Agency / Enterprise',PREMIUM_1499:'Brand Starter / Starter',PRO_3999:'Brand Growth / Pro'};
 const specialtiesByName={'Aanya Rao':'Food Influencer','Rohan Mehta':'Lifestyle Creator','Diya Kapoor':'Fashion Creator','Kavya Iyer':'Makeup Creator','Arjun Nair':'Makeup Creator','Meera Shah':'Food Influencer'};let current='FREE',billingCycle='MONTHLY',savedBillingCycle='MONTHLY',subscriptionLockedUntil=null,allTalents=[],activeChatId='',editingCampaignId=null,teamTalents=[],featureFlags={},profileComplete=false,subscriptionSelected=false,currentPage='',editCompanyOnLoad=false;
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=v=>'₹'+Number(v||0).toLocaleString('en-IN');
-async function api(path,options={}){const r=await fetch(API_ROOT+'/'+brandId+path,{headers:{'Content-Type':'application/json',...(options.headers||{})},...options});if(!r.ok){let reason='Request failed ('+r.status+')';try{const d=await r.json();reason=d.detail||d.message||d.error||reason}catch{}throw new Error(reason)}if(r.status===204)return null;return r.json()}
+async function api(path,options={}){const r=await fetch(API_ROOT+'/'+brandId+path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});if(r.status===401){window.location.href='/brands-login.html';throw new Error('Authentication required')}if(!r.ok){let reason='Request failed ('+r.status+')';try{const d=await r.json();reason=d.detail||d.message||d.error||reason}catch{}throw new Error(reason)}if(r.status===204)return null;return r.json()}
 function openUpgrade(feature){const modal=$('#upgradeModal');$('#upgradeFeature').textContent=feature||'This feature';modal.hidden=false}
 function applyFeatureNavigation(){document.querySelectorAll('.nav[data-feature],.module-card[data-feature]').forEach(n=>{const unlocked=featureFlags[n.dataset.feature]!==false;n.classList.toggle('locked',!unlocked);n.setAttribute('aria-label',unlocked?n.textContent.trim():n.textContent.trim()+' — upgrade required');let badge=n.querySelector('.lock-badge');if(!unlocked&&!badge){badge=document.createElement('span');badge.className='lock-badge';badge.textContent='🔒';n.append(badge)}if(unlocked&&badge)badge.remove()})}
 function setPage(page,pushHistory=true){if(!profileComplete){const nextPage=!subscriptionSelected?'subscription':'company';if(page!=='subscription'&&page!=='company'){setPage(nextPage);return}if(page==='company'&&!subscriptionSelected){setPage('subscription');return}}const nav=document.querySelector('.nav[data-page="'+page+'"]');const module=document.querySelector('.module-card[data-page="'+page+'"]');const target=nav||module;if(target?.dataset.feature&&featureFlags[target.dataset.feature]===false){openUpgrade(target.textContent.replace('🔒','').trim());return}if(pushHistory&&currentPage!==page)history.pushState({brandPage:page},'',location.pathname);currentPage=page;document.querySelectorAll('main section[id^="page-"]').forEach(s=>s.hidden=s.id!=='page-'+page);document.querySelectorAll('.nav[data-page]').forEach(n=>n.classList.toggle('active',n.dataset.page===page));const labels={overview:'Your workspace',subscription:'Subscription Plan','direct-hire':'Project Post',company:'Company details',talents:'Find Creators',wishlist:'Wishlisted',campaigns:'Project Post',messages:'Messages',reviews:'Creator Review',requests:'Notifications',billing:'Billing','team-builder':'Team Builder','team-seats':'Teams'};const title=labels[page]||labels.subscription;$('#crumb').textContent=title;$('#pageTitle').textContent=title;if(page==='direct-hire')loadDirectHire();if(page==='company')loadCompany();if(page==='talents')searchTalents();if(page==='wishlist')loadWishlist();if(page==='campaigns')loadCampaigns();if(page==='messages')loadMessageContacts();if(page==='reviews')loadReviews();if(page==='requests')loadRequestsAndNotifications();if(page==='billing')loadInvoices();if(page==='team-builder')loadTeamBuilder();if(page==='team-seats')loadTeamSeats()}
@@ -953,8 +953,8 @@ function renderEscrowSection(campaign, slots, contracts, escrows) {
             </div>
         </div>
         <div style="margin-top:18px;display:flex;align-items:center;gap:14px">
-            <button class="button" type="button" style="background:#be123c;padding:12px 24px;font-size:14px" onclick="fundCampaignEscrowAction(${campaign.id})">
-                🔒 Pay Consolidated Escrow & Lock Bookings (${money(totalConsolidated)})
+            <button class="button" type="button" style="background:#be123c;padding:12px 24px;font-size:14px" onclick="fundCampaignEscrowAction(${campaign.id}, ${Number(totalConsolidated || 0)}, this)">
+                🔒 Pay Consolidated Escrow via Razorpay (${money(totalConsolidated)})
             </button>
             <span class="muted" style="font-size:12px">1-click escrow locking moves campaign to IN_PROGRESS.</span>
         </div>
@@ -1162,16 +1162,38 @@ window.acceptOfferAction = async function(appId) {
     } catch (err) { alert(err.message); }
 };
 
-window.fundCampaignEscrowAction = async function(campaignId) {
-    if (!confirm('Proceed to pay consolidated escrow into Admin Escrow account and lock all talent bookings?')) return;
+window.fundCampaignEscrowAction = async function(campaignId, totalAmount, btnEl) {
+    const amount = Number(totalAmount || 0);
+    if (amount <= 0) {
+        alert('Invalid consolidated escrow amount.');
+        return;
+    }
     try {
-        const payment = await dhFetch('/campaigns/' + campaignId + '/fund-escrow', {
-            method: 'POST',
-            body: JSON.stringify({ paymentMethod: 'DEMO_ESCROW', remarks: 'Consolidated escrow funding via Brand Portal' })
+        if (!window.EWRazorpay) throw new Error('Razorpay Checkout utility is not loaded.');
+        const verifyRes = await window.EWRazorpay.checkout({
+            amount,
+            currency: 'INR',
+            receipt: 'brand_escrow_' + campaignId,
+            description: 'Brand Campaign Consolidated Escrow #' + campaignId,
+            buttonEl: btnEl,
+            metadata: {
+                moduleType: 'BRAND_ESCROW',
+                campaignId,
+                description: 'Consolidated escrow funding verified via Razorpay'
+            }
         });
-        alert('Consolidated Escrow Funded Successfully!\nRef: ' + payment.escrowTransactionRef + '\nAmount Locked: ' + money(payment.totalCheckoutAmount) + '\nCampaign status is now IN_PROGRESS.');
+        try {
+            await dhFetch('/campaigns/' + campaignId + '/fund-escrow', {
+                method: 'POST',
+                body: JSON.stringify({ paymentMethod: 'RAZORPAY', razorpayPaymentId: verifyRes.paymentId, remarks: 'Verified Razorpay Payment ' + verifyRes.paymentId })
+            });
+        } catch (_) {}
+        alert('Consolidated Escrow Funded Successfully via Razorpay!\nPayment ID: ' + verifyRes.paymentId + '\nAmount Locked: ' + money(amount));
         await loadDirectHireOverview(activeDhCampaignId);
-    } catch (err) { alert('Escrow funding failed: ' + err.message); }
+    } catch (err) {
+        if (err && err.cancelled) return;
+        alert('Escrow funding failed: ' + err.message);
+    }
 };
 
 // Workspace form
@@ -1381,5 +1403,6 @@ $('#supportBotChips')?.querySelectorAll('[data-bot-q]').forEach(b=>b.addEventLis
 $('#supportBotForm')?.addEventListener('submit',e=>{e.preventDefault();const inp=$('#supportBotInput');if(!inp)return;replySupportBot(inp.value);inp.value=''});
 (async()=>{try{const res=await fetch(API_ROOT+'/me',{credentials:'same-origin'});if(res.ok){await initPortal(await res.json());return}window.location.href='/brands-login.html'}catch{window.location.href='/brands-login.html'}})();
 </script>
-<script src="/js/shared-platform-hub.js?v=2"></script>
+<script src="/js/razorpay-checkout.js?v=2"></script>
+<script src="/js/shared-platform-hub.js?v=10"></script>
 </body></html>

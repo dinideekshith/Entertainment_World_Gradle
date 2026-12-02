@@ -2,8 +2,14 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.AuthResponse;
 import com.example.demo.dto.LoginRequest;
+import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.service.RoleAuthService;
+import com.talentplatform.brand.model.BrandProfile;
+import com.talentplatform.brand.repository.BrandProfileRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,15 +18,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import com.example.demo.dto.AuthResponse;
-import com.example.demo.model.UserAccount;
-import com.example.demo.model.UserRole;
-import com.example.demo.model.VerificationStatus;
-import com.example.demo.repository.UserAccountRepository;
-import com.talentplatform.brand.model.BrandProfile;
-import com.talentplatform.brand.repository.BrandProfileRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+
 import java.util.Map;
 
 @RestController
@@ -40,6 +39,21 @@ public class BrandAuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request) {
         return roleAuthService.login(UserRole.BRAND, request);
+    }
+
+    @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<AuthResponse> register(
+            @RequestParam String fullName,
+            @RequestParam String email,
+            @RequestParam String password,
+            @RequestParam String organizationName,
+            @RequestParam String documentType,
+            @RequestParam String documentNumber,
+            @RequestParam MultipartFile documentFile,
+            @RequestParam(required = false) String referralCode
+    ) {
+        return roleAuthService.registerWithDocuments(
+                UserRole.BRAND, fullName, email, password, organizationName, documentType, documentNumber, documentFile, referralCode);
     }
 
     @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)

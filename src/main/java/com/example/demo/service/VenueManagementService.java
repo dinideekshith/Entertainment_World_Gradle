@@ -91,6 +91,7 @@ public class VenueManagementService {
             boolean allow360Tour,
             boolean allowAdvancedBooking,
             boolean allowMultipleLocations,
+            boolean allowReportExport,
             String analyticsLevel,
             String status,
             LocalDate startDate,
@@ -106,9 +107,9 @@ public class VenueManagementService {
         LocalDate end = sub != null ? sub.getEndDate() : LocalDate.now().plusDays(30);
 
         return switch (tier) {
-            case "PRO" -> new PlanLimits(tier, planName, 10, 50, 10, 10, true, true, true, "DETAILED", status, start, end);
-            case "PREMIUM" -> new PlanLimits(tier, planName, 3, 20, 3, 3, true, true, true, "DETAILED", status, start, end);
-            default -> new PlanLimits("FREE", planName, 1, 5, 1, 0, false, false, false, "BASIC", status, start, end);
+            case "PRO" -> new PlanLimits(tier, planName, 10, 50, 10, 10, true, true, true, true, "DETAILED", status, start, end);
+            case "PREMIUM" -> new PlanLimits(tier, planName, 3, 20, 3, 3, true, true, true, false, "DETAILED", status, start, end);
+            default -> new PlanLimits("FREE", planName, 1, 5, 1, 0, false, false, false, false, "BASIC", status, start, end);
         };
     }
 
@@ -1016,12 +1017,17 @@ public class VenueManagementService {
                 .map(b -> b.getTotalAmount() == null ? BigDecimal.ZERO : b.getTotalAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        PlanLimits limits = getVendorPlanLimits(vendor);
+        boolean detailed = "DETAILED".equalsIgnoreCase(limits.analyticsLevel());
+
         List<Venue> venues = venueRepository.findByVendorOrderByIdDesc(vendor);
-        List<Map<String, Object>> venuePerf = buildVenuePerformance(venues, enquiries, bookings);
-        String mostPopular = venuePerf.stream()
-                .max(Comparator.comparingLong(m -> ((Number) m.get("bookings")).longValue()))
-                .map(m -> (String) m.get("venueName"))
-                .orElse("N/A");
+        List<Map<String, Object>> venuePerf = detailed ? buildVenuePerformance(venues, enquiries, bookings) : List.of();
+        String mostPopular = detailed
+                ? venuePerf.stream()
+                        .max(Comparator.comparingLong(m -> ((Number) m.get("bookings")).longValue()))
+                        .map(m -> (String) m.get("venueName"))
+                        .orElse("N/A")
+                : "Upgrade to Premium";
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("startDate", start);
@@ -1030,13 +1036,46 @@ public class VenueManagementService {
         res.put("confirmedBookings", confirmed);
         res.put("rejectedBookings", rejected);
         res.put("cancelledBookings", cancelled);
-        res.put("conversionRate", conversionRate);
+        res.put("conversionRate", detailed ? conversionRate : 0.0);
         res.put("totalRevenue", revenue);
         res.put("mostPopularVenue", mostPopular);
-        res.put("monthlyTrends", buildMonthlyRevenue(bookings, 6));
+        res.put("monthlyTrends", detailed ? buildMonthlyRevenue(bookings, 6) : List.of());
         res.put("venuePerformance", venuePerf);
-        res.put("analyticsLevel", getVendorPlanLimits(vendor).analyticsLevel());
+        res.put("analyticsLevel", limits.analyticsLevel());
+        res.put("allowReportExport", limits.allowReportExport());
         return res;
+    }
+
+    public String exportAnalyticsCsv(UserAccount vendor, String range, LocalDate from, LocalDate to) {
+        PlanLimits limits = getVendorPlanLimits(vendor);
+        if (!limits.allowReportExport()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Report Export requires the Vendors Pro (₹2,499) subscription plan.");
+        }
+        Map<String, Object> analytics = getAnalytics(vendor, range, from, to);
+        StringBuilder csv = new StringBuilder();
+        csv.append("Metric,Value\n");
+        csv.append("Plan,").append(limits.planName()).append("\n");
+        csv.append("Date Range,").append(analytics.get("startDate")).append(" to ").append(analytics.get("endDate")).append("\n");
+        csv.append("Total Enquiries,").append(analytics.get("totalEnquiries")).append("\n");
+        csv.append("Confirmed Bookings,").append(analytics.get("confirmedBookings")).append("\n");
+        csv.append("Rejected Bookings,").append(analytics.get("rejectedBookings")).append("\n");
+        csv.append("Cancelled Bookings,").append(analytics.get("cancelledBookings")).append("\n");
+        csv.append("Conversion Rate (%),").append(analytics.get("conversionRate")).append("\n");
+        csv.append("Total Revenue (INR),").append(analytics.get("totalRevenue")).append("\n");
+        csv.append("Most Popular Venue,\"").append(String.valueOf(analytics.get("mostPopularVenue")).replace("\"", "\"\"")).append("\"\n\n");
+        csv.append("Venue,Enquiries,Bookings,Revenue\n");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> perf = (List<Map<String, Object>>) analytics.get("venuePerformance");
+        if (perf != null) {
+            for (Map<String, Object> row : perf) {
+                csv.append("\"").append(String.valueOf(row.get("venueName")).replace("\"", "\"\"")).append("\",")
+                        .append(row.get("enquiries")).append(",")
+                        .append(row.get("bookings")).append(",")
+                        .append(row.get("revenue")).append("\n");
+            }
+        }
+        return csv.toString();
     }
 
     // ==================== PUBLIC VENUE SEARCH ====================

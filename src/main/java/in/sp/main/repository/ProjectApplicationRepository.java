@@ -11,5 +11,7 @@ public interface ProjectApplicationRepository extends JpaRepository<ProjectAppli
     List<ProjectApplication> findByArtistIdOrderByAppliedAtDesc(Long artistId);
     long countByProjectId(Long projectId);
     Optional<ProjectApplication> findByProjectIdAndArtistId(Long projectId, Long artistId);
+    Optional<ProjectApplication> findByActingRequirementIdAndArtistId(Long actingRequirementId, Long artistId);
+    long countByActingRequirementId(Long actingRequirementId);
     void deleteByProjectId(Long projectId);
 }

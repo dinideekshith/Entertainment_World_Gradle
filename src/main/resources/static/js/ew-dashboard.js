@@ -14,6 +14,11 @@
     appRole: 'ALL',
     appQuery: '',
     appSort: 'RELEVANCE',
+    appAgeMin: '',
+    appAgeMax: '',
+    appLanguage: '',
+    appLocation: '',
+    appExperience: '',
     myFolderId: 0,
     recTier: 'PLATINUM',
     recProjectId: '',
@@ -24,6 +29,21 @@
     cachedSearchArtists: [],
     cachedApplications: []
   };
+
+  const MOVIE_GENRES = [
+    'Action', 'Drama', 'Comedy', 'Action Drama', 'Romantic Comedy', 'Romance',
+    'Thriller', 'Crime', 'Horror', 'Sci-Fi', 'Mystery', 'Adventure',
+    'Fantasy', 'Family', 'Historical', 'Biography', 'Musical',
+    'Documentary', 'Animation', 'Psychological Thriller'
+  ];
+
+  function renderGenreOptions(selectedVal = '', includeOther = false) {
+    const list = selectedVal && !MOVIE_GENRES.includes(selectedVal) && selectedVal !== 'Other'
+      ? [...MOVIE_GENRES, selectedVal]
+      : MOVIE_GENRES;
+    return list.map(g => `<option value="${EW.esc(g)}" ${selectedVal === g ? 'selected' : ''}>${EW.esc(g)}</option>`).join('')
+      + (includeOther ? `<option value="Other" ${selectedVal === 'Other' ? 'selected' : ''}>Other (Specify)</option>` : '');
+  }
 
   function closeModal(id) {
     document.getElementById(id).classList.remove('open');
@@ -121,6 +141,7 @@
       if (sec === 'dashboard') await renderDashboardHome();
       else if (sec === 'post-project') renderPostProject();
       else if (sec === 'projects') await renderProjects();
+      else if (sec === 'acting-requirements') await window.EW_CASTING_MODULES.renderActingRequirements();
       else if (sec === 'applications') await renderApplications();
       else if (sec === 'movies-reels') await renderMoviesReels();
       else if (sec === 'auditions') await EW_OPS.renderAuditions();
@@ -128,11 +149,19 @@
       else if (sec === 'my-artists') await renderMyArtists();
       else if (sec === 'search') await renderSearchArtists();
       else if (sec === 'recommended') await renderRecommended();
+      else if (sec === 'event-coordination') await window.EW_CASTING_MODULES.renderEventCoordination();
+      else if (sec === 'vendor-coordination') await window.EW_CASTING_MODULES.renderVendorCoordination();
+      else if (sec === 'production-schedule') await window.EW_CASTING_MODULES.renderProductionSchedule();
+      else if (sec === 'budget') await window.EW_CASTING_MODULES.renderBudgetManagement();
       else if (sec === 'messages') await EW_OPS.renderMessages();
+      else if (sec === 'comms') await window.EW_CASTING_MODULES.renderCommunicationCenter();
       else if (sec === 'investors') await renderInvestorsSection();
       else if (sec === 'reports') await EW_OPS.renderReports();
+      else if (sec === 'notifications') await window.EW_CASTING_MODULES.renderNotificationsCenter();
       else if (sec === 'team') await EW_OPS.renderTeam();
+      else if (sec === 'settings') await window.EW_CASTING_MODULES.renderSettingsSection();
       else if (sec === 'contracts') await EW_OPS.renderContractsAndExpenses();
+      else if (sec === 'my-cast-actors') await EW_OPS.renderMyCastActorsHub();
       else if (sec === 'package') await renderPackagesSection();
       else if (sec === 'transactions') await renderTransactions();
     } catch (err) {
@@ -202,35 +231,65 @@
       </div>
 
       <div class="kpi-grid">
-        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('search')">
-          <div class="kpi-label">Registered Actors</div>
-          <div class="kpi-val mono">${ov.totalActorsCount ?? 0}</div>
-          <div class="kpi-sub">${ov.verifiedActorsCount ?? 0} verified profiles</div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('projects')">
+          <div class="kpi-label">Total Movie Projects</div>
+          <div class="kpi-val mono">${ov.totalProjectsCount ?? 0}</div>
+          <div class="kpi-sub">${ov.activeProjectsCount ?? 0} active projects</div>
         </div>
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('projects')">
           <div class="kpi-label">Active Projects</div>
           <div class="kpi-val mono" style="color:var(--crimson);">${ov.activeProjectsCount ?? 0}</div>
-          <div class="kpi-sub">of ${ov.totalProjectsCount ?? ov.activeProjectsCount ?? 0} total projects</div>
+          <div class="kpi-sub">In casting &amp; production</div>
+        </div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('acting-requirements')">
+          <div class="kpi-label">Published Requirements</div>
+          <div class="kpi-val mono">${ov.publishedRequirementsCount ?? 0}</div>
+          <div class="kpi-sub">Synced with Artist portal</div>
         </div>
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('applications')">
           <div class="kpi-label">Total Applications</div>
           <div class="kpi-val mono">${ov.totalApplicationsCount ?? 0}</div>
-          <div class="kpi-sub">Click to review applicants</div>
+          <div class="kpi-sub">${ov.totalActorsCount ?? 0} registered artists</div>
+        </div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('selection')">
+          <div class="kpi-label">Shortlisted Artists</div>
+          <div class="kpi-val mono">${ov.shortlistedCount ?? 0}</div>
+          <div class="kpi-sub">${ov.selectedCount ?? 0} selected · ${ov.activeContractsCount ?? 0} contracts</div>
         </div>
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('auditions')">
           <div class="kpi-label">Upcoming Auditions</div>
           <div class="kpi-val mono" style="color:#B45309;">${ov.upcomingAuditionsCount ?? 0}</div>
           <div class="kpi-sub">Online &amp; Studio slots</div>
         </div>
-        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('selection')">
-          <div class="kpi-label">Shortlisted Actors</div>
-          <div class="kpi-val mono">${ov.shortlistedCount ?? 0}</div>
-          <div class="kpi-sub">${ov.favoriteActorsCount ?? 0} saved to folders</div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('event-coordination')">
+          <div class="kpi-label">Pending Event Requests</div>
+          <div class="kpi-val mono">${ov.pendingEventRequestsCount ?? 0}</div>
+          <div class="kpi-sub">Event Manager coordination</div>
         </div>
-        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('selection')">
-          <div class="kpi-label">Selected Actors</div>
-          <div class="kpi-val mono" style="color:#0D7F44;">${ov.selectedCount ?? 0}</div>
-          <div class="kpi-sub">${ov.activeContractsCount ?? 0} contracts · ${ov.teamMembersCount ?? 0} team</div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('vendor-coordination')">
+          <div class="kpi-label">Pending Vendor Requests</div>
+          <div class="kpi-val mono">${ov.pendingVendorRequestsCount ?? 0}</div>
+          <div class="kpi-sub">Equipment &amp; crew quotes</div>
+        </div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('budget')">
+          <div class="kpi-label">Total Project Budget</div>
+          <div class="kpi-val mono">₹${Number(ov.totalProjectBudget || 0).toLocaleString()}</div>
+          <div class="kpi-sub">Estimated across all films</div>
+        </div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('investors')">
+          <div class="kpi-label">Investment Required</div>
+          <div class="kpi-val mono" style="color:var(--crimson);">₹${Number(ov.totalInvestmentRequired || 0).toLocaleString()}</div>
+          <div class="kpi-sub">External capital target</div>
+        </div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('investors')">
+          <div class="kpi-label">Amount Raised</div>
+          <div class="kpi-val mono" style="color:#0D7F44;">₹${Number(ov.totalAmountRaised || 0).toLocaleString()}</div>
+          <div class="kpi-sub">Committed &amp; funded</div>
+        </div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('investors')">
+          <div class="kpi-label">Pending Fundraising Approvals</div>
+          <div class="kpi-val mono" style="color:#B45309;">${ov.pendingFundraisingApprovalsCount ?? 0}</div>
+          <div class="kpi-sub">Awaiting Admin clearance</div>
         </div>
       </div>
 
@@ -429,16 +488,89 @@
   };
 
   async function renderMoviesReels() {
-    const ov = await refreshOverview();
+    const [ov, reviewData] = await Promise.all([
+      refreshOverview(),
+      EW.api('/api/dashboard/movies-reels/reviews').catch(() => ({ byMovieId: {} }))
+    ]);
     const c = ov.company;
+    const reviewsByMovie = reviewData?.byMovieId || {};
     let items = [];
     try { items = JSON.parse(c.showreelVideosJson || '[]') || []; } catch (_) {}
+
+    window.openStudioMovieReviewsModal = async (itemId, title) => {
+      document.getElementById('am-title').textContent = `Ratings & Comments — ${title}`;
+      const renderModalBody = (data) => {
+        const revs = data?.reviews || [];
+        document.getElementById('am-body').innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:var(--bg-ivory); border-radius:10px; margin-bottom:12px;">
+            <div><strong>Average Rating: ★ ${Number(data?.avgRating || 0).toFixed(1)} / 5</strong> (${data?.ratingCount || 0} ratings)</div>
+            <span class="badge badge-neutral">💬 ${data?.commentCount || 0} comments</span>
+          </div>
+          <div style="max-height:260px; overflow-y:auto; display:grid; gap:8px; margin-bottom:14px;">
+            ${revs.length ? revs.map(r => `
+              <div style="padding:10px; border:1px solid var(--border-light); border-radius:10px; font-size:0.86rem;">
+                <div style="display:flex; justify-content:space-between; gap:8px;">
+                  <strong>${EW.esc(r.reviewerName)} <small style="color:var(--text-muted);">(${EW.esc(r.reviewerRole)})</small></strong>
+                  ${r.rating ? `<span style="color:#B45309; font-weight:700;">${'★'.repeat(r.rating)} (${r.rating}/5)</span>` : ''}
+                </div>
+                ${r.commentText ? `<p style="margin:4px 0 0;">${EW.esc(r.commentText)}</p>` : ''}
+                <div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">${EW.esc(String(r.createdAt || '').replace('T', ' ').slice(0, 16))}</div>
+              </div>`).join('') : '<p style="color:var(--text-muted);">No audience ratings or comments received yet for this title.</p>'}
+          </div>
+          <form id="studio-mv-reply-form" style="display:flex; gap:8px;">
+            <input id="studio-mv-reply-inp" class="form-control" required placeholder="Post a studio note or reply to audience comments...">
+            <button type="submit" class="btn btn-primary btn-sm">Post</button>
+          </form>`;
+        document.getElementById('studio-mv-reply-form')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const txt = document.getElementById('studio-mv-reply-inp')?.value.trim();
+          if (!txt) return;
+          const updated = await EW.api(`/api/movies/${c.id}/${encodeURIComponent(itemId)}/reviews`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ commentText: txt, movieTitle: title })
+          });
+          renderModalBody(updated);
+          renderMoviesReels();
+        });
+      };
+      document.getElementById('am-body').innerHTML = '<p>Loading ratings &amp; comments...</p>';
+      document.getElementById('artist-modal').classList.add('open');
+      const liveData = await EW.api(`/api/movies/${c.id}/${encodeURIComponent(itemId)}/reviews`).catch(() => ({ avgRating: 0, ratingCount: 0, commentCount: 0, reviews: [] }));
+      renderModalBody(liveData);
+    };
+
+    const renderReelCards = (list) => list.length ? list.map((v, idx) => {
+      const itemId = v.id || `idx-${idx}`;
+      const st = reviewsByMovie[itemId] || { avgRating: 0, ratingCount: 0, commentCount: 0 };
+      return `
+        <div style="border:1px solid var(--border-light); border-radius:14px; overflow:hidden; display:flex; flex-direction:column;">
+          <div style="position:relative; height:148px; background:#14131B; cursor:pointer;" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')">
+            ${v.thumb ? `<img src="${EW.esc(v.thumb)}" style="width:100%; height:100%; object-fit:cover; opacity:0.84;">` : ''}
+            <div style="position:absolute; top:8px; left:8px; display:flex; gap:5px; flex-wrap:wrap;">
+              <span class="badge badge-showcase" style="font-size:0.7rem;">${EW.esc(v.category || 'Movie')}</span>
+              ${v.genre && v.genre !== v.category ? `<span class="badge badge-approved" style="font-size:0.7rem;">${EW.esc(v.genre)}</span>` : ''}
+            </div>
+            <div style="position:absolute; inset:0; display:grid; place-items:center;"><span style="width:44px; height:44px; border-radius:50%; background:var(--crimson); color:#FFF; display:grid; place-items:center;">▶</span></div>
+          </div>
+          <div style="padding:12px; display:flex; flex-direction:column; gap:4px; flex:1;">
+            <div style="font-weight:800; font-size:0.92rem;">${EW.esc(v.title)}${v.releaseYear ? ` <span style="font-weight:500; color:var(--text-muted);">(${EW.esc(v.releaseYear)})</span>` : ''}</div>
+            <div style="font-size:0.78rem; color:#B45309; font-weight:700;">★ ${Number(st.avgRating || 0).toFixed(1)} (${st.ratingCount || 0} ratings) · <span style="color:var(--text-muted);">💬 ${st.commentCount || 0} comments</span></div>
+            ${v.description ? `<p style="margin:0; font-size:0.8rem; color:var(--text-body);">${EW.esc(v.description)}</p>` : ''}
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:8px;">
+              <button type="button" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')" class="btn btn-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Preview</button>
+              <button type="button" onclick="openStudioMovieReviewsModal('${EW.esc(itemId)}', '${EW.esc(v.title || '')}')" class="btn btn-outline-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">★ Ratings (${st.commentCount || 0})</button>
+              <button type="button" onclick="removeMovieReel('${EW.esc(itemId)}', true)" class="btn btn-outline-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Remove</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('') : '<p style="color:var(--text-muted); grid-column:span 2;">No matching movies or reels found.</p>';
 
     document.getElementById('dash-view').innerHTML = `
       <div class="dash-page-head">
         <div>
           <h2>Add Movies &amp; Reels to Studio Profile</h2>
-          <p class="dash-sub">Movies, web series, reels, and showreels added here appear directly on your Casting Profile and across Professional, Event Management, and Vendor dashboards.</p>
+          <p class="dash-sub">Movies, web series, reels, and showreels added here appear directly on your Casting Profile and across User/Audience, Professional, Event Management, and Vendor dashboards.</p>
         </div>
         <button type="button" onclick="switchSection('dashboard')" class="btn btn-outline-dark btn-sm">Back to Profile</button>
       </div>
@@ -453,7 +585,7 @@
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
               <div>
-                <label class="form-label">Category <span class="req">*</span></label>
+                <label class="form-label">Format <span class="req">*</span></label>
                 <select name="category" class="form-select" required>
                   <option value="Movie">Movie</option>
                   <option value="Reel">Reel / Short Video</option>
@@ -464,9 +596,16 @@
                 </select>
               </div>
               <div>
-                <label class="form-label">Release Year / Tag <span class="opt">(Optional)</span></label>
-                <input name="releaseYear" class="form-control" placeholder="e.g. 2026 · Hindi">
+                <label class="form-label">Movie Category / Genre <span class="req">*</span></label>
+                <select name="genre" id="mr-genre" class="form-select" required onchange="const o = document.getElementById('mr-genre-custom'); if (o) { o.style.display = this.value === 'Other' ? 'block' : 'none'; o.required = this.value === 'Other'; }">
+                  ${renderGenreOptions('Action', true)}
+                </select>
+                <input class="form-control" id="mr-genre-custom" placeholder="Specify custom genre..." style="display:none; margin-top:6px;">
               </div>
+            </div>
+            <div>
+              <label class="form-label">Release Year / Language Tag <span class="opt">(Optional)</span></label>
+              <input name="releaseYear" class="form-control" placeholder="e.g. 2026 · Kannada / Hindi">
             </div>
             <div>
               <label class="form-label">Description / Production Credits <span class="opt">(Optional)</span></label>
@@ -489,33 +628,47 @@
         </div>
 
         <div class="card" style="padding:24px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-            <h3>Your Studio Movies &amp; Reels (${items.length})</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <h3 style="margin:0;">Your Studio Movies &amp; Reels (${items.length})</h3>
             <span class="badge badge-approved">Synced Across Portals</span>
           </div>
-          <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:14px;">
-            ${items.length ? items.map((v, idx) => {
-              const itemId = v.id || `idx-${idx}`;
-              return `
-                <div style="border:1px solid var(--border-light); border-radius:14px; overflow:hidden; display:flex; flex-direction:column;">
-                  <div style="position:relative; height:148px; background:#14131B; cursor:pointer;" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')">
-                    ${v.thumb ? `<img src="${EW.esc(v.thumb)}" style="width:100%; height:100%; object-fit:cover; opacity:0.84;">` : ''}
-                    <div style="position:absolute; top:8px; left:8px;"><span class="badge badge-showcase" style="font-size:0.7rem;">${EW.esc(v.category || 'Movie')}</span></div>
-                    <div style="position:absolute; inset:0; display:grid; place-items:center;"><span style="width:44px; height:44px; border-radius:50%; background:var(--crimson); color:#FFF; display:grid; place-items:center;">▶</span></div>
-                  </div>
-                  <div style="padding:12px; display:flex; flex-direction:column; gap:4px; flex:1;">
-                    <div style="font-weight:800; font-size:0.92rem;">${EW.esc(v.title)}${v.releaseYear ? ` <span style="font-weight:500; color:var(--text-muted);">(${EW.esc(v.releaseYear)})</span>` : ''}</div>
-                    ${v.description ? `<p style="margin:0; font-size:0.8rem; color:var(--text-body);">${EW.esc(v.description)}</p>` : ''}
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto; padding-top:8px;">
-                      <button type="button" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')" class="btn btn-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Preview</button>
-                      <button type="button" onclick="removeMovieReel('${EW.esc(itemId)}', true)" class="btn btn-outline-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Remove</button>
-                    </div>
-                  </div>
-                </div>`;
-            }).join('') : '<p style="color:var(--text-muted); grid-column:span 2;">No movies or reels uploaded yet. Use the form on the left to showcase your movies, commercials, and reels on your studio profile.</p>'}
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+            <select id="mr-filter-genre" class="form-select" style="max-width:175px;">
+              <option value="">All Movie Genres</option>
+              ${renderGenreOptions('', false)}
+            </select>
+            <select id="mr-filter-cat" class="form-select" style="max-width:165px;">
+              <option value="">All Formats</option>
+              <option value="Movie">Movie</option>
+              <option value="Reel">Reel / Short Video</option>
+              <option value="Web Series">Web Series</option>
+              <option value="Ad Film">Ad Film / Commercial</option>
+              <option value="Music Video">Music Video</option>
+              <option value="Showreel">Studio Showreel</option>
+            </select>
+            <input id="mr-filter-q" class="form-control" style="flex:1; min-width:150px;" placeholder="Filter by title, year or description...">
+          </div>
+          <div id="mr-cards-grid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:14px;">
+            ${items.length ? renderReelCards(items) : '<p style="color:var(--text-muted); grid-column:span 2;">No movies or reels uploaded yet. Use the form on the left to showcase your movies, commercials, and reels on your studio profile.</p>'}
           </div>
         </div>
       </div>`;
+
+    const applyReelFilters = () => {
+      const g = (document.getElementById('mr-filter-genre')?.value || '').toLowerCase();
+      const cVal = (document.getElementById('mr-filter-cat')?.value || '').toLowerCase();
+      const q = (document.getElementById('mr-filter-q')?.value || '').trim().toLowerCase();
+      const filtered = items.filter(v => {
+        if (g && !`${v.genre || ''} ${v.description || ''}`.toLowerCase().includes(g)) return false;
+        if (cVal && String(v.category || '').toLowerCase() !== cVal) return false;
+        if (q && ![v.title, v.genre, v.category, v.releaseYear, v.description].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('mr-cards-grid').innerHTML = renderReelCards(filtered);
+    };
+    document.getElementById('mr-filter-genre')?.addEventListener('change', applyReelFilters);
+    document.getElementById('mr-filter-cat')?.addEventListener('change', applyReelFilters);
+    document.getElementById('mr-filter-q')?.addEventListener('input', applyReelFilters);
 
     document.getElementById('add-movie-reel-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -524,6 +677,10 @@
       btn.textContent = 'Uploading to Profile...';
       try {
         const fd = new FormData(ev.target);
+        if (fd.get('genre') === 'Other') {
+          const cg = document.getElementById('mr-genre-custom')?.value.trim();
+          if (cg) fd.set('genre', cg);
+        }
         const res = await EW.api('/api/dashboard/profile/movies-reels', { method: 'POST', body: fd });
         EW.toast(res.message || 'Added to Studio Profile!');
         await refreshOverview();
@@ -647,6 +804,49 @@
               <div>
                 <label class="form-label">Tags <span class="opt">(Optional keywords)</span></label>
                 <input class="form-control" name="tags" placeholder="e.g. ott, lead, drama, bengaluru">
+              </div>
+              <div>
+                <label class="form-label">Movie Category / Genre <span class="req">*</span></label>
+                <select class="form-select" name="genre" id="pp-genre" required onchange="const o = document.getElementById('pp-genre-custom'); if (o) { o.style.display = this.value === 'Other' ? 'block' : 'none'; o.required = this.value === 'Other'; }">
+                  <option value="Action">Action</option>
+                  <option value="Drama">Drama</option>
+                  <option value="Comedy">Comedy</option>
+                  <option value="Action Drama">Action Drama</option>
+                  <option value="Romantic Comedy">Romantic Comedy</option>
+                  <option value="Romance">Romance</option>
+                  <option value="Thriller">Thriller</option>
+                  <option value="Crime">Crime</option>
+                  <option value="Horror">Horror</option>
+                  <option value="Sci-Fi">Sci-Fi</option>
+                  <option value="Mystery">Mystery</option>
+                  <option value="Adventure">Adventure</option>
+                  <option value="Fantasy">Fantasy</option>
+                  <option value="Family">Family</option>
+                  <option value="Historical">Historical</option>
+                  <option value="Biography">Biography</option>
+                  <option value="Musical">Musical</option>
+                  <option value="Documentary">Documentary</option>
+                  <option value="Animation">Animation</option>
+                  <option value="Psychological Thriller">Psychological Thriller</option>
+                  <option value="Other">Other (Specify)</option>
+                </select>
+                <input class="form-control" id="pp-genre-custom" placeholder="Enter custom movie genre / category..." style="display:none; margin-top:6px;">
+              </div>
+              <div>
+                <label class="form-label">Director name</label>
+                <input class="form-control" name="directorName" placeholder="e.g. R. Narayan">
+              </div>
+              <div>
+                <label class="form-label">Producer name</label>
+                <input class="form-control" name="producerName" placeholder="e.g. A. Deshmukh">
+              </div>
+              <div>
+                <label class="form-label">Total estimated budget (INR)</label>
+                <input type="number" min="0" class="form-control" name="totalEstimatedBudget" id="pp-total-budget" placeholder="e.g. 25000000">
+              </div>
+              <div style="grid-column:span 2;">
+                <label class="form-label">Storyline / Synopsis <span class="opt">(Narrative arc)</span></label>
+                <textarea class="form-textarea" name="storyline" placeholder="Full storyline, key themes, and cinematic tone..."></textarea>
               </div>
               <div style="grid-column:span 2;">
                 <label class="form-label">Project description <span class="req">*</span></label>
@@ -911,46 +1111,82 @@
                 <input type="file" class="form-control" name="auditionScriptPdf" accept=".pdf,.doc,.docx,image/*">
               </div>
 
-              ${secHead(9, 'Open for Investment & Funding', 'Publish to Investor Marketplace')}
-              <div style="grid-column:span 2; padding:10px 14px; background:#FFFDF8; border:1px solid #EADCC5; border-radius:12px;">
-                <label style="display:flex; align-items:center; gap:10px; font-weight:700; cursor:pointer;">
-                  <input type="checkbox" id="pp-open-inv" name="openForInvestment" value="true">
-                  <span>Open for Investment — Automatically reflect this project on the Investor Live Marketplace</span>
-                </label>
+              ${secHead(9, 'External Investment & Fundraising Control', 'Admin Finance Approval Required')}
+              <div style="grid-column:span 2; padding:14px; background:#FFFDF8; border:1px solid #EADCC5; border-radius:12px;">
+                <label class="form-label" style="margin-bottom:8px;">Does this project require external investment? <span class="req">*</span></label>
+                <div style="display:flex; gap:18px; flex-wrap:wrap;">
+                  <label style="display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;">
+                    <input type="radio" name="requiresExternalInvestment" value="false" checked onchange="window.toggleInvestmentRequirementFields(false)">
+                    <span>No — Self-Funded (Do not create an investor listing)</span>
+                  </label>
+                  <label style="display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;">
+                    <input type="radio" name="requiresExternalInvestment" value="true" onchange="window.toggleInvestmentRequirementFields(true)">
+                    <span>Yes — External Investment Required (Submit for Admin Finance Approval)</span>
+                  </label>
+                </div>
+                <p style="font-size:0.78rem; color:var(--text-muted); margin:8px 0 0;">Note: Selecting Yes does NOT auto-publish to the Investor Dashboard. Admin / finance approval is mandatory before listing.</p>
               </div>
-              <div>
-                <label class="form-label">Funding Goal (INR)</label>
-                <input type="number" min="0" class="form-control" name="fundingGoal" placeholder="e.g. 5000000">
-              </div>
-              <div>
-                <label class="form-label">Production Stage (Funding)</label>
-                <select class="form-select" name="productionStage">
-                  <option value="Pre-production">Pre-production</option>
-                  <option value="Casting Open">Casting Open</option>
-                  <option value="Production">Production</option>
-                  <option value="Post-production">Post-production</option>
-                </select>
-              </div>
-              <div>
-                <label class="form-label">Equity / Revenue Share Terms</label>
-                <input class="form-control" name="equityOrRevShareTerms" placeholder="e.g. 15% Equity / Pro-rata Revenue Share">
-              </div>
-              <div>
-                <label class="form-label">Expected Release / ROI Timeline</label>
-                <input class="form-control" name="expectedTimeline" placeholder="e.g. Q4 2026 OTT + Theatrical">
-              </div>
-              <div style="grid-column:span 2;">
-                <label class="form-label">Investor Logline / Hook</label>
-                <input class="form-control" name="logline" placeholder="Concise 1-2 line commercial pitch for investors">
-              </div>
-              <div style="grid-column:span 2;">
-                <label class="form-label">Pitch Deck URL</label>
-                <input type="url" class="form-control" name="pitchDeckUrl" placeholder="https://...">
+              <div id="pp-investment-fields" style="grid-column:span 2; display:none; grid-template-columns:1fr 1fr; gap:14px;">
+                <div>
+                  <label class="form-label">Amount Already Raised (INR)</label>
+                  <input type="number" min="0" class="form-control" name="alreadyRaisedAmount" value="0" placeholder="e.g. 5000000">
+                </div>
+                <div>
+                  <label class="form-label">Required Investment Amount / Funding Goal (INR) <span class="req">*</span></label>
+                  <input type="number" min="0" class="form-control" name="requiredInvestmentAmount" id="pp-req-inv-amt" placeholder="e.g. 15000000">
+                </div>
+                <div>
+                  <label class="form-label">Investment Purpose</label>
+                  <input class="form-control" name="investmentPurpose" placeholder="e.g. Principal photography, VFX &amp; theatrical print">
+                </div>
+                <div>
+                  <label class="form-label">Funding Deadline</label>
+                  <input type="date" class="form-control" name="fundingDeadline">
+                </div>
+                <div>
+                  <label class="form-label">Production Stage (Funding)</label>
+                  <select class="form-select" name="productionStage">
+                    <option value="Pre-production">Pre-production</option>
+                    <option value="Casting Open">Casting Open</option>
+                    <option value="Production">Production</option>
+                    <option value="Post-production">Post-production</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label">Investment Visibility</label>
+                  <select class="form-select" name="investmentVisibility">
+                    <option value="ADMIN_APPROVED_ONLY">Approved Investors Only</option>
+                    <option value="VERIFIED_INVESTORS">Verified Institutional &amp; Angel Investors</option>
+                    <option value="PRIVATE_INVITE">Private Invite After Admin Approval</option>
+                  </select>
+                </div>
+                <div style="grid-column:span 2;">
+                  <label class="form-label">Expected Returns / Proposed Investment Terms</label>
+                  <input class="form-control" name="expectedReturns" placeholder="e.g. 18% Equity / Priority OTT &amp; Theatrical Revenue Share">
+                </div>
+                <div style="grid-column:span 2;">
+                  <label class="form-label">Investment Proposal &amp; Commercial Hook</label>
+                  <textarea class="form-textarea" name="investmentProposal" placeholder="Outline distribution strategy, projected ROI timeline, and recoupment structure..."></textarea>
+                </div>
+                <div>
+                  <label class="form-label">Expected Release / ROI Timeline</label>
+                  <input class="form-control" name="expectedTimeline" placeholder="e.g. Q4 2026 OTT + Theatrical">
+                </div>
+                <div>
+                  <label class="form-label">Pitch Deck URL</label>
+                  <input type="url" class="form-control" name="pitchDeckUrl" placeholder="https://...">
+                </div>
+                <div style="grid-column:span 2; padding:10px 14px; background:#FEF3C7; border:1px solid #F59E0B; border-radius:10px;">
+                  <label style="display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer; font-size:0.86rem;">
+                    <input type="checkbox" id="pp-submit-fundraising" name="submitFundraisingRequest" value="true" checked>
+                    <span>Immediately submit Fundraising Request to Admin for review (remains hidden from Investor Dashboard until Admin approves)</span>
+                  </label>
+                </div>
               </div>
             </div>
 
             <div style="display:flex; justify-content:flex-end; margin-top:22px;">
-              <button type="submit" id="publish-project-btn" class="btn btn-primary" style="padding:13px 28px;">Publish Casting Call →</button>
+              <button type="submit" id="publish-project-btn" class="btn btn-primary" style="padding:13px 28px;">Publish Movie Project →</button>
             </div>
           </form>
         </div>
@@ -965,28 +1201,51 @@
         </div>
       </div>`;
 
+    window.toggleInvestmentRequirementFields = (show) => {
+      const box = document.getElementById('pp-investment-fields');
+      if (box) box.style.display = show ? 'grid' : 'none';
+    };
+
     document.getElementById('post-project-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const btn = document.getElementById('publish-project-btn');
       btn.disabled = true;
-      btn.textContent = 'Publishing Casting Call...';
+      btn.textContent = 'Saving Project...';
       try {
         const fd = new FormData(ev.target);
+        if (fd.get('genre') === 'Other') {
+          const customGenre = document.getElementById('pp-genre-custom')?.value.trim();
+          if (customGenre) fd.set('genre', customGenre);
+        }
         if (!fd.has('onlineAuditionEnabled')) {
           fd.set('onlineAuditionEnabled', 'false');
         }
-        fd.set('openForInvestment', document.getElementById('pp-open-inv')?.checked ? 'true' : 'false');
-        await EW.api('/api/dashboard/projects', {
+        const requiresInv = ev.target.querySelector('input[name="requiresExternalInvestment"]:checked')?.value === 'true';
+        fd.set('requiresExternalInvestment', requiresInv ? 'true' : 'false');
+        fd.set('openForInvestment', 'false');
+        if (requiresInv) {
+          fd.set('fundingGoal', fd.get('requiredInvestmentAmount') || '0');
+          fd.set('equityOrRevShareTerms', fd.get('expectedReturns') || '');
+          fd.set('logline', fd.get('investmentProposal') || '');
+        }
+        fd.set('submitFundraisingRequest', (requiresInv && document.getElementById('pp-submit-fundraising')?.checked) ? 'true' : 'false');
+        const created = await EW.api('/api/dashboard/projects', {
           method: 'POST',
           body: fd
         });
-        EW.toast('Project published with full casting brief & attachments!');
+        if (requiresInv && fd.get('submitFundraisingRequest') !== 'true' && created?.id) {
+          EW.toast('Project created. Submit a Fundraising Request when ready for Admin approval.');
+        } else {
+          EW.toast(requiresInv
+            ? 'Movie project created and submitted for Admin finance approval!'
+            : 'Self-funded movie project published with full casting brief!');
+        }
         await refreshOverview();
         switchSection('projects');
       } catch (err) {
         EW.toast(err.message, 'error');
         btn.disabled = false;
-        btn.textContent = 'Publish Casting Call →';
+        btn.textContent = 'Publish Movie Project →';
       }
     });
   }
@@ -994,11 +1253,13 @@
   // ================= 3. PROJECTS / PROJECT HISTORY =================
   let cachedProjects = [];
 
-  async function renderProjects(filter = 'ALL') {
+  async function renderProjects(filter = 'ALL', genreFilter = '') {
     showDashLoading('Loading casting projects...');
     try {
-      const projects = await EW.api(`/api/dashboard/projects?filter=${encodeURIComponent(filter)}`);
-      cachedProjects = projects;
+      const allProjects = await EW.api(`/api/dashboard/projects?filter=${encodeURIComponent(filter)}`);
+      cachedProjects = allProjects;
+      const gLow = (genreFilter || '').trim().toLowerCase();
+      const projects = gLow ? allProjects.filter(p => `${p.genre || ''} ${p.tags || ''}`.toLowerCase().includes(gLow)) : allProjects;
     document.getElementById('dash-view').innerHTML = `
       <div class="dash-page-head">
         <div>
@@ -1007,12 +1268,16 @@
         </div>
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <label style="font-size:0.84rem; font-weight:700;">Status:</label>
-          <select class="form-select" style="width:160px;" onchange="renderProjectsFilter(this.value)">
+          <select id="proj-status-filter" class="form-select" style="width:155px;" onchange="renderProjectsFilter(this.value, document.getElementById('proj-genre-filter')?.value || '')">
             <option value="ALL" ${filter === 'ALL' ? 'selected' : ''}>All Projects</option>
             <option value="ACTIVE" ${filter === 'ACTIVE' ? 'selected' : ''}>Active (Published)</option>
             <option value="PAUSED" ${filter === 'PAUSED' ? 'selected' : ''}>Paused</option>
             <option value="CLOSED" ${filter === 'CLOSED' ? 'selected' : ''}>Closed</option>
             <option value="PROMOTED" ${filter === 'PROMOTED' ? 'selected' : ''}>Promoted</option>
+          </select>
+          <select id="proj-genre-filter" class="form-select" style="width:165px;" onchange="renderProjectsFilter(document.getElementById('proj-status-filter')?.value || 'ALL', this.value)">
+            <option value="">All Movie Genres</option>
+            ${renderGenreOptions(genreFilter, false)}
           </select>
           <button type="button" onclick="switchSection('post-project')" class="btn btn-primary btn-sm">+ Post Casting Call</button>
         </div>
@@ -1026,19 +1291,25 @@
                 <span class="badge badge-neutral">${EW.esc(p.projectType)}</span>
                 <span class="badge badge-neutral">${EW.esc(p.targetCategory)}</span>
                 ${p.projectLanguage ? `<span class="badge badge-neutral">${EW.esc(p.projectLanguage)}</span>` : ''}
+                ${p.genre ? `<span class="badge badge-neutral">${EW.esc(p.genre)}</span>` : ''}
                 ${p.projectStage ? `<span class="badge badge-pending">${EW.esc(p.projectStage)}</span>` : ''}
                 ${p.promoted ? '<span class="badge badge-showcase">★ PROMOTED</span>' : ''}
                 ${p.onlineAuditionEnabled ? '<span class="badge badge-approved">Online Auditions</span>' : ''}
-                ${p.openForInvestment ? `<span class="badge badge-showcase">Open for Investment · ${EW.formatInr(p.amountRaised)} / ${EW.formatInr(p.fundingGoal)}</span>` : ''}
+                ${p.requiresExternalInvestment
+                  ? `<span class="badge ${p.fundraisingApprovalStatus === 'APPROVED' ? 'badge-approved' : p.fundraisingApprovalStatus === 'REJECTED' ? 'badge-rejected' : 'badge-pending'}">Fundraising: ${EW.esc(p.fundraisingApprovalStatus || 'NOT_SUBMITTED')}</span>`
+                  : '<span class="badge badge-neutral">Self-Funded</span>'}
+                ${p.openForInvestment ? `<span class="badge badge-showcase">Investor Live · ${EW.formatInr(p.amountRaised)} / ${EW.formatInr(p.fundingGoal)}</span>` : ''}
               </div>
               <h3 style="font-size:1.3rem; margin-bottom:6px;">${EW.esc(p.projectTitle)}</h3>
               <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">
                 Posted: ${EW.esc(p.postedDate)} &nbsp;|&nbsp; Apply By: ${EW.esc(p.lastDateToApply || p.expiryDate)} &nbsp;|&nbsp; Shoot: ${EW.esc(p.shootingStartDate || 'TBD')}
+                ${p.totalEstimatedBudget ? ` &nbsp;|&nbsp; Est. Budget: <strong>${EW.formatInr(p.totalEstimatedBudget)}</strong>` : ''}
               </div>
               <p style="font-size:0.9rem; color:var(--text-body); margin-bottom:10px;">${EW.esc(p.projectDetails)}</p>
               <div style="font-size:0.82rem; color:var(--text-muted);">
                 Banner: <strong style="color:var(--text-dark);">${EW.esc(p.productionHouseName || p.companyName)}</strong>
                 · Casting: <strong style="color:var(--text-dark);">${EW.esc(p.castingCompanyName || p.companyName)}</strong>
+                ${p.directorName ? ` · Director: <strong style="color:var(--text-dark);">${EW.esc(p.directorName)}</strong>` : ''}
                 ${p.companyVerified ? '<span class="blue-tick" style="width:15px; height:15px; font-size:9px; vertical-align:middle;">✓</span>' : ''}
               </div>
             </div>
@@ -1052,6 +1323,7 @@
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-light);">
             <button type="button" onclick="openProjectApplications(${p.id})" class="btn btn-primary btn-sm">Applications (${p.applicationsCount})</button>
+            <button type="button" onclick="switchSection('acting-requirements')" class="btn btn-dark btn-sm">+ Acting Requirements</button>
             <button type="button" onclick="openProjectBriefModal(${p.id})" class="btn btn-dark btn-sm">Full Brief &amp; Media</button>
             <button type="button" onclick="openEditProjectModal(${p.id})" class="btn btn-outline-dark btn-sm">✏️ Edit</button>
             ${p.status === 'ACTIVE'
@@ -1059,9 +1331,11 @@
               : `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'ACTIVE')" class="btn btn-outline-dark btn-sm">▶ Publish</button>`}
             ${p.status !== 'CLOSED'
               ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'CLOSED')" class="btn btn-outline-dark btn-sm">Close Call</button>` : ''}
+            ${p.status !== 'COMPLETED'
+              ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'COMPLETED')" class="btn btn-outline-dark btn-sm">✓ Mark Completed</button>` : ''}
             <button type="button" onclick="promoteProject(${p.id})" class="btn btn-outline-dark btn-sm">${p.promoted ? '✓ Promoted' : '★ Promote'}</button>
             <button type="button" onclick="openShareModal(${p.id}, '${EW.esc(p.projectTitle)}')" class="btn btn-outline-dark btn-sm">Share</button>
-            <button type="button" onclick="openInvestorPitchFromProject(${p.id})" class="btn btn-outline-dark btn-sm">💰 Pitch Investors</button>
+            <button type="button" onclick="openInvestorPitchFromProject(${p.id})" class="btn btn-outline-dark btn-sm">💰 Fundraising &amp; Investors</button>
             <button type="button" onclick="deleteProjectById(${p.id})" class="btn btn-outline-dark btn-sm" style="color:#9B1C1C; margin-left:auto;">🗑 Delete</button>
           </div>
         </div>`).join('') || '<div class="card" style="padding:36px; text-align:center;">No projects found in this filter. Click + Post Casting Call to launch a new one.</div>'}`;
@@ -1087,9 +1361,15 @@
           <input name="projectType" class="form-control" value="${EW.esc(p.projectType)}">
         </div>
         <div>
+          <label class="form-label">Movie Category / Genre</label>
+          <select name="genre" class="form-select">
+            ${Array.from(new Set(['Action', 'Drama', 'Comedy', 'Action Drama', 'Romantic Comedy', 'Romance', 'Thriller', 'Crime', 'Horror', 'Sci-Fi', 'Mystery', 'Adventure', 'Fantasy', 'Family', 'Historical', 'Biography', 'Musical', 'Documentary', 'Animation', 'Psychological Thriller', ...(p.genre ? [p.genre] : [])])).map(g => `<option value="${EW.esc(g)}" ${p.genre === g ? 'selected' : ''}>${EW.esc(g)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
           <label class="form-label">Project Stage</label>
           <select name="projectStage" class="form-select">
-            ${['Pre-production', 'Casting Open', 'Shooting Started', 'Closed'].map(s => `<option ${p.projectStage === s ? 'selected' : ''}>${s}</option>`).join('')}
+            ${['Pre-production', 'Casting Open', 'Shooting Started', 'Completed', 'Closed'].map(s => `<option ${p.projectStage === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </div>
         <div>
@@ -1319,6 +1599,11 @@
         sort: state.appSort
       });
       if (state.appProjectId) qs.set('projectId', state.appProjectId);
+      if (state.appAgeMin) qs.set('ageMin', state.appAgeMin);
+      if (state.appAgeMax) qs.set('ageMax', state.appAgeMax);
+      if (state.appLanguage) qs.set('language', state.appLanguage);
+      if (state.appLocation) qs.set('location', state.appLocation);
+      if (state.appExperience) qs.set('experience', state.appExperience);
       const data = await EW.api(`/api/dashboard/applications?${qs}`);
     const projects = data.projects || [];
     const active = data.activeProject;
@@ -1326,7 +1611,7 @@
     const counts = data.statusCounts || {};
     state.cachedApplications = apps;
 
-    const tabList = ['ALL', 'APPLIED', 'SHORTLISTED', 'INVITED', 'SUGGESTED', 'SELECTED', 'REJECTED', 'BACKUPS'];
+    const tabList = ['ALL', 'APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'INVITED', 'AUDITION_COMPLETED', 'SELECTED', 'OFFER_SENT', 'OFFER_ACCEPTED', 'CONFIRMED', 'REJECTED', 'BACKUPS'];
 
     document.getElementById('dash-view').innerHTML = `
       <div class="split-2">
@@ -1356,21 +1641,30 @@
           </div>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center;">
-            <input class="form-control" style="max-width:220px;" placeholder="Filter applicant name/city..." value="${EW.esc(state.appQuery)}" onchange="setAppQuery(this.value)">
-            <select class="form-select" style="width:170px;" onchange="setAppRole(this.value)">
+            <input class="form-control" style="max-width:200px;" placeholder="Search actor name/skills..." value="${EW.esc(state.appQuery)}" onchange="setAppQuery(this.value)">
+            <select class="form-select" style="width:165px;" onchange="setAppRole(this.value)">
               <option value="ALL">All Roles</option>
               ${(data.roles || []).map(r => `<option value="${EW.esc(r)}" ${state.appRole === r ? 'selected' : ''}>${EW.esc(r)}</option>`).join('')}
             </select>
-            <select class="form-select" style="width:160px;" onchange="setAppSort(this.value)">
+            <input type="number" class="form-control" style="width:88px;" placeholder="Age min" value="${EW.esc(state.appAgeMin)}" onchange="setAppFilter('appAgeMin', this.value)">
+            <input type="number" class="form-control" style="width:88px;" placeholder="Age max" value="${EW.esc(state.appAgeMax)}" onchange="setAppFilter('appAgeMax', this.value)">
+            <input class="form-control" style="max-width:130px;" placeholder="Language..." value="${EW.esc(state.appLanguage)}" onchange="setAppFilter('appLanguage', this.value)">
+            <input class="form-control" style="max-width:130px;" placeholder="Location..." value="${EW.esc(state.appLocation)}" onchange="setAppFilter('appLocation', this.value)">
+            <select class="form-select" style="width:140px;" onchange="setAppFilter('appExperience', this.value)">
+              <option value="">Any Exp</option>
+              ${['Fresher', 'Beginner', 'Intermediate', 'Experienced', 'Celebrity'].map(e => `<option value="${e}" ${state.appExperience === e ? 'selected' : ''}>${e}</option>`).join('')}
+            </select>
+            <select class="form-select" style="width:150px;" onchange="setAppSort(this.value)">
               <option value="RELEVANCE" ${state.appSort === 'RELEVANCE' ? 'selected' : ''}>Sort: Recent</option>
               <option value="POPULAR" ${state.appSort === 'POPULAR' ? 'selected' : ''}>Sort: Most Viewed</option>
             </select>
+            <button type="button" class="btn btn-outline-dark btn-sm" onclick="clearAppFilters()">Clear</button>
           </div>
 
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
             ${tabList.map(t => `
               <button class="btn btn-sm ${state.appTab === t ? 'btn-dark' : 'btn-outline-dark'}" onclick="setAppTab('${t}')">
-                ${t === 'ALL' ? 'ALL' : t.charAt(0) + t.slice(1).toLowerCase()} (${counts[t] ?? 0})
+                ${t === 'ALL' ? 'ALL' : t.replace(/_/g, ' ').replace(/\b\w/g, c => c)} (${counts[t] ?? 0})
               </button>`).join('')}
           </div>
 
@@ -1389,6 +1683,18 @@
   window.setAppRole = (r) => { state.appRole = r; renderApplications(); };
   window.setAppQuery = (q) => { state.appQuery = q; renderApplications(); };
   window.setAppSort = (s) => { state.appSort = s; renderApplications(); };
+  window.setAppFilter = (key, val) => { state[key] = val; renderApplications(); };
+  window.clearAppFilters = () => {
+    state.appQuery = '';
+    state.appRole = 'ALL';
+    state.appTab = 'ALL';
+    state.appAgeMin = '';
+    state.appAgeMax = '';
+    state.appLanguage = '';
+    state.appLocation = '';
+    state.appExperience = '';
+    renderApplications();
+  };
 
   window.quickAppStatus = async (appId, status) => {
     try {
@@ -1407,12 +1713,23 @@
     const item = (state.cachedApplications || []).find(x => x.applicationId === appId);
     if (!item) return;
     document.getElementById('am-title').textContent = `Review Application — ${item.artist.fullName}`;
+    const extraPhotos = Array.isArray(item.additionalPhotos) ? item.additionalPhotos : [];
     document.getElementById('am-body').innerHTML = `
+      ${(item.coverMessage || item.portfolioUrl || extraPhotos.length || item.submissionVideoUrl) ? `
+        <div style="padding:12px; border-radius:12px; background:var(--bg-ivory); border:1px solid var(--border-light); margin-bottom:14px; font-size:0.84rem;">
+          ${item.roleName ? `<div style="margin-bottom:4px;"><strong>Applied Role:</strong> ${EW.esc(item.roleName)}</div>` : ''}
+          ${item.coverMessage ? `<div style="margin-bottom:6px;"><strong>Actor Note:</strong> "${EW.esc(item.coverMessage)}"</div>` : ''}
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            ${item.portfolioUrl ? `<a href="${EW.esc(item.portfolioUrl)}" target="_blank" class="btn btn-outline-dark btn-sm">Submitted Portfolio ↗</a>` : ''}
+            ${item.submissionVideoUrl ? `<button type="button" class="btn btn-outline-dark btn-sm" onclick="playVideoModal('${EW.esc(item.submissionVideoUrl)}', '${EW.esc(item.artist.fullName)} — Submission')">▶ Intro / Audition Video</button>` : ''}
+            ${extraPhotos.map((ph, idx) => `<a href="${EW.esc(ph)}" target="_blank" class="btn btn-outline-dark btn-sm">Photo #${idx + 1} ↗</a>`).join('')}
+          </div>
+        </div>` : ''}
       <form id="app-review-form" style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
         <div>
           <label class="form-label">Decision Status</label>
           <select name="status" class="form-select">
-            ${['APPLIED', 'SHORTLISTED', 'INVITED', 'SUGGESTED', 'SELECTED', 'REJECTED'].map(s =>
+            ${['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'INVITED', 'AUDITION_INVITED', 'AUDITION_COMPLETED', 'SUGGESTED', 'SELECTED', 'OFFER_SENT', 'REJECTED'].map(s =>
               `<option value="${s}" ${item.applicationStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </div>
@@ -1437,8 +1754,9 @@
           <textarea name="internalComment" class="form-textarea" placeholder="Add private casting panel feedback, chemistry notes, or availability concerns...">${EW.esc(item.internalComment || '')}</textarea>
         </div>
         <div style="grid-column:span 2; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeArtistModal(); EW_OPS.openScheduleAuditionModal(${item.artist.id}, ${item.projectId}, ${item.applicationId}, '${EW.esc(item.roleName)}')">📅 Schedule Audition</button>
+            <button type="button" class="btn btn-dark btn-sm" onclick="closeArtistModal(); EW_OPS.openSendOfferModal({applicationId:${item.applicationId}, artistName:'${EW.esc(item.artist.fullName)}', projectTitle:'${EW.esc(item.assignedRole || item.roleName)}', assignedRole:'${EW.esc(item.assignedRole || item.roleName)}'})">🎁 Send Offer</button>
             <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeArtistModal(); EW_OPS.openMessageModal(${item.artist.id}, ${item.projectId})">✉ Message Artist</button>
           </div>
           <button type="submit" class="btn btn-primary">Save Review &amp; Rating</button>
@@ -1845,7 +2163,10 @@
     showDashLoading('Loading transaction & unlock history...');
     try {
       const qs = new URLSearchParams({ viewType: state.txViewType, tier: state.txTier, sort: state.txSort });
-      const data = await EW.api(`/api/dashboard/transactions?${qs}`);
+      const [data, rzpRows] = await Promise.all([
+        EW.api(`/api/dashboard/transactions?${qs}`),
+        EW.api('/api/payments/my').catch(() => [])
+      ]);
     const c = data.company;
     const total = Math.max(1, c.contactViewsTotal);
     const rem = c.contactViewsRemaining;
@@ -1880,6 +2201,30 @@
                   <td class="mono">${EW.esc(p.validFrom)} → ${EW.esc(p.validUntil)}</td>
                   <td><span class="badge badge-paid">${EW.esc(p.paymentStatus)}</span></td>
                 </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="card" style="padding:20px; margin-bottom:20px; overflow-x:auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <h3 style="margin:0;">Razorpay Verified Gateway Transactions (${(rzpRows || []).length})</h3>
+            <span class="badge badge-approved">HMAC-SHA256 Verified</span>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
+            <thead>
+              <tr style="text-align:left; border-bottom:1px solid var(--border-light);">
+                <th style="padding:8px;">Ref</th><th>Module</th><th>Order ID</th><th>Razorpay Payment ID</th><th>Amount</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(rzpRows || []).length ? rzpRows.map(r => `
+                <tr style="border-bottom:1px solid var(--border-light);">
+                  <td style="padding:8px;" class="mono"><strong>${EW.esc(r.internalTxnRef)}</strong></td>
+                  <td>${EW.esc(r.moduleType)}</td>
+                  <td class="mono">${EW.esc(r.razorpayOrderId)}</td>
+                  <td class="mono">${EW.esc(r.razorpayPaymentId || '—')}</td>
+                  <td><strong>${EW.formatInr(r.amountInr)}</strong></td>
+                  <td><span class="badge ${r.status === 'PAID' ? 'badge-approved' : 'badge-rejected'}">${EW.esc(r.status)}</span></td>
+                </tr>`).join('') : '<tr><td colspan="6" style="padding:12px; text-align:center; color:var(--text-muted);">No Razorpay transactions yet.</td></tr>'}
             </tbody>
           </table>
         </div>` : ''}
@@ -1949,11 +2294,15 @@
               ${appMeta.backupCandidate ? '<span class="badge badge-pending">BACKUP</span>' : ''}
               ${appMeta.rating ? `<span style="color:#D97706; font-size:0.76rem; font-weight:800;">★ ${appMeta.rating}/5</span>` : ''}
             </div>
+            ${appMeta.roleName ? `<div style="font-size:0.72rem; color:var(--crimson-dark); font-weight:700;">Role: ${EW.esc(appMeta.assignedRole || appMeta.roleName)}</div>` : ''}
+            ${appMeta.coverMessage ? `<div style="font-size:0.71rem; color:var(--text-body); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${EW.esc(appMeta.coverMessage)}">Note: "${EW.esc(appMeta.coverMessage)}"</div>` : ''}
+            ${appMeta.portfolioUrl ? `<div style="font-size:0.7rem;"><a href="${EW.esc(appMeta.portfolioUrl)}" target="_blank" style="color:var(--crimson); font-weight:700;">Portfolio Link ↗</a></div>` : ''}
             ${appMeta.internalComment ? `<div style="font-size:0.72rem; color:var(--text-muted);">"${EW.esc(appMeta.internalComment)}"</div>` : ''}
             <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px;">
               <button type="button" class="icon-btn" onclick="openAppReviewModal(${appMeta.applicationId})">Review/Rate</button>
               <button type="button" class="icon-btn" onclick="quickAppStatus(${appMeta.applicationId}, 'SHORTLISTED')">Shortlist</button>
               <button type="button" class="icon-btn" style="color:#0D7F44;" onclick="quickAppStatus(${appMeta.applicationId}, 'SELECTED')">Select</button>
+              <button type="button" class="icon-btn" onclick="EW_OPS.openSendOfferModal({applicationId:${appMeta.applicationId}, artistName:'${EW.esc(a.fullName)}', assignedRole:'${EW.esc(appMeta.assignedRole || appMeta.roleName || '')}'})">Offer</button>
               <button type="button" class="icon-btn" style="color:#9B1C1C;" onclick="quickAppStatus(${appMeta.applicationId}, 'REJECTED')">Reject</button>
             </div>` : ''}
           <div class="artist-actions">
@@ -2030,6 +2379,7 @@
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
             ${!a.contactUnlocked ? `<button type="button" onclick="unlockArtistContact(${a.id})" class="btn btn-primary btn-sm">Unlock Contact (1 Credit)</button>` : ''}
+            <a href="/api/dashboard/artists/${a.id}/portfolio-download" target="_blank" class="btn btn-outline-dark btn-sm">⬇ Download Portfolio (PDF)</a>
             <button type="button" onclick="verifyArtistProfile(${a.id}, 'Verified')" class="btn btn-dark btn-sm">✓ Verify Profile</button>
             <button type="button" onclick="verifyArtistProfile(${a.id}, 'Rejected')" class="btn btn-outline-dark btn-sm">Reject Verification</button>
             <button type="button" onclick="closeArtistModal(); EW_OPS.openScheduleAuditionModal(${a.id})" class="btn btn-outline-dark btn-sm">📅 Schedule Audition</button>
@@ -2146,12 +2496,16 @@
   };
 
   async function renderInvestorsSection() {
-    showDashLoading('Loading investor directory & deal tracker...');
-    const [investors, outgoingRequests, deals] = await Promise.all([
+    showDashLoading('Loading fundraising workflow & investor directory...');
+    const [investors, outgoingRequests, deals, fundraisingRequests, allProjects] = await Promise.all([
       loadInvestorsList({}),
       EW.api('/api/dashboard/investments/requests'),
-      EW.api('/api/dashboard/investments/deals')
+      EW.api('/api/dashboard/investments/deals'),
+      EW.api('/api/dashboard/investments/fundraising-requests'),
+      EW.api('/api/dashboard/projects?filter=ALL')
     ]);
+    const externalProjects = (allProjects || []).filter(p => p.requiresExternalInvestment || p.openForInvestment || Number(p.requiredInvestmentAmount || p.fundingGoal || 0) > 0);
+    const invProjectOpts = externalProjects.length ? externalProjects : (allProjects || []);
 
     const renderDirectoryCards = (list) => list.length ? list.map(inv => `
       <div class="card" style="padding:18px; display:flex; flex-direction:column; gap:8px;">
@@ -2172,12 +2526,79 @@
     document.getElementById('dash-view').innerHTML = `
       <div class="dash-page-head">
         <div>
-          <h2>Find &amp; Pitch Investors</h2>
-          <p class="dash-sub">Browse verified investors by ticket size &amp; preferred genres, send project-linked pitches, and collaborate inside Deal Rooms.</p>
+          <h2>Fundraising &amp; Investment Management</h2>
+          <p class="dash-sub">Submit movie fundraising requests for mandatory Admin approval, inspect project budgets, pitch verified investors, and manage Deal Rooms.</p>
         </div>
       </div>
 
       <div class="card" style="padding:18px; margin-bottom:18px;">
+        <h3 style="margin-bottom:8px;">1. Submit Fundraising Request (Admin Finance Gate)</h3>
+        <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:12px;">Projects marked for external investment appear on the Investor Dashboard ONLY after an Admin reviews and approves your fundraising request.</p>
+        ${invProjectOpts.length ? `
+          <form id="submit-fundraising-req-form" style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+            <div>
+              <label class="form-label">Movie Project *</label>
+              <select id="fr-project-id" class="form-select" required>
+                ${invProjectOpts.map(p => `<option value="${p.id}" ${Number(p.id) === Number(preselectedPitchProjectId) ? 'selected' : ''}>${EW.esc(p.projectTitle)} (${EW.esc(p.fundraisingApprovalStatus || 'NOT_REQUIRED')})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="form-label">Required Investment Amount (INR) *</label>
+              <input id="fr-req-amt" type="number" min="1" class="form-control" required value="${Number((invProjectOpts.find(x => Number(x.id) === Number(preselectedPitchProjectId)) || invProjectOpts[0]).requiredInvestmentAmount || (invProjectOpts.find(x => Number(x.id) === Number(preselectedPitchProjectId)) || invProjectOpts[0]).fundingGoal || 1000000)}">
+            </div>
+            <div>
+              <label class="form-label">Total Project Budget (INR)</label>
+              <input id="fr-total-budget" type="number" min="0" class="form-control" value="${Number(invProjectOpts[0].totalEstimatedBudget || 0)}">
+            </div>
+            <div>
+              <label class="form-label">Amount Already Raised (INR)</label>
+              <input id="fr-raised" type="number" min="0" class="form-control" value="${Number(invProjectOpts[0].alreadyRaisedAmount || invProjectOpts[0].amountRaised || 0)}">
+            </div>
+            <div>
+              <label class="form-label">Investment Purpose *</label>
+              <input id="fr-purpose" class="form-control" required placeholder="e.g. Principal photography &amp; VFX" value="${EW.esc(invProjectOpts[0].investmentPurpose || '')}">
+            </div>
+            <div>
+              <label class="form-label">Funding Deadline</label>
+              <input id="fr-deadline" type="date" class="form-control" value="${EW.esc(invProjectOpts[0].fundingDeadline || '')}">
+            </div>
+            <div style="grid-column:span 2;">
+              <label class="form-label">Expected Returns / Terms *</label>
+              <input id="fr-terms" class="form-control" required placeholder="e.g. 15% Equity + Streaming recoupment priority" value="${EW.esc(invProjectOpts[0].expectedReturns || invProjectOpts[0].equityOrRevShareTerms || '')}">
+            </div>
+            <div style="grid-column:span 2;">
+              <label class="form-label">Investment Proposal *</label>
+              <textarea id="fr-proposal" class="form-textarea" required placeholder="Detailed commercial breakdown, distribution plan &amp; investor security...">${EW.esc(invProjectOpts[0].investmentProposal || invProjectOpts[0].logline || '')}</textarea>
+            </div>
+            <div style="grid-column:span 2; display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+              <button type="button" id="fr-view-budget-btn" class="btn btn-outline-dark btn-sm">View Selected Project Budget Breakdown</button>
+              <button type="submit" class="btn btn-primary btn-sm">Submit Fundraising Request for Admin Approval →</button>
+            </div>
+          </form>
+          <div id="fr-budget-breakdown-box" style="display:none; padding:12px; background:var(--bg-ivory); border-radius:10px; margin-bottom:14px;"></div>` : '<p style="color:var(--text-muted);">Create a movie project first to submit a fundraising request.</p>'}
+
+        <h4 style="margin-bottom:8px;">Submitted Fundraising Requests (${(fundraisingRequests || []).length})</h4>
+        ${(fundraisingRequests || []).length ? `
+          <div style="overflow-x:auto;">
+            <table class="ew-table">
+              <thead><tr><th>Code</th><th>Movie Project</th><th>Requested</th><th>Total Budget</th><th>Admin Status</th><th>Admin Remarks</th></tr></thead>
+              <tbody>
+                ${fundraisingRequests.map(r => `
+                  <tr>
+                    <td class="mono">${EW.esc(r.requestCode)}</td>
+                    <td><strong>${EW.esc(r.projectTitle)}</strong></td>
+                    <td>${EW.formatInr(r.requiredInvestmentAmount)}</td>
+                    <td>${EW.formatInr(r.totalProjectBudget)}</td>
+                    <td><span class="badge ${EW_OPS.opBadge(r.status)}">${EW.esc(r.status)}</span></td>
+                    <td>${EW.esc(r.adminRemarks || 'Awaiting finance team review')}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>` : '<p style="color:var(--text-muted);">No fundraising requests submitted yet.</p>'}
+      </div>
+
+      <div class="card" style="padding:18px; margin-bottom:18px;">
+        <h3 style="margin-bottom:12px;">2. Verified Investor Directory</h3>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:14px;">
           <input id="inv-dir-q" class="form-control" placeholder="Search name, firm, bio...">
           <input id="inv-dir-genre" class="form-control" placeholder="Preferred Genre (e.g. Thriller)">
@@ -2198,7 +2619,7 @@
       </div>
 
       <div class="card" style="padding:18px; margin-bottom:18px;">
-        <h3 style="margin-bottom:12px;">Outgoing Investment Requests (${outgoingRequests.length})</h3>
+        <h3 style="margin-bottom:12px;">3. Outgoing Direct Investor Pitches (${outgoingRequests.length})</h3>
         ${outgoingRequests.length ? `
           <div style="overflow-x:auto;">
             <table class="ew-table">
@@ -2219,7 +2640,7 @@
       </div>
 
       <div class="card" style="padding:18px;">
-        <h3 style="margin-bottom:12px;">Active Investor Deals &amp; Deal Rooms (${deals.length})</h3>
+        <h3 style="margin-bottom:12px;">4. Active Investor Deals &amp; Deal Rooms (${deals.length})</h3>
         ${deals.length ? `
           <div style="display:grid; gap:10px;">
             ${deals.map(d => `
@@ -2232,6 +2653,38 @@
               </div>`).join('')}
           </div>` : '<p style="color:var(--text-muted);">No active investor deals yet.</p>'}
       </div>`;
+
+    document.getElementById('submit-fundraising-req-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      await EW.api('/api/dashboard/investments/fundraising-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: Number(document.getElementById('fr-project-id').value),
+          requiredInvestmentAmount: Number(document.getElementById('fr-req-amt').value),
+          totalProjectBudget: Number(document.getElementById('fr-total-budget').value || 0),
+          alreadyRaisedAmount: Number(document.getElementById('fr-raised').value || 0),
+          investmentPurpose: document.getElementById('fr-purpose').value.trim(),
+          fundingDeadline: document.getElementById('fr-deadline').value,
+          expectedReturns: document.getElementById('fr-terms').value.trim(),
+          investmentProposal: document.getElementById('fr-proposal').value.trim(),
+          investmentVisibility: 'ADMIN_APPROVED_ONLY'
+        })
+      });
+      EW.toast('Fundraising request submitted for Admin approval!');
+      await renderInvestorsSection();
+    });
+
+    document.getElementById('fr-view-budget-btn')?.addEventListener('click', async () => {
+      const pid = document.getElementById('fr-project-id')?.value;
+      if (!pid) return;
+      const b = await EW.api(`/api/dashboard/investments/projects/${pid}/budget-breakdown`);
+      const box = document.getElementById('fr-budget-breakdown-box');
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div style="font-weight:700; margin-bottom:6px;">${EW.esc(b.projectTitle)} · Estimated Budget: ${EW.formatInr(b.totalEstimatedBudget)} · Planned Items: ${EW.formatInr(b.totalPlanned)} · Actual Spent: ${EW.formatInr(b.totalActualSpent)}</div>
+        ${(b.items || []).length ? `<div style="display:grid; gap:4px; font-size:0.82rem;">${b.items.map(i => `<div>${EW.esc(i.category)}: Planned ${EW.formatInr(i.plannedAmount)} / Spent ${EW.formatInr(i.actualSpent)} (${EW.esc(i.paymentStatus)})</div>`).join('')}</div>` : '<div style="font-size:0.82rem; color:var(--text-muted);">No line-item budget entries yet. Add them in Project Budget Management.</div>'}`;
+    });
 
     document.getElementById('inv-dir-filter-btn')?.addEventListener('click', async () => {
       const filtered = await loadInvestorsList({

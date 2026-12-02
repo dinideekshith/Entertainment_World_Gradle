@@ -17,6 +17,8 @@ public class ProjectApplication {
     @Column(nullable = false)
     private Long projectId;
 
+    private Long actingRequirementId;
+
     @Column(nullable = false)
     private Long artistId;
 
@@ -31,6 +33,15 @@ public class ProjectApplication {
 
     @Column(length = 400)
     private String auditionVideoUrl;
+
+    @Column(columnDefinition = "TEXT")
+    private String coverMessage;
+
+    @Column(length = 500)
+    private String portfolioUrl;
+
+    @Column(columnDefinition = "TEXT")
+    private String additionalPhotoPathsJson;
 
     private Integer rating; // 1 to 5 internal rating
 
@@ -53,6 +64,9 @@ public class ProjectApplication {
 
     public Long getProjectId() { return projectId; }
     public void setProjectId(Long projectId) { this.projectId = projectId; }
+
+    public Long getActingRequirementId() { return actingRequirementId; }
+    public void setActingRequirementId(Long actingRequirementId) { this.actingRequirementId = actingRequirementId; }
 
     public Long getArtistId() { return artistId; }
     public void setArtistId(Long artistId) { this.artistId = artistId; }
@@ -86,4 +100,13 @@ public class ProjectApplication {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getCoverMessage() { return coverMessage; }
+    public void setCoverMessage(String coverMessage) { this.coverMessage = coverMessage; }
+
+    public String getPortfolioUrl() { return portfolioUrl; }
+    public void setPortfolioUrl(String portfolioUrl) { this.portfolioUrl = portfolioUrl; }
+
+    public String getAdditionalPhotoPathsJson() { return additionalPhotoPathsJson; }
+    public void setAdditionalPhotoPathsJson(String additionalPhotoPathsJson) { this.additionalPhotoPathsJson = additionalPhotoPathsJson; }
 }

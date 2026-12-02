@@ -107,7 +107,59 @@
         }
     }
 
+    async function loadCastingRequests() {
+        const reqBox = document.getElementById('org-casting-requests-list');
+        if (!reqBox) return;
+        try {
+            const reqs = await api('/api/organizer/casting-requests');
+            reqBox.innerHTML = reqs.length ? reqs.map(r => `
+                <div class="panel-card" style="padding:14px; margin-bottom:10px; border:1px solid #e5e0d5;">
+                    <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center;">
+                        <div>
+                            <strong>${esc(r.projectTitle)}</strong> <small>(${esc(r.requestCode)})</small>
+                            <div style="font-size:0.85rem; color:#555;">From: <strong>${esc(r.castingCompanyName)}</strong> · Type: ${esc(r.serviceCategory)} · Status: <strong>${esc(r.status)}</strong></div>
+                            <div style="font-size:0.84rem; margin-top:4px;">${esc(r.requestDetails || '')}</div>
+                            ${r.shootingDates ? `<div style="font-size:0.8rem; color:#666;">Shoot Dates: ${esc(r.shootingDates)} · Budget: ₹${Number(r.proposedBudget || 0).toLocaleString('en-IN')}</div>` : ''}
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            ${r.status === 'PENDING' ? `
+                                <button type="button" class="btn-sm btn-primary org-cr-act" data-id="${r.id}" data-act="ACCEPTED">Accept</button>
+                                <button type="button" class="btn-sm btn-secondary org-cr-act" data-id="${r.id}" data-act="REJECTED">Reject</button>
+                            ` : ''}
+                            <button type="button" class="btn-sm btn-secondary org-cr-chat" data-id="${r.id}" data-title="${esc(r.projectTitle)}">Chat / Send Doc</button>
+                        </div>
+                    </div>
+                </div>`).join('') : '<p style="color:#666;">No incoming requests from Casting Companies yet.</p>';
+            reqBox.querySelectorAll('.org-cr-act').forEach(b => b.addEventListener('click', async () => {
+                const note = prompt(`Optional response note (${b.dataset.act}):`, b.dataset.act === 'ACCEPTED' ? 'Confirmed for production support' : 'Unable to accommodate dates');
+                if (note === null) return;
+                await api(`/api/organizer/casting-requests/${b.dataset.id}/respond`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: b.dataset.act, responseNote: note })
+                });
+                notify(`Request ${b.dataset.act.toLowerCase()}.`);
+                loadCastingRequests();
+            }));
+            reqBox.querySelectorAll('.org-cr-chat').forEach(b => b.addEventListener('click', async () => {
+                const msgs = await api(`/api/organizer/casting-requests/${b.dataset.id}/messages`).catch(() => []);
+                const history = msgs.map(m => `${m.senderName} (${m.senderRole}): ${m.messageText}`).join('\n') || 'No messages yet.';
+                const txt = prompt(`Messages for ${b.dataset.title}:\n\n${history}\n\nWrite a reply to Casting Studio:`, '');
+                if (!txt || !txt.trim()) return;
+                await api(`/api/organizer/casting-requests/${b.dataset.id}/messages`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ messageText: txt.trim() })
+                });
+                notify('Message sent to Casting Company.');
+                loadCastingRequests();
+            }));
+        } catch (err) {
+            reqBox.innerHTML = `<p style="color:#991b1b;">${esc(err.message)}</p>`;
+        }
+    }
+    document.getElementById('org-casting-req-refresh')?.addEventListener('click', loadCastingRequests);
+
     function loadCastingStudios(forceRefresh = false) {
+        loadCastingRequests();
         const box = document.getElementById('org-casting-studios-list');
         if (box && window.EWCastingShowcase) {
             window.EWCastingShowcase.renderStudiosGrid(box, {
@@ -665,13 +717,36 @@
         tbody.innerHTML = rows.length ? '' : '<tr><td colspan="8">No payment records yet.</td></tr>';
         rows.forEach((p) => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill">${esc(p.paymentStatus)}</span></td><td><button type="button" class="btn-sm btn-primary pay-rec">Record Payment</button></td>`;
-            tr.querySelector('.pay-rec').addEventListener('click', async () => {
-                const amt = Number(prompt(`Enter total paid amount (Booking ₹${p.bookingAmount}):`, p.bookingAmount) || '0');
-                await api('/api/organizer/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, paidAmount: amt }) });
-                notify('Manual payment record updated.');
-                loadPayments();
-            });
+            const due = Number(p.remainingBalance != null ? p.remainingBalance : p.bookingAmount || 0);
+            const totalPay = due > 0 ? due : Number(p.bookingAmount || 0);
+            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill">${esc(p.paymentStatus)}</span></td><td>${totalPay > 0 && p.paymentStatus !== 'PAID' ? '<button type="button" class="btn-sm btn-primary pay-rec">Pay via Razorpay</button>' : '<span class="pill">Settled</span>'}</td>`;
+            const payBtn = tr.querySelector('.pay-rec');
+            if (payBtn) {
+                payBtn.addEventListener('click', async () => {
+                    try {
+                        if (!window.EWRazorpay) {
+                            throw new Error('Razorpay Checkout utility is not loaded.');
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: totalPay,
+                            currency: 'INR',
+                            receipt: `org_pay_${p.id}`,
+                            description: `Organizer Payout: ${p.payeeName} (${p.bookingReference})`,
+                            buttonEl: payBtn,
+                            metadata: {
+                                moduleType: 'ORGANIZER_PAYMENT',
+                                paymentRecordId: p.id,
+                                bookingReference: p.bookingReference
+                            }
+                        });
+                        notify('Razorpay payment verified and ledger updated.');
+                        loadPayments();
+                    } catch (err) {
+                        if (err && err.cancelled) return;
+                        notify(err.message, 'error');
+                    }
+                });
+            }
             tbody.appendChild(tr);
         });
     }

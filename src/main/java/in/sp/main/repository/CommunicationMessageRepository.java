@@ -7,4 +7,5 @@ import java.util.List;
 public interface CommunicationMessageRepository extends JpaRepository<CommunicationMessage, Long> {
     List<CommunicationMessage> findByCompanyIdOrderBySentAtDesc(Long companyId);
     List<CommunicationMessage> findByCompanyIdAndArtistIdOrderBySentAtDesc(Long companyId, Long artistId);
+    List<CommunicationMessage> findByArtistIdOrderBySentAtDesc(Long artistId);
 }

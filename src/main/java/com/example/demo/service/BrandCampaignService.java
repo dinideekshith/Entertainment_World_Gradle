@@ -972,6 +972,7 @@ public class BrandCampaignService {
         m.put("billingState", p.getBillingState());
         m.put("aboutCompany", p.getAboutCompany());
         m.put("planType", p.getPlanType());
+        PortalBridgeService.populateReferralFields(p.getUserAccount(), userAccountRepository, m);
         return m;
     }
 

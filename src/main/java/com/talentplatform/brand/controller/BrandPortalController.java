@@ -1,9 +1,11 @@
 package com.talentplatform.brand.controller;
 
+import com.example.demo.model.RazorpayPaymentTransaction;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.VendorNotification;
 import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.RazorpayPaymentTransactionRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorNotificationRepository;
 import com.example.demo.service.PortalBridgeService;
@@ -43,6 +45,7 @@ public class BrandPortalController {
     private final UserAccountRepository userAccountRepository;
     private final PortalBridgeService portalBridgeService;
     private final VendorNotificationRepository vendorNotificationRepository;
+    private final RazorpayPaymentTransactionRepository razorpayTransactionRepository;
 
     public BrandPortalController(BrandProfileRepository brands, TalentProfileRepository talents,
             CampaignRepository campaigns, WishlistItemRepository wishlists, HireRequestRepository requests,
@@ -50,7 +53,8 @@ public class BrandPortalController {
             NotificationRepository notifications, ChatMessageRepository messages, PaymentInvoiceRepository invoices,
             BrandCampaignPitchRepository pitches, SubscriptionGuardService guard, SessionAuthService sessionAuthService,
             UserAccountRepository userAccountRepository, PortalBridgeService portalBridgeService,
-            VendorNotificationRepository vendorNotificationRepository) {
+            VendorNotificationRepository vendorNotificationRepository,
+            RazorpayPaymentTransactionRepository razorpayTransactionRepository) {
         this.brands = brands;
         this.talents = talents;
         this.campaigns = campaigns;
@@ -68,6 +72,7 @@ public class BrandPortalController {
         this.userAccountRepository = userAccountRepository;
         this.portalBridgeService = portalBridgeService;
         this.vendorNotificationRepository = vendorNotificationRepository;
+        this.razorpayTransactionRepository = razorpayTransactionRepository;
     }
 
     @PostMapping("/auth/sign-in")
@@ -93,14 +98,18 @@ public class BrandPortalController {
 
         portalBridgeService.establishUnifiedSession(httpRequest, user, password);
         BrandProfile profile = portalBridgeService.ensureBrandProfileForUser(user);
-        return toBrandSessionSummary(profile);
+        Map<String, Object> summary = toBrandSessionSummary(profile);
+        PortalBridgeService.populateReferralFields(user, userAccountRepository, summary);
+        return summary;
     }
 
     @GetMapping("/me")
     public Map<String, Object> currentBrand(HttpServletRequest httpRequest) {
         UserAccount user = sessionAuthService.requireUser(httpRequest, UserRole.BRAND);
         BrandProfile profile = portalBridgeService.ensureBrandProfileForUser(user);
-        return toBrandSessionSummary(profile);
+        Map<String, Object> summary = toBrandSessionSummary(profile);
+        PortalBridgeService.populateReferralFields(user, userAccountRepository, summary);
+        return summary;
     }
 
     @GetMapping("/{brandId}/profile")
@@ -128,8 +137,10 @@ public class BrandPortalController {
         profile.setIndustryCategory(incoming.getIndustryCategory());
         profile.setAboutCompany(incoming.getAboutCompany());
         profile.setWebsiteUrl(incoming.getWebsiteUrl());
+        profile.setContactPerson(incoming.getContactPerson());
         profile.setContactDesignation(incoming.getContactDesignation());
         profile.setInstagramHandle(incoming.getInstagramHandle());
+        profile.setGstin(incoming.getGstin());
         profile.setBillingCountry(incoming.getBillingCountry());
         profile.setBillingState(incoming.getBillingState());
         profile.setPermanentAddress(incoming.getPermanentAddress());
@@ -168,11 +179,11 @@ public class BrandPortalController {
     @PutMapping("/{brandId}/subscription")
     public BrandProfile changePlan(@PathVariable Long brandId, @RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
-        PlanType plan;
         String rawPlan = request.getOrDefault("planType", request.get("subscriptionTier"));
         if (rawPlan == null || rawPlan.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan.");
         }
+        PlanType plan;
         try {
             plan = PlanType.valueOf(rawPlan.trim().toUpperCase(Locale.ROOT));
         } catch (Exception ex) {
@@ -189,12 +200,39 @@ public class BrandPortalController {
                     "Your current plan is locked until " + profile.getSubscriptionLockedUntil().toLocalDate()
                             + ". Only upgrades to a higher subscription plan are allowed.");
         }
+        String rzpPayId = request.getOrDefault("razorpayPaymentId", "").trim();
+        if (!rzpPayId.isBlank() && plan.getMonthlyPriceInr() > 0) {
+            RazorpayPaymentTransaction tx = razorpayTransactionRepository.findByRazorpayPaymentId(rzpPayId)
+                    .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                            "Unverified Razorpay payment reference."));
+            if (tx.getAmountInr() == null || tx.getAmountInr().compareTo(BigDecimal.valueOf(plan.getMonthlyPriceInr())) < 0) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Verified payment amount is insufficient for this plan.");
+            }
+        }
         profile.setPlanType(plan);
         String cycle = request.getOrDefault("billingCycle", "MONTHLY");
         profile.setBillingCycle(plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(cycle) ? "ANNUAL" : "MONTHLY");
         profile.setSubscriptionSelected(true);
         profile.setSubscriptionLockedUntil(java.time.LocalDateTime.now().plusMonths(1));
         return brands.save(profile);
+    }
+
+    public static PlanType parsePlanType(String rawPlan) {
+        String norm = rawPlan == null ? "" : rawPlan.trim().toUpperCase(Locale.ROOT);
+        return switch (norm) {
+            case "FREE" -> PlanType.FREE;
+            case "PREMIUM", "PREMIUM_1499" -> PlanType.PREMIUM_1499;
+            case "PRO_3999" -> PlanType.PRO_3999;
+            case "STARTER" -> PlanType.STARTER;
+            case "PRO" -> PlanType.PRO;
+            case "ENTERPRISE" -> PlanType.ENTERPRISE;
+            case "BRAND_STARTER" -> PlanType.BRAND_STARTER;
+            case "BRAND_GROWTH" -> PlanType.BRAND_GROWTH;
+            case "BRAND_AGENCY" -> PlanType.BRAND_AGENCY;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan: " + rawPlan);
+        };
     }
 
     @GetMapping("/{brandId}/talents")
@@ -534,6 +572,7 @@ public class BrandPortalController {
         map.put("subscriptionTier", profile.getSubscriptionTier() != null ? profile.getSubscriptionTier().name() : effective.name());
         map.put("billingCycle", profile.getBillingCycle());
         map.put("isProfileComplete", profile.isProfileComplete());
+        map.put("profileComplete", profile.isProfileComplete());
         map.put("subscriptionSelected", profile.isSubscriptionSelected());
         map.put("subscriptionLockedUntil", profile.getSubscriptionLockedUntil());
         map.put("industryCategory", profile.getIndustryCategory());
@@ -578,6 +617,7 @@ public class BrandPortalController {
         m.put("subscriptionTier", profile.getSubscriptionTier() != null ? profile.getSubscriptionTier().name() : plan.name());
         m.put("billingCycle", profile.getBillingCycle());
         m.put("isProfileComplete", profile.isProfileComplete());
+        m.put("profileComplete", profile.isProfileComplete());
         m.put("subscriptionSelected", profile.isSubscriptionSelected());
         m.put("subscriptionLockedUntil", profile.getSubscriptionLockedUntil());
         m.put("industryCategory", profile.getIndustryCategory());

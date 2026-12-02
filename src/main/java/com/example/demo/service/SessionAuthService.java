@@ -63,38 +63,42 @@ public class SessionAuthService {
 
         if (allowedRoles != null && allowedRoles.length > 0) {
             if (activeUser != null && Arrays.stream(allowedRoles).anyMatch(r -> r == activeUser.getRole())) {
-                if (activeUser.isSuspended()) {
-                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your account is currently suspended by Admin.");
-                }
-                return activeUser;
+                return validateUserStatus(activeUser);
             }
             for (UserRole role : allowedRoles) {
                 Object roleIdObj = session.getAttribute(SESSION_ROLE_PREFIX + role.name());
                 if (roleIdObj instanceof Long roleUserId) {
                     UserAccount roleUser = userAccountRepository.findById(roleUserId).orElse(null);
                     if (roleUser != null && roleUser.getRole() == role) {
-                        if (roleUser.isSuspended()) {
-                            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your account is currently suspended by Admin.");
-                        }
-                        return roleUser;
+                        return validateUserStatus(roleUser);
                     }
                 }
             }
             if (activeUser == null) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in first.");
             }
-            if (activeUser.isSuspended()) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your account is currently suspended by Admin.");
-            }
+            validateUserStatus(activeUser);
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied for role: " + activeUser.getRole().getDisplayName());
         }
 
         if (activeUser == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, activeId == null ? "Please sign in first." : "Session is no longer valid.");
         }
-        if (activeUser.isSuspended()) {
+        return validateUserStatus(activeUser);
+    }
+
+    private UserAccount validateUserStatus(UserAccount user) {
+        if (user.isSuspended()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your account is currently suspended by Admin.");
         }
-        return activeUser;
+        if (user.getRole() != UserRole.ADMIN) {
+            if (user.getVerificationStatus() == VerificationStatus.PENDING) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your registration is waiting for Admin approval.");
+            }
+            if (user.getVerificationStatus() == VerificationStatus.REJECTED) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your registration was rejected by Admin. Please contact support.");
+            }
+        }
+        return user;
     }
 }

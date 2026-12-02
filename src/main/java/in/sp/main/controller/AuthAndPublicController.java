@@ -38,6 +38,7 @@ public class AuthAndPublicController {
     private final SessionAuthHelper authHelper;
     private final PortalBridgeService portalBridgeService;
     private final CastingMediaJsonHelper mediaJsonHelper;
+    private final com.example.demo.service.EmailOtpService emailOtpService;
 
     public AuthAndPublicController(CastingCompanyRepository companyRepo,
                                    SuperAdminRepository adminRepo,
@@ -49,7 +50,8 @@ public class AuthAndPublicController {
                                    DataSeedService seedService,
                                    SessionAuthHelper authHelper,
                                    PortalBridgeService portalBridgeService,
-                                   CastingMediaJsonHelper mediaJsonHelper) {
+                                   CastingMediaJsonHelper mediaJsonHelper,
+                                   com.example.demo.service.EmailOtpService emailOtpService) {
         this.companyRepo = companyRepo;
         this.adminRepo = adminRepo;
         this.passRepo = passRepo;
@@ -61,6 +63,7 @@ public class AuthAndPublicController {
         this.authHelper = authHelper;
         this.portalBridgeService = portalBridgeService;
         this.mediaJsonHelper = mediaJsonHelper;
+        this.emailOtpService = emailOtpService;
     }
 
     @GetMapping("/public/passes")
@@ -134,6 +137,7 @@ public class AuthAndPublicController {
             @RequestParam(value = "panDocument", required = false) MultipartFile panDocument,
             @RequestParam(value = "businessAddressProof", required = false) MultipartFile businessAddressProof,
             @RequestParam(value = "authorizationLetter", required = false) MultipartFile authorizationLetter,
+            @RequestParam(required = false) String referralCode,
             HttpSession session
     ) {
         if (!termsAccepted) {
@@ -153,6 +157,14 @@ public class AuthAndPublicController {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "An account with this business email already exists."));
         }
+        com.example.demo.model.UserAccount referrer;
+        try {
+            referrer = portalBridgeService.resolveValidReferrer(referralCode);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getReason() != null ? ex.getReason() : "Invalid referral code."));
+        }
+
+        emailOtpService.consumeVerifiedEmailOtp(companyEmail, com.example.demo.model.UserRole.CASTING);
 
         CastingCompany c = new CastingCompany();
         c.setRepresentativeName(representativeName.trim());
@@ -193,7 +205,7 @@ public class AuthAndPublicController {
 
         // Strict initial verification state awaiting Super Admin
         c.setAccountStatus("Pending");
-        c.setEmailVerification("Not verified");
+        c.setEmailVerification("Verified");
         c.setMobileVerification("Not verified");
         c.setDocumentVerification("Pending");
         c.setAccountSuspension("Active");
@@ -205,7 +217,8 @@ public class AuthAndPublicController {
 
         CastingCompany saved = companyRepo.save(c);
         seedService.createDefaultFolders(saved.getId());
-        portalBridgeService.syncUserAccountFromCastingCompany(saved, password);
+        com.example.demo.model.UserAccount castingAccount = portalBridgeService.syncUserAccountFromCastingCompany(saved, password);
+        portalBridgeService.applyValidatedReferral(castingAccount, referrer);
         notificationService.notifyCompany(saved.getId(), saved.getCompanyEmail(),
                 "Registration Submitted for Verification",
                 "Welcome to Entertainment World! Your casting company request has been submitted for verification.");

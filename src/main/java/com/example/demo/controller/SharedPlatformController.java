@@ -5,7 +5,11 @@ import com.example.demo.model.UserRole;
 import com.example.demo.service.SessionAuthService;
 import com.example.demo.service.SharedPlatformService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -94,6 +98,22 @@ public class SharedPlatformController {
             @RequestBody Map<String, Object> body) {
         UserAccount user = sessionAuthService.requireUser(request);
         return sharedService.sendMessageTo(user, partnerId, body);
+    }
+
+    @PostMapping(value = "/messages/with/{partnerId}/attachment", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> sendAttachment(
+            HttpServletRequest request,
+            @PathVariable Long partnerId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "messageText", required = false, defaultValue = "") String messageText) {
+        UserAccount user = sessionAuthService.requireUser(request);
+        return sharedService.sendAttachmentMessageTo(user, partnerId, messageText, file);
+    }
+
+    @GetMapping("/messages/attachment/{messageId}")
+    public ResponseEntity<Resource> getAttachment(HttpServletRequest request, @PathVariable Long messageId) {
+        UserAccount user = sessionAuthService.requireUser(request);
+        return sharedService.loadChatAttachment(user, messageId);
     }
 
     // ==================== REVIEWS & RATINGS ====================

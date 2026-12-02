@@ -2,11 +2,30 @@ package com.example.demo.service;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import in.sp.main.entity.ArtistProfile;
+import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.CastingProject;
+import in.sp.main.entity.ProjectApplication;
+import in.sp.main.repository.ArtistProfileRepository;
+import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.repository.ProjectApplicationRepository;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -15,6 +34,9 @@ import java.util.*;
 public class SharedPlatformService {
 
     private static final String MODULE = "SHARED_PLATFORM";
+    private static final Path CHAT_UPLOAD_DIR = Paths.get("uploads", "platform-chat").toAbsolutePath().normalize();
+    private static final long MAX_CHAT_FILE_BYTES = 10L * 1024L * 1024L;
+    private static final Set<String> ALLOWED_IMAGE_EXT = Set.of(".jpg", ".jpeg", ".png", ".webp", ".gif");
     private static final Set<String> TICKET_STATUSES = Set.of("OPEN", "IN_PROGRESS", "WAITING_FOR_USER", "RESOLVED", "CLOSED");
 
     private final VendorNotificationRepository notificationRepository;
@@ -23,9 +45,26 @@ public class SharedPlatformService {
     private final SupportTicketRepository supportTicketRepository;
     private final SupportTicketReplyRepository supportTicketReplyRepository;
     private final UserAccountRepository userAccountRepository;
+    private final VenueEnquiryRepository venueEnquiryRepository;
+    private final VenueQuotationRepository venueQuotationRepository;
     private final VenueBookingRepository venueBookingRepository;
     private final CategoryVendorBookingRepository categoryVendorBookingRepository;
+    private final CategoryVendorQuotationRepository categoryVendorQuotationRepository;
+    private final VendorBookingRepository vendorBookingRepository;
     private final EventProfessionalBookingRepository profBookingRepository;
+    private final EventOpportunityApplicationRepository eventOppAppRepository;
+    private final CampaignApplicationRepository campaignAppRepository;
+    private final CampaignInvitationRepository campaignInvRepository;
+    private final CampaignParticipantRepository campaignPartRepository;
+    private final ProductionCoordinationRequestRepository productionCoordinationRequestRepository;
+    private final UserAudienceBookingRepository userAudienceBookingRepository;
+    private final EventRepository eventRepository;
+    private final InvestmentRequestRepository investmentRequestRepository;
+    private final InvestmentDealRepository investmentDealRepository;
+    private final CastingCompanyRepository castingCompanyRepository;
+    private final CastingProjectRepository castingProjectRepository;
+    private final ProjectApplicationRepository projectApplicationRepository;
+    private final ArtistProfileRepository artistProfileRepository;
     private final AuditLogService auditLogService;
 
     public SharedPlatformService(
@@ -35,9 +74,26 @@ public class SharedPlatformService {
             SupportTicketRepository supportTicketRepository,
             SupportTicketReplyRepository supportTicketReplyRepository,
             UserAccountRepository userAccountRepository,
+            VenueEnquiryRepository venueEnquiryRepository,
+            VenueQuotationRepository venueQuotationRepository,
             VenueBookingRepository venueBookingRepository,
             CategoryVendorBookingRepository categoryVendorBookingRepository,
+            CategoryVendorQuotationRepository categoryVendorQuotationRepository,
+            VendorBookingRepository vendorBookingRepository,
             EventProfessionalBookingRepository profBookingRepository,
+            EventOpportunityApplicationRepository eventOppAppRepository,
+            CampaignApplicationRepository campaignAppRepository,
+            CampaignInvitationRepository campaignInvRepository,
+            CampaignParticipantRepository campaignPartRepository,
+            ProductionCoordinationRequestRepository productionCoordinationRequestRepository,
+            UserAudienceBookingRepository userAudienceBookingRepository,
+            EventRepository eventRepository,
+            InvestmentRequestRepository investmentRequestRepository,
+            InvestmentDealRepository investmentDealRepository,
+            CastingCompanyRepository castingCompanyRepository,
+            CastingProjectRepository castingProjectRepository,
+            ProjectApplicationRepository projectApplicationRepository,
+            ArtistProfileRepository artistProfileRepository,
             AuditLogService auditLogService) {
         this.notificationRepository = notificationRepository;
         this.chatMessageRepository = chatMessageRepository;
@@ -45,9 +101,26 @@ public class SharedPlatformService {
         this.supportTicketRepository = supportTicketRepository;
         this.supportTicketReplyRepository = supportTicketReplyRepository;
         this.userAccountRepository = userAccountRepository;
+        this.venueEnquiryRepository = venueEnquiryRepository;
+        this.venueQuotationRepository = venueQuotationRepository;
         this.venueBookingRepository = venueBookingRepository;
         this.categoryVendorBookingRepository = categoryVendorBookingRepository;
+        this.categoryVendorQuotationRepository = categoryVendorQuotationRepository;
+        this.vendorBookingRepository = vendorBookingRepository;
         this.profBookingRepository = profBookingRepository;
+        this.eventOppAppRepository = eventOppAppRepository;
+        this.campaignAppRepository = campaignAppRepository;
+        this.campaignInvRepository = campaignInvRepository;
+        this.campaignPartRepository = campaignPartRepository;
+        this.productionCoordinationRequestRepository = productionCoordinationRequestRepository;
+        this.userAudienceBookingRepository = userAudienceBookingRepository;
+        this.eventRepository = eventRepository;
+        this.investmentRequestRepository = investmentRequestRepository;
+        this.investmentDealRepository = investmentDealRepository;
+        this.castingCompanyRepository = castingCompanyRepository;
+        this.castingProjectRepository = castingProjectRepository;
+        this.projectApplicationRepository = projectApplicationRepository;
+        this.artistProfileRepository = artistProfileRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -108,12 +181,157 @@ public class SharedPlatformService {
         return Map.of("markedRead", unread.size(), "unreadCount", 0);
     }
 
-    // ==================== 2. SHARED MESSAGING ====================
+    // ==================== 2. SHARED MESSAGING (WORKFLOW-SCOPED) ====================
+
+    private void addPartnerId(Set<Long> ids, UserAccount me, UserAccount candidate) {
+        if (candidate != null && candidate.getId() != null && !candidate.getId().equals(me.getId())) {
+            ids.add(candidate.getId());
+        }
+    }
+
+    private void addPartnerId(Set<Long> ids, UserAccount me, Long candidateId) {
+        if (candidateId != null && !candidateId.equals(me.getId())) {
+            ids.add(candidateId);
+        }
+    }
+
+    public Set<Long> resolveWorkflowConnectedPartnerIds(UserAccount me) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (me == null || me.getId() == null) {
+            return ids;
+        }
+        // Venue Enquiries, Quotations, and Bookings (Organizer <-> Venue Vendor)
+        venueEnquiryRepository.findByVendorOrderByIdDesc(me).forEach(e -> addPartnerId(ids, me, e.getRequester()));
+        venueEnquiryRepository.findByRequesterOrderByIdDesc(me).forEach(e -> addPartnerId(ids, me, e.getVendor()));
+        venueQuotationRepository.findByVendorOrderByIdDesc(me).forEach(q -> {
+            if (q.getEnquiry() != null) addPartnerId(ids, me, q.getEnquiry().getRequester());
+        });
+        venueQuotationRepository.findByEnquiryRequesterOrderByIdDesc(me).forEach(q -> addPartnerId(ids, me, q.getVendor()));
+        venueBookingRepository.findByVendorOrderByIdDesc(me).forEach(b -> addPartnerId(ids, me, b.getRequester()));
+        venueBookingRepository.findByRequesterOrderByIdDesc(me).forEach(b -> addPartnerId(ids, me, b.getVendor()));
+
+        // Service / Category Vendor Bookings & Quotations (Organizer <-> Service Vendor)
+        categoryVendorBookingRepository.findByVendorOrderByIdDesc(me).forEach(b -> addPartnerId(ids, me, b.getOrganizer()));
+        categoryVendorBookingRepository.findByOrganizerOrderByIdDesc(me).forEach(b -> addPartnerId(ids, me, b.getVendor()));
+        categoryVendorQuotationRepository.findByVendorOrderByIdDesc(me).forEach(q -> addPartnerId(ids, me, q.getOrganizerId()));
+        categoryVendorQuotationRepository.findByOrganizerIdOrderByIdDesc(me.getId()).forEach(q -> addPartnerId(ids, me, q.getVendor()));
+        vendorBookingRepository.findByVendorOrderByIdDesc(me).forEach(b -> addPartnerId(ids, me, b.getRequester()));
+        vendorBookingRepository.findByRequesterOrderByIdDesc(me).forEach(b -> addPartnerId(ids, me, b.getVendor()));
+
+        // Event Professional Bookings & Opportunity Applications (Organizer <-> Professional)
+        profBookingRepository.findByOrganizerOrderByIdDesc(me).forEach(b -> addPartnerId(ids, me, b.getProfessional()));
+        profBookingRepository.findByProfessionalOrderByIdDesc(me).forEach(b -> addPartnerId(ids, me, b.getOrganizer()));
+        eventOppAppRepository.findByOrganizerOrderByIdDesc(me).forEach(a -> addPartnerId(ids, me, a.getProfessional()));
+        eventOppAppRepository.findByProfessionalOrderByIdDesc(me).forEach(a -> addPartnerId(ids, me, a.getOrganizer()));
+
+        // Brand Campaign Applications, Invitations & Participants (Brand <-> Professional)
+        campaignAppRepository.findByBrandOrderByIdDesc(me).forEach(a -> addPartnerId(ids, me, a.getProfessional()));
+        campaignAppRepository.findByProfessionalOrderByIdDesc(me).forEach(a -> addPartnerId(ids, me, a.getBrand()));
+        campaignInvRepository.findByBrandOrderByIdDesc(me).forEach(i -> addPartnerId(ids, me, i.getProfessional()));
+        campaignInvRepository.findByProfessionalOrderByIdDesc(me).forEach(i -> addPartnerId(ids, me, i.getBrand()));
+        campaignPartRepository.findByBrandOrderByIdDesc(me).forEach(p -> addPartnerId(ids, me, p.getProfessional()));
+        campaignPartRepository.findByProfessionalOrderByIdDesc(me).forEach(p -> addPartnerId(ids, me, p.getBrand()));
+
+        // Casting Studio <-> Event Manager Production Coordination Requests
+        if (me.getRole() == UserRole.CASTING && me.getEmail() != null) {
+            castingCompanyRepository.findByCompanyEmailIgnoreCase(me.getEmail()).ifPresent(company ->
+                    productionCoordinationRequestRepository.findByCompanyIdOrderByCreatedAtDescIdDesc(company.getId())
+                            .forEach(r -> addPartnerId(ids, me, r.getEventManager())));
+        }
+        if (me.getRole() == UserRole.EVENT_MANAGEMENT) {
+            productionCoordinationRequestRepository.findByEventManagerIdOrderByCreatedAtDescIdDesc(me.getId())
+                    .forEach(r -> {
+                        if (r.getCompany() != null && r.getCompany().getCompanyEmail() != null) {
+                            userAccountRepository.findByEmailAndRole(r.getCompany().getCompanyEmail(), UserRole.CASTING)
+                                    .ifPresent(cu -> addPartnerId(ids, me, cu));
+                        }
+                    });
+        }
+
+        // Users / Audience Event Pass Bookings (User <-> Event Organizer)
+        if (me.getRole() == UserRole.USER) {
+            userAudienceBookingRepository.findByUserAccountOrderByIdDesc(me).forEach(b -> {
+                if ("EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && b.getTargetId() != null) {
+                    eventRepository.findById(b.getTargetId()).ifPresent(ev -> addPartnerId(ids, me, ev.getOrganizer()));
+                }
+            });
+        } else if (me.getRole() == UserRole.EVENT_MANAGEMENT) {
+            Set<Long> myEventIds = eventRepository.findByOrganizerOrderByIdDesc(me).stream()
+                    .map(Event::getId).collect(java.util.stream.Collectors.toSet());
+            if (!myEventIds.isEmpty()) {
+                userAudienceBookingRepository.findAll().stream()
+                        .filter(b -> "EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && b.getTargetId() != null && myEventIds.contains(b.getTargetId()))
+                        .forEach(b -> addPartnerId(ids, me, b.getUserAccount()));
+            }
+        }
+
+        // Investor <-> Casting Company (Investment Requests & Deals)
+        if (me.getRole() == UserRole.INVESTOR) {
+            Set<Long> companyIds = new LinkedHashSet<>();
+            investmentRequestRepository.findByInvestorUserIdOrderByIdDesc(me.getId()).forEach(r -> companyIds.add(r.getCastingCompanyId()));
+            investmentDealRepository.findByInvestorUserIdOrderByUpdatedAtDescIdDesc(me.getId()).forEach(d -> companyIds.add(d.getCastingCompanyId()));
+            if (!companyIds.isEmpty()) {
+                castingCompanyRepository.findAllById(companyIds).forEach(cc -> {
+                    if (cc.getCompanyEmail() != null) {
+                        userAccountRepository.findByEmailAndRole(cc.getCompanyEmail().trim().toLowerCase(), UserRole.CASTING)
+                                .ifPresent(u -> addPartnerId(ids, me, u));
+                    }
+                });
+            }
+        } else if (me.getRole() == UserRole.CASTING && me.getEmail() != null) {
+            castingCompanyRepository.findByCompanyEmailIgnoreCase(me.getEmail()).ifPresent(cc -> {
+                investmentRequestRepository.findByCastingCompanyIdOrderByIdDesc(cc.getId())
+                        .forEach(r -> addPartnerId(ids, me, r.getInvestorUserId()));
+                investmentDealRepository.findByCastingCompanyIdOrderByUpdatedAtDescIdDesc(cc.getId())
+                        .forEach(d -> addPartnerId(ids, me, d.getInvestorUserId()));
+                // Casting <-> Professionals (Project Applications)
+                List<Long> projIds = castingProjectRepository.findByCompanyIdOrderByPostedDateDescIdDesc(cc.getId())
+                        .stream().map(CastingProject::getId).toList();
+                if (!projIds.isEmpty()) {
+                    projectApplicationRepository.findByProjectIdInOrderByAppliedAtDesc(projIds).forEach(app -> {
+                        artistProfileRepository.findById(app.getArtistId()).ifPresent(ap -> {
+                            if (ap.getEmail() != null) {
+                                userAccountRepository.findByEmailAndRole(ap.getEmail().trim().toLowerCase(), UserRole.ACTOR)
+                                        .ifPresent(u -> addPartnerId(ids, me, u));
+                            }
+                        });
+                    });
+                }
+            });
+        } else if (me.getRole() == UserRole.ACTOR && me.getEmail() != null) {
+            artistProfileRepository.findByEmailIgnoreCase(me.getEmail()).ifPresent(ap -> {
+                projectApplicationRepository.findByArtistIdOrderByAppliedAtDesc(ap.getId()).forEach(app -> {
+                    castingProjectRepository.findById(app.getProjectId()).ifPresent(proj -> {
+                        castingCompanyRepository.findById(proj.getCompanyId()).ifPresent(cc -> {
+                            if (cc.getCompanyEmail() != null) {
+                                userAccountRepository.findByEmailAndRole(cc.getCompanyEmail().trim().toLowerCase(), UserRole.CASTING)
+                                        .ifPresent(u -> addPartnerId(ids, me, u));
+                            }
+                        });
+                    });
+                });
+            });
+        }
+
+        // Admin <-> Support Ticket Creators
+        if (me.getRole() == UserRole.ADMIN) {
+            supportTicketRepository.findAllByOrderByCreatedAtDesc().forEach(t -> addPartnerId(ids, me, t.getUser()));
+        } else if (!supportTicketRepository.findByUserOrderByCreatedAtDesc(me).isEmpty()) {
+            userAccountRepository.findByRoleInOrderByIdDesc(List.of(UserRole.ADMIN))
+                    .forEach(adm -> addPartnerId(ids, me, adm));
+        }
+
+        return ids;
+    }
 
     public List<Map<String, Object>> listMessagingContacts(UserAccount me, String roleFilter, String q) {
+        Set<Long> connectedIds = resolveWorkflowConnectedPartnerIds(me);
+        if (connectedIds.isEmpty()) {
+            return List.of();
+        }
         String rNorm = norm(roleFilter);
         String qNorm = norm(q);
-        return userAccountRepository.findAll().stream()
+        return userAccountRepository.findAllById(connectedIds).stream()
                 .filter(u -> !u.getId().equals(me.getId()))
                 .filter(u -> !u.isSuspended())
                 .filter(u -> u.getVerificationStatus() == VerificationStatus.APPROVED)
@@ -133,18 +351,30 @@ public class SharedPlatformService {
                     m.put("roleDisplay", u.getRole().getDisplayName());
                     m.put("category", u.getProfessionalCategory());
                     m.put("city", u.getCity());
+                    m.put("workflowConnected", true);
                     return m;
                 }).toList();
     }
 
     public Map<String, Object> getUnreadMessageCount(UserAccount me) {
-        long count = chatMessageRepository.findByRecipientAndReadFlagFalse(me).size();
+        Set<Long> connectedIds = resolveWorkflowConnectedPartnerIds(me);
+        long count = chatMessageRepository.findByRecipientAndReadFlagFalse(me).stream()
+                .filter(m -> m.getSender() != null && connectedIds.contains(m.getSender().getId()))
+                .count();
         return Map.of("unreadCount", count);
     }
 
     public List<Map<String, Object>> listConversations(UserAccount me) {
+        Set<Long> connectedIds = resolveWorkflowConnectedPartnerIds(me);
+        if (connectedIds.isEmpty()) {
+            return List.of();
+        }
         List<ChatMessage> all = chatMessageRepository.findAll().stream()
                 .filter(m -> m.getSender().getId().equals(me.getId()) || m.getRecipient().getId().equals(me.getId()))
+                .filter(m -> {
+                    Long partnerId = m.getSender().getId().equals(me.getId()) ? m.getRecipient().getId() : m.getSender().getId();
+                    return connectedIds.contains(partnerId);
+                })
                 .sorted(Comparator.comparing(ChatMessage::getSentAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
 
@@ -172,6 +402,11 @@ public class SharedPlatformService {
 
     @Transactional
     public List<Map<String, Object>> getConversationWith(UserAccount me, Long partnerId) {
+        Set<Long> connectedIds = resolveWorkflowConnectedPartnerIds(me);
+        if (!connectedIds.contains(partnerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Chat is only available between users connected through an active workflow.");
+        }
         UserAccount partner = userAccountRepository.findById(partnerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
         List<ChatMessage> msgs = chatMessageRepository.findConversation(me, partner);
@@ -190,6 +425,16 @@ public class SharedPlatformService {
     public Map<String, Object> sendMessageTo(UserAccount me, Long partnerId, Map<String, Object> body) {
         if (me.getId().equals(partnerId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot send a message to yourself.");
+        }
+        Long requestedSenderId = body == null ? null : toLong(body.get("senderId"));
+        if (requestedSenderId != null && !requestedSenderId.equals(me.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Messages can only be sent from the currently logged-in account.");
+        }
+        Set<Long> connectedIds = resolveWorkflowConnectedPartnerIds(me);
+        if (!connectedIds.contains(partnerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You can only message users connected to you through an active workflow.");
         }
         UserAccount recipient = userAccountRepository.findById(partnerId)
                 .filter(u -> !u.isSuspended())
@@ -218,6 +463,119 @@ public class SharedPlatformService {
         ));
 
         return toChatMap(saved, me.getId());
+    }
+
+    @Transactional
+    public Map<String, Object> sendAttachmentMessageTo(
+            UserAccount me, Long partnerId, String captionRaw, MultipartFile file) {
+        if (me.getId().equals(partnerId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot send a message to yourself.");
+        }
+        Set<Long> connectedIds = resolveWorkflowConnectedPartnerIds(me);
+        if (!connectedIds.contains(partnerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You can only send files to users connected to you through an active workflow.");
+        }
+        UserAccount recipient = userAccountRepository.findById(partnerId)
+                .filter(u -> !u.isSuspended())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient not found."));
+
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image or PDF file to send.");
+        }
+        if (file.getSize() > MAX_CHAT_FILE_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File size cannot exceed 10 MB.");
+        }
+
+        String origName = file.getOriginalFilename() == null ? "attachment" : Paths.get(file.getOriginalFilename()).getFileName().toString();
+        String lower = origName.toLowerCase(Locale.ROOT);
+        int dot = lower.lastIndexOf('.');
+        String ext = dot >= 0 ? lower.substring(dot) : "";
+        String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+
+        String attachmentType;
+        if (ALLOWED_IMAGE_EXT.contains(ext) || contentType.startsWith("image/")) {
+            attachmentType = "IMAGE";
+            if (ext.isEmpty()) ext = ".png";
+        } else if (".pdf".equals(ext) || "application/pdf".equals(contentType)) {
+            attachmentType = "PDF";
+            if (ext.isEmpty()) ext = ".pdf";
+        } else {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Only images (JPG, PNG, WEBP, GIF) and PDF files are allowed.");
+        }
+
+        String caption = captionRaw == null ? "" : captionRaw.trim();
+        if (caption.length() > 1000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Caption cannot exceed 1000 characters.");
+        }
+
+        String storedName = UUID.randomUUID() + ext;
+        try {
+            Files.createDirectories(CHAT_UPLOAD_DIR);
+            Path target = CHAT_UPLOAD_DIR.resolve(storedName).normalize();
+            if (!target.startsWith(CHAT_UPLOAD_DIR)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file path.");
+            }
+            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store attachment.");
+        }
+
+        ChatMessage msg = new ChatMessage();
+        msg.setSender(me);
+        msg.setRecipient(recipient);
+        msg.setContextType("GENERAL");
+        msg.setMessageText(caption);
+        msg.setAttachmentFileName(storedName);
+        msg.setAttachmentOriginalName(origName);
+        msg.setAttachmentContentType(contentType.isBlank()
+                ? ("PDF".equals(attachmentType) ? "application/pdf" : "image/png")
+                : contentType);
+        msg.setAttachmentType(attachmentType);
+        msg.setReadFlag(false);
+        msg.setSentAt(LocalDateTime.now());
+        ChatMessage saved = chatMessageRepository.save(msg);
+
+        String notifText = caption.isEmpty()
+                ? ("Sent " + ("PDF".equals(attachmentType) ? "a PDF: " : "an image: ") + origName)
+                : caption;
+        notificationRepository.save(new VendorNotification(
+                recipient,
+                "New Message from " + me.getFullName(),
+                notifText.length() > 120 ? notifText.substring(0, 120) + "..." : notifText,
+                "PLATFORM_MESSAGE",
+                saved.getId()
+        ));
+
+        return toChatMap(saved, me.getId());
+    }
+
+    public ResponseEntity<Resource> loadChatAttachment(UserAccount me, Long messageId) {
+        ChatMessage msg = chatMessageRepository.findById(messageId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attachment not found."));
+        boolean isParticipant = msg.getSender().getId().equals(me.getId()) || msg.getRecipient().getId().equals(me.getId());
+        if (!isParticipant) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this attachment.");
+        }
+        if (msg.getAttachmentFileName() == null || msg.getAttachmentFileName().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No attachment on this message.");
+        }
+        try {
+            Path filePath = CHAT_UPLOAD_DIR.resolve(msg.getAttachmentFileName()).normalize();
+            if (!filePath.startsWith(CHAT_UPLOAD_DIR) || !Files.exists(filePath)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Attachment file not found.");
+            }
+            Resource resource = new UrlResource(filePath.toUri());
+            String ct = msg.getAttachmentContentType() != null ? msg.getAttachmentContentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE;
+            String safeOrig = msg.getAttachmentOriginalName() == null ? "attachment" : msg.getAttachmentOriginalName().replace("\"", "");
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(ct))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeOrig + "\"")
+                    .body(resource);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not read attachment.");
+        }
     }
 
     // ==================== 3. SHARED REVIEWS & RATINGS ====================
@@ -292,7 +650,42 @@ public class SharedPlatformService {
                 }
                 targetId = pb.getProfessional().getId();
             }
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported targetType. Use VENUE, SERVICE_VENDOR, or PROFESSIONAL.");
+            case "EVENT" -> {
+                EventProfessionalBooking pb = profBookingRepository.findById(bookingId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event booking not found."));
+                if (!pb.getProfessional().getId().equals(me.getId())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the booked professional can rate and review this completed event.");
+                }
+                boolean bookingDone = "COMPLETED".equalsIgnoreCase(pb.getStatus());
+                boolean eventDoneWithConfirmedBooking = pb.getEvent() != null
+                        && "COMPLETED".equalsIgnoreCase(pb.getEvent().getStatus())
+                        && ("ACCEPTED".equalsIgnoreCase(pb.getStatus()) || "CONFIRMED".equalsIgnoreCase(pb.getStatus()));
+                if (!bookingDone && !eventDoneWithConfirmedBooking) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Event feedback can only be submitted after event completion.");
+                }
+                targetId = pb.getEvent().getId();
+            }
+            case "MOVIE" -> {
+                ProjectApplication app = projectApplicationRepository.findById(bookingId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movie project application not found."));
+                ArtistProfile artist = artistProfileRepository.findByEmailIgnoreCase(me.getEmail())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Professional profile required to submit movie feedback."));
+                if (!app.getArtistId().equals(artist.getId())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the selected professional can rate and review this completed movie project.");
+                }
+                CastingProject project = castingProjectRepository.findById(app.getProjectId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movie casting project not found."));
+                boolean selectedOrDone = "SELECTED".equalsIgnoreCase(app.getStatus()) || "COMPLETED".equalsIgnoreCase(app.getStatus());
+                boolean projectCompleted = "COMPLETED".equalsIgnoreCase(project.getStatus())
+                        || "Completed".equalsIgnoreCase(project.getProjectStage())
+                        || "COMPLETED".equalsIgnoreCase(app.getStatus());
+                if (!selectedOrDone || !projectCompleted) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Movie ratings and feedback can only be submitted after project completion.");
+                }
+                targetId = project.getId();
+            }
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unsupported targetType. Use VENUE, SERVICE_VENDOR, PROFESSIONAL, EVENT, or MOVIE.");
         }
 
         BookingReview review = new BookingReview();
@@ -448,6 +841,7 @@ public class SharedPlatformService {
         m.put("portfolioOrBio", user.getPortfolioOrBio());
         m.put("verificationStatus", user.getVerificationStatus() != null ? user.getVerificationStatus().name() : "PENDING");
         m.put("suspended", user.isSuspended());
+        PortalBridgeService.populateReferralFields(user, userAccountRepository, m);
         return m;
     }
 
@@ -510,6 +904,12 @@ public class SharedPlatformService {
         map.put("read", m.isReadFlag());
         map.put("mine", m.getSender().getId().equals(myId));
         map.put("sentAt", m.getSentAt() != null ? m.getSentAt().toString() : null);
+        if (m.getAttachmentFileName() != null && !m.getAttachmentFileName().isBlank()) {
+            map.put("attachmentType", m.getAttachmentType());
+            map.put("attachmentName", m.getAttachmentOriginalName());
+            map.put("attachmentContentType", m.getAttachmentContentType());
+            map.put("attachmentUrl", "/api/platform/messages/attachment/" + m.getId());
+        }
         return map;
     }
 

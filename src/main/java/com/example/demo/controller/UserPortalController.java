@@ -9,6 +9,7 @@ import com.example.demo.model.UserEventBooking;
 import com.example.demo.model.UserRole;
 import com.example.demo.repository.BrandCampaignRepository;
 import com.example.demo.repository.EventRepository;
+import com.example.demo.repository.MovieReelReviewRepository;
 import com.example.demo.repository.PlatformAnnouncementRepository;
 import com.example.demo.repository.ProfessionalVideoRepository;
 import com.example.demo.repository.UserEventBookingRepository;
@@ -39,6 +40,7 @@ public class UserPortalController {
     private final VenueManagementService venueManagementService;
     private final PlatformAnnouncementRepository announcementRepository;
     private final UserEventBookingRepository userEventBookingRepository;
+    private final MovieReelReviewRepository movieReelReviewRepository;
 
     public UserPortalController(
             SessionAuthService sessionAuthService,
@@ -49,7 +51,8 @@ public class UserPortalController {
             EventRepository eventRepository,
             VenueManagementService venueManagementService,
             PlatformAnnouncementRepository announcementRepository,
-            UserEventBookingRepository userEventBookingRepository
+            UserEventBookingRepository userEventBookingRepository,
+            MovieReelReviewRepository movieReelReviewRepository
     ) {
         this.sessionAuthService = sessionAuthService;
         this.castingCompanyRepository = castingCompanyRepository;
@@ -60,6 +63,7 @@ public class UserPortalController {
         this.venueManagementService = venueManagementService;
         this.announcementRepository = announcementRepository;
         this.userEventBookingRepository = userEventBookingRepository;
+        this.movieReelReviewRepository = movieReelReviewRepository;
     }
 
     @GetMapping("/feed")
@@ -78,17 +82,27 @@ public class UserPortalController {
                 if (url.isBlank()) continue;
                 String title = String.valueOf(item.getOrDefault("title", "Production Feature"));
                 String cat = String.valueOf(item.getOrDefault("category", "Movie"));
+                String genreVal = String.valueOf(item.getOrDefault("genre", "")).trim();
                 String kind = cat.toLowerCase().contains("trailer") ? "trailer"
                         : (cat.toLowerCase().contains("series") || cat.toLowerCase().contains("short") ? "series" : "movie");
+                String itemId = String.valueOf(item.getOrDefault("id", "m-" + movies.size()));
+                Map<String, Object> stats = MovieReelReviewController.computeRatingStats(
+                        movieReelReviewRepository.findByCompanyIdAndMovieIdOrderByCreatedAtDescIdDesc(company.getId(), itemId));
                 Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", "cc-" + company.getId() + "-" + item.getOrDefault("id", movies.size()));
+                m.put("id", "cc-" + company.getId() + "-" + itemId);
+                m.put("companyId", company.getId());
+                m.put("movieId", itemId);
                 m.put("kind", kind);
+                m.put("format", cat);
                 m.put("title", title);
                 m.put("studio", company.getCompanyName() != null ? company.getCompanyName() : "Casting Studio");
-                m.put("genre", cat);
+                m.put("genre", genreVal.isEmpty() ? cat : genreVal);
                 m.put("language", "Hindi / English");
                 m.put("duration", "Feature");
-                m.put("rating", "8.6");
+                m.put("avgRating", stats.get("avgRating"));
+                m.put("ratingCount", stats.get("ratingCount"));
+                m.put("commentCount", stats.get("commentCount"));
+                m.put("rating", String.valueOf(stats.get("avgRating")));
                 m.put("releaseDate", "2026-11-01");
                 m.put("releaseLabel", "2026");
                 m.put("recentRelease", true);

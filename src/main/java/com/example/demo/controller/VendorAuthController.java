@@ -42,6 +42,8 @@ public class VendorAuthController {
             @RequestParam(required = false) String country,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String city,
+            @RequestParam(required = false) String area,
+            @RequestParam(required = false) String address,
             @RequestParam(required = false) String pincode,
             @RequestParam(required = false) String websiteUrl,
             @RequestParam(required = false) String bio,
@@ -52,14 +54,18 @@ public class VendorAuthController {
             @RequestParam(required = false) MultipartFile logoFile,
             @RequestParam(required = false) MultipartFile coverFile,
             @RequestParam(defaultValue = "false") boolean acceptedTerms,
-            @RequestParam(defaultValue = "false") boolean acceptedPrivacyPolicy
+            @RequestParam(defaultValue = "false") boolean acceptedPrivacyPolicy,
+            @RequestParam(required = false) String referralCode,
+            @RequestParam(required = false) String selectedCategories,
+            @RequestParam(required = false) String categoryDetailsJson
     ) {
         return roleAuthService.registerVendorWithProfile(
                 fullName, email, password, organizationName,
                 designation, phone, alternatePhone, yearsInBusiness, venuesManaged,
                 country, state, city, pincode, websiteUrl, bio, aboutUs,
                 documentType, documentNumber, documentFile, logoFile, coverFile,
-                acceptedTerms, acceptedPrivacyPolicy
+                acceptedTerms, acceptedPrivacyPolicy, referralCode, selectedCategories, categoryDetailsJson,
+                area, address
         );
     }
 }

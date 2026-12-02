@@ -82,6 +82,10 @@ class InvestorModuleIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("INVESTOR"));
 
+        UserAccount investorAccount = userAccountRepository.findByEmailAndRole(invEmail, UserRole.INVESTOR).orElseThrow();
+        investorAccount.setVerificationStatus(com.example.demo.model.VerificationStatus.APPROVED);
+        userAccountRepository.save(investorAccount);
+
         MvcResult invLogin = mockMvc.perform(post("/api/auth/investors/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + invEmail + "\",\"password\":\"Secret123!\"}"))
@@ -91,8 +95,6 @@ class InvestorModuleIntegrationTest {
         MockHttpSession invSession = (MockHttpSession) invLogin.getRequest().getSession(false);
         assertNotNull(invSession);
 
-        UserAccount investorAccount = userAccountRepository.findByEmailAndRole(invEmail, UserRole.INVESTOR).orElseThrow();
-
         // Update Investor profile
         mockMvc.perform(put("/api/investor/profile")
                         .session(invSession)
@@ -100,7 +102,7 @@ class InvestorModuleIntegrationTest {
                         .content("{\"investorName\":\"Vikramaditya Rao\",\"firmName\":\"Deccan Film Capital " + suffix + "\",\"minTicketSize\":400000,\"maxTicketSize\":6000000,\"preferredGenres\":[\"Thriller\",\"Drama\"],\"investmentModel\":\"Equity\",\"bio\":\"Updated bio\",\"city\":\"Bengaluru\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.investmentModel").value("Equity"))
-                .andExpect(jsonPath("$.verified").value(false));
+                .andExpect(jsonPath("$.verified").value(true));
 
         // Admin approves Investor KYC -> verified badge becomes true
         UserAccount admin = new UserAccount("Super Admin " + suffix, "adm-inv-" + suffix + "@example.org", "Secret123!", UserRole.ADMIN);
@@ -161,6 +163,7 @@ class InvestorModuleIntegrationTest {
                         .param("projectLanguage", "Kannada")
                         .param("projectStage", "Pre-production")
                         .param("targetCategory", "Actor")
+                        .param("requiresExternalInvestment", "true")
                         .param("openForInvestment", "true")
                         .param("fundingGoal", "5000000")
                         .param("equityOrRevShareTerms", "18% Equity + Streaming Rev Share")
@@ -168,12 +171,34 @@ class InvestorModuleIntegrationTest {
                         .param("expectedTimeline", "Q1 2027")
                         .param("logline", "One night in Bengaluru unlocks a generational conspiracy."))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.openForInvestment").value(true))
+                .andExpect(jsonPath("$.openForInvestment").value(false))
                 .andExpect(jsonPath("$.fundingGoal").value(5000000))
                 .andReturn();
         Long projectId = objectMapper.readTree(postProj.getResponse().getContentAsString()).get("id").asLong();
 
-        // Auto-reflected in Investor Marketplace & Notification sent
+        // Must NOT auto-appear in Investor Marketplace prior to FundraisingRequest + Admin approval
+        mockMvc.perform(get("/api/investor/marketplace").session(invSession).param("genre", "Thriller"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.projectId==" + projectId + ")]").isEmpty());
+
+        // Casting submits Fundraising Request -> Admin approves -> Project becomes live in Investor Marketplace
+        MvcResult frRes = mockMvc.perform(post("/api/dashboard/investments/fundraising-requests")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectId + ",\"requiredInvestmentAmount\":5000000,\"investmentPurpose\":\"Production\",\"expectedReturns\":\"18% Equity\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andReturn();
+        Long frId = objectMapper.readTree(frRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/admin/fundraising-requests/" + frId + "/approve")
+                        .session(admSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"remarks\":\"Approved after due diligence\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+
+        // Approved project now reflects in Investor Marketplace
         mockMvc.perform(get("/api/investor/marketplace").session(invSession).param("genre", "Thriller"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.projectId==" + projectId + ")].projectTitle").value("Bengaluru Nocturne " + suffix));

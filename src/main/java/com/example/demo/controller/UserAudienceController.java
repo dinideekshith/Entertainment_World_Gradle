@@ -50,6 +50,11 @@ public class UserAudienceController {
     private final SavedWishlistItemRepository wishlistRepo;
     private final UserAudienceBookingRepository bookingRepo;
     private final VendorNotificationRepository notificationRepo;
+    private final RazorpayPaymentTransactionRepository razorpayTxRepo;
+    private final MovieReelReviewRepository movieReelReviewRepo;
+    private final UserFollowRepository followRepo;
+    private final UserLikeRepository likeRepo;
+    private final ProfessionalVideoRepository videoRepo;
 
     public UserAudienceController(
             SessionAuthService sessionAuthService,
@@ -63,7 +68,12 @@ public class UserAudienceController {
             OrganizerProfileRepository organizerProfileRepo,
             SavedWishlistItemRepository wishlistRepo,
             UserAudienceBookingRepository bookingRepo,
-            VendorNotificationRepository notificationRepo
+            VendorNotificationRepository notificationRepo,
+            RazorpayPaymentTransactionRepository razorpayTxRepo,
+            MovieReelReviewRepository movieReelReviewRepo,
+            UserFollowRepository followRepo,
+            UserLikeRepository likeRepo,
+            ProfessionalVideoRepository videoRepo
     ) {
         this.sessionAuthService = sessionAuthService;
         this.userAccountRepo = userAccountRepo;
@@ -77,6 +87,11 @@ public class UserAudienceController {
         this.wishlistRepo = wishlistRepo;
         this.bookingRepo = bookingRepo;
         this.notificationRepo = notificationRepo;
+        this.razorpayTxRepo = razorpayTxRepo;
+        this.movieReelReviewRepo = movieReelReviewRepo;
+        this.followRepo = followRepo;
+        this.likeRepo = likeRepo;
+        this.videoRepo = videoRepo;
     }
 
     @GetMapping("/overview")
@@ -86,7 +101,7 @@ public class UserAudienceController {
         List<Map<String, Object>> movies = loadRealMovies();
         List<Map<String, Object>> promotions = loadRealPromotions();
         List<Map<String, Object>> events = loadRealEvents();
-        List<Map<String, Object>> talent = loadRealTalent();
+        List<Map<String, Object>> talent = loadRealTalent(user);
         List<Map<String, Object>> managers = loadRealManagers();
 
         List<SavedWishlistItem> savedItems = wishlistRepo.findByUserOrderByCreatedAtDesc(user);
@@ -146,6 +161,23 @@ public class UserAudienceController {
         }
 
         boolean isEnquiry = "MANAGER_ENQUIRY".equals(bookingType);
+        BigDecimal amount = parseBigDecimal(body.get("amount"), BigDecimal.ZERO);
+        String rzpPayId = str(body.get("razorpayPaymentId"));
+        if (!isEnquiry && amount.compareTo(BigDecimal.ZERO) > 0) {
+            if (rzpPayId.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Paid event pass bookings require verified Razorpay checkout.");
+            }
+            RazorpayPaymentTransaction tx = razorpayTxRepo.findByRazorpayPaymentId(rzpPayId)
+                    .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
+                    .filter(t -> Objects.equals(t.getPayerUserId(), user.getId()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                            "Unverified Razorpay payment reference."));
+            if (tx.getAmountInr() == null || tx.getAmountInr().compareTo(amount) < 0) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Verified payment amount does not cover booking total.");
+            }
+        }
         UserAudienceBooking booking = new UserAudienceBooking();
         booking.setBookingCode((isEnquiry ? "ENQ-" : "BK-") + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
         booking.setUserAccount(user);
@@ -154,7 +186,7 @@ public class UserAudienceController {
         booking.setTitle(truncate(title, 180));
         booking.setVenueOrHost(truncate(str(body.get("venueOrHost")), 180));
         booking.setScheduledSlot(truncate(str(body.get("scheduledSlot")), 120));
-        booking.setAmount(parseBigDecimal(body.get("amount"), BigDecimal.ZERO));
+        booking.setAmount(amount);
         booking.setStatus(isEnquiry ? "ENQUIRY_SENT" : "CONFIRMED");
         booking.setTicketCode(isEnquiry ? null : "EW-PASS-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
         booking.setNotes(truncate(str(body.get("notes")), 500));
@@ -251,18 +283,33 @@ public class UserAudienceController {
                 .toList();
         List<Map<String, Object>> items = new ArrayList<>();
         long syntheticSeq = 1;
+        Map<String, List<MovieReelReview>> reviewsByKey = movieReelReviewRepo.findAll().stream()
+                .collect(Collectors.groupingBy(r -> r.getCompanyId() + "::" + r.getMovieId()));
         for (CastingCompany c : studios) {
             List<Map<String, Object>> reels = mediaJsonHelper.parseVideos(c.getShowreelVideosJson());
+            int idx = 0;
             for (Map<String, Object> r : reels) {
+                String movieItemId = String.valueOf(r.getOrDefault("id", "idx-" + idx));
+                idx++;
+                String format = String.valueOf(r.getOrDefault("category", "Showcase"));
+                String genreVal = String.valueOf(r.getOrDefault("genre", "")).trim();
+                String relLabel = String.valueOf(r.getOrDefault("releaseYear", "")).trim();
+                List<MovieReelReview> movieRevs = reviewsByKey.getOrDefault(c.getId() + "::" + movieItemId, List.of());
+                Map<String, Object> stats = MovieReelReviewController.computeRatingStats(movieRevs);
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("id", syntheticSeq++);
                 m.put("companyId", c.getId());
-                m.put("kind", String.valueOf(r.getOrDefault("category", "Showreel")).toLowerCase(Locale.ROOT).contains("trailer") ? "trailer" : "movie");
+                m.put("movieId", movieItemId);
+                m.put("kind", format.toLowerCase(Locale.ROOT).contains("trailer") ? "trailer" : "movie");
+                m.put("format", format);
                 m.put("title", r.getOrDefault("title", c.getCompanyName() + " Showcase"));
                 m.put("studio", c.getCompanyName());
-                m.put("genre", r.getOrDefault("category", "Showcase"));
-                m.put("language", "Multi-lingual");
-                m.put("releaseLabel", r.getOrDefault("releaseYear", ""));
+                m.put("genre", genreVal.isEmpty() ? format : genreVal);
+                m.put("language", !relLabel.isEmpty() ? relLabel : "Multi-lingual");
+                m.put("releaseLabel", relLabel);
+                m.put("avgRating", stats.get("avgRating"));
+                m.put("ratingCount", stats.get("ratingCount"));
+                m.put("commentCount", stats.get("commentCount"));
                 m.put("desc", r.getOrDefault("description", c.getCompanyDescription()));
                 m.put("videoUrl", r.getOrDefault("url", ""));
                 m.put("thumbUrl", r.getOrDefault("thumb", c.getCompanyLogoPath()));
@@ -309,7 +356,7 @@ public class UserAudienceController {
                 }).toList();
     }
 
-    private List<Map<String, Object>> loadRealTalent() {
+    private List<Map<String, Object>> loadRealTalent(UserAccount viewer) {
         Map<String, ArtistProfile> artistsByEmail = artistRepo.findAll().stream()
                 .filter(a -> a.getEmail() != null)
                 .collect(Collectors.toMap(a -> a.getEmail().toLowerCase(Locale.ROOT), Function.identity(), (a, b) -> a));
@@ -325,9 +372,38 @@ public class UserAudienceController {
                     m.put("role", nonBlank(u.getProfessionalCategory(), u.getRole().getDisplayName()));
                     m.put("city", nonBlank(u.getCity(), ap != null ? nonBlank(ap.getCity(), "India") : "India"));
                     m.put("languages", ap != null ? nonBlank(ap.getLanguages(), "") : "");
+                    m.put("skills", ap != null ? nonBlank(ap.getSkills(), "") : "");
+                    m.put("experienceCategory", nonBlank(u.getExperienceCategory(), ap != null ? nonBlank(ap.getExpertise(), "") : ""));
+                    m.put("availabilityLabel", nonBlank(u.getAvailabilityLabel(), ""));
+                    m.put("gender", nonBlank(u.getGender(), ap != null ? nonBlank(ap.getGender(), "") : ""));
                     m.put("bio", nonBlank(u.getPortfolioOrBio(), ap != null ? nonBlank(ap.getSkills(), "") : ""));
                     m.put("photoUrl", u.getProfilePhotoFileName() != null ? "/api/auth/actors/photo/" + u.getProfilePhotoFileName() : "");
                     m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
+                    m.put("followersCount", followRepo.countByFollowing(u));
+                    m.put("following", followRepo.findByFollowerAndFollowing(viewer, u).isPresent());
+                    m.put("likesCount", likeRepo.countByLikedUser(u));
+                    m.put("liked", likeRepo.findByLikerAndLikedUser(viewer, u).isPresent());
+                    List<Map<String, Object>> videos = videoRepo.findByUserOrderByUploadedAtDescIdDesc(u).stream()
+                            .filter(v -> v.getVideoUrl() != null && !v.getVideoUrl().isBlank())
+                            .map(v -> Map.<String, Object>of(
+                                    "id", v.getId(),
+                                    "title", nonBlank(v.getTitle(), "Showreel"),
+                                    "category", nonBlank(v.getCategory(), "Showreel"),
+                                    "videoUrl", v.getVideoUrl(),
+                                    "durationLabel", nonBlank(v.getDurationLabel(), "")
+                            ))
+                            .collect(Collectors.toCollection(ArrayList::new));
+                    if (videos.isEmpty() && ap != null && ap.getVideoUrl() != null && !ap.getVideoUrl().isBlank()) {
+                        videos.add(Map.of(
+                                "id", 0L,
+                                "title", "Profile Showreel",
+                                "category", "Showreel",
+                                "videoUrl", ap.getVideoUrl(),
+                                "durationLabel", ""
+                        ));
+                    }
+                    m.put("videos", videos);
+                    m.put("videosCount", videos.size());
                     return m;
                 }).toList();
     }

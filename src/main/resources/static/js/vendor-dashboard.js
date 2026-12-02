@@ -73,6 +73,7 @@
         if (view === 'team') loadTeam();
         if (view === 'settings') loadNotifications();
         if (view === 'casting-studios') loadVendorCastingStudios(true);
+        if (view === 'vendor-categories') loadVendorCategories();
     }
 
     navItems.forEach((btn) => btn.addEventListener('click', () => openSection(btn.dataset.view)));
@@ -462,7 +463,13 @@
             const [venues, sub] = await Promise.all([populateVenueSelects(), api('/api/vendor/subscriptions')]);
             currentLimits = sub.limits;
             document.getElementById('venue-limit-label').textContent =
-                `Plan: ${currentLimits.planName} (${venues.length} / ${currentLimits.maxVenues} venues used)`;
+                `Plan: ${currentLimits.planName} (${venues.length} / ${currentLimits.maxVenues} venues used • ${currentLimits.maxPhotosPerVenue} photos/listing)`;
+            const addVenueBtn = document.querySelector('#venue-form button[type="submit"]');
+            if (addVenueBtn) {
+                const atLimit = venues.length >= currentLimits.maxVenues;
+                addVenueBtn.disabled = atLimit;
+                addVenueBtn.textContent = atLimit ? `Listing Limit Reached (${venues.length}/${currentLimits.maxVenues})` : 'Save Venue';
+            }
 
             const list = document.getElementById('venues-list');
             if (!venues.length) {
@@ -916,15 +923,17 @@
         tbody.innerHTML = '';
         rows.forEach((b) => {
             const tr = document.createElement('tr');
+            const due = Number(b.totalAmount || 0);
             tr.innerHTML = `
                 <td><strong>${esc(b.bookingCode)}</strong></td>
                 <td>${esc(b.customerName)}<br><small>${esc(b.customerEmail)}</small></td>
                 <td>${esc(b.venueName)}</td>
                 <td>${esc(b.eventDate)}</td>
-                <td>₹${Number(b.totalAmount || 0).toLocaleString('en-IN')}<br><small>${esc(b.paymentStatus)}</small></td>
+                <td>₹${due.toLocaleString('en-IN')}<br><small>${esc(b.paymentStatus)}</small></td>
                 <td><span class="pill">${esc(b.status)}</span></td>
                 <td class="btn-row">
-                    <button type="button" class="btn-sm btn-primary b-conf">Confirm</button>
+                    ${due > 0 && b.paymentStatus !== 'PAID' ? '<button type="button" class="btn-sm btn-primary b-rzp">Collect / Pay via Razorpay</button>' : ''}
+                    <button type="button" class="btn-sm btn-secondary b-conf">Confirm</button>
                     <button type="button" class="btn-sm btn-secondary b-comp">Complete</button>
                     <button type="button" class="btn-sm btn-danger b-canc">Cancel</button>
                 </td>
@@ -936,6 +945,38 @@
                     loadBookings();
                 } catch (err) { notify(err.message, 'error'); }
             };
+            const rzpBtn = tr.querySelector('.b-rzp');
+            if (rzpBtn) {
+                rzpBtn.addEventListener('click', async () => {
+                    try {
+                        if (!window.EWRazorpay) throw new Error('Razorpay Checkout utility is not loaded.');
+                        const inv = await api(`/api/vendor/bookings/${b.id}/invoice`, { method: 'POST' });
+                        const payAmt = Number(inv.totalAmount || due || 0) - Number(inv.paidAmount || 0);
+                        if (payAmt <= 0) {
+                            notify('Invoice is already paid.');
+                            loadBookings();
+                            return;
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: payAmt,
+                            currency: 'INR',
+                            receipt: `vnd_inv_${inv.id}`,
+                            description: `Venue Booking ${b.bookingCode} (${inv.invoiceNumber})`,
+                            buttonEl: rzpBtn,
+                            metadata: {
+                                moduleType: 'VENDOR_INVOICE',
+                                invoiceId: inv.id,
+                                bookingId: b.id
+                            }
+                        });
+                        notify(`Razorpay payment verified for ${b.bookingCode}!`);
+                        loadBookings();
+                    } catch (err) {
+                        if (err && err.cancelled) return;
+                        notify(err.message, 'error');
+                    }
+                });
+            }
             tr.querySelector('.b-conf').addEventListener('click', () => upd('CONFIRMED'));
             tr.querySelector('.b-comp').addEventListener('click', () => upd('COMPLETED'));
             tr.querySelector('.b-canc').addEventListener('click', () => upd('CANCELLED'));
@@ -1081,7 +1122,11 @@
         currentLimits = sub.limits;
         document.getElementById('tour360-gate-msg').textContent = currentLimits.allow360Tour
             ? '360° Venue Tour unlocked on your plan! Click any photo or tour below for 3D View.'
-            : 'Upgrade to Premium (₹999) or Pro (₹2,499) to upload dedicated 360° files. You can still preview your uploaded Venue Photos in 3D below!';
+            : 'Locked on Vendors Free: Upgrade to Vendors Premium or Vendors Pro to upload & view 360° Venue Tours.';
+        const t360Form = document.getElementById('tour360-form');
+        if (t360Form) {
+            t360Form.querySelectorAll('input, select, button').forEach((el) => { el.disabled = !currentLimits.allow360Tour; });
+        }
 
         const list = document.getElementById('tour360-list');
         if (!tours.length) {
@@ -1176,7 +1221,12 @@
         currentLimits = sub.limits;
         document.getElementById('loc-gate-msg').textContent = currentLimits.allowMultipleLocations
             ? `Locations used: ${locs.length} / ${currentLimits.maxLocations} (${currentLimits.planName})`
-            : 'Upgrade to Premium (₹999) or Pro (₹2,499) for Multiple Location Management.';
+            : 'Locked on Vendors Free: Upgrade to Vendors Premium (3 locations) or Vendors Pro (10 locations).';
+        const locForm = document.getElementById('location-form');
+        if (locForm) {
+            const canAddLoc = currentLimits.allowMultipleLocations && locs.length < currentLimits.maxLocations;
+            locForm.querySelectorAll('input, select, button').forEach((el) => { el.disabled = !canAddLoc; });
+        }
         const tbody = document.getElementById('locations-tbody');
         if (!locs.length) { tbody.innerHTML = '<tr><td colspan="5">No branch locations added yet.</td></tr>'; return; }
         tbody.innerHTML = '';
@@ -1223,21 +1273,45 @@
     });
 
     // ==================== 12. ANALYTICS ====================
-    async function loadAnalytics(range, from = '', to = '') {
+    let activeAnalyticsRange = '30d';
+    async function loadAnalytics(range = activeAnalyticsRange, from = '', to = '') {
+        activeAnalyticsRange = range;
         try {
             const qs = from && to ? `from=${from}&to=${to}` : `range=${range}`;
             const a = await api(`/api/vendor/analytics?${qs}`);
+            const detailed = a.analyticsLevel === 'DETAILED';
+            const gateEl = document.getElementById('analytics-gate-msg');
+            if (gateEl) {
+                gateEl.textContent = detailed
+                    ? `Detailed Analytics unlocked${a.allowReportExport ? ' • Report Export enabled (Pro)' : ' • Upgrade to Vendors Pro for CSV Report Export'}`
+                    : 'Basic Analytics (Vendors Free) — Upgrade to Vendors Premium or Vendors Pro for Detailed Analytics & Charts.';
+            }
+            const exportBtn = document.getElementById('an-export-btn');
+            if (exportBtn) {
+                exportBtn.disabled = !a.allowReportExport;
+                exportBtn.textContent = a.allowReportExport ? 'Export Report (CSV)' : 'Export Report (Pro Only)';
+                exportBtn.onclick = () => {
+                    if (!a.allowReportExport) return notify('Report Export requires the Vendors Pro subscription plan.', 'error');
+                    window.location.href = `/api/vendor/analytics/export?${qs}`;
+                };
+            }
             document.getElementById('an-enq').textContent = a.totalEnquiries;
             document.getElementById('an-conf').textContent = a.confirmedBookings;
             document.getElementById('an-rej').textContent = a.rejectedBookings;
             document.getElementById('an-can').textContent = a.cancelledBookings;
-            document.getElementById('an-conv').textContent = `${a.conversionRate}%`;
+            document.getElementById('an-conv').textContent = detailed ? `${a.conversionRate}%` : 'Premium+';
             document.getElementById('an-rev').textContent = `₹${Number(a.totalRevenue || 0).toLocaleString('en-IN')}`;
             document.getElementById('an-pop').textContent = a.mostPopularVenue || 'N/A';
-            renderBarChart('an-trends-chart', a.monthlyTrends, 'month', 'revenue', '₹');
-            renderBarChart('an-venue-chart', a.venuePerformance, 'venueName', 'bookings');
+            if (detailed) {
+                renderBarChart('an-trends-chart', a.monthlyTrends, 'month', 'revenue', '₹');
+                renderBarChart('an-venue-chart', a.venuePerformance, 'venueName', 'bookings');
+            } else {
+                document.getElementById('an-trends-chart').innerHTML = '<p class="brand-subtitle">Detailed monthly trends require Vendors Premium or Vendors Pro.</p>';
+                document.getElementById('an-venue-chart').innerHTML = '<p class="brand-subtitle">Venue-wise performance requires Vendors Premium or Vendors Pro.</p>';
+            }
         } catch (err) { notify(err.message, 'error'); }
     }
+    window.addEventListener('ew:subscription-changed', () => { loadOverview(); });
     document.querySelectorAll('.an-range').forEach((b) => b.addEventListener('click', () => loadAnalytics(b.dataset.range)));
     document.getElementById('an-custom-btn')?.addEventListener('click', () => {
         loadAnalytics('custom', document.getElementById('an-from').value, document.getElementById('an-to').value);
@@ -1249,6 +1323,15 @@
         currentLimits = sub.limits;
         document.getElementById('team-limit-label').textContent =
             `Team accounts used: ${members.length} / ${currentLimits.maxTeamAccounts} (${currentLimits.planName})`;
+        const teamForm = document.getElementById('team-form');
+        if (teamForm) {
+            const canAddTeam = members.length < currentLimits.maxTeamAccounts;
+            const tmBtn = teamForm.querySelector('button[type="submit"]');
+            if (tmBtn) {
+                tmBtn.disabled = !canAddTeam;
+                tmBtn.textContent = canAddTeam ? 'Add Team Member' : `Team Limit Reached (${members.length}/${currentLimits.maxTeamAccounts})`;
+            }
+        }
         const tbody = document.getElementById('team-tbody');
         if (!members.length) { tbody.innerHTML = '<tr><td colspan="6">No team members invited yet.</td></tr>'; return; }
         tbody.innerHTML = '';
@@ -1320,6 +1403,223 @@
             if (el) el.min = today;
         });
     })();
+
+    // ==================== 17. VENDOR CATEGORIES ====================
+    const VENDOR_CATEGORY_SCHEMAS = {
+        'Venue & Studio Services': [
+            { key: 'venueSpecialization', label: 'Venue / Space Specialization', placeholder: 'Banquet Halls, Resorts, Film Studios, Auditoriums' },
+            { key: 'maxGuestCapacity', label: 'Typical Capacity (Guests)', type: 'number', placeholder: '500' },
+            { key: 'baseRentalPrice', label: 'Starting Rental Price (₹/day)', placeholder: '50000' },
+            { key: 'amenitiesSummary', label: 'Key Amenities', placeholder: 'AC, Parking, Green Rooms, Power Backup' }
+        ],
+        'Production & Camera Services': [
+            { key: 'productionServiceType', label: 'Production Service Type', placeholder: 'Feature Film, Ad Shoot, Wedding Cinema' },
+            { key: 'cinematographyServices', label: 'Cinematography Services', placeholder: 'DOP, Multi-cam setup, Steadicam' },
+            { key: 'cameraTypes', label: 'Camera Types and Equipment', placeholder: 'ARRI Alexa, RED V-Raptor, Sony FX6' },
+            { key: 'droneAvailability', label: 'Drone Shooting Availability', type: 'select', options: ['Yes', 'No'] },
+            { key: 'cameraProfessionals', label: 'Number of Camera Professionals', type: 'number', placeholder: '5' },
+            { key: 'servicePackages', label: 'Service Packages', placeholder: 'Half-Day / Full-Day / Feature Package' },
+            { key: 'pricing', label: 'Pricing (₹)', placeholder: '25000' },
+            { key: 'portfolioMedia', label: 'Portfolio Images / Videos URL', placeholder: 'https://...' }
+        ],
+        'Video Editing & Post-Production': [
+            { key: 'editingServices', label: 'Editing Services', placeholder: 'Offline/Online Cut, Trailer, Reels' },
+            { key: 'vfxServices', label: 'VFX Services', placeholder: 'Compositing, Roto, CGI' },
+            { key: 'animationServices', label: 'Animation Services', placeholder: '2D/3D Motion Graphics' },
+            { key: 'colorGrading', label: 'Color Grading', type: 'select', options: ['Yes - DaVinci Resolve', 'Basic Grading', 'No'] },
+            { key: 'softwareTools', label: 'Software / Tools Used', placeholder: 'Premiere Pro, DaVinci, After Effects, Nuke' },
+            { key: 'teamSize', label: 'Team Size', type: 'number', placeholder: '4' },
+            { key: 'projectPricing', label: 'Project Pricing (₹)', placeholder: '15000' },
+            { key: 'portfolioMedia', label: 'Previous Work Portfolio URL', placeholder: 'https://...' }
+        ],
+        'Audio & Music Production': [
+            { key: 'recordingStudioAvailable', label: 'Recording Studio Availability', type: 'select', options: ['Yes', 'No'] },
+            { key: 'dubbingServices', label: 'Dubbing Services', type: 'select', options: ['Yes', 'No'] },
+            { key: 'soundRecording', label: 'Sound Recording', placeholder: 'Sync Sound, Foley, Voice-over' },
+            { key: 'mixingMastering', label: 'Audio Mixing and Mastering', placeholder: '5.1 Surround, Dolby Atmos, Stereo' },
+            { key: 'equipmentDetails', label: 'Equipment Details', placeholder: 'Neumann U87, Pro Tools HDX, SSL Console' },
+            { key: 'studioFacilities', label: 'Studio Facilities', placeholder: 'Vocal Booth, Acoustic Control Room' },
+            { key: 'pricingPackages', label: 'Pricing Packages (₹)', placeholder: '12000' },
+            { key: 'audioPortfolio', label: 'Audio Portfolio URL', placeholder: 'https://...' }
+        ],
+        'Lighting & Equipment Rental': [
+            { key: 'equipmentCategories', label: 'Equipment Categories', placeholder: 'Stage Lights, Truss, Audio, Camera' },
+            { key: 'lightingEquipment', label: 'Lighting Equipment', placeholder: 'ARRI SkyPanel, Aputure 1200d, Moving Heads' },
+            { key: 'ledScreens', label: 'LED Screens', placeholder: 'P3 Indoor / Outdoor LED Wall' },
+            { key: 'soundSystems', label: 'Sound Systems', placeholder: 'Line Array, Subwoofers, Digital Mixers' },
+            { key: 'cameraRental', label: 'Camera Equipment Rental', placeholder: 'Cinema Lenses, Gimbals, Cranes' },
+            { key: 'availableQuantity', label: 'Available Equipment Quantity', type: 'number', placeholder: '25' },
+            { key: 'rentalPricing', label: 'Rental Pricing (₹/day)', placeholder: '18000' },
+            { key: 'deliverySetup', label: 'Delivery and Setup Availability', type: 'select', options: ['Yes - Full Delivery & Setup', 'Pickup Only'] }
+        ],
+        'Art, Set, Costume & Makeup': [
+            { key: 'serviceCategories', label: 'Service Categories', placeholder: 'Set Design, Art Direction, Costume, Makeup' },
+            { key: 'setDesign', label: 'Set Design', placeholder: 'Film Sets, Wedding Mandap, Stage Backdrops' },
+            { key: 'artDirection', label: 'Art Direction', placeholder: 'Concept Art, Period Props' },
+            { key: 'propsCostume', label: 'Props and Costume Services', placeholder: 'Period Costumes, Bridal & Show Wardrobe' },
+            { key: 'makeupStyling', label: 'Makeup and Styling Services', placeholder: 'Prosthetics, Bridal, Editorial Makeup' },
+            { key: 'teamSize', label: 'Team Size', type: 'number', placeholder: '10' },
+            { key: 'servicePackages', label: 'Service Packages (₹)', placeholder: '30000' },
+            { key: 'portfolioImages', label: 'Portfolio Images URL', placeholder: 'https://...' }
+        ],
+        'Event & Logistics Services': [
+            { key: 'serviceCategories', label: 'Service Categories', placeholder: 'Setup, Catering, Transport, Security' },
+            { key: 'eventSetup', label: 'Event Setup', placeholder: 'Stages, Tents, Seating, Barricades' },
+            { key: 'cateringServices', label: 'Catering Services', placeholder: 'Crew Catering, VIP Buffet' },
+            { key: 'transportationServices', label: 'Transportation Services', placeholder: 'Vanity Vans, Equipment Trucks, Fleet' },
+            { key: 'eventSupport', label: 'Event Support Services', placeholder: 'Bouncers, Housekeeping, Power Generators' },
+            { key: 'staffSize', label: 'Available Staff / Team Size', type: 'number', placeholder: '30' },
+            { key: 'serviceLocations', label: 'Service Locations', placeholder: 'Hyderabad, Bengaluru, Pan-India' },
+            { key: 'pricingPackages', label: 'Pricing Packages (₹)', placeholder: '40000' }
+        ],
+        'Marketing & Promotion Services': [
+            { key: 'digitalMarketing', label: 'Digital Marketing Services', placeholder: 'SEO, Performance Ads, PR' },
+            { key: 'entertainmentCampaign', label: 'Entertainment Campaign Management', placeholder: 'Movie Releases, Music Launches' },
+            { key: 'influencerCampaign', label: 'Influencer Campaign Management', placeholder: 'Creator Seeding, Reels Campaigns' },
+            { key: 'socialMediaPromo', label: 'Social Media Promotion', placeholder: 'Instagram, YouTube, X Promotions' },
+            { key: 'advertisingServices', label: 'Advertising Services', placeholder: 'OOH Hoardings, Print, OTT Ads' },
+            { key: 'platformsSupported', label: 'Platforms Supported', placeholder: 'YouTube, Instagram, Meta, Google' },
+            { key: 'campaignPackages', label: 'Campaign Packages (₹)', placeholder: '50000' },
+            { key: 'portfolioMedia', label: 'Previous Campaign Portfolio URL', placeholder: 'https://...' }
+        ],
+        'Other Entertainment Services': [
+            { key: 'customServiceName', label: 'Custom Service Name', placeholder: 'Fireworks, Stunt Rigging, Drone Show' },
+            { key: 'serviceDescription', label: 'Service Description', placeholder: 'Detailed overview of your specialty service' },
+            { key: 'serviceCategory', label: 'Service Category', placeholder: 'Special Effects / Talent Support' },
+            { key: 'pricing', label: 'Pricing (₹)', placeholder: '20000' },
+            { key: 'portfolioMedia', label: 'Portfolio Images / Videos URL', placeholder: 'https://...' }
+        ]
+    };
+
+    function renderVendorCategoryFields(category, savedDetails = {}) {
+        const box = document.getElementById('vc-fields');
+        const openVenuesBtn = document.getElementById('vc-open-venues-btn');
+        const servicesWrap = document.getElementById('vc-services-wrap');
+        if (openVenuesBtn) openVenuesBtn.hidden = category !== 'Venue & Studio Services';
+        if (servicesWrap) servicesWrap.hidden = !category || category === 'Venue & Studio Services';
+        if (!box) return;
+        const schema = VENDOR_CATEGORY_SCHEMAS[category];
+        if (!schema) {
+            box.innerHTML = '<p class="brand-subtitle" style="grid-column:1/-1;">Choose a category above to enter its service details.</p>';
+            return;
+        }
+        box.innerHTML = schema.map((f) => {
+            const val = savedDetails[f.key] != null ? savedDetails[f.key] : '';
+            if (f.type === 'select') {
+                return `<div class="field-group"><label for="vcf-${f.key}">${esc(f.label)}</label><select id="vcf-${f.key}" data-vcf="${f.key}">${f.options.map((o) => `<option value="${esc(o)}" ${val === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+            }
+            return `<div class="field-group"><label for="vcf-${f.key}">${esc(f.label)}</label><input type="${f.type || 'text'}" id="vcf-${f.key}" data-vcf="${f.key}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}"></div>`;
+        }).join('');
+    }
+
+    async function loadCategoryServicesList() {
+        const list = document.getElementById('vc-services-list');
+        if (!list) return;
+        try {
+            const items = await api('/api/category-vendors/services');
+            if (!items.length) {
+                list.innerHTML = '<p class="brand-subtitle">No service packages added yet. Add your first package above.</p>';
+                return;
+            }
+            list.innerHTML = items.map((s) => `
+                <article class="studio-work-card">
+                    <span class="module-tag">${esc(s.category || 'Service')}</span>
+                    <h3>${esc(s.serviceName)}</h3>
+                    <p><strong>₹${Number(s.price || 0).toLocaleString('en-IN')}</strong> <small>${esc(s.pricingUnit || 'per day')}</small></p>
+                    <p><small>${esc(s.description || '')}</small></p>
+                </article>
+            `).join('');
+        } catch (_) {
+            list.innerHTML = '<p class="brand-subtitle">Save your category above first, then add bookable packages here.</p>';
+        }
+    }
+
+    let vcSavedDetails = {};
+    async function loadVendorCategories() {
+        const sel = document.getElementById('vc-category');
+        const label = document.getElementById('vc-current-label');
+        const statusEl = document.getElementById('vc-status');
+        if (statusEl) statusEl.hidden = true;
+        try {
+            const data = await api('/api/vendor/category-profile');
+            try { vcSavedDetails = JSON.parse(data.categoryDetailsJson || '{}') || {}; } catch (_) { vcSavedDetails = {}; }
+            if (sel && data.vendorCategory) sel.value = data.vendorCategory;
+            if (label) {
+                label.textContent = data.vendorCategory
+                    ? `Active Category: ${data.vendorCategory}`
+                    : 'Select any vendor category and provide your service details';
+            }
+            renderVendorCategoryFields(sel?.value || '', vcSavedDetails);
+            if (sel?.value && sel.value !== 'Venue & Studio Services') {
+                await loadCategoryServicesList();
+            }
+        } catch (err) {
+            renderVendorCategoryFields(sel?.value || '', {});
+        }
+    }
+
+    document.getElementById('vc-open-venues-btn')?.addEventListener('click', () => openSection('venues'));
+
+    document.getElementById('vc-category')?.addEventListener('change', (e) => {
+        renderVendorCategoryFields(e.target.value, vcSavedDetails);
+    });
+
+    document.getElementById('vc-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cat = document.getElementById('vc-category')?.value || '';
+        const statusEl = document.getElementById('vc-status');
+        if (!cat) return notify('Please select a Vendor Category first.', 'error');
+        const details = {};
+        document.querySelectorAll('#vc-fields [data-vcf]').forEach((el) => {
+            details[el.dataset.vcf] = el.value;
+        });
+        try {
+            const res = await api('/api/vendor/category-profile', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ vendorCategory: cat, categoryDetailsJson: JSON.stringify(details) })
+            });
+            vcSavedDetails = details;
+            const label = document.getElementById('vc-current-label');
+            if (label) label.textContent = `Active Category: ${res.vendorCategory}`;
+            if (statusEl) {
+                statusEl.textContent = res.message || 'Vendor category and details saved successfully.';
+                statusEl.className = 'status-banner success';
+                statusEl.hidden = false;
+            }
+            if (cat !== 'Venue & Studio Services') {
+                await loadCategoryServicesList();
+            }
+            notify('Vendor category & details saved.');
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    });
+
+    document.getElementById('vc-service-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cat = document.getElementById('vc-category')?.value || '';
+        if (!cat || cat === 'Venue & Studio Services') return notify('Select and save a service category first.', 'error');
+        try {
+            await api('/api/category-vendors/services', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    serviceName: document.getElementById('vcs-name').value.trim(),
+                    category: cat,
+                    price: Number(document.getElementById('vcs-price').value || 0),
+                    pricingUnit: document.getElementById('vcs-unit').value.trim() || 'per day',
+                    description: document.getElementById('vcs-desc').value.trim(),
+                    active: true
+                })
+            });
+            document.getElementById('vc-service-form').reset();
+            await loadCategoryServicesList();
+            notify('Service package added!');
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    });
 
     // Initial boot
     loadOverview();

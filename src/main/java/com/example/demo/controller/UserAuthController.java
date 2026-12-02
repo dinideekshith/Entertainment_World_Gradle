@@ -32,7 +32,8 @@ public class UserAuthController {
                 body.get("password"),
                 body.get("phone"),
                 body.get("city"),
-                body.get("preferredLanguages")
+                body.get("preferredLanguages"),
+                body.get("referralCode")
         );
     }
 }

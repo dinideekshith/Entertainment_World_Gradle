@@ -46,7 +46,7 @@
 
     async function api(url, options = {}) {
         const res = await fetch(url, { credentials: 'same-origin', ...options });
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
             window.location.href = LOGIN_URL;
             throw new Error('Authentication required');
         }
@@ -77,25 +77,52 @@
         titleEl.textContent = title;
         bodyEl.innerHTML = html;
         backdrop.hidden = false;
+        document.body.style.overflow = 'hidden';
     }
 
     function closeModal() {
         const backdrop = document.getElementById('user-modal-backdrop');
+        const bodyEl = document.getElementById('user-modal-body');
         if (backdrop) {
             backdrop.querySelectorAll('video').forEach((v) => v.pause());
             backdrop.hidden = true;
         }
+        if (bodyEl) bodyEl.innerHTML = '';
+        document.body.style.overflow = '';
     }
 
     document.getElementById('user-modal-close')?.addEventListener('click', closeModal);
     document.getElementById('user-modal-backdrop')?.addEventListener('click', (e) => {
         if (e.target.id === 'user-modal-backdrop') closeModal();
     });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !document.getElementById('user-modal-backdrop')?.hidden) {
+            closeModal();
+        }
+    });
+
+    function buildPopupPlayerHtml(rawUrl) {
+        const url = String(rawUrl || '').trim();
+        if (!url) return '<p class="ew-meta-note">No video URL uploaded for this title yet.</p>';
+        const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+        if (ytMatch) {
+            return `<iframe src="https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1" title="Movie player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;"></iframe>`;
+        }
+        const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+        if (vimeoMatch) {
+            return `<iframe src="https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1" title="Movie player" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;"></iframe>`;
+        }
+        if (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.startsWith('/uploads/') || url.startsWith('/api/')) {
+            return `<video controls autoplay playsinline style="width:100%;max-height:420px;border-radius:12px;background:#000;" src="${esc(url)}"></video>`;
+        }
+        return `<p><a class="ew-btn ew-btn-primary ew-btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open Video Link ↗</a></p>`;
+    }
 
     function switchView(viewId) {
         state.activeView = viewId;
         document.querySelectorAll('.ew-view').forEach((v) => v.classList.toggle('active', v.dataset.viewPanel === viewId));
         document.querySelectorAll('.ew-nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === viewId));
+        document.querySelectorAll('.ew-topbar-link').forEach((t) => t.classList.toggle('active', t.dataset.gotoView === viewId));
         document.getElementById('ew-sidebar')?.classList.remove('open');
         document.getElementById('ew-sidebar-backdrop')?.classList.remove('open');
         renderAll();
@@ -200,7 +227,8 @@
 
     function renderHome() {
         const wishCount = state.savedItems.filter((s) => s.itemType.startsWith('USER_WISHLIST_')).length;
-        const followCount = state.savedItems.filter((s) => s.itemType.startsWith('USER_FOLLOW_')).length;
+        const followCount = state.savedItems.filter((s) => s.itemType === 'USER_FOLLOW_BRAND' || s.itemType === 'USER_FOLLOW_MANAGER').length
+            + state.talent.filter((t) => Boolean(t.following)).length;
         const activeBookings = state.bookings.filter((b) => b.status !== 'CANCELLED_REFUNDED').length;
 
         const statsEl = $('#home-stats-grid');
@@ -246,16 +274,24 @@
 
     function movieCardHtml(m) {
         const saved = isSaved('USER_WISHLIST_MOVIE', m.id);
+        const avg = Number(m.avgRating || 0).toFixed(1);
+        const rCount = Number(m.ratingCount || 0);
+        const cCount = Number(m.commentCount || 0);
         return `
             <article class="ew-panel">
-                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#0f172a,#312e81);">
-                    <span class="ew-media-pill">${esc(m.genre || 'Showreel')}</span>
+                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#0f172a,#312e81); ${m.thumbUrl ? `background-image:linear-gradient(180deg,rgba(15,23,42,0.35),rgba(15,23,42,0.88)),url('${esc(m.thumbUrl)}');background-size:cover;background-position:center;` : ''}">
+                    <span class="ew-media-pill">${esc(m.genre || 'Showreel')}${m.format && m.format !== m.genre ? ' · ' + esc(m.format) : ''}</span>
                     <strong>${esc(m.title)}</strong>
                 </div>
                 <p class="ew-meta-note">${esc(m.studio)} ${m.releaseLabel ? '• ' + esc(m.releaseLabel) : ''}</p>
+                <div style="display:flex; gap:10px; align-items:center; font-size:12px; margin-top:4px; color:#b45309; font-weight:700;">
+                    <span>★ ${avg} (${rCount} ${rCount === 1 ? 'rating' : 'ratings'})</span>
+                    <span style="color:#475569;">💬 ${cCount} ${cCount === 1 ? 'comment' : 'comments'}</span>
+                </div>
                 <p style="font-size:13px; margin-top:8px;">${esc(m.desc || '')}</p>
                 <div class="ew-card-actions">
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-play-movie="${m.id}">Watch</button>
+                    ${m.companyId && m.movieId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-rate-movie="${m.id}">★ Rate &amp; Comment</button>` : ''}
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_MOVIE" data-id="${m.id}" data-title="${esc(m.title)}" data-sub="${esc(m.studio)}">${saved ? 'Saved ✓' : 'Save'}</button>
                 </div>
             </article>`;
@@ -264,14 +300,19 @@
     function renderMovies() {
         const q = ($('#movie-search-input')?.value || '').trim().toLowerCase();
         const genre = ($('#movie-genre-filter')?.value || '').trim().toLowerCase();
+        const lang = ($('#movie-language-filter')?.value || '').trim().toLowerCase();
         const kindTab = state.tabs.movie;
-        const filtered = state.movies.filter((m) => {
+        let filtered = state.movies.filter((m) => {
             if (kindTab === 'trailers' && m.kind !== 'trailer') return false;
             if (kindTab === 'history' && !state.recentMovieIds.includes(Number(m.id))) return false;
-            if (genre && !String(m.genre || '').toLowerCase().includes(genre)) return false;
-            if (q && ![m.title, m.studio, m.genre, m.desc].join(' ').toLowerCase().includes(q)) return false;
+            if (genre && !`${m.genre || ''} ${m.format || ''} ${m.desc || ''}`.toLowerCase().includes(genre)) return false;
+            if (lang && !`${m.language || ''} ${m.releaseLabel || ''} ${m.desc || ''}`.toLowerCase().includes(lang)) return false;
+            if (q && ![m.title, m.studio, m.genre, m.format, m.language, m.desc].join(' ').toLowerCase().includes(q)) return false;
             return true;
         });
+        if (kindTab === 'top-rated') {
+            filtered = [...filtered].sort((a, b) => Number(b.avgRating || 0) - Number(a.avgRating || 0) || Number(b.ratingCount || 0) - Number(a.ratingCount || 0));
+        }
         const grid = $('#movies-grid');
         if (grid) {
             grid.innerHTML = filtered.length
@@ -345,30 +386,95 @@
     }
 
     function talentCardHtml(t) {
-        const followType = t.kind === 'influencer' ? 'USER_FOLLOW_INFLUENCER' : 'USER_FOLLOW_ACTOR';
-        const following = isSaved(followType, t.id);
-        const saved = isSaved('USER_WISHLIST_TALENT', t.id);
+        const following = Boolean(t.following);
+        const liked = Boolean(t.liked);
+        const followersCount = Number(t.followersCount || 0);
+        const likesCount = Number(t.likesCount || 0);
+        const reelsCount = Array.isArray(t.videos) ? t.videos.length : Number(t.videosCount || 0);
+        const avatar = t.photoUrl
+            ? `<img src="${esc(t.photoUrl)}" alt="${esc(t.name)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid #e2e8f0;">`
+            : `<span style="width:48px;height:48px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;background:#f1f5f9;color:#0f172a;flex-shrink:0;">${esc((t.name || 'S').slice(0, 2).toUpperCase())}</span>`;
         return `
             <article class="ew-panel">
-                <h3>${esc(t.name)} ${t.verified ? '<span class="ew-verified-pill">Verified</span>' : ''}</h3>
-                <p class="ew-meta-note">${esc(t.role)} • ${esc(t.city || '')}</p>
-                <p style="font-size:13px; margin-top:8px;">${esc(t.bio || 'No bio added yet.')}</p>
+                <div style="display:flex;gap:12px;align-items:center;">
+                    ${avatar}
+                    <div style="min-width:0;">
+                        <h3 style="margin:0;cursor:pointer;" data-view-talent="${t.id}">${esc(t.name)} ${t.verified ? '<span class="ew-verified-pill">Verified</span>' : ''}</h3>
+                        <p class="ew-meta-note" style="margin:2px 0 0;">${esc(t.role)} • ${esc(t.city || '')}</p>
+                        <p class="ew-meta-note" style="margin:2px 0 0;">${followersCount} followers • ${likesCount} likes${reelsCount ? ' • ' + reelsCount + ' reels' : ''}</p>
+                    </div>
+                </div>
+                <p style="font-size:13px; margin-top:10px;">${esc(t.bio || 'No bio added yet.')}</p>
                 <div class="ew-card-actions">
-                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-toggle-save="${followType}" data-id="${t.id}" data-title="${esc(t.name)}" data-sub="${esc(t.role)}">${following ? 'Following ✓' : 'Follow'}</button>
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_TALENT" data-id="${t.id}" data-title="${esc(t.name)}" data-sub="${esc(t.city)}">${saved ? 'Saved ✓' : 'Save'}</button>
+                    <button type="button" class="ew-btn ${following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm" data-follow-talent="${t.id}">${following ? 'Following ✓' : 'Follow'}</button>
+                    <button type="button" class="ew-btn ${liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm" data-like-talent="${t.id}">${liked ? '♥ Liked' : '♡ Like'} (${likesCount})</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-talent="${t.id}">View Profile</button>
                 </div>
             </article>`;
+    }
+
+    function openTalentProfileModal(t) {
+        if (!t) return;
+        const following = Boolean(t.following);
+        const liked = Boolean(t.liked);
+        const followersCount = Number(t.followersCount || 0);
+        const likesCount = Number(t.likesCount || 0);
+        const reels = Array.isArray(t.videos) ? t.videos : [];
+        const avatar = t.photoUrl
+            ? `<img src="${esc(t.photoUrl)}" alt="${esc(t.name)}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #e2e8f0;">`
+            : `<span style="width:64px;height:64px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;background:#0f172a;color:#fff;flex-shrink:0;">${esc((t.name || 'S').slice(0, 2).toUpperCase())}</span>`;
+
+        const html = `
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+                ${avatar}
+                <div style="flex:1;min-width:200px;">
+                    <div style="font-weight:700;font-size:17px;">${esc(t.name)} ${t.verified ? '<span class="ew-verified-pill">Verified</span>' : ''}</div>
+                    <div class="ew-meta-note">${esc(t.role)}${t.city ? ' • ' + esc(t.city) : ''}</div>
+                    <div class="ew-meta-note" style="margin-top:4px;"><strong>${followersCount}</strong> followers • <strong>${likesCount}</strong> likes • <strong>${reels.length}</strong> uploaded reels</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="ew-btn ${following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm" data-follow-talent="${t.id}" data-in-modal="1">${following ? 'Following ✓' : 'Follow'}</button>
+                    <button type="button" class="ew-btn ${liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm" data-like-talent="${t.id}" data-in-modal="1">${liked ? '♥ Liked' : '♡ Like'} (${likesCount})</button>
+                </div>
+            </div>
+            <p style="margin:0 0 12px;font-size:14px;line-height:1.5;">${esc(t.bio || 'Verified entertainment professional on Entertainment World.')}</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13.5px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:14px;">
+                <div><strong>Category:</strong> ${esc(t.role || 'Talent')}</div>
+                <div><strong>City:</strong> ${esc(t.city || 'India')}</div>
+                <div><strong>Languages:</strong> ${esc(t.languages || 'Hindi, English')}</div>
+                <div><strong>Experience:</strong> ${esc(t.experienceCategory || 'Professional')}</div>
+                <div><strong>Skills:</strong> ${esc(t.skills || 'Performance & Acting')}</div>
+                <div><strong>Availability:</strong> ${esc(t.availabilityLabel || 'Available for projects')}</div>
+            </div>
+            <div>
+                <h3 style="margin:0 0 10px;font-size:15px;">Uploaded Reels &amp; Videos (${reels.length})</h3>
+                ${reels.length ? `<div style="display:grid;gap:12px;">${reels.map((v) => `
+                    <div style="border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff;">
+                        <div style="font-weight:600;font-size:13px;margin-bottom:6px;">${esc(v.title || 'Showreel')} <span class="ew-meta-note">• ${esc(v.category || 'Showreel')}${v.durationLabel ? ' • ' + esc(v.durationLabel) : ''}</span></div>
+                        ${/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(String(v.videoUrl || '')) || String(v.videoUrl || '').startsWith('/uploads/') || String(v.videoUrl || '').startsWith('/api/')
+                            ? `<video controls preload="metadata" style="width:100%;max-height:280px;border-radius:10px;background:#000;" src="${esc(v.videoUrl)}"></video>`
+                            : buildPopupPlayerHtml(v.videoUrl)}
+                    </div>
+                `).join('')}</div>` : '<p class="ew-meta-note">No showreels uploaded yet.</p>'}
+            </div>
+        `;
+        openModal(t.name || 'Profile', html);
     }
 
     function renderTalent() {
         const tab = state.tabs.talent;
         const q = ($('#talent-search-input')?.value || '').trim().toLowerCase();
-        const filtered = state.talent.filter((t) => {
+        let filtered = state.talent.filter((t) => {
             if (tab === 'actors' && t.kind === 'influencer') return false;
             if (tab === 'influencers' && t.kind !== 'influencer') return false;
-            if (q && ![t.name, t.role, t.city, t.bio].join(' ').toLowerCase().includes(q)) return false;
+            if (tab === 'updates' && !(Array.isArray(t.videos) && t.videos.length > 0) && !t.bio) return false;
+            if (tab === 'network' && !t.following) return false;
+            if (q && ![t.name, t.role, t.city, t.bio, t.skills, t.languages].join(' ').toLowerCase().includes(q)) return false;
             return true;
         });
+        if (tab === 'popular') {
+            filtered = [...filtered].sort((a, b) => ((b.followersCount || 0) + (b.likesCount || 0)) - ((a.followersCount || 0) + (a.likesCount || 0)));
+        }
         const grid = $('#talent-grid');
         if (grid) {
             grid.innerHTML = filtered.length ? filtered.map(talentCardHtml).join('') : '<p class="ew-meta-note">No registered actors or influencers match your filter.</p>';
@@ -430,6 +536,7 @@
                 <p class="ew-meta-note">${esc(b.bookingCode)} • ${esc(b.venueOrHost)} ${b.scheduledSlot ? '• ' + esc(b.scheduledSlot) : ''}</p>
                 <p style="margin-top:8px;">Amount: <strong>₹${Number(b.amount || 0).toLocaleString('en-IN')}</strong> • Status: <strong>${esc(b.status)}</strong></p>
                 ${b.ticketCode ? `<p class="ew-meta-note">Ticket Code: <strong>${esc(b.ticketCode)}</strong></p>` : ''}
+                ${b.notes ? `<p class="ew-meta-note">${esc(b.notes)}</p>` : ''}
                 ${b.refundNote ? `<p class="ew-meta-note">${esc(b.refundNote)}</p>` : ''}
                 ${b.status !== 'CANCELLED_REFUNDED' ? `<div class="ew-card-actions"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-cancel-booking="${b.id}">Cancel Booking</button></div>` : ''}
             </article>`).join('') : '<p class="ew-meta-note">No bookings or event enquiries in your account yet.</p>';
@@ -489,12 +596,19 @@
             talent: 'USER_WISHLIST_TALENT',
             managers: 'USER_WISHLIST_MANAGER'
         }, state.tabs.wish);
-        renderSavedTab('#following-grid', {
-            actors: 'USER_FOLLOW_ACTOR',
-            influencers: 'USER_FOLLOW_INFLUENCER',
-            brands: 'USER_FOLLOW_BRAND',
-            managers: 'USER_FOLLOW_MANAGER'
-        }, state.tabs.follow);
+        if (state.tabs.follow === 'actors' || state.tabs.follow === 'influencers') {
+            const followGrid = $('#following-grid');
+            if (followGrid) {
+                const wantInf = state.tabs.follow === 'influencers';
+                const list = state.talent.filter((t) => Boolean(t.following) && (wantInf ? t.kind === 'influencer' : t.kind !== 'influencer'));
+                followGrid.innerHTML = list.length ? list.map(talentCardHtml).join('') : '<p class="ew-meta-note">You are not following anyone in this category yet.</p>';
+            }
+        } else {
+            renderSavedTab('#following-grid', {
+                brands: 'USER_FOLLOW_BRAND',
+                managers: 'USER_FOLLOW_MANAGER'
+            }, state.tabs.follow);
+        }
         renderNotifications();
     }
 
@@ -529,6 +643,45 @@
             return;
         }
 
+        const followTalentBtn = e.target.closest('[data-follow-talent]');
+        if (followTalentBtn) {
+            const id = Number(followTalentBtn.dataset.followTalent);
+            const t = state.talent.find((x) => Number(x.id) === id);
+            if (!t) return;
+            try {
+                const res = await api(`/api/platform/follow/${id}`, { method: t.following ? 'DELETE' : 'POST' });
+                t.following = Boolean(res.following);
+                t.followersCount = Number(res.followersCount ?? t.followersCount ?? 0);
+                renderAll();
+                if (followTalentBtn.dataset.inModal === '1') openTalentProfileModal(t);
+                showToast(t.following ? `Following ${t.name}` : `Unfollowed ${t.name}`);
+            } catch (err) { showToast(err.message); }
+            return;
+        }
+
+        const likeTalentBtn = e.target.closest('[data-like-talent]');
+        if (likeTalentBtn) {
+            const id = Number(likeTalentBtn.dataset.likeTalent);
+            const t = state.talent.find((x) => Number(x.id) === id);
+            if (!t) return;
+            try {
+                const res = await api(`/api/platform/like/${id}`, { method: t.liked ? 'DELETE' : 'POST' });
+                t.liked = Boolean(res.liked);
+                t.likesCount = Number(res.likesCount ?? t.likesCount ?? 0);
+                renderAll();
+                if (likeTalentBtn.dataset.inModal === '1') openTalentProfileModal(t);
+                showToast(t.liked ? `Liked ${t.name}` : `Removed like for ${t.name}`);
+            } catch (err) { showToast(err.message); }
+            return;
+        }
+
+        const viewTalentBtn = e.target.closest('[data-view-talent]');
+        if (viewTalentBtn) {
+            const t = state.talent.find((x) => Number(x.id) === Number(viewTalentBtn.dataset.viewTalent));
+            if (t) openTalentProfileModal(t);
+            return;
+        }
+
         const saveBtn = e.target.closest('[data-toggle-save]');
         if (saveBtn) {
             try {
@@ -539,16 +692,105 @@
         }
 
         const playBtn = e.target.closest('[data-play-movie]');
-        if (playBtn) {
-            const m = state.movies.find((x) => Number(x.id) === Number(playBtn.dataset.playMovie));
+        const rateBtn = e.target.closest('[data-rate-movie]');
+        if (playBtn || rateBtn) {
+            const targetMovieId = Number((playBtn || rateBtn).dataset.playMovie || (playBtn || rateBtn).dataset.rateMovie);
+            const m = state.movies.find((x) => Number(x.id) === targetMovieId);
             if (!m) return;
-            state.recentMovieIds = [Number(m.id), ...state.recentMovieIds.filter((x) => x !== Number(m.id))].slice(0, 6);
-            const url = String(m.videoUrl || '');
-            const player = /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url) || url.startsWith('/uploads/')
-                ? `<video controls autoplay style="width:100%;max-height:360px;border-radius:12px;background:#000;" src="${esc(url)}"></video>`
-                : `<p>${url ? `<a class="ew-btn ew-btn-primary ew-btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open Video Link ↗</a>` : 'No video URL uploaded.'}</p>`;
-            openModal(m.title, `${player}<p style="margin-top:12px;"><strong>${esc(m.studio)}</strong></p><p>${esc(m.desc || '')}</p>`);
-            renderHome();
+            if (playBtn) {
+                state.recentMovieIds = [Number(m.id), ...state.recentMovieIds.filter((x) => x !== Number(m.id))].slice(0, 6);
+                renderHome();
+            }
+            const player = playBtn ? (typeof buildPopupPlayerHtml === 'function' ? buildPopupPlayerHtml(m.videoUrl) : `<video controls autoplay style="width:100%;max-height:320px;border-radius:12px;background:#000;" src="${esc(m.videoUrl)}"></video>`) : '';
+
+            const canReview = Boolean(m.companyId && m.movieId);
+            const reviewBoxHtml = canReview ? `
+                <hr style="margin:14px 0;border:none;border-top:1px solid #e2e8f0;">
+                <div id="mv-rev-summary" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <strong>Audience Rating: ★ <span id="mv-rev-avg">${Number(m.avgRating || 0).toFixed(1)}</span> / 5 (<span id="mv-rev-cnt">${Number(m.ratingCount || 0)}</span> ratings)</strong>
+                    <span class="ew-meta-note"><span id="mv-cmt-cnt">${Number(m.commentCount || 0)}</span> comments</span>
+                </div>
+                <form id="mv-review-form" style="display:grid;gap:8px;margin-bottom:12px;padding:10px;background:#f8fafc;border-radius:10px;">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                        <span style="font-size:13px;font-weight:700;">Your Rating:</span>
+                        <div id="mv-star-btns" style="display:flex;gap:4px;">
+                            ${[1, 2, 3, 4, 5].map(n => `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm mv-star-pick" data-val="${n}" style="padding:4px 9px;">${n} ★</button>`).join('')}
+                        </div>
+                        <input type="hidden" id="mv-selected-rating" value="5">
+                    </div>
+                    <textarea id="mv-comment-inp" class="ew-input" rows="2" placeholder="Write your comment or review about this movie..."></textarea>
+                    <div style="display:flex;justify-content:flex-end;">
+                        <button type="submit" class="ew-btn ew-btn-primary ew-btn-sm">Submit Rating &amp; Comment</button>
+                    </div>
+                </form>
+                <div id="mv-reviews-list" style="max-height:220px;overflow-y:auto;display:grid;gap:8px;"><p class="ew-meta-note">Loading comments...</p></div>
+            ` : '';
+
+            openModal(m.title, `${player}<p style="margin-top:10px;"><strong>${esc(m.studio)}</strong> · <span class="ew-meta-note">${esc(m.genre || 'Movie')}</span></p><p>${esc(m.desc || '')}</p>${reviewBoxHtml}`);
+
+            if (canReview) {
+                let chosenRating = 5;
+                const highlightStars = (val) => {
+                    chosenRating = val;
+                    document.getElementById('mv-selected-rating').value = String(val);
+                    document.querySelectorAll('.mv-star-pick').forEach(btn => {
+                        const active = Number(btn.dataset.val) <= val;
+                        btn.style.background = active ? '#f59e0b' : '';
+                        btn.style.color = active ? '#fff' : '';
+                        btn.style.borderColor = active ? '#f59e0b' : '';
+                    });
+                };
+                highlightStars(5);
+                document.querySelectorAll('.mv-star-pick').forEach(btn => btn.addEventListener('click', () => highlightStars(Number(btn.dataset.val))));
+
+                const renderReviewsList = (data) => {
+                    m.avgRating = data.avgRating || 0;
+                    m.ratingCount = data.ratingCount || 0;
+                    m.commentCount = data.commentCount || 0;
+                    const avgEl = document.getElementById('mv-rev-avg');
+                    const cntEl = document.getElementById('mv-rev-cnt');
+                    const cmtEl = document.getElementById('mv-cmt-cnt');
+                    if (avgEl) avgEl.textContent = Number(m.avgRating).toFixed(1);
+                    if (cntEl) cntEl.textContent = String(m.ratingCount);
+                    if (cmtEl) cmtEl.textContent = String(m.commentCount);
+                    const listBox = document.getElementById('mv-reviews-list');
+                    if (listBox) {
+                        const revs = data.reviews || [];
+                        listBox.innerHTML = revs.length ? revs.map(r => `
+                            <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;">
+                                <div style="display:flex;justify-content:space-between;gap:8px;">
+                                    <strong>${esc(r.reviewerName)} <small style="color:#64748b;">(${esc(r.reviewerRole)})</small></strong>
+                                    ${r.rating ? `<span style="color:#b45309;font-weight:700;">${'★'.repeat(r.rating)} (${r.rating}/5)</span>` : ''}
+                                </div>
+                                ${r.commentText ? `<div style="margin-top:4px;">${esc(r.commentText)}</div>` : ''}
+                                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${esc(String(r.createdAt || '').replace('T', ' ').slice(0, 16))}</div>
+                            </div>`).join('') : '<p class="ew-meta-note">No ratings or comments yet. Be the first to rate!</p>';
+                    }
+                    renderMovies();
+                };
+
+                api(`/api/movies/${m.companyId}/${encodeURIComponent(m.movieId)}/reviews`).then(renderReviewsList).catch(() => {});
+
+                document.getElementById('mv-review-form')?.addEventListener('submit', async (ev) => {
+                    ev.preventDefault();
+                    try {
+                        const res = await api(`/api/movies/${m.companyId}/${encodeURIComponent(m.movieId)}/reviews`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                rating: chosenRating,
+                                commentText: document.getElementById('mv-comment-inp')?.value || '',
+                                movieTitle: m.title
+                            })
+                        });
+                        if (document.getElementById('mv-comment-inp')) document.getElementById('mv-comment-inp').value = '';
+                        renderReviewsList(res);
+                        showToast('Thank you! Your rating and comment have been published.');
+                    } catch (err) {
+                        showToast(err.message);
+                    }
+                });
+            }
             return;
         }
 
@@ -556,22 +798,47 @@
         if (bookBtn) {
             const ev = state.events.find((x) => Number(x.id) === Number(bookBtn.dataset.bookEvent));
             if (!ev) return;
+            const amount = Number(ev.price || 0);
             try {
-                await api('/api/users/dashboard/bookings', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        bookingType: 'EVENT_PASS',
-                        targetId: ev.id,
-                        title: ev.title,
-                        venueOrHost: `${ev.venue} (${ev.organizer})`,
-                        scheduledSlot: `${ev.date} ${ev.time}`.trim(),
-                        amount: ev.price || 0
-                    })
-                });
-                showToast('Event pass confirmed!');
+                if (amount > 0) {
+                    if (!window.EWRazorpay) {
+                        throw new Error('Razorpay checkout script is not loaded.');
+                    }
+                    await window.EWRazorpay.checkout({
+                        amount,
+                        currency: 'INR',
+                        receipt: `evt_pass_${ev.id}`,
+                        description: `Event Pass: ${ev.title}`,
+                        buttonEl: bookBtn,
+                        metadata: {
+                            moduleType: 'EVENT_PASS',
+                            targetId: ev.id,
+                            title: ev.title,
+                            venueOrHost: `${ev.venue} (${ev.organizer})`,
+                            scheduledSlot: `${ev.date} ${ev.time}`.trim()
+                        }
+                    });
+                    showToast('Razorpay payment verified & Event Pass confirmed!');
+                } else {
+                    await api('/api/users/dashboard/bookings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            bookingType: 'EVENT_PASS',
+                            targetId: ev.id,
+                            title: ev.title,
+                            venueOrHost: `${ev.venue} (${ev.organizer})`,
+                            scheduledSlot: `${ev.date} ${ev.time}`.trim(),
+                            amount: 0
+                        })
+                    });
+                    showToast('Free event pass confirmed!');
+                }
                 await loadOverview();
-            } catch (err) { showToast(err.message); }
+            } catch (err) {
+                if (err && err.cancelled) return;
+                showToast(err.message);
+            }
             return;
         }
 
@@ -627,7 +894,7 @@
         }
     });
 
-    ['movie-view-select', 'movie-genre-filter'].forEach((id) => document.getElementById(id)?.addEventListener('change', (e) => {
+    ['movie-view-select', 'movie-genre-filter', 'movie-language-filter'].forEach((id) => document.getElementById(id)?.addEventListener('change', (e) => {
         if (id === 'movie-view-select') state.tabs.movie = e.target.value;
         renderMovies();
     }));

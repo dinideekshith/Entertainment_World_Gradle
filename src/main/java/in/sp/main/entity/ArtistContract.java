@@ -25,6 +25,10 @@ public class ArtistContract {
     @Column(nullable = false)
     private Long artistId;
 
+    private Long applicationId;
+
+    private Long offerId;
+
     @Column(length = 120)
     private String roleName;
 
@@ -49,6 +53,17 @@ public class ArtistContract {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    @Column(columnDefinition = "TEXT")
+    private String workingConditions;
+
+    @Column(length = 200)
+    private String shootingDates;
+
+    private LocalDateTime actorSignedAt;
+
+    @Column(length = 140)
+    private String actorSignatureName;
 
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -94,4 +109,22 @@ public class ArtistContract {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public Long getApplicationId() { return applicationId; }
+    public void setApplicationId(Long applicationId) { this.applicationId = applicationId; }
+
+    public Long getOfferId() { return offerId; }
+    public void setOfferId(Long offerId) { this.offerId = offerId; }
+
+    public String getWorkingConditions() { return workingConditions; }
+    public void setWorkingConditions(String workingConditions) { this.workingConditions = workingConditions; }
+
+    public String getShootingDates() { return shootingDates; }
+    public void setShootingDates(String shootingDates) { this.shootingDates = shootingDates; }
+
+    public LocalDateTime getActorSignedAt() { return actorSignedAt; }
+    public void setActorSignedAt(LocalDateTime actorSignedAt) { this.actorSignedAt = actorSignedAt; }
+
+    public String getActorSignatureName() { return actorSignatureName; }
+    public void setActorSignatureName(String actorSignatureName) { this.actorSignatureName = actorSignatureName; }
 }

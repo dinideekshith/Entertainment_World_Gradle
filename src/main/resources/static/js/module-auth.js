@@ -240,8 +240,24 @@
         regStartAgeEl?.addEventListener('input', applyAgeAndExperienceRestriction);
     }
 
+    const useDeferredOtp = role === 'VENDOR' || role === 'EVENT_MANAGEMENT';
+
+    const otpGate = (window.EWEmailOtpGate && registerForm && role && role !== 'ADMIN')
+        ? window.EWEmailOtpGate.attach({
+            formId: 'panel-register',
+            emailInputId: 'register-email',
+            submitBtnId: 'register-submit',
+            role: role,
+            deferUntilSubmit: useDeferredOtp
+        })
+        : null;
+
     registerForm.addEventListener('submit', (event) => {
         event.preventDefault();
+        if (!useDeferredOtp && otpGate && !otpGate.isVerified()) {
+            showStatus('Please verify your email address with OTP before completing registration.', 'error');
+            return;
+        }
         const fullName = document.getElementById('register-name').value.trim();
         const email = document.getElementById('register-email').value.trim();
         const password = document.getElementById('register-password').value;
@@ -282,6 +298,7 @@
         }
 
         const submitBtn = document.getElementById('register-submit');
+        const referralCode = document.getElementById('register-referral-code')?.value.trim() || '';
         if (mode === 'brand-simple') {
             const organizationName = document.getElementById('register-org').value.trim();
             const address = document.getElementById('register-address')?.value.trim() || '';
@@ -378,6 +395,7 @@
             formData.append('city', city);
             formData.append('portfolioOrBio', portfolioOrBio);
             formData.append('photoFile', photoInput.files[0]);
+            if (referralCode) formData.append('referralCode', referralCode);
 
             sendRequest(
                 `${apiBase}/register`,
@@ -415,7 +433,10 @@
                 { id: 'register-country', param: 'country', label: 'Country' },
                 { id: 'register-state', param: 'state', label: 'State' },
                 { id: 'register-city', param: 'city', label: 'City' },
+                { id: 'register-area', param: 'area', label: 'Area / Locality' },
+                { id: 'register-address', param: 'address', label: 'Business Address' },
                 { id: 'register-pincode', param: 'pincode', label: 'Pincode' },
+                { id: 'register-about', param: 'aboutUs', label: 'Business Description' },
                 { id: 'register-website', param: 'websiteUrl', label: 'Business Website URL', type: 'url' }
             ];
 
@@ -474,21 +495,30 @@
 
             if (registerTerms) formData.append('acceptedTerms', String(registerTerms.checked));
             if (registerPrivacy) formData.append('acceptedPrivacyPolicy', String(registerPrivacy.checked));
+            if (referralCode) formData.append('referralCode', referralCode);
 
-            sendRequest(
-                `${apiBase}/register`,
-                {
-                    method: 'POST',
-                    body: formData
-                },
-                submitBtn,
-                (data) => {
-                    registerForm.reset();
-                    switchTab('login');
-                    document.getElementById('login-email').value = data.email;
-                    showStatus(data.message, 'success');
-                }
-            );
+            const submitVendorDocRegistration = () => {
+                sendRequest(
+                    `${apiBase}/register`,
+                    {
+                        method: 'POST',
+                        body: formData
+                    },
+                    submitBtn,
+                    (data) => {
+                        registerForm.reset();
+                        otpGate?.reset?.();
+                        switchTab('login');
+                        document.getElementById('login-email').value = data.email;
+                        showStatus(data.message || 'Registration submitted and sent for Admin approval.', 'success');
+                    }
+                );
+            };
+            if (useDeferredOtp && otpGate && !otpGate.isVerified()) {
+                otpGate.requireOtpAndRun(submitVendorDocRegistration, (errMsg) => showStatus(errMsg, 'error'));
+                return;
+            }
+            submitVendorDocRegistration();
             return;
         }
 
@@ -508,6 +538,7 @@
             formData.append('documentNumber', document.getElementById('register-doc-number')?.value.trim() || '');
             const docFile = document.getElementById('register-doc-file')?.files?.[0];
             if (docFile) formData.append('documentFile', docFile);
+            if (referralCode) formData.append('referralCode', referralCode);
 
             sendRequest(
                 `${apiBase}/register`,
@@ -541,7 +572,8 @@
                         phone,
                         city,
                         preferredLanguages,
-                        portfolioOrBio
+                        portfolioOrBio,
+                        referralCode
                     })
                 },
                 submitBtn,

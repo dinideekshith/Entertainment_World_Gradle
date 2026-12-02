@@ -4,11 +4,14 @@
         overview: { applicationsCount: 0, shortlistedCount: 0, auditionsCount: 0, earningsInr: 0, videosCount: 0 },
         opportunities: [],
         applications: [],
+        eventApplications: [],
         auditionInvitations: [],
         eventInvitations: [],
         brandInvitations: [],
         wishlist: [],
         directory: [],
+        network: { connections: [], incomingRequests: [], outgoingRequests: [], discover: [] },
+        myReviews: [],
         videos: [],
         availabilityDates: [],
         notifications: [],
@@ -17,6 +20,8 @@
         subData: { activeSubscription: null, availablePlans: [], history: [] },
         filters: {
             appStatus: 'All',
+            audHistFilter: 'All',
+            evHistFilter: 'All',
             auditionStatus: 'All',
             eventStatus: 'All',
             brandStatus: 'All',
@@ -24,6 +29,7 @@
         },
         activeInvRef: null,
         activeChatPerson: null,
+        activeReviewTarget: null,
         compareTrack: 'professional'
     };
 
@@ -42,7 +48,7 @@
 
     async function api(url, options = {}) {
         const res = await fetch(url, { credentials: 'same-origin', ...options });
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
             window.location.href = document.body.dataset.login || '/actors-login.html';
             throw new Error('Authentication required');
         }
@@ -132,6 +138,20 @@
             appChip.classList.add('active');
             state.filters.appStatus = appChip.dataset.appFilter;
             renderAllApplications();
+        }
+        const audHistChip = e.target.closest('[data-aud-hist-filter]');
+        if (audHistChip) {
+            document.querySelectorAll('[data-aud-hist-filter]').forEach((c) => c.classList.remove('active'));
+            audHistChip.classList.add('active');
+            state.filters.audHistFilter = audHistChip.dataset.audHistFilter || 'All';
+            renderApplicationsHistory();
+        }
+        const evHistChip = e.target.closest('[data-ev-hist-filter]');
+        if (evHistChip) {
+            document.querySelectorAll('[data-ev-hist-filter]').forEach((c) => c.classList.remove('active'));
+            evHistChip.classList.add('active');
+            state.filters.evHistFilter = evHistChip.dataset.evHistFilter || 'All';
+            renderApplicationsHistory();
         }
         const audChip = e.target.closest('[data-audition-inv-filter]');
         if (audChip) {
@@ -466,16 +486,20 @@
         return hay.includes(c);
     }
 
-    async function applyToOpportunity(opp) {
+    async function applyToOpportunity(opp, extras = {}) {
         const latestVideo = state.videos && state.videos.length ? state.videos[0] : null;
         const res = await api('/api/workflow/professional/apply', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 projectId: opp.backendProjectId,
+                actingRequirementId: opp.actingRequirementId || null,
                 roleName: opp.roleName || opp.category,
-                auditionSubmissionTitle: latestVideo ? latestVideo.title : '',
-                auditionVideoUrl: latestVideo ? latestVideo.videoUrl : ''
+                coverMessage: extras.coverMessage || '',
+                portfolioUrl: extras.portfolioUrl || '',
+                additionalPhotos: extras.additionalPhotos || [],
+                auditionSubmissionTitle: extras.auditionSubmissionTitle || (latestVideo ? latestVideo.title : ''),
+                auditionVideoUrl: extras.auditionVideoUrl || (latestVideo ? latestVideo.videoUrl : '')
             })
         });
         showToast(res.message || 'Application submitted');
@@ -485,11 +509,102 @@
         renderAuditionCastingCalls();
     }
 
+    function openApplyCastingModal(opp) {
+        state.activeInvRef = null;
+        const latestVideo = state.videos && state.videos.length ? state.videos[0] : null;
+        $('#ew-inv-modal-badge').textContent = `Apply for ${opp.roleName || opp.category || 'Role'}`;
+        $('#ew-inv-modal-title').textContent = `${opp.title || 'Casting Call'} — ${opp.roleName || opp.category || 'Role'}`;
+        $('#ew-inv-modal-subtitle').textContent = `${opp.company || 'Studio'} • ${opp.location || 'India'} • ${opp.budget || 'Negotiable'}`;
+        $('#ew-inv-negotiate-form').hidden = true;
+
+        $('#ew-inv-modal-body').innerHTML = `
+            <form id="ew-pro-apply-form" style="display:flex;flex-direction:column;gap:10px;">
+                <div>
+                    <label style="font-weight:700;font-size:0.84rem;">Application Message / Why you fit this role</label>
+                    <textarea id="apply-cover-msg" class="ew-input" rows="3" placeholder="Share relevant acting credits, availability, or language fluency..."></textarea>
+                </div>
+                <div>
+                    <label style="font-weight:700;font-size:0.84rem;">Portfolio / Showreel Link (Optional)</label>
+                    <input type="url" id="apply-portfolio-url" class="ew-input" placeholder="https://..." value="${escapeHtml(state.profile?.portfolioUrl || '')}">
+                </div>
+                <div>
+                    <label style="font-weight:700;font-size:0.84rem;">Audition / Intro Video URL</label>
+                    <input type="url" id="apply-video-url" class="ew-input" placeholder="Existing reel URL or upload below..." value="${escapeHtml(latestVideo ? latestVideo.videoUrl : '')}">
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div>
+                        <label style="font-weight:700;font-size:0.8rem;">Upload Additional Photos</label>
+                        <input type="file" id="apply-extra-photos" class="ew-input" accept="image/*" multiple>
+                    </div>
+                    <div>
+                        <label style="font-weight:700;font-size:0.8rem;">Or Upload Audition Self-Tape</label>
+                        <input type="file" id="apply-video-file" class="ew-input" accept="video/*">
+                    </div>
+                </div>
+            </form>`;
+
+        const actions = $('#ew-inv-modal-actions');
+        actions.innerHTML = '';
+        const submitBtn = document.createElement('button');
+        submitBtn.type = 'button';
+        submitBtn.className = 'ew-btn ew-btn-primary ew-btn-sm';
+        submitBtn.textContent = 'Submit Application →';
+        submitBtn.addEventListener('click', async () => {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+            try {
+                const additionalPhotos = [];
+                const photoInput = document.getElementById('apply-extra-photos');
+                if (photoInput && photoInput.files && photoInput.files.length) {
+                    for (const file of photoInput.files) {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        const upRes = await fetch('/api/workflow/professional/apply/upload', { method: 'POST', credentials: 'include', body: fd });
+                        const upData = await upRes.json();
+                        if (!upRes.ok) throw new Error(upData.message || upData.error || 'Photo upload failed');
+                        if (upData.fileUrl) additionalPhotos.push(upData.fileUrl);
+                    }
+                }
+                let videoUrl = (document.getElementById('apply-video-url')?.value || '').trim();
+                const vidInput = document.getElementById('apply-video-file');
+                if (vidInput && vidInput.files && vidInput.files[0]) {
+                    const fd = new FormData();
+                    fd.append('file', vidInput.files[0]);
+                    const upRes = await fetch('/api/workflow/professional/apply/upload', { method: 'POST', credentials: 'include', body: fd });
+                    const upData = await upRes.json();
+                    if (!upRes.ok) throw new Error(upData.message || upData.error || 'Video upload failed');
+                    if (upData.fileUrl) videoUrl = upData.fileUrl;
+                }
+                await applyToOpportunity(opp, {
+                    coverMessage: (document.getElementById('apply-cover-msg')?.value || '').trim(),
+                    portfolioUrl: (document.getElementById('apply-portfolio-url')?.value || '').trim(),
+                    additionalPhotos,
+                    auditionVideoUrl: videoUrl,
+                    auditionSubmissionTitle: videoUrl ? `${opp.roleName || opp.category} Self-Tape` : ''
+                });
+                $('#ew-inv-modal').hidden = true;
+            } catch (err) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Application →';
+                showToast(err.message);
+            }
+        });
+        actions.appendChild(submitBtn);
+        $('#ew-inv-modal').hidden = false;
+    }
+
+    function isOpportunityApplied(opp) {
+        const activeApps = state.applications.filter((a) => String(a.status || '').toUpperCase() !== 'WITHDRAWN');
+        if (opp.actingRequirementId) {
+            return activeApps.some((a) => String(a.actingRequirementId) === String(opp.actingRequirementId));
+        }
+        return activeApps.some((a) => String(a.backendProjectId) === String(opp.backendProjectId));
+    }
+
     function openOpportunityBriefModal(opp) {
         state.activeInvRef = null;
         const isBrand = opp.sourceType === 'BRAND';
-        const appliedProjectIds = new Set(state.applications.map((a) => String(a.backendProjectId)));
-        const isApplied = !isBrand && appliedProjectIds.has(String(opp.backendProjectId));
+        const isApplied = !isBrand && isOpportunityApplied(opp);
 
         $('#ew-inv-modal-badge').textContent = isBrand ? 'Brand Campaign' : `${opp.category || 'Casting Call'} • ${opp.projectType || 'Project'}`;
         $('#ew-inv-modal-title').textContent = opp.title || 'Casting Call';
@@ -523,16 +638,7 @@
             applyBtn.className = `ew-btn ${isApplied ? 'ew-btn-outline' : 'ew-btn-primary'} ew-btn-sm`;
             applyBtn.disabled = isApplied;
             applyBtn.textContent = isApplied ? 'Already Applied ✓' : 'Apply for This Role →';
-            applyBtn.addEventListener('click', async () => {
-                applyBtn.disabled = true;
-                try {
-                    await applyToOpportunity(opp);
-                    $('#ew-inv-modal').hidden = true;
-                } catch (err) {
-                    applyBtn.disabled = false;
-                    showToast(err.message);
-                }
-            });
+            applyBtn.addEventListener('click', () => openApplyCastingModal(opp));
             actions.appendChild(applyBtn);
             if (opp.companyId && window.EWCastingShowcase) {
                 const studioBtn = document.createElement('button');
@@ -559,7 +665,9 @@
 
     function buildOpportunityCard(opp, appliedProjectIds, wishKeys) {
         const isBrand = opp.sourceType === 'BRAND';
-        const isApplied = !isBrand && appliedProjectIds.has(String(opp.backendProjectId));
+        const isApplied = !isBrand && (opp.actingRequirementId
+            ? isOpportunityApplied(opp)
+            : appliedProjectIds.has(String(opp.backendProjectId)));
         const targetId = isBrand ? opp.campaignId : opp.backendProjectId;
         const itemType = isBrand ? 'BRAND_CAMPAIGN' : 'CASTING_PROJECT';
         const saved = wishKeys.has(`${itemType}:${targetId}`);
@@ -582,13 +690,7 @@
                 ${isBrand ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm apply-pitch-btn">Apply / Pitch</button><button type="button" class="ew-btn ew-btn-outline ew-btn-sm show-interest-btn">Show Interest</button>` : ''}
             </div>
         `;
-        card.querySelector('.apply-btn')?.addEventListener('click', async () => {
-            try {
-                await applyToOpportunity(opp);
-            } catch (err) {
-                showToast(err.message);
-            }
-        });
+        card.querySelector('.apply-btn')?.addEventListener('click', () => openApplyCastingModal(opp));
         card.querySelector('.brief-btn')?.addEventListener('click', () => openOpportunityBriefModal(opp));
         card.querySelector('.studio-btn')?.addEventListener('click', () => {
             window.EWCastingShowcase?.openStudioProfileById(opp.companyId, {
@@ -679,24 +781,66 @@
         top.forEach((opp) => box.appendChild(buildOpportunityCard(opp, appliedProjectIds, wishKeys)));
     }
 
+    function ensureOpportunityExtraFilters() {
+        const advEl = document.getElementById('opp-advanced-filter');
+        if (!advEl || !advEl.parentElement) return;
+        if (!document.getElementById('opp-language-filter')) {
+            const langInput = document.createElement('input');
+            langInput.id = 'opp-language-filter';
+            langInput.className = 'ew-input';
+            langInput.placeholder = 'Language (e.g. Hindi, Kannada)';
+            langInput.style.maxWidth = '190px';
+            langInput.addEventListener('input', renderOpportunities);
+            advEl.parentElement.appendChild(langInput);
+        }
+        if (!document.getElementById('opp-sort-filter')) {
+            const sortSel = document.createElement('select');
+            sortSel.id = 'opp-sort-filter';
+            sortSel.className = 'ew-select';
+            sortSel.innerHTML = `
+                <option value="newest">Sort: Newest</option>
+                <option value="deadline">Sort: Deadline Soonest</option>
+                <option value="remuneration">Sort: Highest Remuneration</option>`;
+            sortSel.addEventListener('change', renderOpportunities);
+            advEl.parentElement.appendChild(sortSel);
+        }
+    }
+
     function renderOpportunities() {
         const list = $('#opportunities-list');
         if (!list) return;
+        ensureOpportunityExtraFilters();
         const q = ($('#opp-search')?.value || '').trim().toLowerCase();
         const cat = $('#opp-category')?.value || 'All';
         const adv = $('#opp-advanced-filter')?.value || 'All';
+        const langQ = ($('#opp-language-filter')?.value || '').trim().toLowerCase();
+        const sortBy = $('#opp-sort-filter')?.value || 'newest';
 
-        const appliedProjectIds = new Set(state.applications.map((a) => String(a.backendProjectId)));
+        const appliedProjectIds = new Set(
+            state.applications.filter((a) => String(a.status || '').toUpperCase() !== 'WITHDRAWN').map((a) => String(a.backendProjectId))
+        );
         const wishKeys = new Set(state.wishlist.map((w) => `${w.itemType}:${w.targetId}`));
 
         const filtered = state.opportunities.filter((o) => {
             const mQ = !q || [o.title, o.company, o.location, o.description, o.roleName, o.projectType, o.language, o.tags].join(' ').toLowerCase().includes(q);
             const mCat = matchesCategoryFilter(o, cat);
+            const mLang = !langQ || String(o.language || '').toLowerCase().includes(langQ);
+            const budgetNums = String(o.budget || '').replace(/,/g, '').match(/\d+/g);
+            const maxBudgetNum = budgetNums ? Math.max(...budgetNums.map(Number)) : 0;
             const mAdv = adv === 'All'
-                || (adv === 'remote' && (String(o.location || '').toLowerCase().includes('remote') || String(o.auditionType || '').toLowerCase().includes('online')))
-                || (adv === 'high' && /\d{2,}/.test(String(o.budget || '')));
-            return mQ && mCat && mAdv;
+                || (adv === 'remote' && (String(o.location || '').toLowerCase().includes('remote') || String(o.auditionType || '').toLowerCase().includes('online') || String(o.auditionType || '').toLowerCase().includes('self')))
+                || (adv === 'high' && maxBudgetNum >= 50000)
+                || (adv === 'verified' && Boolean(o.companyVerified))
+                || (adv === 'casting' && o.sourceType === 'CASTING')
+                || (adv === 'brand' && o.sourceType === 'BRAND');
+            return mQ && mCat && mLang && mAdv;
         });
+
+        if (sortBy === 'deadline') {
+            filtered.sort((a, b) => String(a.lastDateToApply || '9999-99-99').localeCompare(String(b.lastDateToApply || '9999-99-99')));
+        } else if (sortBy === 'remuneration') {
+            filtered.sort((a, b) => Number(b.remunerationNumeric || 0) - Number(a.remunerationNumeric || 0));
+        }
 
         if (!filtered.length) {
             list.innerHTML = '<div class="ew-panel"><p>No approved casting calls or brand campaigns match your filter right now.</p></div>';
@@ -738,22 +882,313 @@
         renderAllApplications();
     }
 
+    function findMyReview(targetType, bookingId) {
+        return (state.myReviews || []).find((r) =>
+            String(r.targetType || '').toUpperCase() === targetType && Number(r.bookingId) === Number(bookingId)
+        ) || null;
+    }
+
+    function renderReviewBadgeOrAction(targetType, bookingId, eligible, title, subtitle) {
+        const existing = findMyReview(targetType, bookingId);
+        if (existing) {
+            const stars = '★'.repeat(Number(existing.rating || 0)) + '☆'.repeat(Math.max(0, 5 - Number(existing.rating || 0)));
+            return `
+                <div class="ew-review-summary" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);">
+                    <div style="font-size:12px;font-weight:700;color:#065f46;">Rated ${stars} (${existing.rating}/5) — ${escapeHtml(existing.title || 'Submitted')}</div>
+                    ${existing.description ? `<div class="ew-app-meta" style="margin-top:2px;">${escapeHtml(existing.description)}</div>` : ''}
+                </div>`;
+        }
+        if (eligible) {
+            return `
+                <div style="margin-top:8px;">
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm rate-review-btn"
+                        data-rev-type="${escapeHtml(targetType)}"
+                        data-rev-id="${escapeHtml(bookingId)}"
+                        data-rev-title="${escapeHtml(title)}"
+                        data-rev-sub="${escapeHtml(subtitle)}">★ Rate &amp; Give Feedback</button>
+                </div>`;
+        }
+        return '';
+    }
+
+    function bindReviewButtons(root) {
+        if (!root) return;
+        root.querySelectorAll('.rate-review-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                openReviewModal({
+                    targetType: btn.dataset.revType,
+                    bookingId: Number(btn.dataset.revId),
+                    title: btn.dataset.revTitle,
+                    subtitle: btn.dataset.revSub
+                });
+            });
+        });
+    }
+
+    function setReviewStarSelection(val) {
+        const rating = Math.max(1, Math.min(5, Number(val) || 5));
+        const input = $('#ew-review-rating');
+        if (input) input.value = String(rating);
+        document.querySelectorAll('#ew-review-stars [data-star]').forEach((btn) => {
+            const s = Number(btn.dataset.star);
+            btn.classList.toggle('ew-btn-primary', s <= rating);
+            btn.classList.toggle('ew-btn-outline', s > rating);
+        });
+    }
+
+    function openReviewModal({ targetType, bookingId, title, subtitle }) {
+        state.activeReviewTarget = { targetType, bookingId };
+        $('#ew-review-badge') && ($('#ew-review-badge').textContent = `${targetType === 'MOVIE' ? 'COMPLETED MOVIE' : 'COMPLETED EVENT'}`);
+        $('#ew-review-title') && ($('#ew-review-title').textContent = `Rate & Feedback — ${title}`);
+        $('#ew-review-subtitle') && ($('#ew-review-subtitle').textContent = subtitle || 'Share your experience after completion');
+        $('#ew-review-headline') && ($('#ew-review-headline').value = '');
+        $('#ew-review-description') && ($('#ew-review-description').value = '');
+        setReviewStarSelection(5);
+        $('#ew-review-modal').hidden = false;
+    }
+
+    document.querySelectorAll('#ew-review-stars [data-star]').forEach((btn) => {
+        btn.addEventListener('click', () => setReviewStarSelection(btn.dataset.star));
+    });
+    $('#ew-review-modal-close')?.addEventListener('click', () => { $('#ew-review-modal').hidden = true; });
+    $('#ew-review-cancel-btn')?.addEventListener('click', () => { $('#ew-review-modal').hidden = true; });
+    $('#ew-review-modal')?.addEventListener('click', (e) => {
+        if (e.target === $('#ew-review-modal')) $('#ew-review-modal').hidden = true;
+    });
+    $('#ew-review-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!state.activeReviewTarget) return;
+        const submitBtn = $('#ew-review-submit-btn');
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            await api('/api/platform/reviews', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    targetType: state.activeReviewTarget.targetType,
+                    bookingId: state.activeReviewTarget.bookingId,
+                    rating: Number($('#ew-review-rating')?.value || 5),
+                    title: $('#ew-review-headline')?.value.trim() || 'Completed experience',
+                    description: $('#ew-review-description')?.value.trim() || ''
+                })
+            });
+            state.myReviews = await api('/api/platform/reviews/my').catch(() => state.myReviews);
+            $('#ew-review-modal').hidden = true;
+            renderApplicationsLists();
+            renderEventInvitations();
+            showToast('Rating & feedback submitted!');
+        } catch (err) {
+            showToast(err.message || 'Could not submit feedback');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    });
+
+    function renderApplicationsHistory() {
+        const todayIso = new Date().toISOString().slice(0, 10);
+
+        const auditionsAll = (state.auditionInvitations || []).map((a) => {
+            const st = String(a.status || '').toUpperCase();
+            const isPastDate = Boolean(a.auditionDate) && a.auditionDate <= todayIso;
+            const isGiven = Boolean(a.attended) || st === 'CONFIRMED' || st === 'COMPLETED' || st === 'ATTENDED' || (st === 'RESCHEDULED' && isPastDate);
+            const isDeclined = st === 'CANCELLED' || st === 'DECLINED' || st === 'REJECTED';
+            return { ...a, _st: st, _isGiven: isGiven, _isDeclined: isDeclined };
+        });
+
+        const eventsFromBookings = (state.eventInvitations || [])
+            .filter((e) => {
+                const st = String(e.status || '').toUpperCase();
+                return Boolean(e.attended) || Boolean(e.completed) || st === 'COMPLETED' || st === 'ACCEPTED' || st === 'CONFIRMED';
+            })
+            .map((e) => {
+                const st = String(e.status || '').toUpperCase();
+                const isPastDate = Boolean(e.eventDate) && e.eventDate <= todayIso;
+                const isCompletedAttended = Boolean(e.completed) || st === 'COMPLETED' || String(e.eventStatus || '').toUpperCase() === 'COMPLETED' || isPastDate;
+                return {
+                    id: e.id,
+                    eventId: e.eventId,
+                    bookingCode: e.bookingCode,
+                    eventName: e.eventName,
+                    eventType: e.eventType || 'Event',
+                    organizerName: e.organizerName || 'Organizer',
+                    eventDate: e.eventDate || '',
+                    startTime: e.startTime || '',
+                    endTime: e.endTime || '',
+                    location: e.location || '',
+                    fee: e.counterOfferFee != null ? e.counterOfferFee : e.offeredFee,
+                    status: e.status,
+                    reviewEligible: Boolean(e.reviewEligible),
+                    _isCompletedAttended: isCompletedAttended,
+                    _source: 'BOOKING'
+                };
+            });
+
+        const bookingEventNames = new Set(eventsFromBookings.map((x) => `${String(x.eventName || '').toLowerCase()}::${x.eventDate || ''}`));
+        const eventsFromApps = (state.eventApplications || [])
+            .filter((a) => ['SELECTED', 'ACCEPTED', 'CONFIRMED', 'COMPLETED'].includes(String(a.status || '').toUpperCase()))
+            .filter((a) => !bookingEventNames.has(`${String(a.eventName || a.title || '').toLowerCase()}::${a.eventDate || ''}`))
+            .map((a) => ({
+                id: a.id,
+                eventId: a.eventId,
+                bookingCode: a.applicationCode || `EAPP-${a.id}`,
+                eventName: a.eventName || a.title || 'Event Role',
+                eventType: a.eventType || a.requiredCategory || 'Event',
+                organizerName: a.organizerName || 'Organizer',
+                eventDate: a.eventDate || '',
+                startTime: '',
+                endTime: '',
+                location: a.location || '',
+                fee: a.expectedFee || a.offeredFee || 0,
+                status: a.status,
+                reviewEligible: false,
+                _isCompletedAttended: String(a.status || '').toUpperCase() === 'COMPLETED',
+                _source: 'APPLICATION'
+            }));
+
+        const eventsAll = [...eventsFromBookings, ...eventsFromApps];
+        const completedMoviesCount = (state.applications || []).filter((a) => a.completed || a.reviewEligible).length;
+
+        const strip = $('#applications-history-summary');
+        if (strip) {
+            strip.innerHTML = `
+                <span class="module-tag">${(state.applications || []).length} Casting Applications</span>
+                <span class="module-tag">${auditionsAll.filter((a) => a._isGiven).length} Auditions Given / Confirmed</span>
+                <span class="module-tag">${eventsAll.filter((e) => e._isCompletedAttended).length} Events Attended • ${eventsAll.length} Total Events</span>
+                <span class="module-tag">${completedMoviesCount} Completed Movies</span>
+            `;
+        }
+
+        const audBox = $('#auditions-history-list');
+        const audCount = $('#auditions-history-count');
+        const audFilter = state.filters.audHistFilter || 'All';
+        const audFiltered = auditionsAll.filter((a) => {
+            if (audFilter === 'Given') return a._isGiven;
+            if (audFilter === 'Scheduled') return !a._isGiven && !a._isDeclined;
+            if (audFilter === 'Declined') return a._isDeclined;
+            return true;
+        });
+        if (audCount) audCount.textContent = `${audFiltered.length} Audition${audFiltered.length === 1 ? '' : 's'}`;
+        if (audBox) {
+            audBox.innerHTML = audFiltered.length ? audFiltered.map((a) => {
+                const outcomeLabel = a._st === 'CONFIRMED' || a._st === 'COMPLETED' || a._st === 'ATTENDED'
+                    ? (a.auditionDate && a.auditionDate <= todayIso ? 'Attended / Given ✓' : 'Confirmed ✓')
+                    : a._st === 'CANCELLED' ? 'Declined' : a.status;
+                const badgeCls = a._isGiven ? 'accepted' : a._isDeclined ? 'review' : 'audition';
+                return `
+                    <article class="ew-opp-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                            <span class="module-tag">${escapeHtml(a.auditionMode || 'Audition')}</span>
+                            <span class="ew-badge ${badgeCls}">${escapeHtml(outcomeLabel)}</span>
+                        </div>
+                        <h3>${escapeHtml(a.title)} — ${escapeHtml(a.roleName || 'Role')}</h3>
+                        <div class="ew-app-meta">${escapeHtml(a.studioName || 'Casting Studio')} • ${escapeHtml(a.auditionDate || 'Scheduled')}${a.auditionTime ? ' at ' + escapeHtml(a.auditionTime) : ''}</div>
+                        ${a.locationOrLink ? `<div class="ew-app-meta">Venue / Link: ${escapeHtml(a.locationOrLink)}</div>` : ''}
+                        ${a.projectStage ? `<div class="ew-app-meta">Production Stage: ${escapeHtml(a.projectStage)}</div>` : ''}
+                        ${a.message ? `<p class="ew-app-note">${escapeHtml(a.message)}</p>` : ''}
+                    </article>`;
+            }).join('') : '<div class="ew-panel"><p>No auditions match this history filter yet.</p></div>';
+        }
+
+        const evBox = $('#events-attended-history-list');
+        const evCount = $('#events-history-count');
+        const evFilter = state.filters.evHistFilter || 'All';
+        const evFiltered = eventsAll.filter((ev) => {
+            if (evFilter === 'Attended') return ev._isCompletedAttended;
+            if (evFilter === 'Confirmed') return !ev._isCompletedAttended;
+            return true;
+        });
+        if (evCount) evCount.textContent = `${evFiltered.length} Event${evFiltered.length === 1 ? '' : 's'}`;
+        if (evBox) {
+            evBox.innerHTML = evFiltered.length ? evFiltered.map((ev) => `
+                <article class="ew-opp-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <span class="module-tag">${escapeHtml(ev.eventType)}${ev.bookingCode ? ' • ' + escapeHtml(ev.bookingCode) : ''}</span>
+                        <span class="ew-badge ${ev._isCompletedAttended ? 'accepted' : 'shortlisted'}">${ev._isCompletedAttended ? 'Attended ✓' : escapeHtml(ev.status)}</span>
+                    </div>
+                    <h3>${escapeHtml(ev.eventName)}</h3>
+                    <div class="ew-app-meta">${escapeHtml(ev.organizerName)}${ev.eventDate ? ' • ' + escapeHtml(ev.eventDate) : ''}${ev.location ? ' • ' + escapeHtml(ev.location) : ''}</div>
+                    ${ev.fee != null ? `<div class="ew-app-meta">Fee: <strong>₹${Number(ev.fee || 0).toLocaleString('en-IN')}</strong></div>` : ''}
+                    ${ev._source === 'BOOKING' ? renderReviewBadgeOrAction('EVENT', ev.id, Boolean(ev.reviewEligible), ev.eventName, `${ev.organizerName} • ${ev.eventDate}`) : ''}
+                </article>
+            `).join('') : '<div class="ew-panel"><p>No attended or confirmed events match this filter yet.</p></div>';
+            bindReviewButtons(evBox);
+        }
+    }
+
     function renderAllApplications() {
         const box = $('#all-applications-list');
-        if (!box) return;
-        const filter = state.filters.appStatus || 'All';
-        const filtered = filter === 'All'
-            ? state.applications
-            : state.applications.filter((a) => String(a.status || '').toLowerCase().includes(filter.toLowerCase()));
-        box.innerHTML = filtered.length ? filtered.map((a) => `
-            <article class="ew-app-card">
-                <div class="ew-app-info">
-                    <h3>${escapeHtml(a.title)} <span class="module-tag">${escapeHtml(a.roleName || a.category)}</span></h3>
-                    <div class="ew-app-meta">${escapeHtml(a.company)} • ${escapeHtml(a.auditionType)} ${a.auditionDate ? '• Audition ' + escapeHtml(a.auditionDate) : ''}</div>
-                </div>
-                <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
-            </article>
-        `).join('') : '<div class="ew-panel"><p>No applications match this filter.</p></div>';
+        $('#apps-casting-count') && ($('#apps-casting-count').textContent = `${(state.applications || []).length} Application${(state.applications || []).length === 1 ? '' : 's'}`);
+        if (box) {
+            const filter = state.filters.appStatus || 'All';
+            const filtered = filter === 'All'
+                ? state.applications
+                : state.applications.filter((a) => {
+                    const st = String(a.status || '').toLowerCase();
+                    if (filter === 'Completed') return Boolean(a.completed) || st.includes('completed');
+                    return st.includes(filter.toLowerCase());
+                });
+            box.innerHTML = filtered.length ? filtered.map((a) => {
+                const st = String(a.status || '').toUpperCase();
+                const canWithdraw = !['CONFIRMED', 'CONTRACT_SIGNED', 'WITHDRAWN', 'REJECTED', 'OFFER_DECLINED'].includes(st);
+                return `
+                <article class="ew-app-card" style="flex-direction:column;align-items:stretch;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                        <div class="ew-app-info" style="display:flex;gap:12px;align-items:center;">
+                            ${a.projectPosterPath ? `<img src="${escapeHtml(a.projectPosterPath)}" alt="Poster" style="width:48px;height:48px;border-radius:10px;object-fit:cover;">` : ''}
+                            <div>
+                                <h3>${escapeHtml(a.title)} <span class="module-tag">${escapeHtml(a.roleName || a.category)}</span></h3>
+                                <div class="ew-app-meta">${escapeHtml(a.company)} • ${escapeHtml(a.location || 'India')} • ${escapeHtml(a.projectType || 'Movie / Casting')} • Applied ${escapeHtml(a.appliedAt || '')}${a.updatedAt ? ' • Updated ' + escapeHtml(a.updatedAt) : ''}</div>
+                                ${a.coverMessage ? `<div class="ew-app-meta" style="margin-top:3px;">Note: "${escapeHtml(a.coverMessage)}"</div>` : ''}
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                            ${a.completed ? '<span class="ew-badge accepted">Completed</span>' : ''}
+                            <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
+                            ${canWithdraw ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm withdraw-app-btn" data-app-id="${a.applicationId}">Withdraw</button>` : ''}
+                        </div>
+                    </div>
+                    ${typeof renderReviewBadgeOrAction === 'function' ? renderReviewBadgeOrAction('MOVIE', a.applicationId, Boolean(a.reviewEligible), a.title, `${a.company} • ${a.roleName || a.category}`) : ''}
+                </article>`;
+            }).join('') : '<div class="ew-panel"><p>No applications match this filter.</p></div>';
+
+            box.querySelectorAll('.withdraw-app-btn').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/workflow/professional/applications/${btn.dataset.appId}/withdraw`, { method: 'POST' });
+                        showToast('Application withdrawn');
+                        await Promise.all([loadApplications(), loadOverview()]);
+                        renderOpportunities();
+                        renderOverviewOpportunities();
+                    } catch (err) {
+                        btn.disabled = false;
+                        showToast(err.message || 'Could not withdraw application');
+                    }
+                });
+            });
+            if (typeof bindReviewButtons === 'function') bindReviewButtons(box);
+        }
+
+        if (typeof renderApplicationsHistory === 'function') renderApplicationsHistory();
+
+        const compBox = $('#completed-movies-review-list');
+        const compCount = $('#completed-movies-count');
+        const completedMovies = (state.applications || []).filter((a) => a.reviewEligible || (typeof findMyReview === 'function' && findMyReview('MOVIE', a.applicationId)));
+        if (compCount) compCount.textContent = `${completedMovies.length} Completed`;
+        if (compBox) {
+            compBox.innerHTML = completedMovies.length ? completedMovies.map((a) => `
+                <article class="ew-opp-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span class="module-tag">${escapeHtml(a.projectType || 'Movie')}</span>
+                        <span class="ew-badge accepted">Completed</span>
+                    </div>
+                    <h3>${escapeHtml(a.title)}</h3>
+                    <div class="ew-app-meta">${escapeHtml(a.company)} • Role: ${escapeHtml(a.roleName || a.category)}</div>
+                    ${typeof renderReviewBadgeOrAction === 'function' ? renderReviewBadgeOrAction('MOVIE', a.applicationId, Boolean(a.reviewEligible), a.title, `${a.company} • ${a.roleName || a.category}`) : ''}
+                </article>
+            `).join('') : '<div class="ew-panel"><p>Once a movie or casting project you were selected for is marked Completed, you can rate and submit feedback here.</p></div>';
+            if (typeof bindReviewButtons === 'function') bindReviewButtons(compBox);
+        }
     }
 
     // ==================== INVITATIONS (AUDITION, EVENT, BRAND) ====================
@@ -790,6 +1225,8 @@
 
         box.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No studio audition invitations scheduled yet.</p></div>';
         filtered.forEach((item) => {
+            const loc = String(item.locationOrLink || '');
+            const isOnlineLink = /^https?:\/\//i.test(loc);
             const card = document.createElement('article');
             card.className = 'ew-opp-card';
             card.innerHTML = `
@@ -799,13 +1236,18 @@
                 </div>
                 <h3>${escapeHtml(item.title)} — ${escapeHtml(item.roleName)}</h3>
                 <div class="ew-app-meta">${escapeHtml(item.studioName)} • ${escapeHtml(item.auditionDate)} at ${escapeHtml(item.auditionTime)}</div>
-                ${item.locationOrLink ? `<div class="ew-app-meta">Location / Link: ${escapeHtml(item.locationOrLink)}</div>` : ''}
+                ${loc ? `<div class="ew-app-meta">Location / Link: ${isOnlineLink ? `<a href="${escapeHtml(loc)}" target="_blank" rel="noopener">Join Online Audition ↗</a>` : escapeHtml(loc)}</div>` : ''}
                 ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
-                ${['SCHEDULED', 'INVITED', 'RESCHEDULED'].includes(String(item.status || '').toUpperCase()) ? `
+                ${item.auditionVideoUrl ? `<div class="ew-app-meta">✓ Self-Tape Uploaded: <a href="${escapeHtml(item.auditionVideoUrl)}" target="_blank" rel="noopener">Watch Self-Tape ↗</a></div>` : ''}
+                ${item.rescheduleRequestedDate || item.rescheduleReason ? `<div class="ew-app-meta">🔄 Reschedule Requested: ${escapeHtml(item.rescheduleRequestedDate || '')} ${escapeHtml(item.rescheduleRequestedTime || '')}</div>` : ''}
+                ${(item.rating || item.feedback) ? `<div style="padding:8px 10px;border-radius:10px;background:#faf6ee;margin-top:6px;font-size:0.84rem;">${item.rating ? `<strong>Panel Rating: ${'★'.repeat(item.rating)} (${item.rating}/5)</strong> ` : ''}${item.feedback ? `<div>"${escapeHtml(item.feedback)}"</div>` : ''}</div>` : ''}
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
-                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-aud-act="CONFIRMED">Confirm Slot</button>
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-act="CANCELLED">Decline</button>
-                </div>` : ''}
+                    ${['SCHEDULED', 'INVITED', 'RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(String(item.status || '').toUpperCase()) ? `
+                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-aud-act="CONFIRMED">Confirm Slot</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-resched="${item.id}">Request Reschedule</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-act="CANCELLED">Decline</button>` : ''}
+                    ${String(item.status || '').toUpperCase() !== 'CANCELLED' ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-selftape="${item.id}">Upload Self-Tape</button>` : ''}
+                </div>
             `;
             card.querySelectorAll('[data-aud-act]').forEach((btn) => {
                 btn.addEventListener('click', async () => {
@@ -820,6 +1262,7 @@
                         state.auditionInvitations = await api('/api/professional/audition-invitations');
                         updateInvitationBadges();
                         renderAuditionInvitations();
+                        renderApplicationsHistory();
                         showToast('Audition response sent to casting studio');
                     } catch (err) {
                         allBtns.forEach((b) => { b.disabled = false; });
@@ -827,9 +1270,108 @@
                     }
                 });
             });
+            card.querySelector('[data-aud-resched]')?.addEventListener('click', () => openAuditionRescheduleModal(item));
+            card.querySelector('[data-aud-selftape]')?.addEventListener('click', () => openAuditionSelfTapeModal(item));
             box.appendChild(card);
         });
         renderAuditionCastingCalls();
+    }
+
+    function openAuditionRescheduleModal(item) {
+        state.activeInvRef = null;
+        $('#ew-inv-modal-badge').textContent = 'Request Audition Reschedule';
+        $('#ew-inv-modal-title').textContent = `${item.title} — ${item.roleName}`;
+        $('#ew-inv-modal-subtitle').textContent = `Current slot: ${item.auditionDate} at ${item.auditionTime}`;
+        $('#ew-inv-negotiate-form').hidden = true;
+        $('#ew-inv-modal-body').innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <div><label style="font-weight:700;font-size:0.84rem;">Preferred Date *</label><input type="date" id="aud-resched-date" class="ew-input" value="${escapeHtml(item.auditionDate || '')}"></div>
+                <div><label style="font-weight:700;font-size:0.84rem;">Preferred Time *</label><input id="aud-resched-time" class="ew-input" placeholder="e.g. 03:30 PM" value="${escapeHtml(item.auditionTime || '')}"></div>
+                <div><label style="font-weight:700;font-size:0.84rem;">Reason</label><textarea id="aud-resched-reason" class="ew-input" rows="2" placeholder="Conflict with shoot / travel..."></textarea></div>
+            </div>`;
+        const actions = $('#ew-inv-modal-actions');
+        actions.innerHTML = '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ew-btn ew-btn-primary ew-btn-sm';
+        btn.textContent = 'Send Reschedule Request';
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+                await api(`/api/professional/audition-invitations/${item.id}/respond`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        status: 'RESCHEDULE_REQUESTED',
+                        requestedDate: document.getElementById('aud-resched-date')?.value || '',
+                        requestedTime: document.getElementById('aud-resched-time')?.value || '',
+                        reason: document.getElementById('aud-resched-reason')?.value || ''
+                    })
+                });
+                state.auditionInvitations = await api('/api/professional/audition-invitations');
+                updateInvitationBadges();
+                renderAuditionInvitations();
+                $('#ew-inv-modal').hidden = true;
+                showToast('Reschedule request sent to casting studio');
+            } catch (err) {
+                btn.disabled = false;
+                showToast(err.message || 'Could not request reschedule');
+            }
+        });
+        actions.appendChild(btn);
+        $('#ew-inv-modal').hidden = false;
+    }
+
+    function openAuditionSelfTapeModal(item) {
+        state.activeInvRef = null;
+        $('#ew-inv-modal-badge').textContent = 'Upload Audition Self-Tape';
+        $('#ew-inv-modal-title').textContent = `${item.title} — ${item.roleName}`;
+        $('#ew-inv-modal-subtitle').textContent = `${item.studioName} • ${item.auditionMode || 'Online'}`;
+        $('#ew-inv-negotiate-form').hidden = true;
+        $('#ew-inv-modal-body').innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <div><label style="font-weight:700;font-size:0.84rem;">Upload Self-Tape Video (MP4 / WebM / MOV)</label><input type="file" id="aud-selftape-file" class="ew-input" accept="video/*"></div>
+                <div><label style="font-weight:700;font-size:0.84rem;">Or Self-Tape Video URL</label><input type="url" id="aud-selftape-url" class="ew-input" placeholder="https://..." value="${escapeHtml(item.auditionVideoUrl || '')}"></div>
+                <div><label style="font-weight:700;font-size:0.84rem;">Actor Notes for Casting Panel</label><textarea id="aud-selftape-notes" class="ew-input" rows="2" placeholder="Optional take notes or slate details..."></textarea></div>
+            </div>`;
+        const actions = $('#ew-inv-modal-actions');
+        actions.innerHTML = '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ew-btn ew-btn-primary ew-btn-sm';
+        btn.textContent = 'Submit Self-Tape →';
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+                const fd = new FormData();
+                const fileInput = document.getElementById('aud-selftape-file');
+                if (fileInput && fileInput.files && fileInput.files[0]) {
+                    fd.append('file', fileInput.files[0]);
+                }
+                const videoUrl = (document.getElementById('aud-selftape-url')?.value || '').trim();
+                const notes = (document.getElementById('aud-selftape-notes')?.value || '').trim();
+                if (videoUrl) fd.append('videoUrl', videoUrl);
+                if (notes) fd.append('notes', notes);
+                const res = await fetch(`/api/professional/audition-invitations/${item.id}/self-tape`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    body: fd
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || data.error || 'Self-tape upload failed');
+                state.auditionInvitations = await api('/api/professional/audition-invitations');
+                await loadApplications();
+                updateInvitationBadges();
+                renderAuditionInvitations();
+                $('#ew-inv-modal').hidden = true;
+                showToast('Self-tape submitted & casting studio notified');
+            } catch (err) {
+                btn.disabled = false;
+                showToast(err.message || 'Self-tape submission failed');
+            }
+        });
+        actions.appendChild(btn);
+        $('#ew-inv-modal').hidden = false;
     }
 
     function renderAuditionCastingCalls() {
@@ -871,6 +1413,7 @@
             const mS = statusFilter === 'All'
                 || (statusFilter === 'Pending' && i.status === 'PENDING')
                 || (statusFilter === 'Accepted' && (i.status === 'ACCEPTED' || i.status === 'CONFIRMED'))
+                || (statusFilter === 'Completed' && (Boolean(i.completed) || i.status === 'COMPLETED'))
                 || (statusFilter === 'Negotiating' && i.status === 'COUNTEROFFER')
                 || (statusFilter === 'Declined' && i.status === 'REJECTED');
             return mQ && mT && mS;
@@ -898,6 +1441,7 @@
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-ev-act="REJECTED">Decline</button>
                     </div>
                 ` : ''}
+                ${renderReviewBadgeOrAction('EVENT', item.id, Boolean(item.reviewEligible), item.eventName, `${item.organizerName} • ${item.eventDate}`)}
             `;
             card.querySelectorAll('[data-ev-act]').forEach((btn) => {
                 btn.addEventListener('click', async () => {
@@ -909,13 +1453,34 @@
                     state.eventInvitations = await api('/api/professional/event-invitations');
                     updateInvitationBadges();
                     renderEventInvitations();
+                    renderApplicationsHistory();
                     await loadOverview();
                     showToast('Event booking response updated');
                 });
             });
             card.querySelector('[data-ev-neg]')?.addEventListener('click', () => openNegotiateModal(item));
+            bindReviewButtons(card);
             box.appendChild(card);
         });
+
+        const compEvBox = $('#completed-events-review-list');
+        const compEvCount = $('#completed-events-count');
+        const completedEvents = (state.eventInvitations || []).filter((e) => e.reviewEligible || findMyReview('EVENT', e.id));
+        if (compEvCount) compEvCount.textContent = `${completedEvents.length} Completed`;
+        if (compEvBox) {
+            compEvBox.innerHTML = completedEvents.length ? completedEvents.map((ev) => `
+                <article class="ew-opp-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span class="module-tag">${escapeHtml(ev.eventType)}</span>
+                        <span class="ew-badge accepted">Completed</span>
+                    </div>
+                    <h3>${escapeHtml(ev.eventName)}</h3>
+                    <div class="ew-app-meta">${escapeHtml(ev.organizerName)} • ${escapeHtml(ev.eventDate)} • ${escapeHtml(ev.location)}</div>
+                    ${renderReviewBadgeOrAction('EVENT', ev.id, Boolean(ev.reviewEligible), ev.eventName, `${ev.organizerName} • ${ev.eventDate}`)}
+                </article>
+            `).join('') : '<div class="ew-panel"><p>Once an event you were booked for is marked Completed, you can rate and submit feedback here.</p></div>';
+            bindReviewButtons(compEvBox);
+        }
     }
 
     function renderBrandInvitations() {
@@ -937,21 +1502,31 @@
         filtered.forEach((item) => {
             const card = document.createElement('article');
             card.className = 'ew-opp-card';
+            const company = item.company || {};
+            const verifiedMark = company.verified ? ' ✓' : '';
             card.innerHTML = `
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span class="module-tag">${escapeHtml(item.shootType)}</span>
                     <span class="ew-badge shortlisted">${escapeHtml(item.status)}</span>
                 </div>
                 <h3>${escapeHtml(item.campaignTitle)}</h3>
-                <div class="ew-app-meta">${escapeHtml(item.brandName)} • ${escapeHtml(item.city)} • Budget: ₹${Number(item.budgetPerTalent || 0).toLocaleString('en-IN')}</div>
+                <div class="ew-app-meta">
+                    <button type="button" class="ew-link-btn view-brand-btn" style="font-weight:700;padding:0;text-decoration:underline;cursor:pointer;" title="Click to view company details">${escapeHtml(item.brandName)}${verifiedMark}</button>
+                    • ${escapeHtml(item.city)} • Budget: ₹${Number(item.budgetPerTalent || 0).toLocaleString('en-IN')}
+                </div>
+                ${item.deliverables ? `<div class="ew-app-meta">Deliverables: ${escapeHtml(item.deliverables)}</div>` : ''}
                 ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
-                ${item.status === 'PENDING_RESPONSE' ? `
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-brand-details-btn">Company Details</button>
+                    ${item.status === 'PENDING_RESPONSE' ? `
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-br-act="ACCEPTED">Accept Offer</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-act="DECLINED">Decline</button>
-                    </div>
-                ` : ''}
+                    ` : ''}
+                </div>
             `;
+            card.querySelectorAll('.view-brand-btn, .view-brand-details-btn').forEach((btn) => {
+                btn.addEventListener('click', () => openBrandCompanyModal(item));
+            });
             card.querySelectorAll('[data-br-act]').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     await api(`/api/professional/brand-invitations/${item.id}/respond`, {
@@ -969,6 +1544,112 @@
         });
     }
 
+    function safeExternalUrl(raw) {
+        const val = String(raw || '').trim();
+        if (!val) return '';
+        if (/^https?:\/\//i.test(val)) return val;
+        if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(val)) return `https://${val}`;
+        return '';
+    }
+
+    function renderBrandCompanyModalContent(item, company) {
+        const c = company || {};
+        const name = c.brandName || item.brandName || 'Brand Partner';
+        const subParts = [
+            c.industryCategory,
+            c.companyType,
+            c.city || c.billingState,
+            c.verified ? 'Verified Company ✓' : ''
+        ].filter(Boolean);
+        const safeWebsite = safeExternalUrl(c.websiteUrl);
+        const logoHtml = c.logoUrl
+            ? `<img src="${escapeHtml(c.logoUrl)}" alt="${escapeHtml(name)}" style="width:52px;height:52px;border-radius:12px;object-fit:cover;flex-shrink:0;border:1px solid rgba(0,0,0,0.08);">`
+            : `<span style="width:52px;height:52px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;background:rgba(139,30,45,0.12);color:#8B1E2D;flex-shrink:0;">${escapeHtml(name.slice(0, 2).toUpperCase())}</span>`;
+
+        $('#ew-inv-modal-badge').textContent = 'Brand Company Details';
+        $('#ew-inv-modal-title').textContent = name;
+        $('#ew-inv-modal-subtitle').textContent = subParts.join(' • ') || 'Registered Brand Partner';
+        $('#ew-inv-negotiate-form').hidden = true;
+
+        $('#ew-inv-modal-body').innerHTML = `
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">
+                ${logoHtml}
+                <div>
+                    <div style="font-weight:700;font-size:0.95rem;">${escapeHtml(name)}${c.verified ? ' <span class="ew-badge accepted" style="margin-left:4px;">Verified</span>' : ''}</div>
+                    ${c.legalEntityName ? `<div class="ew-app-meta">Legal Entity: ${escapeHtml(c.legalEntityName)}</div>` : ''}
+                    ${c.establishedYear ? `<div class="ew-app-meta">Established: ${escapeHtml(c.establishedYear)}</div>` : ''}
+                </div>
+            </div>
+            ${c.aboutCompany ? `<p style="margin:0 0 12px;">${escapeHtml(c.aboutCompany)}</p>` : '<p class="ew-app-meta" style="margin:0 0 12px;">Verified brand partner on Entertainment World.</p>'}
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.86rem;">
+                <div><strong>Industry:</strong> ${escapeHtml(c.industryCategory || 'General Brand')}</div>
+                <div><strong>Company Type:</strong> ${escapeHtml(c.companyType || 'Partner Brand')}</div>
+                <div><strong>Location:</strong> ${escapeHtml([c.city, c.billingState].filter(Boolean).join(', ') || item.city || 'India')}</div>
+                <div><strong>Contact Person:</strong> ${escapeHtml(c.contactName || name)}${c.contactDesignation ? ' (' + escapeHtml(c.contactDesignation) + ')' : ''}</div>
+                <div><strong>Email:</strong> ${escapeHtml(c.contactEmail || 'Via Platform')}</div>
+                <div><strong>Phone:</strong> ${escapeHtml(c.phone || 'Available on acceptance')}</div>
+                <div><strong>Website:</strong> ${safeWebsite ? `<a href="${escapeHtml(safeWebsite)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.websiteUrl)}</a>` : 'Not listed'}</div>
+                <div><strong>Instagram:</strong> ${c.instagramHandle ? escapeHtml(c.instagramHandle) : 'Not listed'}</div>
+            </div>
+            <div style="margin-top:12px;padding:10px;border-radius:10px;background:rgba(139,30,45,0.05);border:1px solid rgba(139,30,45,0.14);">
+                <div style="font-weight:700;font-size:0.86rem;margin-bottom:4px;">Invitation: ${escapeHtml(item.campaignTitle)}</div>
+                <div class="ew-app-meta">${escapeHtml(item.shootType)} • Budget: ₹${Number(item.budgetPerTalent || 0).toLocaleString('en-IN')}${item.sentAt ? ' • Sent ' + escapeHtml(item.sentAt) : ''}</div>
+                ${item.deliverables ? `<div class="ew-app-meta" style="margin-top:4px;">Deliverables: ${escapeHtml(item.deliverables)}</div>` : ''}
+                ${item.message ? `<div class="ew-app-meta" style="margin-top:4px;">Note: ${escapeHtml(item.message)}</div>` : ''}
+            </div>
+        `;
+
+        const actions = $('#ew-inv-modal-actions');
+        actions.innerHTML = '';
+        if (item.status === 'PENDING_RESPONSE') {
+            [
+                { label: 'Accept Offer', status: 'ACCEPTED', cls: 'ew-btn-primary' },
+                { label: 'Decline', status: 'DECLINED', cls: 'ew-btn-outline' }
+            ].forEach((act) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `ew-btn ${act.cls} ew-btn-sm`;
+                btn.textContent = act.label;
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    await api(`/api/professional/brand-invitations/${item.id}/respond`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: act.status })
+                    });
+                    state.brandInvitations = await api('/api/professional/brand-invitations');
+                    updateInvitationBadges();
+                    renderBrandInvitations();
+                    $('#ew-inv-modal').hidden = true;
+                    showToast('Brand collaboration response sent');
+                });
+                actions.appendChild(btn);
+            });
+        }
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'ew-btn ew-btn-outline ew-btn-sm';
+        closeBtn.textContent = 'Close';
+        closeBtn.addEventListener('click', () => { $('#ew-inv-modal').hidden = true; });
+        actions.appendChild(closeBtn);
+    }
+
+    async function openBrandCompanyModal(item) {
+        state.activeInvRef = null;
+        renderBrandCompanyModalContent(item, item.company || { brandName: item.brandName });
+        $('#ew-inv-modal').hidden = false;
+        if (item.brandId) {
+            try {
+                const fresh = await api(`/api/professional/brands/${item.brandId}`);
+                if (!$('#ew-inv-modal').hidden) {
+                    renderBrandCompanyModalContent(item, fresh);
+                }
+            } catch (_) {
+                // Pre-loaded company snapshot already rendered in modal
+            }
+        }
+    }
+
     function openNegotiateModal(eventItem) {
         state.activeInvRef = eventItem;
         $('#ew-inv-modal-badge').textContent = eventItem.status;
@@ -984,6 +1665,9 @@
 
     $('#ew-inv-modal-close')?.addEventListener('click', () => { $('#ew-inv-modal').hidden = true; });
     $('#ew-inv-cancel-negotiate')?.addEventListener('click', () => { $('#ew-inv-modal').hidden = true; });
+    $('#ew-inv-modal')?.addEventListener('click', (e) => {
+        if (e.target === $('#ew-inv-modal')) $('#ew-inv-modal').hidden = true;
+    });
     $('#ew-inv-negotiate-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!state.activeInvRef) return;
@@ -1045,35 +1729,159 @@
         });
     }
 
+    async function reloadNetworkAndDirectory() {
+        const [dir, net] = await Promise.all([
+            api('/api/platform/directory').catch(() => state.directory),
+            api('/api/platform/network').catch(() => state.network)
+        ]);
+        state.directory = dir;
+        state.network = net;
+        renderDirectoryAndNetwork();
+    }
+
+    async function sendConnectionRequest(person) {
+        try {
+            const res = await api(`/api/platform/network/connect/${person.id}`, { method: 'POST' });
+            await reloadNetworkAndDirectory();
+            showToast(res.mutual ? `You and ${person.fullName} are now mutually connected! Chat unlocked.` : `Connection request sent to ${person.fullName}.`);
+        } catch (err) {
+            showToast(err.message || 'Could not send connection request');
+        }
+    }
+
+    async function respondConnectionRequest(requestId, action, fullName) {
+        try {
+            await api(`/api/platform/network/requests/${requestId}/${action}`, { method: 'POST' });
+            await reloadNetworkAndDirectory();
+            showToast(action === 'accept' ? `Connection with ${fullName} accepted! Chat is now unlocked.` : `Request from ${fullName} declined.`);
+        } catch (err) {
+            showToast(err.message || 'Could not update connection request');
+        }
+    }
+
+    async function removeNetworkConnection(person) {
+        try {
+            await api(`/api/platform/network/connections/${person.id}`, { method: 'DELETE' });
+            await reloadNetworkAndDirectory();
+            showToast(`Removed ${person.fullName} from connections.`);
+        } catch (err) {
+            showToast(err.message || 'Could not remove connection');
+        }
+    }
+
     function renderDirectoryAndNetwork() {
         const followingPeople = state.directory.filter((d) => d.following);
         const talentDirectory = state.directory.filter((d) => d.role === 'ACTOR' || d.role === 'INFLUENCER');
+        const net = state.network || { connections: [], incomingRequests: [], outgoingRequests: [], discover: [] };
+        const connections = net.connections || [];
+        const incoming = net.incomingRequests || [];
+        const outgoing = net.outgoingRequests || [];
+        const discover = (net.discover && net.discover.length) ? net.discover : state.directory.filter((d) => d.connectionStatus === 'NONE');
 
-        $('#network-nav-badge') && ($('#network-nav-badge').textContent = String(followingPeople.length));
-        $('#network-connections-summary') && ($('#network-connections-summary').textContent = `${followingPeople.length} Connected`);
+        $('#network-nav-badge') && ($('#network-nav-badge').textContent = String(connections.length + incoming.length));
+        $('#network-connections-summary') && ($('#network-connections-summary').textContent = `${connections.length} Mutual Connection${connections.length === 1 ? '' : 's'}`);
+        $('#network-pending-summary') && ($('#network-pending-summary').textContent = `${incoming.length} Incoming • ${outgoing.length} Sent`);
+        $('#network-requests-summary') && ($('#network-requests-summary').textContent = `${incoming.length + outgoing.length} Pending`);
+        $('#network-discover-summary') && ($('#network-discover-summary').textContent = `${discover.length} Members`);
         $('#categories-nav-badge') && ($('#categories-nav-badge').textContent = String(talentDirectory.length));
         $('#categories-following-summary') && ($('#categories-following-summary').textContent = `Following ${followingPeople.length} members`);
 
+        const strip = $('#network-summary-strip');
+        if (strip) {
+            strip.innerHTML = `
+                <span class="module-tag">${connections.length} Connected (Chat Unlocked)</span>
+                <span class="module-tag">${incoming.length} Incoming Requests</span>
+                <span class="module-tag">${outgoing.length} Sent Pending</span>
+            `;
+        }
+
+        const reqBox = $('#network-requests-list');
+        if (reqBox) {
+            reqBox.innerHTML = '';
+            if (!incoming.length && !outgoing.length) {
+                reqBox.innerHTML = '<div class="ew-panel"><p>No pending connection requests right now. Send a request below to connect.</p></div>';
+            } else {
+                incoming.forEach((p) => {
+                    const card = document.createElement('article');
+                    card.className = 'ew-app-card';
+                    card.innerHTML = `
+                        <div class="ew-app-info">
+                            <h3>${escapeHtml(p.fullName)} <span class="module-tag">Incoming Request</span></h3>
+                            <div class="ew-app-meta">${escapeHtml(p.roleDisplayName || p.role)}${p.city ? ' • ' + escapeHtml(p.city) : ''}</div>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="ew-btn ew-btn-primary ew-btn-sm accept-conn-btn">Accept</button>
+                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm decline-conn-btn">Decline</button>
+                        </div>
+                    `;
+                    card.querySelector('.accept-conn-btn').addEventListener('click', () => respondConnectionRequest(p.requestId, 'accept', p.fullName));
+                    card.querySelector('.decline-conn-btn').addEventListener('click', () => respondConnectionRequest(p.requestId, 'decline', p.fullName));
+                    reqBox.appendChild(card);
+                });
+                outgoing.forEach((p) => {
+                    const card = document.createElement('article');
+                    card.className = 'ew-app-card';
+                    card.innerHTML = `
+                        <div class="ew-app-info">
+                            <h3>${escapeHtml(p.fullName)} <span class="module-tag">Sent Request</span></h3>
+                            <div class="ew-app-meta">${escapeHtml(p.roleDisplayName || p.role)}${p.city ? ' • ' + escapeHtml(p.city) : ''} • Awaiting mutual acceptance before chat unlocks</div>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <span class="ew-badge review">Pending Acceptance</span>
+                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm cancel-conn-btn">Withdraw</button>
+                        </div>
+                    `;
+                    card.querySelector('.cancel-conn-btn').addEventListener('click', () => respondConnectionRequest(p.requestId, 'decline', p.fullName));
+                    reqBox.appendChild(card);
+                });
+            }
+        }
+
         const netBox = $('#network-list');
         if (netBox) {
-            const displayList = followingPeople.length ? followingPeople : state.directory.slice(0, 12);
-            netBox.innerHTML = displayList.length ? '' : '<div class="ew-panel"><p>No other registered users on the platform yet.</p></div>';
-            displayList.forEach((p) => {
+            netBox.innerHTML = connections.length ? '' : '<div class="ew-panel"><p>No mutual connections yet. Accept an incoming request or connect with a member below — chat unlocks once both members mutually accept.</p></div>';
+            connections.forEach((p) => {
+                const card = document.createElement('article');
+                card.className = 'ew-app-card';
+                card.innerHTML = `
+                    <div class="ew-app-info">
+                        <h3>${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span> <span class="ew-badge accepted">Connected ✓</span></h3>
+                        <div class="ew-app-meta">${escapeHtml(p.organizationName || p.professionalCategory || '')}${p.city ? ' • ' + escapeHtml(p.city) : ''} • ${p.followersCount} followers • ${p.likesCount || 0} likes</div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="ew-btn ${p.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm like-btn">${p.liked ? '♥ Liked' : '♡ Like'} (${p.likesCount || 0})</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm follow-btn">${p.following ? 'Unfollow' : 'Follow'}</button>
+                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm chat-btn">Message</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm remove-conn-btn">Remove</button>
+                    </div>
+                `;
+                card.querySelector('.like-btn').addEventListener('click', () => toggleLike(p));
+                card.querySelector('.follow-btn').addEventListener('click', () => toggleFollow(p));
+                card.querySelector('.chat-btn').addEventListener('click', () => openChatModal(p));
+                card.querySelector('.remove-conn-btn').addEventListener('click', () => removeNetworkConnection(p));
+                netBox.appendChild(card);
+            });
+        }
+
+        const discBox = $('#network-discover-list');
+        if (discBox) {
+            discBox.innerHTML = discover.length ? '' : '<div class="ew-panel"><p>All verified members are already in your network or pending requests.</p></div>';
+            discover.forEach((p) => {
                 const card = document.createElement('article');
                 card.className = 'ew-app-card';
                 card.innerHTML = `
                     <div class="ew-app-info">
                         <h3>${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span></h3>
-                        <div class="ew-app-meta">${escapeHtml(p.organizationName || p.professionalCategory || '')}${p.city ? ' • ' + escapeHtml(p.city) : ''} • ${p.followersCount} followers</div>
+                        <div class="ew-app-meta">${escapeHtml(p.organizationName || p.professionalCategory || '')}${p.city ? ' • ' + escapeHtml(p.city) : ''} • ${p.followersCount || 0} followers</div>
                     </div>
-                    <div style="display:flex;gap:8px;">
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm follow-btn">${p.following ? 'Unfollow' : 'Follow'}</button>
-                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm chat-btn">Message</button>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="ew-btn ${p.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm follow-btn">${p.following ? 'Following ✓' : 'Follow'}</button>
+                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm connect-btn">Connect</button>
                     </div>
                 `;
                 card.querySelector('.follow-btn').addEventListener('click', () => toggleFollow(p));
-                card.querySelector('.chat-btn').addEventListener('click', () => openChatModal(p));
-                netBox.appendChild(card);
+                card.querySelector('.connect-btn').addEventListener('click', () => sendConnectionRequest(p));
+                discBox.appendChild(card);
             });
         }
 
@@ -1081,51 +1889,189 @@
         if (catBox) {
             const q = ($('#category-search')?.value || '').trim().toLowerCase();
             const city = $('#actor-dir-city-filter')?.value || 'all';
+            const plan = ($('#actor-dir-plan-filter')?.value || 'all').toLowerCase();
+            const activeChip = document.querySelector('[data-cat-filter].active')?.dataset?.catFilter || 'all';
+
             const filtered = talentDirectory.filter((d) => {
                 const mQ = !q || [d.fullName, d.professionalCategory, d.city, d.bio].join(' ').toLowerCase().includes(q);
                 const mC = city === 'all' || String(d.city || '').toLowerCase().includes(city.toLowerCase());
-                return mQ && mC;
+                const dPlan = String(d.planTier || 'FREE').toLowerCase();
+                const mP = plan === 'all' || dPlan === plan;
+                const mChip = activeChip === 'all'
+                    || (activeChip === 'following' && d.following)
+                    || (activeChip === 'liked' && d.liked)
+                    || (activeChip === 'with-reels' && Array.isArray(d.videos) && d.videos.length > 0);
+                return mQ && mC && mP && mChip;
             });
-            catBox.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No other registered professionals found yet.</p></div>';
+
+            catBox.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No professionals match the current filters.</p></div>';
             filtered.forEach((p) => {
+                const reels = Array.isArray(p.videos) ? p.videos : [];
+                const previewReels = reels.slice(0, 2);
+                const avatarHtml = p.profilePhotoUrl
+                    ? `<img src="${escapeHtml(p.profilePhotoUrl)}" alt="${escapeHtml(p.fullName)}" class="ew-actor-avatar" style="width:48px;height:48px;border-radius:50%;flex-shrink:0;">`
+                    : `<span class="ew-avatar-fallback" style="width:48px;height:48px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;">${escapeHtml((p.fullName || 'A').slice(0, 2).toUpperCase())}</span>`;
+
+                const reelsHtml = previewReels.length ? `
+                    <div class="ew-profile-videos-section" style="margin-top:10px;padding-top:10px;">
+                        <div class="ew-profile-videos-header">
+                            <strong style="font-size:12px;">Uploaded Reels (${reels.length})</strong>
+                            ${reels.length > 2 ? `<button type="button" class="ew-link-btn view-reels-link" style="font-size:12px;">See all ${reels.length} reels</button>` : ''}
+                        </div>
+                        <div class="ew-profile-videos-grid">
+                            ${previewReels.map((v) => `
+                                <div class="ew-video-card" style="padding:8px;">
+                                    <video src="${escapeHtml(v.videoUrl)}" controls preload="metadata" class="ew-video-player" style="width:100%;border-radius:8px;background:#111;"></video>
+                                    <div style="margin-top:6px;">
+                                        <div style="font-weight:600;font-size:12px;">${escapeHtml(v.title || 'Showreel')}</div>
+                                        <div class="ew-app-meta" style="font-size:11px;">${escapeHtml(v.category || 'Showreel')}${v.durationLabel ? ' • ' + escapeHtml(v.durationLabel) : ''}</div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>` : '<div class="ew-app-meta" style="margin-top:6px;">No reels uploaded yet.</div>';
+
                 const card = document.createElement('article');
-                card.className = 'ew-app-card';
+                card.className = 'ew-app-card ew-actor-card';
+                card.style.flexDirection = 'column';
+                card.style.alignItems = 'stretch';
                 card.innerHTML = `
-                    <div class="ew-app-info">
-                        <h3>${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.professionalCategory || p.roleDisplayName)}</span></h3>
-                        <div class="ew-app-meta">${escapeHtml(p.city || 'India')} • ${p.followersCount} followers</div>
-                        ${p.bio ? `<p class="ew-app-note">${escapeHtml(p.bio)}</p>` : ''}
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                        <div style="display:flex;gap:12px;align-items:flex-start;flex:1;min-width:220px;">
+                            ${avatarHtml}
+                            <div class="ew-app-info">
+                                <h3>${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.professionalCategory || p.roleDisplayName)}</span></h3>
+                                <div class="ew-app-meta">${escapeHtml(p.city || 'India')} • ${p.followersCount || 0} followers • ${p.likesCount || 0} likes • ${reels.length} reels</div>
+                                ${p.bio ? `<p class="ew-app-note">${escapeHtml(p.bio)}</p>` : ''}
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <button type="button" class="ew-btn ${p.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm like-btn">${p.liked ? '♥ Liked' : '♡ Like'} (${p.likesCount || 0})</button>
+                            <button type="button" class="ew-btn ${p.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm follow-btn">${p.following ? 'Following ✓' : 'Follow'}</button>
+                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm reels-btn">Reels (${reels.length})</button>
+                        </div>
                     </div>
-                    <div style="display:flex;gap:8px;">
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm follow-btn">${p.following ? 'Following ✓' : 'Follow'}</button>
-                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm chat-btn">Message</button>
-                    </div>
+                    ${reelsHtml}
                 `;
+                card.querySelector('.like-btn').addEventListener('click', () => toggleLike(p));
                 card.querySelector('.follow-btn').addEventListener('click', () => toggleFollow(p));
-                card.querySelector('.chat-btn').addEventListener('click', () => openChatModal(p));
+                card.querySelector('.reels-btn').addEventListener('click', () => openPersonModal(p));
+                card.querySelector('.view-reels-link')?.addEventListener('click', () => openPersonModal(p));
                 catBox.appendChild(card);
             });
+        }
+
+        if (state.activePersonModalId) {
+            const refreshedPerson = state.directory.find((d) => d.id === state.activePersonModalId);
+            if (refreshedPerson && !$('#ew-person-modal')?.hidden) {
+                renderPersonModalBody(refreshedPerson);
+            }
         }
     }
 
     async function toggleFollow(person) {
         const method = person.following ? 'DELETE' : 'POST';
         await api(`/api/platform/follow/${person.id}`, { method });
-        state.directory = await api('/api/platform/directory');
-        renderDirectoryAndNetwork();
+        await reloadNetworkAndDirectory();
     }
 
-    ['category-search', 'actor-dir-city-filter'].forEach((id) => {
+    async function toggleLike(person) {
+        const method = person.liked ? 'DELETE' : 'POST';
+        await api(`/api/platform/like/${person.id}`, { method });
+        await reloadNetworkAndDirectory();
+    }
+
+    function openPersonModal(person) {
+        state.activePersonModalId = person.id;
+        renderPersonModalBody(person);
+        $('#ew-person-modal').hidden = false;
+    }
+
+    function renderPersonModalBody(person) {
+        const avatar = $('#ew-person-modal-avatar');
+        if (avatar) {
+            if (person.profilePhotoUrl) {
+                avatar.src = person.profilePhotoUrl;
+                avatar.hidden = false;
+            } else {
+                avatar.removeAttribute('src');
+                avatar.hidden = true;
+            }
+        }
+        $('#ew-person-modal-name') && ($('#ew-person-modal-name').textContent = person.fullName || 'Actor');
+        $('#ew-person-modal-role') && ($('#ew-person-modal-role').textContent =
+            `${person.professionalCategory || person.roleDisplayName || ''} • ${person.city || 'India'} • ${person.followersCount || 0} followers • ${person.likesCount || 0} likes`);
+
+        const reels = Array.isArray(person.videos) ? person.videos : [];
+        const body = $('#ew-person-modal-body');
+        if (!body) return;
+        body.innerHTML = `
+            ${person.bio ? `<p style="margin:0;">${escapeHtml(person.bio)}</p>` : ''}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="ew-btn ${person.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm modal-like-btn">${person.liked ? '♥ Liked' : '♡ Like'} (${person.likesCount || 0})</button>
+                <button type="button" class="ew-btn ${person.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm modal-follow-btn">${person.following ? 'Following ✓' : 'Follow'}</button>
+            </div>
+            <div class="ew-profile-videos-section">
+                <div class="ew-profile-videos-header">
+                    <strong>Uploaded Reels (${reels.length})</strong>
+                </div>
+                ${reels.length ? `
+                    <div class="ew-profile-videos-grid">
+                        ${reels.map((v) => `
+                            <div class="ew-video-card" style="padding:8px;">
+                                <video src="${escapeHtml(v.videoUrl)}" controls preload="metadata" class="ew-video-player" style="width:100%;border-radius:8px;background:#111;"></video>
+                                <div style="margin-top:6px;">
+                                    <div style="font-weight:600;font-size:13px;">${escapeHtml(v.title || 'Showreel')}</div>
+                                    <div class="ew-app-meta" style="font-size:11px;">${escapeHtml(v.category || 'Showreel')}${v.durationLabel ? ' • ' + escapeHtml(v.durationLabel) : ''}</div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : '<p class="ew-app-meta" style="margin:0;">This actor has not uploaded any reels yet.</p>'}
+            </div>
+        `;
+        body.querySelector('.modal-like-btn')?.addEventListener('click', () => toggleLike(person));
+        body.querySelector('.modal-follow-btn')?.addEventListener('click', () => toggleFollow(person));
+    }
+
+    $('#ew-person-modal-close')?.addEventListener('click', () => {
+        state.activePersonModalId = null;
+        $('#ew-person-modal').hidden = true;
+    });
+    $('#ew-person-modal')?.addEventListener('click', (e) => {
+        if (e.target === $('#ew-person-modal')) {
+            state.activePersonModalId = null;
+            $('#ew-person-modal').hidden = true;
+        }
+    });
+
+    ['category-search', 'actor-dir-city-filter', 'actor-dir-plan-filter'].forEach((id) => {
         const el = document.getElementById(id);
         el?.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', renderDirectoryAndNetwork);
     });
+    document.querySelectorAll('[data-cat-filter]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            document.querySelectorAll('[data-cat-filter]').forEach((c) => c.classList.remove('active'));
+            chip.classList.add('active');
+            renderDirectoryAndNetwork();
+        });
+    });
 
     async function openChatModal(person) {
+        if (!person.canChat && person.connectionStatus !== 'ACCEPTED') {
+            showToast('Please mutually accept a connection request in My Network before chatting.');
+            return;
+        }
         state.activeChatPerson = person;
         $('#ew-chat-name').textContent = person.fullName;
         $('#ew-chat-role').textContent = `${person.roleDisplayName || person.role}${person.city ? ' • ' + person.city : ''}`;
         $('#ew-chat-modal').hidden = false;
-        await refreshActiveChat();
+        try {
+            await refreshActiveChat();
+        } catch (err) {
+            $('#ew-chat-modal').hidden = true;
+            showToast(err.message || 'Mutual connection required before chatting.');
+        }
     }
 
     async function refreshActiveChat() {
@@ -1210,30 +2156,53 @@
             container.innerHTML = '';
             plans.forEach((p) => {
                 const isCurrent = active && active.planId === p.id && active.status === 'ACTIVE';
+                const monthly = Number(p.monthlyPrice || 0);
+                const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
+                const totalInclGst = Number((monthly * (1 + taxPct / 100)).toFixed(2));
                 const card = document.createElement('article');
                 card.className = `ew-plan-card ${isCurrent ? 'current' : ''}`;
                 card.innerHTML = `
                     <span class="module-tag">${escapeHtml(p.tier)}</span>
                     <h3>${escapeHtml(p.planName)}</h3>
-                    <div class="ew-plan-price">₹${Number(p.monthlyPrice || 0).toLocaleString('en-IN')} <span>/ month</span></div>
+                    <div class="ew-plan-price">₹${monthly.toLocaleString('en-IN')} <span>/ month${monthly > 0 ? ' + GST' : ''}</span></div>
                     <ul class="ew-plan-features">${(p.features || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
                     <button type="button" class="ew-btn ${isCurrent ? 'ew-btn-outline' : 'ew-btn-primary'} ew-btn-sm" ${isCurrent ? 'disabled' : ''}>
-                        ${isCurrent ? 'Current Plan' : 'Activate Plan'}
+                        ${isCurrent ? 'Current Plan' : (monthly > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} via Razorpay` : 'Activate Plan')}
                     </button>
                 `;
-                card.querySelector('button').addEventListener('click', async () => {
+                const btn = card.querySelector('button');
+                btn.addEventListener('click', async () => {
                     try {
-                        await api('/api/subscriptions/subscribe', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ planId: p.id, billingCycle: 'MONTHLY' })
-                        });
+                        if (totalInclGst > 0) {
+                            if (!window.EWRazorpay) {
+                                throw new Error('Razorpay Checkout utility is not loaded.');
+                            }
+                            await window.EWRazorpay.checkout({
+                                amount: totalInclGst,
+                                currency: 'INR',
+                                receipt: `pro_sub_${p.id}`,
+                                description: `${p.planName} (Monthly incl. GST)`,
+                                buttonEl: btn,
+                                metadata: {
+                                    moduleType: 'SUBSCRIPTION',
+                                    planId: p.id,
+                                    billingCycle: 'MONTHLY'
+                                }
+                            });
+                        } else {
+                            await api('/api/subscriptions/subscribe', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ planId: p.id, billingCycle: 'MONTHLY' })
+                            });
+                        }
                         state.subData = await api('/api/subscriptions/my');
                         renderPlans();
                         renderKpisAndUsage();
                         renderCareerTools();
                         showToast(`Switched to ${p.planName}`);
                     } catch (err) {
+                        if (err && err.cancelled) return;
                         showToast(err.message);
                     }
                 });
@@ -1277,33 +2246,433 @@
         tbody.innerHTML = rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('');
     }
 
+    function getAuditionPracticeUsage() {
+        const u = state.user || {};
+        const monthKey = new Date().toISOString().slice(0, 7);
+        const storeKey = `ew_aud_practice_${u.id || 'me'}_${monthKey}`;
+        const used = Number(localStorage.getItem(storeKey) || '0');
+        return { storeKey, used, limit: 5 };
+    }
+
     function renderCareerTools() {
         const box = $('#career-plan-tools');
+        const ws = $('#career-pro-workspace');
         if (!box) return;
         const u = state.user || {};
         const completedFields = [u.fullName, u.professionalCategory, u.city, u.phone, u.portfolioOrBio, u.profilePhotoUrl].filter(Boolean).length;
         const pct = Math.round((completedFields / 6) * 100);
         const lim = activeLimits();
+        const practice = getAuditionPracticeUsage();
+        const totalApps = state.applications.length;
+        const shortlistedApps = state.applications.filter((a) => ['SHORTLISTED', 'SELECTED'].includes(String(a.status || '').toUpperCase())).length;
+        const totalInvites = state.auditionInvitations.length + state.eventInvitations.length + state.brandInvitations.length;
+        const passportId = `EW-PRO-${String(u.id || 1001).padStart(4, '0')}`;
+
         box.innerHTML = `
-            <article class="ew-panel">
-                <span class="module-tag">PROFILE READINESS</span>
-                <h3>${pct}% Profile Complete</h3>
-                <p>Casting Directors &amp; Brands see your verified profile directly from your synced record (${completedFields}/6 sections complete).</p>
-                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="profile">Update Profile</button>
+            <article class="ew-panel ew-opp-card" data-ct-card="ct-open-builder" style="cursor:pointer;">
+                <span class="module-tag">AI PORTFOLIO BUILDER</span>
+                <h3>Smart Bio &amp; Pitch Generator</h3>
+                <p>Generate a casting-ready bio and showreel pitch from your category (${escapeHtml(u.professionalCategory || 'Talent')}) &amp; experience.</p>
+                <button type="button" id="ct-open-builder" class="ew-btn ew-btn-primary ew-btn-sm">Launch AI Portfolio Builder</button>
             </article>
-            <article class="ew-panel">
-                <span class="module-tag">PORTFOLIO STORAGE</span>
-                <h3>${state.videos.length} / ${lim.videoLimit} Videos Uploaded</h3>
-                <p>Active Tier: ${escapeHtml(lim.planName)}. Upload audition clips or showreels directly in My Profile.</p>
-                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="profile">Manage Videos</button>
+            <article class="ew-panel ew-opp-card" data-ct-card="ct-open-analytics" style="cursor:pointer;">
+                <span class="module-tag">PORTFOLIO ANALYTICS</span>
+                <h3>${pct}% Readiness • ${shortlistedApps}/${totalApps} Shortlisted</h3>
+                <p>Videos: ${state.videos.length}/${lim.videoLimit} • Shortlist Rate: ${totalApps ? Math.round((shortlistedApps / totalApps) * 100) : 0}%.</p>
+                <button type="button" id="ct-open-analytics" class="ew-btn ew-btn-outline ew-btn-sm">View Full Analytics</button>
             </article>
-            <article class="ew-panel">
-                <span class="module-tag">CROSS-PORTAL INVITES</span>
-                <h3>${state.auditionInvitations.length + state.eventInvitations.length + state.brandInvitations.length} Total Invites</h3>
-                <p>Live invitations synced across Casting Studios, Event Organizers, and Brand Campaigns.</p>
-                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="opportunities">Explore Opportunities</button>
+            <article class="ew-panel ew-opp-card" data-ct-card="ct-open-practice" style="cursor:pointer;">
+                <span class="module-tag">AI AUDITION PRACTICE (${practice.used}/${practice.limit} MO)</span>
+                <h3>Self-Tape &amp; Script Rehearsal</h3>
+                <p>Practice timed monologue, commercial, or voice-over prompts with live camera self-tape, 60s timer &amp; playback.</p>
+                <button type="button" id="ct-open-practice" class="ew-btn ew-btn-primary ew-btn-sm">Start Practice Session</button>
+            </article>
+            <article class="ew-panel ew-opp-card" data-ct-card="ct-open-passport" style="cursor:pointer;">
+                <span class="module-tag">ENHANCED DIGITAL PASSPORT</span>
+                <h3>${escapeHtml(passportId)} • ${escapeHtml(lim.planName)}</h3>
+                <p>Verified industry credential for ${escapeHtml(u.fullName || 'Professional')} (${escapeHtml(u.city || 'India')}) with shareable summary.</p>
+                <button type="button" id="ct-open-passport" class="ew-btn ew-btn-outline ew-btn-sm">Open Digital Passport</button>
+            </article>
+            <article class="ew-panel ew-opp-card" data-ct-card="ct-open-filters" style="cursor:pointer;">
+                <span class="module-tag">ADVANCED JOB &amp; EVENT FILTERS</span>
+                <h3>Smart Opportunity Discovery</h3>
+                <p>Filter casting calls &amp; brand collabs by High Budget (₹50K+), Remote/Online, Verified Studios, or Category.</p>
+                <button type="button" id="ct-open-filters" class="ew-btn ew-btn-outline ew-btn-sm">Preview &amp; Apply Filters</button>
             </article>
         `;
+
+        const showInWorkspace = (html) => {
+            if (!ws) return;
+            ws.innerHTML = `<div class="ew-panel" style="border-top:3px solid var(--ew-crimson);padding:20px;">${html}</div>`;
+            ws.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+
+        $('#ct-open-builder')?.addEventListener('click', () => {
+            showInWorkspace(`
+                <div class="ew-bridge-head">
+                    <div><h3>AI Portfolio Builder</h3><span class="ew-bridge-sub">Customize your tone and generate a polished bio to save to your profile</span></div>
+                </div>
+                <div class="ew-toolbar" style="margin-top:12px;">
+                    <select id="aipb-tone" class="ew-select">
+                        <option value="cinematic">Cinematic &amp; Dramatic</option>
+                        <option value="commercial">Commercial &amp; Brand-Friendly</option>
+                        <option value="versatile">Versatile All-Rounder</option>
+                    </select>
+                    <input id="aipb-strengths" class="ew-input" placeholder="Key strengths (e.g. Hindi/English dialogue, action, dance, hosting)">
+                    <button type="button" id="aipb-generate" class="ew-btn ew-btn-primary ew-btn-sm">Generate Bio</button>
+                </div>
+                <textarea id="aipb-output" class="ew-textarea" rows="4" style="width:100%;margin-top:8px;" placeholder="Generated bio will appear here...">${escapeHtml(u.portfolioOrBio || '')}</textarea>
+                <div style="display:flex;gap:8px;margin-top:10px;">
+                    <button type="button" id="aipb-save" class="ew-btn ew-btn-primary ew-btn-sm">Save Bio to My Profile</button>
+                </div>
+            `);
+            $('#aipb-generate')?.addEventListener('click', () => {
+                const tone = $('#aipb-tone').value;
+                const strengths = ($('#aipb-strengths').value || 'expressive screen presence, bilingual dialogue delivery, and on-set professionalism').trim();
+                const cat = u.professionalCategory || 'Entertainment Professional';
+                const city = u.city || 'India';
+                const exp = u.experienceCategory || 'Experienced';
+                const templates = {
+                    cinematic: `${u.fullName || 'Artist'} is a ${exp.toLowerCase()} ${cat} based in ${city}, known for ${strengths}. Available for feature films, OTT web series, and character-driven screen productions.`,
+                    commercial: `${u.fullName || 'Creator'} is a camera-ready ${cat} from ${city} specializing in ${strengths}. Experienced with D2C brand campaigns, TVCs, and high-engagement digital storytelling.`,
+                    versatile: `Versatile ${cat} (${exp}) based in ${city} with ${state.videos.length} showcase reel(s) on Entertainment World. Core strengths: ${strengths}. Open to casting calls, live events, and brand collaborations.`
+                };
+                $('#aipb-output').value = templates[tone] || templates.versatile;
+            });
+            $('#aipb-save')?.addEventListener('click', async () => {
+                const bio = $('#aipb-output').value.trim();
+                if (!bio) return showToast('Generate or enter a bio first');
+                try {
+                    await api('/api/platform/profile', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ portfolioOrBio: bio })
+                    });
+                    if (state.user) state.user.portfolioOrBio = bio;
+                    syncProfileToUi();
+                    renderCareerTools();
+                    showToast('AI-generated bio saved to your profile!');
+                } catch (err) {
+                    showToast(err.message || 'Could not save bio');
+                }
+            });
+        });
+
+        $('#ct-open-analytics')?.addEventListener('click', () => {
+            const conv = totalApps ? Math.round((shortlistedApps / totalApps) * 100) : 0;
+            const storagePct = lim.videoLimit ? Math.min(100, Math.round((state.videos.length / lim.videoLimit) * 100)) : 0;
+            showInWorkspace(`
+                <div class="ew-bridge-head"><div><h3>Portfolio Analytics</h3><span class="ew-bridge-sub">Live performance &amp; readiness metrics across your Entertainment World workspace</span></div></div>
+                <div class="ew-inv-summary-strip" style="margin-top:12px;">
+                    <div class="ew-inv-stat"><div class="ew-inv-stat-val">${pct}%</div><div class="ew-inv-stat-lbl">Profile Completeness</div></div>
+                    <div class="ew-inv-stat"><div class="ew-inv-stat-val">${conv}%</div><div class="ew-inv-stat-lbl">Shortlist Rate (${shortlistedApps}/${totalApps})</div></div>
+                    <div class="ew-inv-stat"><div class="ew-inv-stat-val">${storagePct}%</div><div class="ew-inv-stat-lbl">Reel Quota Used (${state.videos.length}/${lim.videoLimit})</div></div>
+                </div>
+                <p class="ew-app-meta" style="margin-top:8px;">Tip: ${pct < 100 ? 'Complete all 6 profile sections (photo, phone, city, bio, category, name) to boost casting shortlist ranking.' : 'Your profile is 100% complete! Keep uploading fresh audition clips to stay top-ranked.'}</p>
+            `);
+        });
+
+        $('#ct-open-practice')?.addEventListener('click', () => {
+            const cur = getAuditionPracticeUsage();
+            const prompts = {
+                drama: 'SCENE (INT. TRAIN STATION - NIGHT): "You said you would wait until the last train left. Why are you still holding that ticket?" — Deliver with restrained emotion, pause 2 seconds before the final line.',
+                commercial: 'BRAND SPOT (30 SEC): "Every morning starts with a choice—choose clarity, choose confidence." — Smile naturally on camera, keep energy warm and conversational.',
+                voice: 'VOICE-OVER TRAILER (20 SEC): "In a city that never sleeps, one voice dared to rewrite the rules." — Deep, steady pacing with clear consonant articulation.'
+            };
+            showInWorkspace(`
+                <div class="ew-bridge-head">
+                    <div><h3>AI Audition Practice &amp; Self-Tape Studio</h3><span class="ew-bridge-sub">Monthly Quota: ${cur.used} / ${cur.limit} sessions used (${lim.tier === 'PRO' ? 'Pro Unlimited' : '5/mo included'})</span></div>
+                    <span id="aipr-timer" class="ew-meta-note">60s Ready</span>
+                </div>
+                <div class="ew-toolbar" style="margin-top:12px;">
+                    <select id="aipr-genre" class="ew-select">
+                        <option value="drama">Drama Monologue</option>
+                        <option value="commercial">Commercial Brand Pitch</option>
+                        <option value="voice">Voice-Over Trailer</option>
+                    </select>
+                    <button type="button" id="aipr-cam-btn" class="ew-btn ew-btn-outline ew-btn-sm">Reconnect Camera</button>
+                    <button type="button" id="aipr-start" class="ew-btn ew-btn-primary ew-btn-sm">Start 60s Rehearsal / Record</button>
+                    <button type="button" id="aipr-stop" class="ew-btn ew-btn-outline ew-btn-sm" hidden>Stop &amp; Analyze</button>
+                </div>
+                <div id="aipr-script" class="ew-panel" style="background:#fcfaf7;margin-top:10px;padding:14px;">${escapeHtml(prompts.drama)}</div>
+                <div id="aipr-video-wrap" style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
+                    <div class="ew-panel" style="padding:10px;background:#0f1014;color:#fff;">
+                        <small id="aipr-cam-status" style="display:block;margin-bottom:6px;color:#cbd5e1;">Opening live camera preview...</small>
+                        <video id="aipr-live-video" autoplay muted playsinline style="width:100%;border-radius:10px;background:#111;max-height:240px;object-fit:cover;"></video>
+                    </div>
+                    <div id="aipr-playback-box" class="ew-panel" style="padding:10px;background:#0f1014;color:#fff;" hidden>
+                        <small style="display:block;margin-bottom:6px;color:#cbd5e1;">Recorded Self-Tape Playback</small>
+                        <video id="aipr-play-video" controls style="width:100%;border-radius:10px;background:#111;max-height:240px;object-fit:cover;"></video>
+                        <a id="aipr-dl" class="ew-btn ew-btn-outline ew-btn-sm" style="margin-top:8px;display:inline-flex;background:#fff;" download="self-tape.webm">Download Self-Tape</a>
+                    </div>
+                </div>
+                <div id="aipr-ai-report" style="margin-top:14px;" hidden></div>
+            `);
+            $('#aipr-genre')?.addEventListener('change', (e) => {
+                $('#aipr-script').textContent = prompts[e.target.value] || prompts.drama;
+            });
+
+            const openCamera = async () => {
+                const statusEl = $('#aipr-cam-status');
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    if (statusEl) statusEl.textContent = 'Camera API unavailable — script rehearsal & AI pacing timer ready.';
+                    return;
+                }
+                try {
+                    if (window._ewSelfTapeStream) window._ewSelfTapeStream.getTracks().forEach((t) => t.stop());
+                    window._ewSelfTapeStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                    const liveVid = $('#aipr-live-video');
+                    if (liveVid) liveVid.srcObject = window._ewSelfTapeStream;
+                    if (statusEl) statusEl.textContent = 'Live Camera & Mic Active';
+                } catch {
+                    if (statusEl) statusEl.textContent = 'Camera/mic permission denied — enable browser permission or run timed rehearsal.';
+                }
+            };
+            openCamera();
+            $('#aipr-cam-btn')?.addEventListener('click', openCamera);
+
+            let recorder = null;
+            let chunks = [];
+            let audioCtx = null;
+            let meterTimer = null;
+            let sampleStats = { frames: 0, vocalActive: 0, peakRms: 0, avgLumaSum: 0, lumaSamples: 0, durationSec: 0 };
+
+            const startTelemetry = () => {
+                sampleStats = { frames: 0, vocalActive: 0, peakRms: 0, avgLumaSum: 0, lumaSamples: 0, durationSec: 0 };
+                const startMs = Date.now();
+                let analyser = null;
+                let dataArr = null;
+                try {
+                    if (window._ewSelfTapeStream && (window.AudioContext || window.webkitAudioContext)) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        audioCtx = new AC();
+                        const src = audioCtx.createMediaStreamSource(window._ewSelfTapeStream);
+                        analyser = audioCtx.createAnalyser();
+                        analyser.fftSize = 512;
+                        src.connect(analyser);
+                        dataArr = new Uint8Array(analyser.fftSize);
+                    }
+                } catch {}
+                const probeCanvas = document.createElement('canvas');
+                probeCanvas.width = 64;
+                probeCanvas.height = 48;
+                const probeCtx = probeCanvas.getContext('2d');
+
+                meterTimer = setInterval(() => {
+                    sampleStats.durationSec = Math.max(1, Math.round((Date.now() - startMs) / 1000));
+                    if (analyser && dataArr) {
+                        analyser.getByteTimeDomainData(dataArr);
+                        let sumSq = 0;
+                        for (let i = 0; i < dataArr.length; i += 1) {
+                            const v = (dataArr[i] - 128) / 128;
+                            sumSq += v * v;
+                        }
+                        const rms = Math.sqrt(sumSq / dataArr.length);
+                        sampleStats.frames += 1;
+                        if (rms > 0.025) sampleStats.vocalActive += 1;
+                        if (rms > sampleStats.peakRms) sampleStats.peakRms = rms;
+                    }
+                    const vid = $('#aipr-live-video');
+                    if (probeCtx && vid && vid.readyState >= 2) {
+                        try {
+                            probeCtx.drawImage(vid, 0, 0, 64, 48);
+                            const px = probeCtx.getImageData(0, 0, 64, 48).data;
+                            let luma = 0;
+                            for (let i = 0; i < px.length; i += 16) {
+                                luma += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+                            }
+                            sampleStats.avgLumaSum += luma / (px.length / 16);
+                            sampleStats.lumaSamples += 1;
+                        } catch {}
+                    }
+                }, 250);
+            };
+
+            const renderAiAnalysis = () => {
+                const genre = $('#aipr-genre')?.value || 'drama';
+                const dur = Math.max(1, sampleStats.durationSec);
+                const speechRatio = sampleStats.frames ? Math.round((sampleStats.vocalActive / sampleStats.frames) * 100) : 65;
+                const pauseRatio = Math.max(0, 100 - speechRatio);
+                const avgLuma = sampleStats.lumaSamples ? Math.round(sampleStats.avgLumaSum / sampleStats.lumaSamples) : 118;
+                const lightingOk = avgLuma >= 65 && avgLuma <= 215;
+                const voiceScore = sampleStats.frames ? Math.min(98, Math.max(68, Math.round(70 + sampleStats.peakRms * 120))) : 82;
+                const pacingScore = genre === 'drama'
+                    ? (pauseRatio >= 18 && pauseRatio <= 48 ? 92 : 78)
+                    : (speechRatio >= 55 ? 90 : 76);
+                const framingScore = lightingOk ? 91 : 74;
+                const overall = Math.round((voiceScore + pacingScore + framingScore) / 3);
+                const coaching = genre === 'drama'
+                    ? (pauseRatio < 18 ? 'Add a 2-second beat before the final line to let the emotional subtext land.' : 'Strong dramatic pacing and controlled pause before your closing delivery.')
+                    : genre === 'commercial'
+                        ? 'Keep eye-line locked on the lens with upbeat vocal energy throughout the 30s spot.'
+                        : 'Maintain steady mic distance and crisp consonant endings for trailer impact.';
+                const lightingTip = lightingOk
+                    ? 'Balanced key lighting and clear subject separation.'
+                    : (avgLuma < 65 ? 'Frame appears slightly underlit—face a window or soft front light.' : 'Frame is slightly overexposed—reduce direct backlight.');
+
+                const rep = $('#aipr-ai-report');
+                if (!rep) return;
+                rep.hidden = false;
+                rep.innerHTML = `
+                    <div class="ew-panel" style="background:#fcfaf7;border:1px solid var(--ew-border);border-left:4px solid var(--ew-crimson);padding:16px;">
+                        <div class="ew-bridge-head">
+                            <div><h3>AI Self-Tape Analysis</h3><span class="ew-bridge-sub">Analyzed ${dur}s take (${escapeHtml(genre.toUpperCase())})</span></div>
+                            <span class="ew-badge shortlisted">Overall Score: ${overall} / 100</span>
+                        </div>
+                        <div class="ew-inv-summary-strip" style="margin-top:12px;">
+                            <div class="ew-inv-stat"><div class="ew-inv-stat-val">${voiceScore}%</div><div class="ew-inv-stat-lbl">Vocal Clarity &amp; Presence</div></div>
+                            <div class="ew-inv-stat"><div class="ew-inv-stat-val">${pacingScore}%</div><div class="ew-inv-stat-lbl">Pacing (${speechRatio}% speech / ${pauseRatio}% pause)</div></div>
+                            <div class="ew-inv-stat"><div class="ew-inv-stat-val">${framingScore}%</div><div class="ew-inv-stat-lbl">Camera &amp; Lighting</div></div>
+                            <div class="ew-inv-stat"><div class="ew-inv-stat-val">${dur}s</div><div class="ew-inv-stat-lbl">Take Duration</div></div>
+                        </div>
+                        <p class="ew-app-meta" style="margin-top:10px;"><strong>Director AI Notes:</strong> ${escapeHtml(coaching)} ${escapeHtml(lightingTip)}</p>
+                    </div>
+                `;
+            };
+
+            const stopAll = (showReport = true) => {
+                clearInterval(window._ewPracticeTimer);
+                clearInterval(meterTimer);
+                if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
+                if (recorder && recorder.state === 'recording') recorder.stop();
+                const stopBtn = $('#aipr-stop');
+                if (stopBtn) stopBtn.hidden = true;
+                if (showReport) renderAiAnalysis();
+            };
+
+            $('#aipr-stop')?.addEventListener('click', () => {
+                stopAll(true);
+                if ($('#aipr-timer')) $('#aipr-timer').textContent = 'Analyzed ✓';
+            });
+
+            $('#aipr-start')?.addEventListener('click', () => {
+                const latest = getAuditionPracticeUsage();
+                if (lim.tier !== 'PRO' && latest.used >= latest.limit) {
+                    showToast('Monthly 5/5 AI Audition Practice quota reached. Upgrade to Pro Elite for unlimited sessions.');
+                    return;
+                }
+                localStorage.setItem(latest.storeKey, String(latest.used + 1));
+                const rep = $('#aipr-ai-report');
+                if (rep) rep.hidden = true;
+                startTelemetry();
+                if (window._ewSelfTapeStream && window.MediaRecorder) {
+                    chunks = [];
+                    recorder = new MediaRecorder(window._ewSelfTapeStream);
+                    recorder.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+                    recorder.onstop = () => {
+                        const blob = new Blob(chunks, { type: 'video/webm' });
+                        const url = URL.createObjectURL(blob);
+                        $('#aipr-play-video').src = url;
+                        $('#aipr-dl').href = url;
+                        $('#aipr-playback-box').hidden = false;
+                    };
+                    recorder.start();
+                }
+                $('#aipr-stop').hidden = false;
+                let sec = 60;
+                $('#aipr-timer').textContent = `${sec}s Live`;
+                clearInterval(window._ewPracticeTimer);
+                window._ewPracticeTimer = setInterval(() => {
+                    sec -= 1;
+                    const tEl = $('#aipr-timer');
+                    if (!tEl || sec <= 0) {
+                        stopAll(true);
+                        if (tEl) tEl.textContent = 'Analyzed ✓';
+                        return;
+                    }
+                    tEl.textContent = `${sec}s Live`;
+                }, 1000);
+                showToast('Self-tape recording & AI analysis started!');
+            });
+        });
+
+        $('#ct-open-passport')?.addEventListener('click', () => {
+            const summaryText = `ENTERTAINMENT WORLD DIGITAL PASSPORT\nPassport ID: ${passportId}\nName: ${u.fullName || 'Professional'}\nCategory: ${u.professionalCategory || 'Talent'}\nCity: ${u.city || 'India'}\nMembership: ${lim.planName}\nReels: ${state.videos.length}\nStatus: Verified Platform Member`;
+            showInWorkspace(`
+                <div class="ew-bridge-head">
+                    <div><h3>Enhanced Digital Passport</h3><span class="ew-bridge-sub">Portable verified credential for Casting Directors, Brands &amp; Event Organizers</span></div>
+                    <span class="ew-badge shortlisted">VERIFIED • ${escapeHtml(passportId)}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px;font-size:0.86rem;">
+                    <div><strong>Name:</strong> ${escapeHtml(u.fullName || 'Professional')}</div>
+                    <div><strong>Category:</strong> ${escapeHtml(u.professionalCategory || 'Talent')}</div>
+                    <div><strong>City:</strong> ${escapeHtml(u.city || 'India')}</div>
+                    <div><strong>Tier:</strong> ${escapeHtml(lim.planName)}</div>
+                    <div><strong>Experience:</strong> ${escapeHtml(u.experienceCategory || 'Active')}</div>
+                    <div><strong>Showreels:</strong> ${state.videos.length} uploaded</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+                    <button type="button" id="dp-copy" class="ew-btn ew-btn-primary ew-btn-sm">Copy Passport Credential</button>
+                    <button type="button" id="dp-download" class="ew-btn ew-btn-outline ew-btn-sm">Download Passport (.txt)</button>
+                </div>
+            `);
+            $('#dp-copy')?.addEventListener('click', () => {
+                navigator.clipboard?.writeText(summaryText).then(() => showToast('Digital Passport copied!')).catch(() => showToast('Passport ready'));
+            });
+            $('#dp-download')?.addEventListener('click', () => {
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([summaryText], { type: 'text/plain' }));
+                a.download = `${passportId}.txt`;
+                a.click();
+                showToast('Digital Passport downloaded');
+            });
+        });
+
+        $('#ct-open-filters')?.addEventListener('click', () => {
+            showInWorkspace(`
+                <div class="ew-bridge-head">
+                    <div><h3>Advanced Job &amp; Event Filters</h3><span class="ew-bridge-sub">Preview matching Casting Calls &amp; Brand Collaborations and jump directly to Opportunities</span></div>
+                </div>
+                <div class="ew-toolbar" style="margin-top:12px;">
+                    <select id="ct-adv-select" class="ew-select">
+                        <option value="All">All Opportunities</option>
+                        <option value="high">High Budget (₹50K+)</option>
+                        <option value="remote">Remote / Online / Self-Tape</option>
+                        <option value="verified">Verified Studios Only</option>
+                        <option value="casting">Casting Calls Only</option>
+                        <option value="brand">Brand Collaborations Only</option>
+                    </select>
+                    <button type="button" id="ct-apply-filter" class="ew-btn ew-btn-primary ew-btn-sm">Apply &amp; Open Opportunities</button>
+                </div>
+                <div id="ct-filter-preview" class="ew-bridge-list" style="margin-top:10px;"></div>
+            `);
+            const updatePreview = () => {
+                const val = $('#ct-adv-select').value;
+                const matched = (state.opportunities || []).filter((o) => {
+                    const nums = String(o.budget || '').replace(/,/g, '').match(/\d+/g);
+                    const maxNum = nums ? Math.max(...nums.map(Number)) : 0;
+                    return val === 'All'
+                        || (val === 'remote' && (String(o.location || '').toLowerCase().includes('remote') || String(o.auditionType || '').toLowerCase().includes('online') || String(o.auditionType || '').toLowerCase().includes('self')))
+                        || (val === 'high' && maxNum >= 50000)
+                        || (val === 'verified' && Boolean(o.companyVerified))
+                        || (val === 'casting' && o.sourceType === 'CASTING')
+                        || (val === 'brand' && o.sourceType === 'BRAND');
+                });
+                $('#ct-filter-preview').innerHTML = matched.slice(0, 4).map((m) => `
+                    <div class="ew-bridge-row">
+                        <div class="ew-bridge-row-info">
+                            <strong>${escapeHtml(m.title)}</strong>
+                            <span class="ew-app-meta">${escapeHtml(m.company)} • ${escapeHtml(m.location || 'India')} • ${escapeHtml(m.budget || 'Negotiable')}</span>
+                        </div>
+                        <span class="module-tag">${escapeHtml(m.sourceType || 'CASTING')}</span>
+                    </div>`).join('') || '<div class="ew-bridge-empty">No opportunities match this filter yet.</div>';
+            };
+            updatePreview();
+            $('#ct-adv-select')?.addEventListener('change', updatePreview);
+            $('#ct-apply-filter')?.addEventListener('click', () => {
+                const advEl = $('#opp-advanced-filter');
+                if (advEl) advEl.value = $('#ct-adv-select').value;
+                renderOpportunities();
+                switchView('opportunities');
+            });
+        });
+
+        box.querySelectorAll('[data-ct-card]').forEach((card) => {
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('button')) return;
+                document.getElementById(card.dataset.ctCard)?.click();
+            });
+        });
     }
 
     function renderComplaints() {
@@ -1409,20 +2778,26 @@
     $('#studios-search')?.addEventListener('input', () => renderCastingStudiosShowcase(false));
 
     async function refreshLiveWorkflow() {
-        const [ov, opps, apps, auds, evs, brs] = await Promise.all([
+        const [ov, opps, apps, evApps, auds, evs, brs, revs, net] = await Promise.all([
             api('/api/professional/overview'),
             api('/api/workflow/opportunities').catch(() => state.opportunities || []),
             api('/api/workflow/professional/applications').catch(() => state.applications || []),
+            api('/api/professional/events/applications').catch(() => state.eventApplications || []),
             api('/api/professional/audition-invitations').catch(() => state.auditionInvitations || []),
             api('/api/professional/event-invitations').catch(() => state.eventInvitations || []),
-            api('/api/professional/brand-invitations').catch(() => state.brandInvitations || [])
+            api('/api/professional/brand-invitations').catch(() => state.brandInvitations || []),
+            api('/api/platform/reviews/my').catch(() => state.myReviews || []),
+            api('/api/platform/network').catch(() => state.network)
         ]);
         state.overview = ov;
         state.opportunities = opps;
         state.applications = apps;
+        state.eventApplications = evApps;
         state.auditionInvitations = auds;
         state.eventInvitations = evs;
         state.brandInvitations = brs;
+        state.myReviews = revs;
+        state.network = net;
         renderKpisAndUsage();
         renderOverviewOpportunities();
         renderOpportunities();
@@ -1432,18 +2807,22 @@
         renderAuditionInvitations();
         renderEventInvitations();
         renderBrandInvitations();
+        renderDirectoryAndNetwork();
     }
 
     async function loadAllData() {
-        const [ov, opps, apps, auds, evs, brs, wish, dir, vids, avail, notifs, anns, tix, subs] = await Promise.all([
+        const [ov, opps, apps, evApps, auds, evs, brs, wish, dir, net, revs, vids, avail, notifs, anns, tix, subs] = await Promise.all([
             api('/api/professional/overview'),
             api('/api/workflow/opportunities').catch(() => []),
             api('/api/workflow/professional/applications').catch(() => []),
+            api('/api/professional/events/applications').catch(() => []),
             api('/api/professional/audition-invitations').catch(() => []),
             api('/api/professional/event-invitations').catch(() => []),
             api('/api/professional/brand-invitations').catch(() => []),
             api('/api/platform/wishlist').catch(() => []),
             api('/api/platform/directory').catch(() => []),
+            api('/api/platform/network').catch(() => ({ connections: [], incomingRequests: [], outgoingRequests: [], discover: [] })),
+            api('/api/platform/reviews/my').catch(() => []),
             api('/api/professional/videos').catch(() => []),
             api('/api/professional/availability').catch(() => []),
             api('/api/module-notifications').catch(() => []),
@@ -1456,11 +2835,14 @@
         if (ov.profile) state.user = ov.profile;
         state.opportunities = opps;
         state.applications = apps;
+        state.eventApplications = evApps;
         state.auditionInvitations = auds;
         state.eventInvitations = evs;
         state.brandInvitations = brs;
         state.wishlist = wish;
         state.directory = dir;
+        state.network = net;
+        state.myReviews = revs;
         state.videos = vids;
         state.availabilityDates = avail;
         state.notifications = notifs;

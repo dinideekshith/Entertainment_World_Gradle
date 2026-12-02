@@ -130,6 +130,12 @@ public class AdminMonitoringController {
         return paymentService.listForUser(admin, null, null);
     }
 
+    @GetMapping("/razorpay-transactions")
+    public List<Map<String, Object>> razorpayTransactions(HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        return monitoringService.listRazorpayTransactions();
+    }
+
     @GetMapping("/notifications")
     public List<Map<String, Object>> notifications(HttpServletRequest request) {
         UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);

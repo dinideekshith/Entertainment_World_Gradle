@@ -85,6 +85,14 @@ public class VendorProfile {
 
     private Boolean acceptedPrivacyPolicy = false;
 
+    @Column(length = 40, unique = true)
+    private String vendorCode;
+
+    @Column(length = 120)
+    private String area;
+
+    private boolean verifiedBadge = false;
+
     private LocalDateTime updatedAt;
 
     public VendorProfile() {
@@ -207,6 +215,15 @@ public class VendorProfile {
 
     public boolean isAcceptedPrivacyPolicy() { return Boolean.TRUE.equals(acceptedPrivacyPolicy); }
     public void setAcceptedPrivacyPolicy(boolean acceptedPrivacyPolicy) { this.acceptedPrivacyPolicy = acceptedPrivacyPolicy; }
+
+    public String getVendorCode() { return vendorCode; }
+    public void setVendorCode(String vendorCode) { this.vendorCode = vendorCode; }
+
+    public String getArea() { return area; }
+    public void setArea(String area) { this.area = area; }
+
+    public boolean isVerifiedBadge() { return verifiedBadge; }
+    public void setVerifiedBadge(boolean verifiedBadge) { this.verifiedBadge = verifiedBadge; }
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;

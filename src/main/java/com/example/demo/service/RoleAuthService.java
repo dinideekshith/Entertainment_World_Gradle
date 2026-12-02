@@ -13,6 +13,7 @@ import com.example.demo.repository.InvestorProfileRepository;
 import com.example.demo.repository.PlatformSettingRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorProfileRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -64,6 +65,8 @@ public class RoleAuthService {
     private final InvestorProfileRepository investorProfileRepository;
     private final SessionAuthService sessionAuthService;
     private final PortalBridgeService portalBridgeService;
+    private final EmailOtpService emailOtpService;
+    private final ObjectProvider<MultiCategoryVendorService> multiCategoryVendorServiceProvider;
 
     public RoleAuthService(
             UserAccountRepository userAccountRepository,
@@ -72,7 +75,9 @@ public class RoleAuthService {
             PlatformSettingRepository platformSettingRepository,
             InvestorProfileRepository investorProfileRepository,
             SessionAuthService sessionAuthService,
-            PortalBridgeService portalBridgeService) {
+            PortalBridgeService portalBridgeService,
+            EmailOtpService emailOtpService,
+            ObjectProvider<MultiCategoryVendorService> multiCategoryVendorServiceProvider) {
         this.userAccountRepository = userAccountRepository;
         this.vendorProfileRepository = vendorProfileRepository;
         this.categoryVendorProfileRepository = categoryVendorProfileRepository;
@@ -80,6 +85,8 @@ public class RoleAuthService {
         this.investorProfileRepository = investorProfileRepository;
         this.sessionAuthService = sessionAuthService;
         this.portalBridgeService = portalBridgeService;
+        this.emailOtpService = emailOtpService;
+        this.multiCategoryVendorServiceProvider = multiCategoryVendorServiceProvider;
     }
 
     public ResponseEntity<AuthResponse> registerProfessional(
@@ -95,6 +102,26 @@ public class RoleAuthService {
             String cityRaw,
             String portfolioOrBioRaw,
             MultipartFile photoFile
+    ) {
+        return registerProfessional(
+                fullNameRaw, emailRaw, passwordRaw, categoryRaw, actingStartAge,
+                dateOfBirthRaw, experienceCategoryRaw, genderRaw, phoneRaw, cityRaw, portfolioOrBioRaw, photoFile, null);
+    }
+
+    public ResponseEntity<AuthResponse> registerProfessional(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String categoryRaw,
+            Integer actingStartAge,
+            String dateOfBirthRaw,
+            String experienceCategoryRaw,
+            String genderRaw,
+            String phoneRaw,
+            String cityRaw,
+            String portfolioOrBioRaw,
+            MultipartFile photoFile,
+            String referralCodeRaw
     ) {
         String fullName = trimOrEmpty(fullNameRaw);
         String email = trimOrEmpty(emailRaw).toLowerCase();
@@ -123,6 +150,14 @@ public class RoleAuthService {
         if (photoFile == null || photoFile.isEmpty()) {
             return error(HttpStatus.BAD_REQUEST, "Please upload a profile photo (JPG, PNG, or WEBP).");
         }
+        UserAccount referrer;
+        try {
+            referrer = portalBridgeService.resolveValidReferrer(referralCodeRaw);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return error(HttpStatus.BAD_REQUEST, ex.getReason());
+        }
+
+        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.ACTOR);
 
         String storedPhoto;
         try {
@@ -141,13 +176,18 @@ public class RoleAuthService {
         account.setPhone(phone);
         account.setCity(city);
         account.setPortfolioOrBio(portfolioOrBio);
-        account.setVerificationStatus(VerificationStatus.APPROVED);
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(java.time.LocalDateTime.now());
+        account.setCreatedAt(java.time.LocalDateTime.now());
+        account.setVerificationStatus(VerificationStatus.PENDING);
 
         UserAccount saved = userAccountRepository.save(account);
+        portalBridgeService.applyValidatedReferral(saved, referrer);
         portalBridgeService.syncProfessionalProfiles(saved);
+        emailOtpService.notifyAdminsOfNewRegistration(saved);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
-                category + " profile created successfully!",
+                category + " registration submitted! Your email is verified and your account is waiting for Admin approval.",
                 saved.getFullName(),
                 saved.getEmail(),
                 UserRole.ACTOR.name(),
@@ -169,6 +209,18 @@ public class RoleAuthService {
             String cityRaw,
             String bioRaw
     ) {
+        return registerInfluencer(fullNameRaw, emailRaw, passwordRaw, phoneRaw, cityRaw, bioRaw, null);
+    }
+
+    public ResponseEntity<AuthResponse> registerInfluencer(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String phoneRaw,
+            String cityRaw,
+            String bioRaw,
+            String referralCodeRaw
+    ) {
         String fullName = trimOrEmpty(fullNameRaw);
         String email = trimOrEmpty(emailRaw).toLowerCase();
         String password = passwordRaw == null ? "" : passwordRaw;
@@ -176,6 +228,12 @@ public class RoleAuthService {
         ResponseEntity<AuthResponse> validationError = validateBaseCredentials(fullName, email, password, UserRole.INFLUENCER);
         if (validationError != null) {
             return validationError;
+        }
+        UserAccount referrer;
+        try {
+            referrer = portalBridgeService.resolveValidReferrer(referralCodeRaw);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
         UserAccount account = new UserAccount(fullName, email, password, UserRole.INFLUENCER);
@@ -186,6 +244,7 @@ public class RoleAuthService {
         account.setVerificationStatus(VerificationStatus.APPROVED);
 
         UserAccount saved = userAccountRepository.save(account);
+        portalBridgeService.applyValidatedReferral(saved, referrer);
         portalBridgeService.syncProfessionalProfiles(saved);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
@@ -211,6 +270,18 @@ public class RoleAuthService {
             String cityRaw,
             String preferredLanguagesRaw
     ) {
+        return registerUser(fullNameRaw, emailRaw, passwordRaw, phoneRaw, cityRaw, preferredLanguagesRaw, null);
+    }
+
+    public ResponseEntity<AuthResponse> registerUser(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String phoneRaw,
+            String cityRaw,
+            String preferredLanguagesRaw,
+            String referralCodeRaw
+    ) {
         String fullName = trimOrEmpty(fullNameRaw);
         String email = trimOrEmpty(emailRaw).toLowerCase();
         String password = passwordRaw == null ? "" : passwordRaw;
@@ -218,6 +289,12 @@ public class RoleAuthService {
         ResponseEntity<AuthResponse> validationError = validateBaseCredentials(fullName, email, password, UserRole.USER);
         if (validationError != null) {
             return validationError;
+        }
+        UserAccount referrer;
+        try {
+            referrer = portalBridgeService.resolveValidReferrer(referralCodeRaw);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
         UserAccount account = new UserAccount(fullName, email, password, UserRole.USER);
@@ -228,6 +305,7 @@ public class RoleAuthService {
         account.setVerificationStatus(VerificationStatus.APPROVED);
 
         UserAccount saved = userAccountRepository.save(account);
+        portalBridgeService.applyValidatedReferral(saved, referrer);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
                 "User account created successfully!",
@@ -260,6 +338,28 @@ public class RoleAuthService {
             String documentNumberRaw,
             MultipartFile documentFile
     ) {
+        return registerInvestor(
+                fullNameRaw, emailRaw, passwordRaw, firmNameRaw, minTicketRaw, maxTicketRaw,
+                preferredGenresRaw, investmentModelRaw, bioRaw, cityRaw, documentTypeRaw, documentNumberRaw, documentFile, null);
+    }
+
+    @Transactional
+    public ResponseEntity<AuthResponse> registerInvestor(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String firmNameRaw,
+            String minTicketRaw,
+            String maxTicketRaw,
+            String preferredGenresRaw,
+            String investmentModelRaw,
+            String bioRaw,
+            String cityRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            String referralCodeRaw
+    ) {
         String fullName = trimOrEmpty(fullNameRaw);
         String email = trimOrEmpty(emailRaw).toLowerCase();
         String password = passwordRaw == null ? "" : passwordRaw;
@@ -270,6 +370,12 @@ public class RoleAuthService {
         ResponseEntity<AuthResponse> validationError = validateBaseCredentials(fullName, email, password, UserRole.INVESTOR);
         if (validationError != null) {
             return validationError;
+        }
+        UserAccount referrer;
+        try {
+            referrer = portalBridgeService.resolveValidReferrer(referralCodeRaw);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
         String storedDoc = null;
@@ -292,6 +398,7 @@ public class RoleAuthService {
         account.setVerificationStatus(VerificationStatus.PENDING);
 
         UserAccount saved = userAccountRepository.save(account);
+        portalBridgeService.applyValidatedReferral(saved, referrer);
 
         InvestorProfile profile = new InvestorProfile();
         profile.setUserAccount(saved);
@@ -343,6 +450,21 @@ public class RoleAuthService {
             String documentNumberRaw,
             MultipartFile documentFile
     ) {
+        return registerWithDocuments(
+                role, fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, documentTypeRaw, documentNumberRaw, documentFile, null);
+    }
+
+    public ResponseEntity<AuthResponse> registerWithDocuments(
+            UserRole role,
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String organizationNameRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            String referralCodeRaw
+    ) {
         String fullName = trimOrEmpty(fullNameRaw);
         String email = trimOrEmpty(emailRaw).toLowerCase();
         String password = passwordRaw == null ? "" : passwordRaw;
@@ -360,6 +482,14 @@ public class RoleAuthService {
         if (documentFile == null || documentFile.isEmpty()) {
             return error(HttpStatus.BAD_REQUEST, "Please upload a verification document (PDF, JPG, or PNG).");
         }
+        UserAccount referrer;
+        try {
+            referrer = portalBridgeService.resolveValidReferrer(referralCodeRaw);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return error(HttpStatus.BAD_REQUEST, ex.getReason());
+        }
+
+        emailOtpService.consumeVerifiedEmailOtp(email, role);
 
         String storedFileName;
         try {
@@ -373,16 +503,18 @@ public class RoleAuthService {
         account.setDocumentType(documentType);
         account.setDocumentNumber(documentNumber);
         account.setDocumentFileName(storedFileName);
-        boolean autoApproveVendor = (role == UserRole.VENDOR);
-        account.setVerificationStatus(autoApproveVendor ? VerificationStatus.APPROVED : VerificationStatus.PENDING);
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(java.time.LocalDateTime.now());
+        account.setCreatedAt(java.time.LocalDateTime.now());
+        account.setVerificationStatus(VerificationStatus.PENDING);
 
         UserAccount saved = userAccountRepository.save(account);
+        portalBridgeService.applyValidatedReferral(saved, referrer);
         if (role == UserRole.CASTING) {
             portalBridgeService.ensureCastingCompanyForUser(saved, password);
         }
-        String msg = autoApproveVendor
-                ? "Vendor registration successful! You can now sign in to Vendors Management Dashboard."
-                : "Registration submitted! Your documents are pending Admin verification before you can log in.";
+        emailOtpService.notifyAdminsOfNewRegistration(saved);
+        String msg = "Registration submitted! Your email is verified and your account is waiting for Admin approval.";
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
                 msg,
@@ -425,6 +557,117 @@ public class RoleAuthService {
             boolean acceptedTerms,
             boolean acceptedPrivacyPolicy
     ) {
+        return registerVendorWithProfile(
+                fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, designationRaw,
+                phoneRaw, alternatePhoneRaw, yearsInBusiness, venuesManaged,
+                countryRaw, stateRaw, cityRaw, pincodeRaw, websiteUrlRaw, bioRaw, aboutUsRaw,
+                documentTypeRaw, documentNumberRaw, documentFile, logoFile, coverFile,
+                acceptedTerms, acceptedPrivacyPolicy, null, null, null, null, null);
+    }
+
+    @Transactional
+    public ResponseEntity<AuthResponse> registerVendorWithProfile(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String organizationNameRaw,
+            String designationRaw,
+            String phoneRaw,
+            String alternatePhoneRaw,
+            Integer yearsInBusiness,
+            Integer venuesManaged,
+            String countryRaw,
+            String stateRaw,
+            String cityRaw,
+            String pincodeRaw,
+            String websiteUrlRaw,
+            String bioRaw,
+            String aboutUsRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            MultipartFile logoFile,
+            MultipartFile coverFile,
+            boolean acceptedTerms,
+            boolean acceptedPrivacyPolicy,
+            String referralCodeRaw
+    ) {
+        return registerVendorWithProfile(
+                fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, designationRaw,
+                phoneRaw, alternatePhoneRaw, yearsInBusiness, venuesManaged,
+                countryRaw, stateRaw, cityRaw, pincodeRaw, websiteUrlRaw, bioRaw, aboutUsRaw,
+                documentTypeRaw, documentNumberRaw, documentFile, logoFile, coverFile,
+                acceptedTerms, acceptedPrivacyPolicy, referralCodeRaw, null, null, null, null);
+    }
+
+    @Transactional
+    public ResponseEntity<AuthResponse> registerVendorWithProfile(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String organizationNameRaw,
+            String designationRaw,
+            String phoneRaw,
+            String alternatePhoneRaw,
+            Integer yearsInBusiness,
+            Integer venuesManaged,
+            String countryRaw,
+            String stateRaw,
+            String cityRaw,
+            String pincodeRaw,
+            String websiteUrlRaw,
+            String bioRaw,
+            String aboutUsRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            MultipartFile logoFile,
+            MultipartFile coverFile,
+            boolean acceptedTerms,
+            boolean acceptedPrivacyPolicy,
+            String selectedCategoriesRaw,
+            String categoryDetailsJsonRaw
+    ) {
+        return registerVendorWithProfile(
+                fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, designationRaw,
+                phoneRaw, alternatePhoneRaw, yearsInBusiness, venuesManaged,
+                countryRaw, stateRaw, cityRaw, pincodeRaw, websiteUrlRaw, bioRaw, aboutUsRaw,
+                documentTypeRaw, documentNumberRaw, documentFile, logoFile, coverFile,
+                acceptedTerms, acceptedPrivacyPolicy, null, selectedCategoriesRaw, categoryDetailsJsonRaw,
+                null, null);
+    }
+
+    @Transactional
+    public ResponseEntity<AuthResponse> registerVendorWithProfile(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String organizationNameRaw,
+            String designationRaw,
+            String phoneRaw,
+            String alternatePhoneRaw,
+            Integer yearsInBusiness,
+            Integer venuesManaged,
+            String countryRaw,
+            String stateRaw,
+            String cityRaw,
+            String pincodeRaw,
+            String websiteUrlRaw,
+            String bioRaw,
+            String aboutUsRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            MultipartFile logoFile,
+            MultipartFile coverFile,
+            boolean acceptedTerms,
+            boolean acceptedPrivacyPolicy,
+            String referralCodeRaw,
+            String selectedCategoriesRaw,
+            String categoryDetailsJsonRaw,
+            String areaRaw,
+            String addressRaw
+    ) {
         if (!acceptedTerms || !acceptedPrivacyPolicy) {
             return error(HttpStatus.BAD_REQUEST, "Please accept Terms & Conditions and Privacy Policy.");
         }
@@ -450,7 +693,7 @@ public class RoleAuthService {
 
         ResponseEntity<AuthResponse> baseRes = registerWithDocuments(
                 UserRole.VENDOR, fullNameRaw, emailRaw, passwordRaw,
-                organizationNameRaw, documentTypeRaw, documentNumberRaw, documentFile);
+                organizationNameRaw, documentTypeRaw, documentNumberRaw, documentFile, referralCodeRaw);
         if (!baseRes.getStatusCode().is2xxSuccessful() || baseRes.getBody() == null) {
             return baseRes;
         }
@@ -476,6 +719,8 @@ public class RoleAuthService {
         profile.setCountry(truncate(trimOrNull(countryRaw), 80));
         profile.setState(truncate(trimOrNull(stateRaw), 80));
         profile.setCity(truncate(city, 80));
+        profile.setArea(truncate(trimOrNull(areaRaw), 120));
+        profile.setAddress(truncate(trimOrNull(addressRaw), 255));
         profile.setPincode(pincode);
         profile.setWebsiteUrl(truncate(trimOrNull(websiteUrlRaw), 255));
         profile.setBio(truncate(trimOrNull(bioRaw), 500));
@@ -500,7 +745,33 @@ public class RoleAuthService {
             return error(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store logo or cover image.");
         }
 
-        vendorProfileRepository.save(profile);
+        if (profile.getVendorCode() == null || profile.getVendorCode().isBlank()) {
+            profile.setVendorCode("VND" + (1000L + savedVendor.getId()));
+        }
+        VendorProfile savedProfile = vendorProfileRepository.save(profile);
+
+        MultiCategoryVendorService multiSvc = multiCategoryVendorServiceProvider.getIfAvailable();
+        if (multiSvc != null && selectedCategoriesRaw != null && !selectedCategoriesRaw.isBlank()) {
+            java.util.List<String> keys = new java.util.ArrayList<>();
+            String cleaned = selectedCategoriesRaw.trim();
+            if (cleaned.startsWith("[")) {
+                cleaned = cleaned.substring(1, Math.max(1, cleaned.length() - 1));
+            }
+            for (String token : cleaned.split(",")) {
+                String k = token.replace("\"", "").trim();
+                if (!k.isEmpty()) keys.add(k);
+            }
+            if (!keys.isEmpty()) {
+                java.util.Map<String, Object> detailsMap = new java.util.LinkedHashMap<>();
+                if (categoryDetailsJsonRaw != null && !categoryDetailsJsonRaw.isBlank()) {
+                    detailsMap.put("_raw", categoryDetailsJsonRaw);
+                    for (String k : keys) {
+                        detailsMap.put(k, categoryDetailsJsonRaw);
+                    }
+                }
+                multiSvc.assignCategoriesDuringRegistration(savedVendor, savedProfile, keys, detailsMap);
+            }
+        }
         return baseRes;
     }
 
@@ -534,20 +805,18 @@ public class RoleAuthService {
                     "Your account has been suspended by Admin. Please contact support.");
         }
         VerificationStatus status = user.getVerificationStatus();
-        boolean docGateEnabled = platformSettingRepository.findById("docGateEnabled")
-                .map(s -> !"false".equalsIgnoreCase(s.getSettingValue()))
-                .orElse(true);
-        if (docGateEnabled && role != UserRole.VENDOR && role != UserRole.USER && role != UserRole.INVESTOR) {
+        if (role != UserRole.ADMIN) {
             if (status == VerificationStatus.PENDING) {
                 return error(HttpStatus.FORBIDDEN,
-                        "Your account and documents are pending Admin verification. You can log in once approved.");
+                        "Your registration is waiting for Admin approval.");
             }
             if (status == VerificationStatus.REJECTED) {
+                String reason = user.getRejectionReason();
                 return error(HttpStatus.FORBIDDEN,
-                        "Your verification request was rejected by Admin.");
+                        "Your registration was rejected by Admin"
+                                + (reason != null && !reason.isBlank() ? ": " + reason : ".")
+                                + " Please contact support for assistance.");
             }
-        } else if (status == VerificationStatus.REJECTED) {
-            return error(HttpStatus.FORBIDDEN, "Your verification request was rejected by Admin.");
         }
 
         String redirectUrl = role.getDashboardUrl();
@@ -560,9 +829,9 @@ public class RoleAuthService {
         if (role == UserRole.VENDOR) {
             Optional<CategoryVendorProfile> catProf = categoryVendorProfileRepository.findByUserAccount(user);
             if (catProf.isPresent()) {
-                redirectUrl = "/dashboards/service-vendor.html";
                 categoryLabel = catProf.get().getVendorCategory();
             }
+            redirectUrl = UserRole.VENDOR.getDashboardUrl();
         }
 
         return ResponseEntity.ok(new AuthResponse(

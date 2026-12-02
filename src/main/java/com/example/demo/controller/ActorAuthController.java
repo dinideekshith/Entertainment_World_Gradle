@@ -49,11 +49,12 @@ public class ActorAuthController {
             @RequestParam String phone,
             @RequestParam String city,
             @RequestParam(required = false, defaultValue = "") String portfolioOrBio,
-            @RequestParam MultipartFile photoFile
+            @RequestParam MultipartFile photoFile,
+            @RequestParam(required = false) String referralCode
     ) {
         return roleAuthService.registerProfessional(
                 fullName, email, password, professionalCategory, actingStartAge,
-                dateOfBirth, experienceCategory, gender, phone, city, portfolioOrBio, photoFile);
+                dateOfBirth, experienceCategory, gender, phone, city, portfolioOrBio, photoFile, referralCode);
     }
 
     @GetMapping("/photo/{fileName}")

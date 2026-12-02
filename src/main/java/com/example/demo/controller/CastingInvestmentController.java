@@ -96,6 +96,33 @@ public class CastingInvestmentController {
         return investorWorkspaceService.postDealMessageAsCompany(company, dealId, body.get("messageText"));
     }
 
+    @GetMapping("/fundraising-requests")
+    public List<Map<String, Object>> listFundraisingRequests(HttpServletRequest request, HttpSession session) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.listCompanyFundraisingRequests(company);
+    }
+
+    @PostMapping("/fundraising-requests")
+    public ResponseEntity<Map<String, Object>> submitFundraisingRequest(
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(investorWorkspaceService.submitFundraisingRequest(company, body));
+    }
+
+    @GetMapping("/projects/{projectId}/budget-breakdown")
+    public List<Map<String, Object>> projectBudgetBreakdown(
+            @PathVariable Long projectId,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        return investorWorkspaceService.getProjectBudgetBreakdown(projectId);
+    }
+
     private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
         if (session != null && SessionAuthHelper.ROLE_COMPANY.equals(session.getAttribute(SessionAuthHelper.SESSION_ROLE))) {
             return authHelper.requirePaidDashboardCompany(session);
