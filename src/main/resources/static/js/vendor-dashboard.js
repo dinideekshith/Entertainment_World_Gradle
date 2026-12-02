@@ -193,8 +193,10 @@
             document.getElementById('kpi-current-plan').textContent = d.planLimits?.tier || 'FREE';
 
             const enqBadge = document.getElementById('enq-badge');
-            if (d.pendingEnquiries > 0) { enqBadge.textContent = d.pendingEnquiries; enqBadge.hidden = false; }
-            else { enqBadge.hidden = true; }
+            if (enqBadge) {
+                if (d.pendingEnquiries > 0) { enqBadge.textContent = d.pendingEnquiries; enqBadge.hidden = false; }
+                else { enqBadge.hidden = true; }
+            }
 
             document.getElementById('ov-recent-enquiries').innerHTML = (d.recentEnquiries || []).length
                 ? d.recentEnquiries.map((e) => `<p style="margin:0.4rem 0;font-size:0.86rem;"><strong>${esc(e.customerName)}</strong> — ${esc(e.venueName)} (${esc(e.eventDate)}) <span class="pill">${esc(e.status)}</span></p>`).join('')
