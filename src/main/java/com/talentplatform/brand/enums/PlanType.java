@@ -1,28 +1,65 @@
 package com.talentplatform.brand.enums;
 
 public enum PlanType {
-    FREE(0, 1, 1, 0),
-    PREMIUM_1499(1499, 5, 3, 5),
-    PRO_3999(3999, 20, 10, Integer.MAX_VALUE);
+    FREE(0, 0, 1, 1, 0, 0, "Basic profile stats"),
+    STARTER(1999, 0, 5, 3, 5, 20, "Basic"),
+    PRO(4999, 0, 20, 10, Integer.MAX_VALUE, 200, "Advanced"),
+    ENTERPRISE(9999, 0, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, 1000, "Advanced"),
+    // Kept for rows created by earlier versions of the Brand module.
+    PREMIUM_1499(1499, 0, 5, 3, 5, 0, "Basic profile stats"),
+    PRO_3999(3999, 0, 20, 10, Integer.MAX_VALUE, 0, "Engagement & reach insights"),
+    // Merged Brand plans (Monthly + Annual with 2 months free).
+    BRAND_STARTER(1999, 19990, 5, 1, 5, 30, "Basic · Basic profile stats"),
+    BRAND_GROWTH(4999, 49990, 20, 3, Integer.MAX_VALUE, 150, "Advanced · Engagement & reach insights"),
+    BRAND_AGENCY(9999, 99990, Integer.MAX_VALUE, 10, Integer.MAX_VALUE, Integer.MAX_VALUE, "Advanced · Full campaign analytics");
 
     private final int monthlyPriceInr;
+    private final int annualPriceInr;
     private final int activeCampaignLimit;
     private final int teamSeatsLimit;
     private final int aiMatchesPerCampaign;
+    private final int contactUnlocksPerMonth;
+    private final String metricsLabel;
 
-    PlanType(int monthlyPriceInr, int activeCampaignLimit, int teamSeatsLimit, int aiMatchesPerCampaign) {
+    PlanType(int monthlyPriceInr, int annualPriceInr, int activeCampaignLimit, int teamSeatsLimit,
+            int aiMatchesPerCampaign, int contactUnlocksPerMonth, String metricsLabel) {
         this.monthlyPriceInr = monthlyPriceInr;
+        this.annualPriceInr = annualPriceInr;
         this.activeCampaignLimit = activeCampaignLimit;
         this.teamSeatsLimit = teamSeatsLimit;
         this.aiMatchesPerCampaign = aiMatchesPerCampaign;
+        this.contactUnlocksPerMonth = contactUnlocksPerMonth;
+        this.metricsLabel = metricsLabel;
     }
 
     public int getMonthlyPriceInr() { return monthlyPriceInr; }
+    public int getAnnualPriceInr() { return annualPriceInr; }
     public int getActiveCampaignLimit() { return activeCampaignLimit; }
     public int getTeamSeatsLimit() { return teamSeatsLimit; }
     public int getAiMatchesPerCampaign() { return aiMatchesPerCampaign; }
+    public int getContactUnlocksPerMonth() { return contactUnlocksPerMonth; }
+    public String getMetricsLabel() { return metricsLabel; }
+    public int getBookingCommissionPercent() { return 0; }
+    public boolean isAdsPlan() { return this == BRAND_STARTER || this == BRAND_GROWTH || this == BRAND_AGENCY; }
     public boolean hasAdvancedSearch() { return this != FREE; }
-    public boolean hasDetailedAnalytics() { return this != FREE; }
-    public boolean canExportReports() { return this != FREE; }
-    public boolean canBuildTeams() { return this == PRO_3999; }
+    public boolean hasDetailedAnalytics() { return this != FREE && this != BRAND_STARTER; }
+    public boolean canExportReports() { return this != FREE && this != BRAND_STARTER; }
+    public boolean canBuildTeams() {
+        return this == PRO || this == ENTERPRISE || this == PRO_3999 || this == BRAND_AGENCY;
+    }
+    public String tier() {
+        return switch (this) {
+            case PREMIUM_1499 -> "STARTER";
+            case PRO_3999 -> "PRO";
+            default -> name();
+        };
+    }
+    public boolean allowsFeature(String key) {
+        return switch (key) {
+            case "TEAMS" -> this == PRO || this == ENTERPRISE || this == PRO_3999
+                    || this == BRAND_GROWTH || this == BRAND_AGENCY;
+            case "INFLUENCER_TEAM_BUILDER", "CREATOR_REVIEW" -> canBuildTeams();
+            default -> true;
+        };
+    }
 }

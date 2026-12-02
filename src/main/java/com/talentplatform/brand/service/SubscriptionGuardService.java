@@ -23,16 +23,24 @@ public class SubscriptionGuardService {
         return brands.findById(brandId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand profile not found."));
     }
-    public PlanType plan(Long brandId) { return profile(brandId).getPlanType(); }
+    public PlanType plan(Long brandId) { return profile(brandId).getSubscriptionTier(); }
+    public void requireFeature(Long brandId, String featureKey) {
+        if (!plan(brandId).allowsFeature(featureKey))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, featureKey.replace('_', ' ') + " is available on Pro and Enterprise plans.");
+    }
+    public void checkSubscriptionFeature(Long brandId, String featureKey) { requireFeature(brandId, featureKey); }
     public void requireAdvancedSearch(Long brandId) {
-        if (!plan(brandId).hasAdvancedSearch()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Advanced search is available on Premium and Pro.");
+        if (!plan(brandId).hasAdvancedSearch()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Advanced search is available on Starter, Pro and Enterprise.");
     }
     public void requireTeamBuilder(Long brandId) {
         if (!plan(brandId).canBuildTeams()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Team Builder is unlocked on the Pro plan.");
     }
     public void requireCampaignSlot(Long brandId) {
         BrandProfile profile = profile(brandId);
-        if (campaigns.countByBrandIdAndStatus(brandId, "ACTIVE") >= profile.getActiveCampaignLimit())
+        long active = campaigns.findByBrandId(brandId).stream()
+                .filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus()) || "ACCEPTING_APPLICATIONS".equalsIgnoreCase(c.getStatus()))
+                .count();
+        if (active >= profile.getActiveCampaignLimit())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Your plan's active campaign limit has been reached.");
     }
     public void requireTeamSeat(Long brandId) {

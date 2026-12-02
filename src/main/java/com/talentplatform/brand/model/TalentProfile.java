@@ -16,6 +16,7 @@ public class TalentProfile {
     private String languages;
     private BigDecimal baseRate = BigDecimal.ZERO;
     private BigDecimal engagementRate = BigDecimal.ZERO;
+    private Long followerCount = 0L;
     private Double averageRating = 0.0;
     private Integer totalReviews = 0;
     private boolean verified;
@@ -48,6 +49,8 @@ public class TalentProfile {
     public void setBaseRate(BigDecimal baseRate) { this.baseRate = baseRate; }
     public BigDecimal getEngagementRate() { return engagementRate; }
     public void setEngagementRate(BigDecimal engagementRate) { this.engagementRate = engagementRate; }
+    public Long getFollowerCount() { return followerCount; }
+    public void setFollowerCount(Long followerCount) { this.followerCount = followerCount; }
     public Double getAverageRating() { return averageRating; }
     public void setAverageRating(Double averageRating) { this.averageRating = averageRating; }
     public Integer getTotalReviews() { return totalReviews; }

@@ -10,6 +10,18 @@
     const photoInput = document.getElementById('register-photo');
     const photoPreview = document.getElementById('photo-preview');
 
+    if (mode === 'brand-simple') {
+        ['register-doc-type', 'register-doc-number', 'register-doc-file'].forEach((id) => {
+            const field = document.getElementById(id);
+            if (!field) return;
+            field.required = false;
+            const wrapper = id === 'register-doc-file' ? field.closest('.field-group') : field.closest('.field-row');
+            if (wrapper) wrapper.hidden = true;
+        });
+        const submit = document.getElementById('register-submit');
+        if (submit) submit.textContent = 'Create Brand Account';
+    }
+
     function showStatus(message, type) {
         statusBanner.textContent = message;
         statusBanner.className = `status-banner ${type}`;
@@ -124,8 +136,14 @@
                     gender: data.gender,
                     profilePhotoUrl: savedPhoto
                 }));
+                if (role === 'BRAND') {
+                    const brandSession = { fullName: data.fullName, email: data.email, role: data.role, password: password };
+                    sessionStorage.setItem('ew_active_user', JSON.stringify(brandSession));
+                    localStorage.setItem('ew_active_user', JSON.stringify(brandSession));
+                }
                 showStatus(data.message, 'success');
-                window.location.href = data.redirectUrl;
+                if (role === 'BRAND') window.location.replace(data.redirectUrl);
+                else window.location.href = data.redirectUrl;
             }
         );
     });
@@ -281,6 +299,30 @@
 
         const submitBtn = document.getElementById('register-submit');
         const referralCode = document.getElementById('register-referral-code')?.value.trim() || '';
+        if (mode === 'brand-simple') {
+            const organizationName = document.getElementById('register-org').value.trim();
+            const address = document.getElementById('register-address')?.value.trim() || '';
+            if (!organizationName) {
+                showStatus('Please enter your Brand / Agency name.', 'error');
+                document.getElementById('register-org')?.focus();
+                return;
+            }
+            if (!address) {
+                showStatus('Please enter your Company / Brand address.', 'error');
+                document.getElementById('register-address')?.focus();
+                return;
+            }
+            sendRequest(`${apiBase}/register`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fullName, email, password, organizationName, address })
+            }, submitBtn, (data) => {
+                registerForm.reset();
+                switchTab('login');
+                document.getElementById('login-email').value = data.email;
+                showStatus(data.message, 'success');
+            });
+            return;
+        }
 
         if (mode === 'professional') {
             const professionalCategory = document.getElementById('register-category').value;

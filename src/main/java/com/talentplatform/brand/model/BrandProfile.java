@@ -2,6 +2,8 @@ package com.talentplatform.brand.model;
 
 import com.talentplatform.brand.enums.PlanType;
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "brand_profiles")
@@ -9,6 +11,7 @@ public class BrandProfile {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @Column(unique = true) private String accountEmail;
     private String brandName;
+    private String contactPerson;
     private String legalEntityName;
     private String logoUrl;
     private String companyType;
@@ -20,16 +23,26 @@ public class BrandProfile {
     private String contactDesignation;
     private String instagramHandle;
     private String gstin;
+    private String billingCountry;
+    @Column(length = 1000) private String permanentAddress;
+    private boolean isProfileComplete = false;
+    private Long subscriptionPlanId = 1L;
+    private boolean subscriptionSelected = false;
+    @Enumerated(EnumType.STRING) @Column(length = 40, columnDefinition = "VARCHAR(40)") private PlanType subscriptionTier = PlanType.FREE;
     private String billingState;
-    @Enumerated(EnumType.STRING) private PlanType planType = PlanType.FREE;
+    @Enumerated(EnumType.STRING) @Column(length = 40, columnDefinition = "VARCHAR(40)") private PlanType planType = PlanType.FREE;
+    @Column(length = 16) private String billingCycle = "MONTHLY";
     private Integer teamSeatsLimit = 1;
     private Integer activeCampaignLimit = 1;
+    private LocalDateTime subscriptionLockedUntil;
 
     public Long getId() { return id; }
     public String getAccountEmail() { return accountEmail; }
     public void setAccountEmail(String accountEmail) { this.accountEmail = accountEmail; }
     public String getBrandName() { return brandName; }
     public void setBrandName(String brandName) { this.brandName = brandName; }
+    public String getContactPerson() { return contactPerson; }
+    public void setContactPerson(String contactPerson) { this.contactPerson = contactPerson; }
     public String getLegalEntityName() { return legalEntityName; }
     public void setLegalEntityName(String legalEntityName) { this.legalEntityName = legalEntityName; }
     public String getLogoUrl() { return logoUrl; }
@@ -52,17 +65,61 @@ public class BrandProfile {
     public void setInstagramHandle(String instagramHandle) { this.instagramHandle = instagramHandle; }
     public String getGstin() { return gstin; }
     public void setGstin(String gstin) { this.gstin = gstin; }
+    public String getBillingCountry() { return billingCountry; }
+    public void setBillingCountry(String billingCountry) { this.billingCountry = billingCountry; }
+    public String getPermanentAddress() { return permanentAddress; }
+    public void setPermanentAddress(String permanentAddress) { this.permanentAddress = permanentAddress; }
+    @JsonProperty("isProfileComplete")
+    public boolean isProfileComplete() {
+        return isProfileComplete || (brandName != null && !brandName.isBlank()
+                && companyType != null && !companyType.isBlank()
+                && industryCategory != null && !industryCategory.isBlank());
+    }
+    public void setProfileComplete(boolean profileComplete) { isProfileComplete = profileComplete; }
+    public boolean isSubscriptionSelected() { return subscriptionSelected; }
+    public void setSubscriptionSelected(boolean subscriptionSelected) { this.subscriptionSelected = subscriptionSelected; }
+    public Long getSubscriptionPlanId() { return subscriptionPlanId; }
+    public PlanType getSubscriptionTier() {
+        PlanType value = subscriptionTier == null ? getPlanType() : subscriptionTier;
+        if (value == PlanType.PRO_3999 && Long.valueOf(4L).equals(subscriptionPlanId)) return PlanType.ENTERPRISE;
+        return switch (value) { case PREMIUM_1499 -> PlanType.STARTER; case PRO_3999 -> PlanType.PRO; default -> value; };
+    }
+    public void setSubscriptionPlanId(Long subscriptionPlanId) { this.subscriptionPlanId = subscriptionPlanId; }
+    public void setSubscriptionTier(PlanType subscriptionTier) {
+        PlanType publicTier = switch (subscriptionTier) {
+            case PREMIUM_1499 -> PlanType.STARTER;
+            case PRO_3999 -> PlanType.PRO;
+            default -> subscriptionTier;
+        };
+        // Existing MySQL installations store the earlier enum labels. Keep those
+        // database-compatible values while exposing the current tier names via getSubscriptionTier().
+        PlanType storedTier = switch (publicTier) {
+            case STARTER -> PlanType.PREMIUM_1499;
+            case PRO -> PlanType.PRO_3999;
+            case ENTERPRISE -> PlanType.PRO_3999;
+            default -> publicTier;
+        };
+        setPlanType(storedTier);
+        this.subscriptionPlanId = switch (publicTier) {
+            case FREE -> 1L;
+            case STARTER -> 2L;
+            case PRO -> 3L;
+            case ENTERPRISE -> 4L;
+            default -> (long) (publicTier.ordinal() + 1);
+        };
+        if (publicTier == PlanType.ENTERPRISE) {
+            this.activeCampaignLimit = Integer.MAX_VALUE;
+            this.teamSeatsLimit = Integer.MAX_VALUE;
+        }
+    }
     public String getBillingState() { return billingState; }
     public void setBillingState(String billingState) { this.billingState = billingState; }
     public PlanType getPlanType() { return planType; }
-    public void setPlanType(PlanType planType) { this.planType = planType; this.activeCampaignLimit = planType.getActiveCampaignLimit(); this.teamSeatsLimit = planType.getTeamSeatsLimit(); }
+    public void setPlanType(PlanType planType) { this.planType = planType; this.subscriptionTier = planType; this.subscriptionPlanId = (long) (planType.ordinal() + 1); this.activeCampaignLimit = planType.getActiveCampaignLimit(); this.teamSeatsLimit = planType.getTeamSeatsLimit(); }
+    public String getBillingCycle() { return billingCycle == null ? "MONTHLY" : billingCycle; }
+    public void setBillingCycle(String billingCycle) { this.billingCycle = billingCycle; }
     public Integer getTeamSeatsLimit() { return teamSeatsLimit; }
     public Integer getActiveCampaignLimit() { return activeCampaignLimit; }
-
-    @Transient
-    public boolean isProfileComplete() {
-        return brandName != null && !brandName.isBlank()
-                && companyType != null && !companyType.isBlank()
-                && industryCategory != null && !industryCategory.isBlank();
-    }
+    public LocalDateTime getSubscriptionLockedUntil() { return subscriptionLockedUntil; }
+    public void setSubscriptionLockedUntil(LocalDateTime subscriptionLockedUntil) { this.subscriptionLockedUntil = subscriptionLockedUntil; }
 }

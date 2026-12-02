@@ -687,6 +687,7 @@
                 ${!isBrand ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm brief-btn">View Brief</button>` : ''}
                 ${!isBrand && opp.companyId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm studio-btn">Studio Profile${opp.studioMoviesCount ? ` (${opp.studioMoviesCount} Reels)` : ''}</button>` : ''}
                 <button type="button" class="ew-btn ew-btn-outline ew-btn-sm save-wish-btn" ${saved ? 'disabled' : ''}>${saved ? 'Saved in Wishlist ✓' : 'Save to Wishlist'}</button>
+                ${isBrand ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm show-interest-btn">Show Interest</button>` : ''}
             </div>
         `;
         card.querySelector('.apply-btn')?.addEventListener('click', () => openApplyCastingModal(opp));
@@ -702,6 +703,18 @@
                     renderAuditionCastingCalls();
                 }
             }).catch((err) => showToast(err.message));
+        });
+        card.querySelector('.show-interest-btn')?.addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            try {
+                const res = await api(`/api/workflow/brand-campaigns/${opp.campaignId}/interest`, { method: 'POST' });
+                btn.textContent = 'Interest Shown ✓';
+                showToast(res.message || 'Interest sent to brand!');
+            } catch (err) {
+                btn.disabled = false;
+                showToast(err.message);
+            }
         });
         card.querySelector('.save-wish-btn')?.addEventListener('click', async () => {
             try {
@@ -733,9 +746,9 @@
         if (!box) return;
         const appliedProjectIds = new Set(state.applications.map((a) => String(a.backendProjectId)));
         const wishKeys = new Set(state.wishlist.map((w) => `${w.itemType}:${w.targetId}`));
-        const top = (state.opportunities || []).filter((o) => o.sourceType === 'CASTING').slice(0, 4);
+        const top = (state.opportunities || []).slice(0, 6);
         if (!top.length) {
-            box.innerHTML = '<div class="ew-panel"><p>No active casting calls posted yet. New calls from verified casting studios will appear here automatically.</p></div>';
+            box.innerHTML = '<div class="ew-panel"><p>No active casting calls or brand campaigns posted yet. New opportunities will appear here automatically.</p></div>';
             return;
         }
         box.innerHTML = '';

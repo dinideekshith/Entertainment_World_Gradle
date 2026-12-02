@@ -6,6 +6,7 @@ import com.example.demo.model.UserRole;
 import com.example.demo.repository.PlatformCommissionRepository;
 import com.example.demo.repository.SubscriptionPlanRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -17,19 +18,32 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
 
     private final SubscriptionPlanRepository planRepository;
     private final PlatformCommissionRepository commissionRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public SubscriptionPlanSeeder(
             SubscriptionPlanRepository planRepository,
-            PlatformCommissionRepository commissionRepository
+            PlatformCommissionRepository commissionRepository,
+            JdbcTemplate jdbcTemplate
     ) {
         this.planRepository = planRepository;
         this.commissionRepository = commissionRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
     public void run(String... args) {
+        ensureBrandPlanColumnsAreVarchar();
         seedPlans();
         seedCommissions();
+    }
+
+    private void ensureBrandPlanColumnsAreVarchar() {
+        try {
+            jdbcTemplate.execute("ALTER TABLE brand_profiles MODIFY COLUMN plan_type VARCHAR(40) NOT NULL DEFAULT 'FREE'");
+            jdbcTemplate.execute("ALTER TABLE brand_profiles MODIFY COLUMN subscription_tier VARCHAR(40) NOT NULL DEFAULT 'FREE'");
+        } catch (Exception ignored) {
+            // H2 or databases where column is already VARCHAR
+        }
     }
 
     private void seedPlans() {
@@ -111,6 +125,35 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
                 planRepository.save(p);
             }
         }
+        seedBrandAdsPlans();
+    }
+
+    /** Ads & photoshoot tiers for the brand dashboard. Annual price is 10 months (2 months free). */
+    private void seedBrandAdsPlans() {
+        List<BrandAdsSeed> ads = List.of(
+                new BrandAdsSeed("BRAND_STARTER", "Brand Starter / Starter", 1999, 19990, 5, 1,
+                        "5 campaigns/mo (2 Ad/Shoot)|50 influencer searches/mo|30 Talent contact unlocks/mo|20 collaboration invites/mo|0% booking commission|Basic management & profile stats|5 promotional listings|1 team seat"),
+                new BrandAdsSeed("BRAND_GROWTH", "Brand Growth / Pro", 4999, 49990, 20, 3,
+                        "20 campaigns/mo (10 Ad/Shoot)|500 influencer searches/mo|150 Talent contact unlocks/mo|200 collaboration invites/mo|0% booking commission|Advanced analytics & engagement insights|25 promotional listings|Audience insights|3 team seats"),
+                new BrandAdsSeed("BRAND_AGENCY", "Agency / Enterprise", 9999, 99990, Integer.MAX_VALUE, 10,
+                        "Unlimited campaigns|Unlimited* influencer searches|Unlimited Talent contact unlocks|1,000 collaboration invites/mo|0% booking commission|Full campaign analytics|Unlimited promotional listings|Audience insights & dedicated support|10 team seats")
+        );
+        for (BrandAdsSeed seed : ads) {
+            if (planRepository.findByDashboardRoleAndTier(UserRole.BRAND, seed.tier).isPresent()) continue;
+            SubscriptionPlan p = new SubscriptionPlan();
+            p.setDashboardRole(UserRole.BRAND);
+            p.setTier(seed.tier);
+            p.setPlanName(seed.name);
+            p.setMonthlyPrice(BigDecimal.valueOf(seed.monthlyPrice));
+            p.setAnnualPrice(BigDecimal.valueOf(seed.annualPrice));
+            p.setDurationDays(30);
+            p.setUsageLimit(seed.usageLimit);
+            p.setTeamAccountsLimit(seed.teamLimit);
+            p.setFeaturesSummary(seed.features);
+            p.setActive(true);
+            p.setVisible(true);
+            planRepository.save(p);
+        }
     }
 
     private void seedCommissions() {
@@ -127,5 +170,8 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
     }
 
     private record PlanSeed(UserRole role, String tier, String name, int monthlyPrice, int usageLimit, int teamLimit, String features) {
+    }
+
+    private record BrandAdsSeed(String tier, String name, int monthlyPrice, int annualPrice, int usageLimit, int teamLimit, String features) {
     }
 }

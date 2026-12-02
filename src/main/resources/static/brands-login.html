@@ -6,7 +6,7 @@
     <title>Brand Promotions Login — Entertainment World</title>
     <link rel="stylesheet" href="/css/auth.css">
 </head>
-<body data-role="BRAND" data-endpoint="/api/auth/brands" data-mode="document-verification">
+<body data-role="BRAND" data-endpoint="/api/auth/brands" data-mode="brand-simple">
     <main class="pro-auth-shell">
         <!-- Left Cinema Showcase Panel (Matches Vendor & Professional Login Portals) -->
         <aside class="pro-showcase" aria-label="Brand Promotions portal overview">
@@ -97,6 +97,11 @@
                             <button type="button" class="toggle-password" data-target="login-password" aria-label="Show password">Show</button>
                         </div>
                     </div>
+                    <div class="demo-credentials" style="margin-top: 14px; padding: 12px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; font-size: 0.82rem; color: #92400e;">
+                        <strong>Demo Brand Account:</strong><br>
+                        Email: <code>brand@entertainmentworld.com</code><br>
+                        Password: <code>brand123</code>
+                    </div>
                     <button type="submit" class="submit-btn" id="login-submit">Sign In to Brand Dashboard</button>
                     <p class="terms-note">By signing in, you agree to the <button type="button" class="terms-link" data-open-terms>Terms &amp; Conditions</button>.</p>
                 </form>
@@ -114,6 +119,10 @@
                     <div class="field-group">
                         <label for="register-email">Brand Email <span style="color: #e11d48;">*</span></label>
                         <input type="email" id="register-email" placeholder="team@brand.com" autocomplete="email" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="register-address">Company / Brand Address <span style="color: #e11d48;">*</span></label>
+                        <input type="text" id="register-address" placeholder="Street, city, state, postal code" autocomplete="street-address" required>
                     </div>
                     <div class="field-row">
                         <div class="field-group">
@@ -150,11 +159,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="field-group">
-                        <label for="register-referral-code">Referral Code (Optional)</label>
-                        <input type="text" id="register-referral-code" placeholder="Enter referral code (e.g. EW-A1B2C3)" autocomplete="off">
-                    </div>
-                    <span class="demo-hint">Login is enabled after Admin verifies your submitted document.</span>
+                    <span class="demo-hint">No document checks or verification steps. Sign in as soon as your account is created.</span>
                     <button type="submit" class="submit-btn" id="register-submit">Submit for Admin Verification</button>
                     <p class="terms-note">By submitting, you agree to the <button type="button" class="terms-link" data-open-terms>Terms &amp; Conditions</button>.</p>
                 </form>

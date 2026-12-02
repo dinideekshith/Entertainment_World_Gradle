@@ -120,10 +120,14 @@ public class BrandPortalController {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
         if (incoming.getBrandName() == null || incoming.getBrandName().isBlank()
                 || incoming.getCompanyType() == null || incoming.getCompanyType().isBlank()
-                || incoming.getIndustryCategory() == null || incoming.getIndustryCategory().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Company name, company type, and industry are required.");
+                || incoming.getIndustryCategory() == null || incoming.getIndustryCategory().isBlank()
+                || incoming.getLogoUrl() == null || incoming.getLogoUrl().isBlank()
+                || incoming.getPermanentAddress() == null || incoming.getPermanentAddress().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Company name, company type, industry, company logo URL, and permanent address are required.");
         }
         profile.setBrandName(incoming.getBrandName());
+        profile.setContactPerson(incoming.getContactPerson());
+        profile.setGstin(incoming.getGstin());
         profile.setLegalEntityName(incoming.getLegalEntityName());
         profile.setLogoUrl(incoming.getLogoUrl());
         profile.setCompanyType(incoming.getCompanyType());
@@ -135,32 +139,67 @@ public class BrandPortalController {
         profile.setContactDesignation(incoming.getContactDesignation());
         profile.setInstagramHandle(incoming.getInstagramHandle());
         profile.setGstin(incoming.getGstin());
+        profile.setBillingCountry(incoming.getBillingCountry());
         profile.setBillingState(incoming.getBillingState());
+        profile.setPermanentAddress(incoming.getPermanentAddress());
+        profile.setProfileComplete(true);
         return brands.save(profile);
     }
 
     @GetMapping("/plans")
     public List<Map<String, Object>> plans() {
-        return Arrays.stream(PlanType.values()).map(p -> Map.<String, Object>of(
-                "code", p.name(), "monthlyPriceInr", p.getMonthlyPriceInr(), "activeCampaigns", p.getActiveCampaignLimit(),
-                "teamSeats", p.getTeamSeatsLimit(), "advancedSearch", p.hasAdvancedSearch(), "detailedAnalytics", p.hasDetailedAnalytics(),
-                "teamBuilder", p.canBuildTeams(), "reportExport", p.canExportReports(), "aiMatches", p.getAiMatchesPerCampaign())).toList();
+        return Arrays.stream(PlanType.values())
+                .filter(p -> p != PlanType.PREMIUM_1499 && p != PlanType.PRO_3999)
+                .map(p -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("code", p.name());
+                    row.put("monthlyPriceInr", p.getMonthlyPriceInr());
+                    row.put("annualPriceInr", p.getAnnualPriceInr());
+                    row.put("activeCampaigns", limitValue(p.getActiveCampaignLimit()));
+                    row.put("teamSeats", limitValue(p.getTeamSeatsLimit()));
+                    row.put("contactUnlocksPerMonth", limitValue(p.getContactUnlocksPerMonth()));
+                    row.put("bookingCommissionPercent", p.getBookingCommissionPercent());
+                    row.put("metrics", p.getMetricsLabel());
+                    row.put("adsPlan", p.isAdsPlan());
+                    row.put("advancedSearch", p.hasAdvancedSearch());
+                    row.put("detailedAnalytics", p.hasDetailedAnalytics());
+                    row.put("teamBuilder", p.canBuildTeams());
+                    row.put("reportExport", p.canExportReports());
+                    row.put("aiMatches", limitValue(p.getAiMatchesPerCampaign()));
+                    return row;
+                }).toList();
+    }
+
+    private static Object limitValue(int value) {
+        return value >= Integer.MAX_VALUE ? "Unlimited" : value;
     }
 
     @PutMapping("/{brandId}/subscription")
-    public Map<String, Object> changePlan(@PathVariable Long brandId, @RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
+    public BrandProfile changePlan(@PathVariable Long brandId, @RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
-        String rawPlan = request.get("planType");
+        String rawPlan = request.getOrDefault("planType", request.get("subscriptionTier"));
         if (rawPlan == null || rawPlan.isBlank()) {
-            rawPlan = request.get("subscriptionTier");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan.");
         }
-        PlanType plan = parsePlanType(rawPlan);
-        if (plan.getMonthlyPriceInr() > 0) {
-            String rzpPayId = request.getOrDefault("razorpayPaymentId", "").trim();
-            if (rzpPayId.isBlank()) {
-                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
-                        "Paid Brand subscription requires verified Razorpay checkout.");
-            }
+        PlanType plan;
+        try {
+            plan = PlanType.valueOf(rawPlan.trim().toUpperCase(Locale.ROOT));
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan: " + rawPlan);
+        }
+        if (plan == PlanType.PREMIUM_1499) plan = PlanType.STARTER;
+        if (plan == PlanType.PRO_3999) plan = PlanType.PRO;
+        PlanType currentPlan = profile.getSubscriptionTier() != null ? profile.getSubscriptionTier() : PlanType.FREE;
+        if (profile.isSubscriptionSelected()
+                && profile.getSubscriptionLockedUntil() != null
+                && java.time.LocalDateTime.now().isBefore(profile.getSubscriptionLockedUntil())
+                && plan.getMonthlyPriceInr() <= currentPlan.getMonthlyPriceInr()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Your current plan is locked until " + profile.getSubscriptionLockedUntil().toLocalDate()
+                            + ". Only upgrades to a higher subscription plan are allowed.");
+        }
+        String rzpPayId = request.getOrDefault("razorpayPaymentId", "").trim();
+        if (!rzpPayId.isBlank() && plan.getMonthlyPriceInr() > 0) {
             RazorpayPaymentTransaction tx = razorpayTransactionRepository.findByRazorpayPaymentId(rzpPayId)
                     .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
@@ -171,22 +210,25 @@ public class BrandPortalController {
             }
         }
         profile.setPlanType(plan);
-        BrandProfile saved = brands.save(profile);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", saved.getId());
-        out.put("planType", saved.getPlanType().name());
-        out.put("subscriptionTier", toSubscriptionTier(saved.getPlanType()));
-        out.put("activeCampaignLimit", saved.getActiveCampaignLimit());
-        out.put("teamSeatsLimit", saved.getTeamSeatsLimit());
-        return out;
+        String cycle = request.getOrDefault("billingCycle", "MONTHLY");
+        profile.setBillingCycle(plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(cycle) ? "ANNUAL" : "MONTHLY");
+        profile.setSubscriptionSelected(true);
+        profile.setSubscriptionLockedUntil(java.time.LocalDateTime.now().plusMonths(1));
+        return brands.save(profile);
     }
 
     public static PlanType parsePlanType(String rawPlan) {
         String norm = rawPlan == null ? "" : rawPlan.trim().toUpperCase(Locale.ROOT);
         return switch (norm) {
             case "FREE" -> PlanType.FREE;
-            case "STARTER", "PREMIUM", "PREMIUM_1499" -> PlanType.PREMIUM_1499;
-            case "PRO", "ENTERPRISE", "PRO_3999" -> PlanType.PRO_3999;
+            case "PREMIUM", "PREMIUM_1499" -> PlanType.PREMIUM_1499;
+            case "PRO_3999" -> PlanType.PRO_3999;
+            case "STARTER" -> PlanType.STARTER;
+            case "PRO" -> PlanType.PRO;
+            case "ENTERPRISE" -> PlanType.ENTERPRISE;
+            case "BRAND_STARTER" -> PlanType.BRAND_STARTER;
+            case "BRAND_GROWTH" -> PlanType.BRAND_GROWTH;
+            case "BRAND_AGENCY" -> PlanType.BRAND_AGENCY;
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan: " + rawPlan);
         };
     }
@@ -250,8 +292,16 @@ public class BrandPortalController {
         campaign.setTitle(incoming.getTitle());
         campaign.setShootType(incoming.getShootType());
         campaign.setShootCity(incoming.getShootCity());
+        campaign.setLocation(incoming.getShootCity());
+        campaign.setLocationPinUrl(incoming.getLocationPinUrl());
+        campaign.setCallSheetNotes(incoming.getCallSheetNotes());
         campaign.setBudgetPerTalent(incoming.getBudgetPerTalent());
         campaign.setDeliverables(incoming.getDeliverables());
+        campaign.setProfessionalTypes(incoming.getProfessionalTypes());
+        campaign.setContractDuration(incoming.getContractDuration());
+        campaign.setStartDate(incoming.getStartDate());
+        campaign.setEndDate(incoming.getEndDate());
+        campaign.setApplicationInstructions(incoming.getApplicationInstructions());
         campaign.setUsageRightsDuration(incoming.getUsageRightsDuration());
         campaign.setProductShippingRequired(incoming.isProductShippingRequired());
         campaign.setBrief(incoming.getBrief());
@@ -486,19 +536,26 @@ public class BrandPortalController {
     @GetMapping("/{brandId}/overview")
     public Map<String, Object> overview(@PathVariable Long brandId, HttpServletRequest httpRequest) {
         BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
-        PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
-
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("activeCampaigns", campaigns.countByBrandIdAndStatus(brandId, "ACTIVE"));
-        out.put("campaignLimit", profile.getActiveCampaignLimit());
-        out.put("pendingRequests", requests.countByBrandIdAndStatus(brandId, HireRequestStatus.PENDING_RESPONSE));
-        out.put("wishlistedTalent", wishlists.findByBrandId(brandId).size());
-        out.put("walletBalanceInr", 0);
-        out.put("planType", plan.name());
-        out.put("subscriptionTier", toSubscriptionTier(plan));
-        out.put("isProfileComplete", profile.isProfileComplete());
-        out.put("featureFlags", featureFlagsFor(plan));
-        return out;
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("activeCampaigns", campaigns.countByBrandIdAndStatus(brandId, "ACTIVE"));
+        map.put("campaignLimit", profile.getActiveCampaignLimit());
+        map.put("pendingRequests", requests.countByBrandIdAndStatus(brandId, HireRequestStatus.PENDING_RESPONSE));
+        map.put("wishlistedTalent", wishlists.findByBrandId(brandId).size());
+        map.put("walletBalanceInr", 0);
+        PlanType effective = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
+        map.put("planType", effective.name());
+        map.put("subscriptionTier", profile.getSubscriptionTier() != null ? profile.getSubscriptionTier().name() : effective.name());
+        map.put("billingCycle", profile.getBillingCycle());
+        map.put("isProfileComplete", profile.isProfileComplete());
+        map.put("profileComplete", profile.isProfileComplete());
+        map.put("subscriptionSelected", profile.isSubscriptionSelected());
+        map.put("subscriptionLockedUntil", profile.getSubscriptionLockedUntil());
+        map.put("industryCategory", profile.getIndustryCategory());
+        map.put("logoUrl", profile.getLogoUrl());
+        map.put("unreadNotifications", notifications.findByBrandIdOrderByCreatedAtDesc(brandId).stream().filter(n -> !n.isRead()).count());
+        map.put("messageCount", messages.countByBrandId(brandId));
+        map.put("featureFlags", featureFlagsFor(effective));
+        return map;
     }
 
     private BrandProfile requireOwnedBrand(Long brandId, HttpServletRequest request) {
@@ -510,12 +567,6 @@ public class BrandPortalController {
         return profile;
     }
 
-    private static String toSubscriptionTier(PlanType plan) {
-        if (plan == PlanType.PREMIUM_1499) return "STARTER";
-        if (plan == PlanType.PRO_3999) return "PRO";
-        return "FREE";
-    }
-
     private static Map<String, Boolean> featureFlagsFor(PlanType plan) {
         PlanType effective = plan != null ? plan : PlanType.FREE;
         Map<String, Boolean> flags = new LinkedHashMap<>();
@@ -524,24 +575,27 @@ public class BrandPortalController {
         flags.put("PROJECT_POST", true);
         flags.put("MESSAGES", true);
         flags.put("REQUEST_ALERTS", true);
-        flags.put("TEAMS", effective == PlanType.PRO_3999);
-        flags.put("CREATOR_REVIEW", effective == PlanType.PRO_3999);
-        flags.put("INFLUENCER_TEAM_BUILDER", effective == PlanType.PRO_3999);
+        flags.put("TEAMS", effective.allowsFeature("TEAMS"));
+        flags.put("CREATOR_REVIEW", effective.canBuildTeams());
+        flags.put("INFLUENCER_TEAM_BUILDER", effective.canBuildTeams());
         return flags;
     }
 
     private static Map<String, Object> toBrandSessionSummary(BrandProfile profile) {
         PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
-        boolean complete = profile.isProfileComplete();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("brandId", profile.getId());
         m.put("brandName", profile.getBrandName());
         m.put("accountEmail", profile.getAccountEmail());
         m.put("planType", plan.name());
-        m.put("subscriptionTier", toSubscriptionTier(plan));
-        m.put("isProfileComplete", complete);
-        m.put("profileComplete", complete);
-        m.put("subscriptionSelected", complete || plan != PlanType.FREE);
+        m.put("subscriptionTier", profile.getSubscriptionTier() != null ? profile.getSubscriptionTier().name() : plan.name());
+        m.put("billingCycle", profile.getBillingCycle());
+        m.put("isProfileComplete", profile.isProfileComplete());
+        m.put("profileComplete", profile.isProfileComplete());
+        m.put("subscriptionSelected", profile.isSubscriptionSelected());
+        m.put("subscriptionLockedUntil", profile.getSubscriptionLockedUntil());
+        m.put("industryCategory", profile.getIndustryCategory());
+        m.put("logoUrl", profile.getLogoUrl());
         m.put("featureFlags", featureFlagsFor(plan));
         return m;
     }
