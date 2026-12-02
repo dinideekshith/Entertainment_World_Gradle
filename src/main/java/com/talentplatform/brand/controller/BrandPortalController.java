@@ -199,12 +199,20 @@ public class BrandPortalController {
                             + ". Only upgrades to a higher subscription plan are allowed.");
         }
         String rzpPayId = request.getOrDefault("razorpayPaymentId", "").trim();
-        if (!rzpPayId.isBlank() && plan.getMonthlyPriceInr() > 0) {
+        if (plan.getMonthlyPriceInr() > 0) {
+            if (rzpPayId.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Paid Brand Promotion plans require verified Razorpay Checkout payment.");
+            }
             RazorpayPaymentTransaction tx = razorpayTransactionRepository.findByRazorpayPaymentId(rzpPayId)
                     .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
                             "Unverified Razorpay payment reference."));
-            if (tx.getAmountInr() == null || tx.getAmountInr().compareTo(BigDecimal.valueOf(plan.getMonthlyPriceInr())) < 0) {
+            String cycle = request.getOrDefault("billingCycle", "MONTHLY");
+            BigDecimal base = (plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(cycle) && plan.getAnnualPriceInr() > 0)
+                    ? BigDecimal.valueOf(plan.getAnnualPriceInr())
+                    : BigDecimal.valueOf(plan.getMonthlyPriceInr());
+            if (tx.getAmountInr() == null || tx.getAmountInr().compareTo(base) < 0) {
                 throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
                         "Verified payment amount is insufficient for this plan.");
             }
@@ -503,11 +511,27 @@ public class BrandPortalController {
     }
 
     @PatchMapping("/{brandId}/invoices/{invoiceId}/paid")
-    public PaymentInvoice recordInvoicePayment(@PathVariable Long brandId, @PathVariable Long invoiceId, HttpServletRequest httpRequest) {
+    public PaymentInvoice recordInvoicePayment(
+            @PathVariable Long brandId,
+            @PathVariable Long invoiceId,
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest httpRequest
+    ) {
         requireOwnedBrand(brandId, httpRequest);
         PaymentInvoice invoice = invoices.findById(invoiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
         if (!Objects.equals(invoice.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (invoice.getTotalAmount() != null && invoice.getTotalAmount().compareTo(BigDecimal.ZERO) > 0) {
+            String rzpPayId = body != null ? body.getOrDefault("razorpayPaymentId", "").trim() : "";
+            if (rzpPayId.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                        "Invoice settlement requires Razorpay Checkout payment verification.");
+            }
+            razorpayTransactionRepository.findByRazorpayPaymentId(rzpPayId)
+                    .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                            "Unverified Razorpay payment reference."));
+        }
         invoice.setStatus("PAID");
         return invoices.save(invoice);
     }

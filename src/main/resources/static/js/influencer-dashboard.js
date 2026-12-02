@@ -1,4 +1,5 @@
 (() => {
+    const moviePromosBox = document.getElementById('inf-movie-promos');
     const castingBox = document.getElementById('inf-casting-opps');
     const studiosBox = document.getElementById('inf-casting-studios');
     const brandBox = document.getElementById('inf-brand-invites');
@@ -24,12 +25,66 @@
 
     async function loadInvitations() {
         try {
-            const [opps, apps, brands, events] = await Promise.all([
+            const [moviePromos, opps, apps, brands, events] = await Promise.all([
+                api('/api/influencer/movie-promotions').catch(() => []),
                 api('/api/workflow/opportunities').catch(() => []),
                 api('/api/workflow/professional/applications').catch(() => []),
                 api('/api/professional/brand-invitations').catch(() => []),
                 api('/api/professional/event-invitations').catch(() => [])
             ]);
+
+            if (moviePromosBox) {
+                moviePromosBox.innerHTML = moviePromos.length ? moviePromos.map((m) => `
+                    <div class="verification-item" style="margin-bottom:0.75rem; ${m.isBoosted ? 'border:2px solid #f59e0b; background:#fffbeb;' : ''}">
+                        <div class="verification-meta">
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px;">
+                                ${m.isBoosted ? '<span class="pill" style="background:#f59e0b;color:#fff;font-weight:800;">★ URGENT FEATURED CAMPAIGN</span>' : ''}
+                                <span class="pill pill-${esc(m.status)}">${esc(String(m.status).replaceAll('_', ' '))}</span>
+                                <span class="pill">${esc(String(m.paymentStatus).replaceAll('_', ' '))}</span>
+                            </div>
+                            <h3>${esc(m.movieTitle)} <span class="module-tag">${esc(m.companyName)} &bull; ${esc(m.deliverables)}</span></h3>
+                            <p>Offer: <strong>INR ${Number(m.offerAmount || 0).toLocaleString('en-IN')}</strong> (${esc(m.offerType)}) ${m.targetLanguage ? `&bull; ${esc(m.targetLanguage)}` : ''}</p>
+                            ${m.customBrief ? `<p style="font-size:0.86rem;">${esc(m.customBrief)}</p>` : ''}
+                            ${m.mandatoryHashtags ? `<p style="font-size:0.82rem;color:#be123c;"><strong>Hashtags:</strong> ${esc(m.mandatoryHashtags)}</p>` : ''}
+                            ${m.revisionNotes ? `<p style="font-size:0.82rem;color:#b91c1c;"><strong>Revision Note:</strong> ${esc(m.revisionNotes)}</p>` : ''}
+                            ${m.posterOrMediaKitUrl ? `<p><a href="${esc(m.posterOrMediaKitUrl)}" target="_blank" rel="noopener noreferrer">Open Poster / Media Kit ↗</a></p>` : ''}
+                        </div>
+                        <div class="verification-actions" style="display:flex;gap:6px;flex-wrap:wrap;">
+                            ${m.status === 'REQUEST_SENT' ? `
+                                <button type="button" class="btn-sm btn-primary" data-mp-inf-resp="ACCEPT" data-id="${m.id}">Accept</button>
+                                <button type="button" class="btn-sm btn-danger" data-mp-inf-resp="DECLINE" data-id="${m.id}">Decline</button>
+                            ` : ''}
+                            ${['ACCEPTED', 'CHANGES_REQUESTED', 'DRAFT_SUBMITTED', 'APPROVED_LIVE'].includes(m.status) ? `
+                                <button type="button" class="btn-sm btn-secondary" data-mp-inf-draft="${m.id}" data-cur="${esc(m.draftUrl || '')}">Submit Draft / Live Link</button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `).join('') : '<p class="brand-subtitle">No movie promotion requests from casting studios yet.</p>';
+
+                moviePromosBox.querySelectorAll('[data-mp-inf-resp]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        await api(`/api/influencer/movie-promotions/${btn.dataset.id}/respond`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: btn.dataset.mpInfResp })
+                        });
+                        loadInvitations();
+                    });
+                });
+                moviePromosBox.querySelectorAll('[data-mp-inf-draft]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const draftUrl = prompt('Paste your Draft Video / Reel Review Link:', btn.dataset.cur || 'https://drive.google.com/...');
+                        if (draftUrl === null) return;
+                        const livePostUrl = prompt('Live Post URL (leave blank if still in draft review):', '') || '';
+                        await api(`/api/influencer/movie-promotions/${btn.dataset.mpInfDraft}/submit-deliverable`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ draftUrl: draftUrl.trim(), livePostUrl: livePostUrl.trim() })
+                        });
+                        loadInvitations();
+                    });
+                });
+            }
 
             if (castingBox) {
                 const castingOpps = (opps || []).filter((o) => o.sourceType === 'CASTING');

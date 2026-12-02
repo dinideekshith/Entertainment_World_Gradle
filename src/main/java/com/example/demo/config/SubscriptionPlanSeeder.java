@@ -98,15 +98,18 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
                         "20 Active Events|AI Professional Matching (100/mo)|Detailed Event Reports|10 Team Accounts"),
 
                 // 7. Investor
-                new PlanSeed(UserRole.INVESTOR, "FREE", "Investor Starter", 0, 5, 1,
-                        "Investor Profile|Direct Pitch Inbox|Live Project Marketplace|Deal Room Messaging"),
-                new PlanSeed(UserRole.INVESTOR, "PRO", "Investor Syndicate Pro", 2999, 100, 5,
-                        "Unlimited Direct Pitches|Priority Deal Flow|Verified Syndicate Badge|5 Team Seats")
+                new PlanSeed(UserRole.INVESTOR, "FREE", "Investor Free", 0, 3, 1,
+                        "Max 3 Outgoing Requests/Month|Basic Profile|Public Project Summaries|Basic Request Status List"),
+                new PlanSeed(UserRole.INVESTOR, "PRO", "Investor Pro", 3999, -1, 1,
+                        "Unlimited Outgoing Funding Requests|Verified Investor Badge|NDA-Gated Pitch Decks & Financials|Advanced Filters (Genre, Budget, ROI)|Direct Messaging"),
+                new PlanSeed(UserRole.INVESTOR, "ENTERPRISE", "Investor Enterprise", 14999, -1, 10,
+                        "Everything in PRO|Milestone & Tranche Funding Tracker|ROI & Portfolio Analytics Charts|Priority Top-of-List Request Placement|Multi-Member Team Access (10 Seats)")
         );
 
         for (PlanSeed seed : seeds) {
-            if (planRepository.findByDashboardRoleAndTier(seed.role, seed.tier).isEmpty()) {
-                SubscriptionPlan p = new SubscriptionPlan();
+            var existingOpt = planRepository.findByDashboardRoleAndTier(seed.role, seed.tier);
+            if (existingOpt.isEmpty() || seed.role == UserRole.INVESTOR) {
+                SubscriptionPlan p = existingOpt.orElseGet(SubscriptionPlan::new);
                 p.setDashboardRole(seed.role);
                 p.setTier(seed.tier);
                 p.setPlanName(seed.name);

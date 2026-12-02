@@ -50,6 +50,48 @@ public class InvestorProfile {
     @Column(nullable = false)
     private boolean verified = false;
 
+    @Column(name = "is_verified", nullable = false)
+    private boolean isVerified = false;
+
+    @Column(nullable = false, length = 24)
+    private String subscriptionTier = "FREE"; // FREE, PRO, ENTERPRISE
+
+    @Column(nullable = false, length = 24)
+    private String subscriptionStatus = "ACTIVE"; // ACTIVE, INACTIVE, EXPIRED
+
+    @Column(length = 120)
+    private String razorpayOrderId;
+
+    @Column(length = 120)
+    private String razorpayPaymentId;
+
+    private LocalDateTime planExpiryDate;
+
+    @Column(nullable = false)
+    private int monthlyRequestsUsed = 0;
+
+    private LocalDateTime monthlyQuotaResetAt;
+
+    @Column(nullable = false)
+    private boolean isPromoted = false;
+
+    private LocalDateTime promotionExpiryDate;
+
+    @Column(length = 64)
+    private String promotionPackageCode;
+
+    @Column(length = 120)
+    private String promotionRazorpayOrderId;
+
+    @Column(length = 120)
+    private String promotionRazorpayPaymentId;
+
+    @Column(columnDefinition = "TEXT")
+    private String ndaSignedProjects;
+
+    @Column(columnDefinition = "TEXT")
+    private String teamMembersJson;
+
     private LocalDateTime updatedAt;
 
     public InvestorProfile() {}
@@ -86,8 +128,40 @@ public class InvestorProfile {
     public void setCity(String city) { this.city = city; }
     public String getWebsiteUrl() { return websiteUrl; }
     public void setWebsiteUrl(String websiteUrl) { this.websiteUrl = websiteUrl; }
-    public boolean isVerified() { return verified; }
-    public void setVerified(boolean verified) { this.verified = verified; }
+    public boolean isVerified() { return verified || isVerified; }
+    public void setVerified(boolean verified) { this.verified = verified; this.isVerified = verified; }
+    public boolean isIsVerified() { return verified || isVerified; }
+    public void setIsVerified(boolean isVerified) { this.isVerified = isVerified; this.verified = isVerified; }
+    public String getSubscriptionTier() { return subscriptionTier; }
+    public void setSubscriptionTier(String subscriptionTier) { this.subscriptionTier = subscriptionTier; }
+    public String getSubscriptionStatus() { return subscriptionStatus; }
+    public void setSubscriptionStatus(String subscriptionStatus) { this.subscriptionStatus = subscriptionStatus; }
+    public String getRazorpayOrderId() { return razorpayOrderId; }
+    public void setRazorpayOrderId(String razorpayOrderId) { this.razorpayOrderId = razorpayOrderId; }
+    public String getRazorpayPaymentId() { return razorpayPaymentId; }
+    public void setRazorpayPaymentId(String razorpayPaymentId) { this.razorpayPaymentId = razorpayPaymentId; }
+    public LocalDateTime getPlanExpiryDate() { return planExpiryDate; }
+    public void setPlanExpiryDate(LocalDateTime planExpiryDate) { this.planExpiryDate = planExpiryDate; }
+    public int getMonthlyRequestsUsed() { return monthlyRequestsUsed; }
+    public void setMonthlyRequestsUsed(int monthlyRequestsUsed) { this.monthlyRequestsUsed = monthlyRequestsUsed; }
+    public LocalDateTime getMonthlyQuotaResetAt() { return monthlyQuotaResetAt; }
+    public void setMonthlyQuotaResetAt(LocalDateTime monthlyQuotaResetAt) { this.monthlyQuotaResetAt = monthlyQuotaResetAt; }
+    public boolean isPromoted() { return isPromoted; }
+    public void setPromoted(boolean promoted) { isPromoted = promoted; }
+    public boolean isIsPromoted() { return isPromoted; }
+    public void setIsPromoted(boolean isPromoted) { this.isPromoted = isPromoted; }
+    public LocalDateTime getPromotionExpiryDate() { return promotionExpiryDate; }
+    public void setPromotionExpiryDate(LocalDateTime promotionExpiryDate) { this.promotionExpiryDate = promotionExpiryDate; }
+    public String getPromotionPackageCode() { return promotionPackageCode; }
+    public void setPromotionPackageCode(String promotionPackageCode) { this.promotionPackageCode = promotionPackageCode; }
+    public String getPromotionRazorpayOrderId() { return promotionRazorpayOrderId; }
+    public void setPromotionRazorpayOrderId(String promotionRazorpayOrderId) { this.promotionRazorpayOrderId = promotionRazorpayOrderId; }
+    public String getPromotionRazorpayPaymentId() { return promotionRazorpayPaymentId; }
+    public void setPromotionRazorpayPaymentId(String promotionRazorpayPaymentId) { this.promotionRazorpayPaymentId = promotionRazorpayPaymentId; }
+    public String getNdaSignedProjects() { return ndaSignedProjects; }
+    public void setNdaSignedProjects(String ndaSignedProjects) { this.ndaSignedProjects = ndaSignedProjects; }
+    public String getTeamMembersJson() { return teamMembersJson; }
+    public void setTeamMembersJson(String teamMembersJson) { this.teamMembersJson = teamMembersJson; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

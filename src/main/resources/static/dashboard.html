@@ -171,100 +171,221 @@
       flex-shrink: 0;
     }
 
-    /* Artist Grid */
+    /* Artist Grid & Executive Talent Profile Cards */
     .artists-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+      gap: 18px;
+      align-items: stretch;
     }
     .artist-card {
       background: #FFFFFF;
       border: 1px solid var(--border-light);
-      border-radius: 16px;
+      border-radius: 18px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       position: relative;
-      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      box-shadow: 0 4px 16px rgba(22, 21, 30, 0.04);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
-    .artist-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
-    .artist-img-wrap {
+    .artist-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+      border-color: rgba(190, 18, 60, 0.28);
+    }
+    .artist-cover-strip {
       position: relative;
-      aspect-ratio: 1 / 1;
-      background: #EEE8DC;
-      overflow: hidden;
+      height: 76px;
+      background: linear-gradient(125deg, #16151F 0%, #341A29 60%, #581C32 100%);
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
     }
-    .artist-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
+    .artist-check-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(4px);
+    }
     .artist-check {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      width: 19px;
-      height: 19px;
+      width: 16px;
+      height: 16px;
       accent-color: var(--crimson);
       cursor: pointer;
+      margin: 0;
+    }
+    .artist-cover-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .verified-corner {
+      background: #0D7F44;
+      color: #FFFFFF;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
     }
     .showcase-ribbon {
-      position: absolute;
-      bottom: 8px;
-      right: 8px;
       background: var(--gold);
       color: var(--bg-obsidian);
       font-size: 0.66rem;
       font-weight: 900;
       padding: 3px 8px;
-      border-radius: 6px;
-      letter-spacing: 0.05em;
-    }
-    .verified-corner {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      background: #0D7F44;
-      color: #FFFFFF;
-      font-size: 0.65rem;
-      font-weight: 800;
-      padding: 3px 7px;
       border-radius: 999px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .artist-identity-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      padding: 0 16px;
+      margin-top: -36px;
+      position: relative;
+      z-index: 2;
+    }
+    .artist-avatar-frame {
+      width: 74px;
+      height: 74px;
+      border-radius: 16px;
+      border: 3px solid #FFFFFF;
+      background: #EEE8DC;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+      cursor: pointer;
+    }
+    .artist-avatar-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      display: block;
+    }
+    .artist-identity-meta {
+      min-width: 0;
+      flex: 1;
+      padding-top: 40px;
+    }
+    .artist-name-link {
+      font-weight: 800;
+      font-size: 1.03rem;
+      line-height: 1.25;
+      color: var(--crimson-dark);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .artist-name-link:hover { text-decoration: underline; }
+    .artist-role-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .video-pill {
-      position: absolute;
-      bottom: 8px;
-      left: 8px;
-      background: rgba(18, 17, 24, 0.85);
+      background: rgba(18, 17, 24, 0.78);
       color: #FFFFFF;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       font-weight: 700;
-      padding: 4px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       cursor: pointer;
-      border: none;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      white-space: nowrap;
     }
-    .artist-body { padding: 13px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
-    .artist-actions {
+    .video-pill:hover { background: var(--crimson); }
+    .artist-body { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 9px; flex: 1; }
+    .artist-facts-row {
       display: flex;
-      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .artist-fact-pill {
+      display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding-top: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-body);
+      background: #F6F3EC;
+      border: 1px solid #EAE3D5;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .artist-skills-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .artist-skill-chip {
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: #475569;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .artist-app-box {
+      background: #FAF7F2;
+      border: 1px solid #ECE4D6;
+      border-left: 3px solid var(--crimson);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .artist-app-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .artist-actions {
+      display: grid;
+      grid-template-columns: 42px 1fr 1fr;
+      gap: 7px;
+      align-items: center;
+      padding-top: 10px;
       margin-top: auto;
       border-top: 1px solid var(--border-light);
     }
     .icon-btn {
       border: 1px solid var(--border-light);
       background: var(--bg-ivory);
-      border-radius: 8px;
-      padding: 5px 8px;
+      border-radius: 9px;
+      padding: 6px 9px;
       cursor: pointer;
       font-size: 0.76rem;
       font-weight: 700;
+      text-align: center;
+      transition: background 0.14s ease, border-color 0.14s ease;
     }
+    .icon-btn:hover { background: #EFE9DF; border-color: #D5CBB8; }
     .icon-btn.active { background: var(--crimson-soft); border-color: var(--crimson); color: var(--crimson); }
 
     /* Split layout for Search, My Artists, View Applications */
     .split-2 {
       display: grid;
-      grid-template-columns: 270px 1fr;
+      grid-template-columns: 248px 1fr;
       gap: 20px;
       align-items: start;
     }
@@ -323,7 +444,6 @@
 
     @media (max-width: 1240px) {
       .kpi-grid { grid-template-columns: repeat(3, 1fr) !important; }
-      .artists-grid { grid-template-columns: repeat(3, 1fr); }
     }
     @media (max-width: 980px) {
       .dash-shell { grid-template-columns: 1fr; }
@@ -332,7 +452,9 @@
       .side-link { width: auto; }
       .split-2 { grid-template-columns: 1fr; }
       .kpi-grid { grid-template-columns: repeat(2, 1fr) !important; }
-      .artists-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .artists-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -355,6 +477,7 @@
         <a href="#" onclick="switchSection('auditions'); return false;">Auditions</a>
         <a href="#" onclick="switchSection('selection'); return false;">Selection</a>
         <a href="#" onclick="switchSection('search'); return false;">Hire Artists</a>
+        <a href="#" onclick="switchSection('movie-promotions'); return false;">Movie Promos</a>
         <a href="#" onclick="switchSection('investors'); return false;">Investors &amp; Funding</a>
         <a href="#" onclick="switchSection('reports'); return false;">Reports</a>
       </nav>
@@ -393,12 +516,6 @@
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
           <span>Create New Project</span>
-        </span>
-      </button>
-      <button class="side-link" data-sec="acting-requirements" onclick="switchSection('acting-requirements')">
-        <span class="side-link-left">
-          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-          <span>Acting Requirements</span>
         </span>
       </button>
       <button class="side-link" data-sec="applications" onclick="switchSection('applications')">
@@ -483,6 +600,13 @@
           <span>Fundraising &amp; Investors</span>
         </span>
       </button>
+      <button class="side-link" data-sec="movie-promotions" onclick="switchSection('movie-promotions')">
+        <span class="side-link-left">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          <span>Movie Promotions / Influencers</span>
+        </span>
+        <span id="side-badge-movie-promos" class="badge badge-neutral" style="font-size:0.65rem; padding:2px 6px;">0</span>
+      </button>
 
       <div class="side-group-label">Comms &amp; Studio Admin</div>
       <button class="side-link" data-sec="comms" onclick="switchSection('comms')">
@@ -516,11 +640,12 @@
         </span>
         <span id="side-badge-reels" class="badge badge-neutral" style="font-size:0.65rem; padding:2px 6px;">0</span>
       </button>
-      <button class="side-link" data-sec="package" onclick="switchSection('package')">
+      <button id="side-package-btn" class="side-link" onclick="window.location.href='/passes.html'">
         <span class="side-link-left">
           <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"/><polyline points="12 17 12 3"/><polyline points="7 8 12 3 17 8"/></svg>
-          <span>Get Package</span>
+          <span id="side-package-label">Get Package</span>
         </span>
+        <span id="side-package-badge" class="badge badge-approved" style="display:none; font-size:0.62rem; padding:2px 6px;">ACTIVE</span>
       </button>
       <button class="side-link" data-sec="transactions" onclick="switchSection('transactions')">
         <span class="side-link-left">
@@ -630,9 +755,10 @@
 
   <script src="/js/ew-core.js"></script>
   <script src="/js/razorpay-checkout.js?v=2"></script>
-  <script src="/js/ew-dashboard-ops.js?v=3"></script>
-  <script src="/js/ew-casting-modules.js?v=3"></script>
-  <script src="/js/ew-dashboard.js?v=10"></script>
+  <script src="/js/ew-dashboard-ops.js?v=4"></script>
+  <script src="/js/ew-casting-modules.js?v=5"></script>
+  <script src="/js/ew-movie-promotions.js?v=3"></script>
+  <script src="/js/ew-dashboard.js?v=22"></script>
   <script src="/js/shared-platform-hub.js?v=10"></script>
 </body>
 </html>

@@ -74,13 +74,33 @@ public class InvestorController {
             @RequestParam(required = false) BigDecimal minTicket,
             @RequestParam(required = false) BigDecimal maxTicket,
             @RequestParam(required = false) String productionStage,
+            @RequestParam(required = false) BigDecimal minRoi,
             HttpServletRequest request
     ) {
-        sessionAuthService.requireUser(request, UserRole.INVESTOR);
-        return investorWorkspaceService.listOpenProjects(q, genre, minTicket, maxTicket, productionStage);
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.listOpenProjects(investor, q, genre, minTicket, maxTicket, productionStage, minRoi);
     }
 
-    @PostMapping("/marketplace/{projectId}/express-interest")
+    @GetMapping("/projects/{projectId}/pitch-deck")
+    public Map<String, Object> projectPitchDeck(@PathVariable Long projectId, HttpServletRequest request) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.getProjectPitchAndFinancials(investor, projectId);
+    }
+
+    @PostMapping("/projects/{projectId}/sign-nda")
+    public Map<String, Object> signProjectNda(
+            @PathVariable Long projectId,
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        boolean accepted = body == null || !body.containsKey("accepted")
+                || Boolean.TRUE.equals(body.get("accepted"))
+                || "true".equalsIgnoreCase(String.valueOf(body.get("accepted")));
+        return investorWorkspaceService.signProjectNda(investor, projectId, accepted);
+    }
+
+    @PostMapping({"/marketplace/{projectId}/express-interest", "/marketplace/{projectId}/request"})
     public Map<String, Object> expressInterestOrCommit(
             @PathVariable Long projectId,
             @RequestBody(required = false) Map<String, Object> body,
@@ -88,6 +108,46 @@ public class InvestorController {
     ) {
         UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
         return investorWorkspaceService.expressInterestOrCommit(investor, projectId, body != null ? body : Map.of());
+    }
+
+    @GetMapping("/deals/{dealId}/tranches")
+    public List<Map<String, Object>> getDealTranches(@PathVariable Long dealId, HttpServletRequest request) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.getDealTranches(investor, dealId);
+    }
+
+    @PatchMapping("/deals/{dealId}/tranches")
+    public Map<String, Object> updateDealTranches(
+            @PathVariable Long dealId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.updateDealTranches(investor, dealId, body);
+    }
+
+    @GetMapping("/team")
+    public List<Map<String, Object>> getTeamMembers(HttpServletRequest request) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.getTeamMembers(investor);
+    }
+
+    @PostMapping("/team")
+    public List<Map<String, Object>> addTeamMember(
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.addTeamMember(investor, body);
+    }
+
+    @DeleteMapping("/team/{memberId}")
+    public List<Map<String, Object>> removeTeamMember(
+            @PathVariable String memberId,
+            HttpServletRequest request
+    ) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.removeTeamMember(investor, memberId);
     }
 
     @GetMapping("/deals")
@@ -120,6 +180,22 @@ public class InvestorController {
     ) {
         UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
         return investorWorkspaceService.postDealMessageAsInvestor(investor, dealId, body.get("messageText"));
+    }
+
+    @PostMapping("/deals/{dealId}/sign-term-sheet")
+    public Map<String, Object> signTermSheet(
+            @PathVariable Long dealId,
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.signTermSheetAsInvestor(investor, dealId, body != null ? body : Map.of());
+    }
+
+    @GetMapping("/payouts")
+    public List<Map<String, Object>> listPayouts(HttpServletRequest request) {
+        UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
+        return investorWorkspaceService.listInvestorPayouts(investor);
     }
 
     @PostMapping("/notifications/{id}/read")

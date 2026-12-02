@@ -4,7 +4,9 @@ import com.example.demo.model.*;
 import com.example.demo.repository.*;
 import com.talentplatform.brand.enums.PlanType;
 import com.talentplatform.brand.model.BrandProfile;
+import com.talentplatform.brand.model.PaymentInvoice;
 import com.talentplatform.brand.repository.BrandProfileRepository;
+import com.talentplatform.brand.repository.PaymentInvoiceRepository;
 import in.sp.main.controller.SubscriptionController;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.ProductionExpense;
@@ -62,6 +64,8 @@ public class RazorpayPaymentService {
     private final CategoryVendorInvoiceRepository categoryInvoiceRepository;
     private final ProductionExpenseRepository productionExpenseRepository;
     private final BrandProfileRepository brandProfileRepository;
+    private final PaymentInvoiceRepository brandInvoiceRepository;
+    private final MoviePromotionService moviePromotionService;
     private final UserAccountRepository userAccountRepository;
 
     public RazorpayPaymentService(
@@ -85,6 +89,8 @@ public class RazorpayPaymentService {
             CategoryVendorInvoiceRepository categoryInvoiceRepository,
             ProductionExpenseRepository productionExpenseRepository,
             BrandProfileRepository brandProfileRepository,
+            PaymentInvoiceRepository brandInvoiceRepository,
+            MoviePromotionService moviePromotionService,
             UserAccountRepository userAccountRepository
     ) {
         this.environment = environment;
@@ -107,6 +113,8 @@ public class RazorpayPaymentService {
         this.categoryInvoiceRepository = categoryInvoiceRepository;
         this.productionExpenseRepository = productionExpenseRepository;
         this.brandProfileRepository = brandProfileRepository;
+        this.brandInvoiceRepository = brandInvoiceRepository;
+        this.moviePromotionService = moviePromotionService;
         this.userAccountRepository = userAccountRepository;
     }
 
@@ -415,12 +423,70 @@ public class RazorpayPaymentService {
                 BigDecimal tax = base.multiply(taxPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
                 yield base.add(tax).setScale(2, RoundingMode.HALF_UP);
             }
+            case "INVESTOR_SUBSCRIPTION" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Investor session required.");
+                }
+                String tier = nonBlank(str(metadata.get("subscriptionTier")), str(metadata.get("tier"))).toUpperCase(Locale.ROOT);
+                if (!"PRO".equals(tier) && !"ENTERPRISE".equals(tier)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported investor subscription tier: " + tier);
+                }
+                BigDecimal fallback = "ENTERPRISE".equals(tier) ? new BigDecimal("14999.00") : new BigDecimal("3999.00");
+                yield subscriptionPlanRepository.findByDashboardRoleAndTier(UserRole.INVESTOR, tier)
+                        .map(SubscriptionPlan::getMonthlyPrice)
+                        .filter(p -> p != null && p.compareTo(BigDecimal.ZERO) > 0)
+                        .map(p -> p.setScale(2, RoundingMode.HALF_UP))
+                        .orElse(fallback);
+            }
+            case "BRAND_PROMOTION", "SPOTLIGHT_PROMOTION" -> {
+                String pkg = nonBlank(str(metadata.get("packageCode")), str(metadata.get("promotionPackage"))).toUpperCase(Locale.ROOT);
+                if ("SPOTLIGHT_7D".equals(pkg)) {
+                    yield new BigDecimal("1499.00");
+                }
+                if ("PROMO_30D".equals(pkg)) {
+                    yield new BigDecimal("4999.00");
+                }
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported promotion packageCode. Use SPOTLIGHT_7D or PROMO_30D.");
+            }
             case "BRAND_SUBSCRIPTION" -> {
                 String tier = nonBlank(str(metadata.get("subscriptionTier")), str(metadata.get("planType")));
                 PlanType plan = com.talentplatform.brand.controller.BrandPortalController.parsePlanType(tier);
-                BigDecimal base = BigDecimal.valueOf(plan.getMonthlyPriceInr());
+                String cycle = (plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(str(metadata.get("billingCycle")))) ? "ANNUAL" : "MONTHLY";
+                BigDecimal base = ("ANNUAL".equals(cycle) && plan.getAnnualPriceInr() > 0)
+                        ? BigDecimal.valueOf(plan.getAnnualPriceInr())
+                        : BigDecimal.valueOf(plan.getMonthlyPriceInr());
                 BigDecimal tax = base.multiply(new BigDecimal("0.18")).setScale(2, RoundingMode.HALF_UP);
                 yield base.add(tax).setScale(2, RoundingMode.HALF_UP);
+            }
+            case "BRAND_INVOICE" -> {
+                Long invoiceId = parseLong(metadata.get("invoiceId"));
+                if (invoiceId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "metadata.invoiceId is required.");
+                }
+                PaymentInvoice inv = brandInvoiceRepository.findById(invoiceId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand invoice not found."));
+                yield inv.getTotalAmount() != null ? inv.getTotalAmount().setScale(2, RoundingMode.HALF_UP) : requestedAmount;
+            }
+            case "MOVIE_PROMO_ESCROW" -> {
+                CastingCompany company = resolveCastingCompany(payer);
+                Long requestId = parseLong(metadata.get("requestId"));
+                if (requestId == null) requestId = parseLong(metadata.get("targetId"));
+                if (requestId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "metadata.requestId is required.");
+                }
+                yield moviePromotionService.resolveEscrowAmount(company, requestId);
+            }
+            case "MOVIE_PROMO_BOOST" -> MoviePromotionService.BOOST_FEE_INR;
+            case "MOVIE_TRANCHE_RELEASE" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Investor session required.");
+                }
+                Long dealId = parseLong(metadata.get("dealId"));
+                String trancheId = str(metadata.get("trancheId"));
+                if (dealId == null || trancheId.isBlank()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "metadata.dealId and metadata.trancheId are required.");
+                }
+                yield investorWorkspaceService.resolveTrancheAmountForRazorpay(payer.user(), dealId, trancheId);
             }
             case "CASTING_PASS" -> {
                 String passCode = str(metadata.get("passCode"));
@@ -460,32 +526,108 @@ public class RazorpayPaymentService {
                 }
                 Long planId = parseLong(metadata.get("planId"));
                 String cycle = nonBlank(str(metadata.get("billingCycle")), "MONTHLY");
-                yield subscriptionService.activateVerifiedSubscription(
+                Map<String, Object> subRes = subscriptionService.activateVerifiedSubscription(
                         payer.user(), planId, cycle, tx.getRazorpayPaymentId()
+                );
+                if (payer.user().getRole() == UserRole.INVESTOR) {
+                    String planTier = str(subRes.get("tier")).toUpperCase(Locale.ROOT);
+                    if ("PRO".equals(planTier) || "ENTERPRISE".equals(planTier)) {
+                        int days = "ANNUAL".equalsIgnoreCase(cycle) ? 365 : 30;
+                        investorWorkspaceService.activateVerifiedInvestorSubscription(
+                                payer.user(), planTier, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId(), tx.getAmountInr(), days
+                        );
+                    }
+                }
+                yield subRes;
+            }
+            case "INVESTOR_SUBSCRIPTION" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Investor session required.");
+                }
+                String tier = nonBlank(str(metadata.get("subscriptionTier")), str(metadata.get("tier"))).toUpperCase(Locale.ROOT);
+                if (!"PRO".equals(tier) && !"ENTERPRISE".equals(tier)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported investor subscription tier: " + tier);
+                }
+                String cycle = "ANNUAL".equalsIgnoreCase(str(metadata.get("billingCycle"))) ? "ANNUAL" : "MONTHLY";
+                int durationDays = "ANNUAL".equals(cycle) ? 365 : 30;
+                subscriptionPlanRepository.findByDashboardRoleAndTier(UserRole.INVESTOR, tier).ifPresent(plan ->
+                        subscriptionService.activateVerifiedSubscription(payer.user(), plan.getId(), cycle, tx.getRazorpayPaymentId())
+                );
+                yield investorWorkspaceService.activateVerifiedInvestorSubscription(
+                        payer.user(), tier, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId(), tx.getAmountInr(), durationDays
+                );
+            }
+            case "BRAND_PROMOTION", "SPOTLIGHT_PROMOTION" -> {
+                String pkg = nonBlank(str(metadata.get("packageCode")), str(metadata.get("promotionPackage"))).toUpperCase(Locale.ROOT);
+                int days = "PROMO_30D".equals(pkg) ? 30 : ("SPOTLIGHT_7D".equals(pkg) ? 7 : 0);
+                if (days <= 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported promotion packageCode.");
+                }
+                String targetType = nonBlank(str(metadata.get("targetType")), "").toUpperCase(Locale.ROOT);
+                Long projectId = parseLong(metadata.get("projectId"));
+                if (projectId == null) projectId = parseLong(metadata.get("targetId"));
+                CastingCompany company = resolveCastingCompany(payer);
+                yield investorWorkspaceService.activateVerifiedPromotion(
+                        payer.user(), company, targetType, projectId, pkg, days,
+                        tx.getRazorpayOrderId(), tx.getRazorpayPaymentId(), tx.getAmountInr()
                 );
             }
             case "BRAND_SUBSCRIPTION" -> {
                 Long brandId = parseLong(metadata.get("brandId"));
                 String tier = nonBlank(str(metadata.get("subscriptionTier")), str(metadata.get("planType")));
                 PlanType plan = com.talentplatform.brand.controller.BrandPortalController.parsePlanType(tier);
+                String cycle = (plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(str(metadata.get("billingCycle")))) ? "ANNUAL" : "MONTHLY";
                 BrandProfile profile = brandId != null
                         ? brandProfileRepository.findById(brandId).orElse(null)
                         : (payer.email().isBlank() ? null : brandProfileRepository.findByAccountEmailIgnoreCase(payer.email()).orElse(null));
                 if (profile != null) {
                     profile.setPlanType(plan);
-                    brandProfileRepository.save(profile);
+                    profile.setBillingCycle(cycle);
+                    profile.setSubscriptionSelected(true);
+                    profile.setSubscriptionLockedUntil("ANNUAL".equals(cycle)
+                            ? LocalDateTime.now().plusYears(1)
+                            : LocalDateTime.now().plusMonths(1));
+                    BrandProfile savedProfile = brandProfileRepository.save(profile);
                     if (payer.user() != null) {
                         vendorNotificationRepository.save(new VendorNotification(
                                 payer.user(),
-                                "Brand Plan Activated (" + plan.name() + ")",
+                                "Brand Plan Activated (" + plan.name() + " · " + cycle + ")",
                                 "Payment " + tx.getRazorpayPaymentId() + " (₹" + tx.getAmountInr() + ") verified via Razorpay.",
                                 "RAZORPAY_PAYMENT",
                                 tx.getId()
                         ));
                     }
-                    yield Map.of("brandId", profile.getId(), "planType", plan.name());
+                    yield Map.of(
+                            "brandId", savedProfile.getId(),
+                            "planType", plan.name(),
+                            "subscriptionTier", plan.name(),
+                            "billingCycle", savedProfile.getBillingCycle(),
+                            "subscriptionSelected", true,
+                            "subscriptionLockedUntil", savedProfile.getSubscriptionLockedUntil().toString()
+                    );
                 }
-                yield Map.of("planType", plan.name());
+                yield Map.of("planType", plan.name(), "billingCycle", cycle);
+            }
+            case "BRAND_INVOICE" -> {
+                Long invoiceId = parseLong(metadata.get("invoiceId"));
+                if (invoiceId == null) invoiceId = tx.getReferenceId();
+                if (invoiceId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invoiceId is required.");
+                }
+                PaymentInvoice inv = brandInvoiceRepository.findById(invoiceId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand invoice not found."));
+                inv.setStatus("PAID");
+                PaymentInvoice savedInv = brandInvoiceRepository.save(inv);
+                if (payer.user() != null) {
+                    vendorNotificationRepository.save(new VendorNotification(
+                            payer.user(),
+                            "Brand Invoice Paid: " + savedInv.getInvoiceNumber(),
+                            "Payment " + tx.getRazorpayPaymentId() + " (₹" + tx.getAmountInr() + ") verified via Razorpay.",
+                            "RAZORPAY_PAYMENT",
+                            savedInv.getId()
+                    ));
+                }
+                yield Map.of("invoiceId", savedInv.getId(), "invoiceNumber", savedInv.getInvoiceNumber(), "status", savedInv.getStatus());
             }
             case "CASTING_PASS" -> {
                 CastingCompany company = resolveCastingCompany(payer);
@@ -586,6 +728,41 @@ public class RazorpayPaymentService {
                 body.put("paymentStatus", "PAID");
                 body.put("notes", "Verified via Razorpay: " + tx.getRazorpayPaymentId());
                 yield eventManagementService.recordPayment(payer.user(), body);
+            }
+            case "MOVIE_PROMO_ESCROW" -> {
+                CastingCompany company = resolveCastingCompany(payer);
+                Long reqId = parseLong(metadata.get("requestId"));
+                if (reqId == null) reqId = tx.getReferenceId();
+                if (reqId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "requestId is required.");
+                }
+                yield moviePromotionService.activateVerifiedEscrow(
+                        company, reqId, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId(), tx.getAmountInr()
+                );
+            }
+            case "MOVIE_PROMO_BOOST" -> {
+                CastingCompany company = resolveCastingCompany(payer);
+                Long reqId = parseLong(metadata.get("requestId"));
+                if (reqId == null) reqId = tx.getReferenceId();
+                if (reqId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "requestId is required.");
+                }
+                yield moviePromotionService.activateVerifiedBoost(
+                        company, reqId, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId()
+                );
+            }
+            case "MOVIE_TRANCHE_RELEASE" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Investor session required.");
+                }
+                Long dealId = parseLong(metadata.get("dealId"));
+                String trancheId = str(metadata.get("trancheId"));
+                if (dealId == null || trancheId.isBlank()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dealId and trancheId are required.");
+                }
+                yield investorWorkspaceService.releaseTrancheViaRazorpay(
+                        payer.user(), dealId, trancheId, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId(), tx.getAmountInr()
+                );
             }
             case "VENDOR_INVOICE" -> {
                 if (payer.user() == null) {

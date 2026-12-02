@@ -157,158 +157,6 @@
     };
   }
 
-  // ==================== 5. ACTING REQUIREMENTS ====================
-  let reqFilterProj = '';
-  async function renderActingRequirements() {
-    const { projects, optionsHtml } = await loadProjectsDropdown(reqFilterProj);
-    const qs = reqFilterProj ? `?projectId=${encodeURIComponent(reqFilterProj)}` : '';
-    const reqs = await EW.api(`/api/dashboard/requirements${qs}`);
-
-    document.getElementById('dash-view').innerHTML = `
-      <div class="dash-page-head">
-        <div>
-          <h2>Acting Requirements (Role Breakdown)</h2>
-          <p class="dash-sub">Create multiple character &amp; role requirements per movie project. Published roles reflect automatically on the Artist Dashboard.</p>
-        </div>
-        <select id="req-filter-proj" class="form-select" style="width:240px;">${optionsHtml(true)}</select>
-      </div>
-
-      <div class="card" style="padding:20px; margin-bottom:20px;">
-        <h3 style="margin-bottom:12px;">+ Add Acting Requirement Under Movie Project</h3>
-        ${projects.length ? `
-          <form id="acting-req-form" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px;">
-            <div>
-              <label class="form-label">Movie Project *</label>
-              <select name="projectId" class="form-select" required>${optionsHtml(false)}</select>
-            </div>
-            <div>
-              <label class="form-label">Character / Role Name *</label>
-              <input name="characterName" class="form-control" required placeholder="e.g. Inspector Vikram / Lead Heroine">
-            </div>
-            <div>
-              <label class="form-label">Gender Preference</label>
-              <select name="genderPreference" class="form-select"><option>Any</option><option>Male</option><option>Female</option></select>
-            </div>
-            <div>
-              <label class="form-label">Age Range (Min – Max)</label>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-                <input type="number" name="ageMin" class="form-control" value="20" min="1" max="90">
-                <input type="number" name="ageMax" class="form-control" value="35" min="1" max="95">
-              </div>
-            </div>
-            <div>
-              <label class="form-label">Language</label>
-              <input name="language" class="form-control" value="Hindi" placeholder="e.g. Hindi, Kannada">
-            </div>
-            <div>
-              <label class="form-label">Acting Experience</label>
-              <select name="actingExperience" class="form-select"><option>Any</option><option>Fresher</option><option>Intermediate</option><option>Experienced</option></select>
-            </div>
-            <div>
-              <label class="form-label">Required Skills</label>
-              <input name="requiredSkills" class="form-control" placeholder="e.g. Martial Arts, Classical Dance, Dialect">
-            </div>
-            <div>
-              <label class="form-label">Location</label>
-              <input name="location" class="form-control" placeholder="e.g. Mumbai / Bengaluru">
-            </div>
-            <div>
-              <label class="form-label">Salary / Remuneration (₹)</label>
-              <input type="number" name="remuneration" class="form-control" min="0" placeholder="e.g. 75000">
-            </div>
-            <div>
-              <label class="form-label">Pay Basis</label>
-              <select name="remunerationBasis" class="form-select"><option>Per project</option><option>Per day</option><option>Per episode</option></select>
-            </div>
-            <div>
-              <label class="form-label">Artists Required</label>
-              <input type="number" name="artistsRequiredCount" class="form-control" min="1" value="1">
-            </div>
-            <div>
-              <label class="form-label">Application Deadline</label>
-              <input type="date" name="applicationDeadline" class="form-control">
-            </div>
-            <div>
-              <label class="form-label">Publish Status</label>
-              <select name="status" class="form-select"><option value="PUBLISHED">Publish Immediately (Artist Dashboard)</option><option value="DRAFT">Save as Draft</option></select>
-            </div>
-            <div>
-              <label class="form-label">Reference Photos / Look Material</label>
-              <input type="file" name="referenceFiles" class="form-control" multiple accept="image/*,.pdf">
-            </div>
-            <div style="grid-column:1/-1;">
-              <label class="form-label">Character Brief / Audition Notes</label>
-              <textarea name="description" class="form-textarea" style="min-height:60px;" placeholder="Describe character arc, appearance, dialogue style..."></textarea>
-            </div>
-            <div style="grid-column:1/-1; display:flex; justify-content:flex-end;">
-              <button type="submit" class="btn btn-primary">Save Acting Requirement →</button>
-            </div>
-          </form>
-        ` : '<p style="color:var(--text-muted);">Create a Movie Project first under <strong>Create New Project</strong> to add acting requirements.</p>'}
-      </div>
-
-      <div class="card" style="padding:20px;">
-        <h3 style="margin-bottom:12px;">Acting Requirements (${reqs.length})</h3>
-        ${reqs.length ? `
-          <div style="overflow-x:auto;">
-            <table class="ew-table">
-              <thead><tr><th>Movie Project</th><th>Character / Role</th><th>Criteria</th><th>Remuneration</th><th>Apps</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody>
-                ${reqs.map(r => `
-                  <tr>
-                    <td><strong>${esc(r.projectTitle)}</strong><br><small>${esc(r.location || 'India')}</small></td>
-                    <td><strong>${esc(r.characterName)}</strong><br><small>${esc(r.requiredSkills || 'General')}</small></td>
-                    <td>${esc(r.genderPreference)}, ${r.ageMin}-${r.ageMax} yrs<br><small>${esc(r.language)} · ${esc(r.actingExperience)} · Need ${r.artistsRequiredCount}</small></td>
-                    <td>${r.remuneration ? money(r.remuneration) : 'Negotiable'}<br><small>${esc(r.remunerationBasis)}</small></td>
-                    <td class="mono">${r.applicationsCount || 0}</td>
-                    <td><span class="badge ${EW_OPS.opBadge(r.status)}">${esc(r.status)}</span></td>
-                    <td style="display:flex; gap:6px; flex-wrap:wrap;">
-                      ${r.status !== 'PUBLISHED'
-                        ? `<button type="button" class="btn btn-primary btn-sm req-st-btn" data-id="${r.id}" data-st="PUBLISHED">Publish</button>`
-                        : `<button type="button" class="btn btn-outline-dark btn-sm req-st-btn" data-id="${r.id}" data-st="CLOSED">Close</button>`}
-                      <button type="button" class="btn btn-outline-dark btn-sm req-del-btn" data-id="${r.id}">Delete</button>
-                    </td>
-                  </tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : '<p style="color:var(--text-muted);">No acting requirements added yet.</p>'}
-      </div>`;
-
-    document.getElementById('req-filter-proj')?.addEventListener('change', (e) => {
-      reqFilterProj = e.target.value;
-      renderActingRequirements();
-    });
-
-    document.getElementById('acting-req-form')?.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const fd = new FormData(ev.target);
-      const pid = fd.get('projectId');
-      try {
-        await EW.api(`/api/dashboard/projects/${pid}/requirements`, { method: 'POST', body: fd });
-        EW.toast('Acting requirement saved and synced!');
-        await renderActingRequirements();
-      } catch (err) { EW.toast(err.message, 'error'); }
-    });
-
-    document.querySelectorAll('.req-st-btn').forEach(b => b.addEventListener('click', async () => {
-      await EW.api(`/api/dashboard/requirements/${b.dataset.id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: b.dataset.st })
-      });
-      EW.toast(`Status updated to ${b.dataset.st}`);
-      await renderActingRequirements();
-    }));
-
-    document.querySelectorAll('.req-del-btn').forEach(b => b.addEventListener('click', async () => {
-      if (!confirm('Delete this acting requirement?')) return;
-      await EW.api(`/api/dashboard/requirements/${b.dataset.id}`, { method: 'DELETE' });
-      EW.toast('Acting requirement deleted');
-      await renderActingRequirements();
-    }));
-  }
-
   // ==================== 10. PRODUCTION & EVENT COORDINATION ====================
   async function renderEventCoordination() {
     const [{ projects, optionsHtml }, managers, requests] = await Promise.all([
@@ -1186,7 +1034,9 @@
           <label class="form-label">Filter Role</label>
           <select id="cc-role-filter" class="form-select" style="margin-bottom:10px;">
             <option value="" ${commRoleFilter === '' ? 'selected' : ''}>All Stakeholders</option>
-            <option value="ACTOR" ${commRoleFilter === 'ACTOR' ? 'selected' : ''}>Artists / Actors</option>
+            <option value="ARTIST" ${commRoleFilter === 'ARTIST' ? 'selected' : ''}>Actors &amp; Influencers</option>
+            <option value="ACTOR" ${commRoleFilter === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+            <option value="INFLUENCER" ${commRoleFilter === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
             <option value="EVENT_MANAGEMENT" ${commRoleFilter === 'EVENT_MANAGEMENT' ? 'selected' : ''}>Event Managers</option>
             <option value="VENDOR" ${commRoleFilter === 'VENDOR' ? 'selected' : ''}>Vendors</option>
             <option value="INVESTOR" ${commRoleFilter === 'INVESTOR' ? 'selected' : ''}>Investors</option>
@@ -1350,7 +1200,6 @@
   }
 
   window.EW_CASTING_MODULES = {
-    renderActingRequirements,
     renderEventCoordination,
     renderVendorCoordination,
     renderProductionSchedule,
