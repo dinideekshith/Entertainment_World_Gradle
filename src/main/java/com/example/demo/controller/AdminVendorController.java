@@ -3,11 +3,16 @@ package com.example.demo.controller;
 import com.example.demo.dto.VendorDtos.ServiceDto;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.service.AuditLogService;
+import com.example.demo.service.MultiCategoryVendorService;
 import com.example.demo.service.SessionAuthService;
 import com.example.demo.service.VendorPortalService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -19,17 +24,23 @@ public class AdminVendorController {
     private final SessionAuthService sessionAuthService;
     private final VendorPortalService vendorPortalService;
     private final com.example.demo.repository.VenueRepository venueRepository;
+    private final UserAccountRepository userAccountRepository;
+    private final MultiCategoryVendorService multiCategoryVendorService;
     private final AuditLogService auditLogService;
 
     public AdminVendorController(
             SessionAuthService sessionAuthService,
             VendorPortalService vendorPortalService,
             com.example.demo.repository.VenueRepository venueRepository,
+            UserAccountRepository userAccountRepository,
+            MultiCategoryVendorService multiCategoryVendorService,
             AuditLogService auditLogService
     ) {
         this.sessionAuthService = sessionAuthService;
         this.vendorPortalService = vendorPortalService;
         this.venueRepository = venueRepository;
+        this.userAccountRepository = userAccountRepository;
+        this.multiCategoryVendorService = multiCategoryVendorService;
         this.auditLogService = auditLogService;
     }
 
@@ -99,5 +110,33 @@ public class AdminVendorController {
                 "active", v.isActive(),
                 "flagged", v.isFlagged()
         )).toList();
+    }
+
+    @GetMapping("/{id}/categories")
+    public List<Map<String, Object>> listVendorCategories(@PathVariable Long id, HttpServletRequest request) {
+        sessionAuthService.requireUser(request, UserRole.ADMIN);
+        UserAccount vendor = userAccountRepository.findById(id)
+                .filter(u -> u.getRole() == UserRole.VENDOR)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendor not found."));
+        return multiCategoryVendorService.listCategoriesForAdmin(vendor);
+    }
+
+    @PatchMapping("/categories/{categoryId}/status")
+    public Map<String, Object> moderateVendorCategory(
+            @PathVariable Long categoryId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
+        VerificationStatus st = null;
+        if (body.get("verificationStatus") != null && !String.valueOf(body.get("verificationStatus")).isBlank()) {
+            st = VerificationStatus.valueOf(String.valueOf(body.get("verificationStatus")).trim().toUpperCase());
+        }
+        Boolean active = body.get("active") != null ? Boolean.parseBoolean(String.valueOf(body.get("active"))) : null;
+        String reason = body.get("reason") != null ? String.valueOf(body.get("reason")) : null;
+        Map<String, Object> updated = multiCategoryVendorService.adminModerateCategory(categoryId, st, active, reason);
+        auditLogService.record(admin, "VENDOR_CATEGORY_MODERATED", "ADMIN_VENDORS", categoryId,
+                null, String.valueOf(updated.get("verificationStatus")), "Moderated category #" + categoryId);
+        return updated;
     }
 }

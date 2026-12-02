@@ -13,6 +13,7 @@ import com.example.demo.repository.InvestorProfileRepository;
 import com.example.demo.repository.PlatformSettingRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorProfileRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -65,6 +66,7 @@ public class RoleAuthService {
     private final SessionAuthService sessionAuthService;
     private final PortalBridgeService portalBridgeService;
     private final EmailOtpService emailOtpService;
+    private final ObjectProvider<MultiCategoryVendorService> multiCategoryVendorServiceProvider;
 
     public RoleAuthService(
             UserAccountRepository userAccountRepository,
@@ -74,7 +76,8 @@ public class RoleAuthService {
             InvestorProfileRepository investorProfileRepository,
             SessionAuthService sessionAuthService,
             PortalBridgeService portalBridgeService,
-            EmailOtpService emailOtpService) {
+            EmailOtpService emailOtpService,
+            ObjectProvider<MultiCategoryVendorService> multiCategoryVendorServiceProvider) {
         this.userAccountRepository = userAccountRepository;
         this.vendorProfileRepository = vendorProfileRepository;
         this.categoryVendorProfileRepository = categoryVendorProfileRepository;
@@ -83,6 +86,7 @@ public class RoleAuthService {
         this.sessionAuthService = sessionAuthService;
         this.portalBridgeService = portalBridgeService;
         this.emailOtpService = emailOtpService;
+        this.multiCategoryVendorServiceProvider = multiCategoryVendorServiceProvider;
     }
 
     public ResponseEntity<AuthResponse> registerProfessional(
@@ -554,9 +558,11 @@ public class RoleAuthService {
             boolean acceptedPrivacyPolicy
     ) {
         return registerVendorWithProfile(
-                fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, designationRaw, phoneRaw, alternatePhoneRaw,
-                yearsInBusiness, venuesManaged, countryRaw, stateRaw, cityRaw, pincodeRaw, websiteUrlRaw, bioRaw, aboutUsRaw,
-                documentTypeRaw, documentNumberRaw, documentFile, logoFile, coverFile, acceptedTerms, acceptedPrivacyPolicy, null);
+                fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, designationRaw,
+                phoneRaw, alternatePhoneRaw, yearsInBusiness, venuesManaged,
+                countryRaw, stateRaw, cityRaw, pincodeRaw, websiteUrlRaw, bioRaw, aboutUsRaw,
+                documentTypeRaw, documentNumberRaw, documentFile, logoFile, coverFile,
+                acceptedTerms, acceptedPrivacyPolicy, null, null, null, null, null);
     }
 
     @Transactional
@@ -585,6 +591,82 @@ public class RoleAuthService {
             boolean acceptedTerms,
             boolean acceptedPrivacyPolicy,
             String referralCodeRaw
+    ) {
+        return registerVendorWithProfile(
+                fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, designationRaw,
+                phoneRaw, alternatePhoneRaw, yearsInBusiness, venuesManaged,
+                countryRaw, stateRaw, cityRaw, pincodeRaw, websiteUrlRaw, bioRaw, aboutUsRaw,
+                documentTypeRaw, documentNumberRaw, documentFile, logoFile, coverFile,
+                acceptedTerms, acceptedPrivacyPolicy, referralCodeRaw, null, null, null, null);
+    }
+
+    @Transactional
+    public ResponseEntity<AuthResponse> registerVendorWithProfile(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String organizationNameRaw,
+            String designationRaw,
+            String phoneRaw,
+            String alternatePhoneRaw,
+            Integer yearsInBusiness,
+            Integer venuesManaged,
+            String countryRaw,
+            String stateRaw,
+            String cityRaw,
+            String pincodeRaw,
+            String websiteUrlRaw,
+            String bioRaw,
+            String aboutUsRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            MultipartFile logoFile,
+            MultipartFile coverFile,
+            boolean acceptedTerms,
+            boolean acceptedPrivacyPolicy,
+            String selectedCategoriesRaw,
+            String categoryDetailsJsonRaw
+    ) {
+        return registerVendorWithProfile(
+                fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, designationRaw,
+                phoneRaw, alternatePhoneRaw, yearsInBusiness, venuesManaged,
+                countryRaw, stateRaw, cityRaw, pincodeRaw, websiteUrlRaw, bioRaw, aboutUsRaw,
+                documentTypeRaw, documentNumberRaw, documentFile, logoFile, coverFile,
+                acceptedTerms, acceptedPrivacyPolicy, null, selectedCategoriesRaw, categoryDetailsJsonRaw,
+                null, null);
+    }
+
+    @Transactional
+    public ResponseEntity<AuthResponse> registerVendorWithProfile(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String organizationNameRaw,
+            String designationRaw,
+            String phoneRaw,
+            String alternatePhoneRaw,
+            Integer yearsInBusiness,
+            Integer venuesManaged,
+            String countryRaw,
+            String stateRaw,
+            String cityRaw,
+            String pincodeRaw,
+            String websiteUrlRaw,
+            String bioRaw,
+            String aboutUsRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            MultipartFile logoFile,
+            MultipartFile coverFile,
+            boolean acceptedTerms,
+            boolean acceptedPrivacyPolicy,
+            String referralCodeRaw,
+            String selectedCategoriesRaw,
+            String categoryDetailsJsonRaw,
+            String areaRaw,
+            String addressRaw
     ) {
         if (!acceptedTerms || !acceptedPrivacyPolicy) {
             return error(HttpStatus.BAD_REQUEST, "Please accept Terms & Conditions and Privacy Policy.");
@@ -637,6 +719,8 @@ public class RoleAuthService {
         profile.setCountry(truncate(trimOrNull(countryRaw), 80));
         profile.setState(truncate(trimOrNull(stateRaw), 80));
         profile.setCity(truncate(city, 80));
+        profile.setArea(truncate(trimOrNull(areaRaw), 120));
+        profile.setAddress(truncate(trimOrNull(addressRaw), 255));
         profile.setPincode(pincode);
         profile.setWebsiteUrl(truncate(trimOrNull(websiteUrlRaw), 255));
         profile.setBio(truncate(trimOrNull(bioRaw), 500));
@@ -661,7 +745,33 @@ public class RoleAuthService {
             return error(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store logo or cover image.");
         }
 
-        vendorProfileRepository.save(profile);
+        if (profile.getVendorCode() == null || profile.getVendorCode().isBlank()) {
+            profile.setVendorCode("VND" + (1000L + savedVendor.getId()));
+        }
+        VendorProfile savedProfile = vendorProfileRepository.save(profile);
+
+        MultiCategoryVendorService multiSvc = multiCategoryVendorServiceProvider.getIfAvailable();
+        if (multiSvc != null && selectedCategoriesRaw != null && !selectedCategoriesRaw.isBlank()) {
+            java.util.List<String> keys = new java.util.ArrayList<>();
+            String cleaned = selectedCategoriesRaw.trim();
+            if (cleaned.startsWith("[")) {
+                cleaned = cleaned.substring(1, Math.max(1, cleaned.length() - 1));
+            }
+            for (String token : cleaned.split(",")) {
+                String k = token.replace("\"", "").trim();
+                if (!k.isEmpty()) keys.add(k);
+            }
+            if (!keys.isEmpty()) {
+                java.util.Map<String, Object> detailsMap = new java.util.LinkedHashMap<>();
+                if (categoryDetailsJsonRaw != null && !categoryDetailsJsonRaw.isBlank()) {
+                    detailsMap.put("_raw", categoryDetailsJsonRaw);
+                    for (String k : keys) {
+                        detailsMap.put(k, categoryDetailsJsonRaw);
+                    }
+                }
+                multiSvc.assignCategoriesDuringRegistration(savedVendor, savedProfile, keys, detailsMap);
+            }
+        }
         return baseRes;
     }
 
@@ -719,9 +829,9 @@ public class RoleAuthService {
         if (role == UserRole.VENDOR) {
             Optional<CategoryVendorProfile> catProf = categoryVendorProfileRepository.findByUserAccount(user);
             if (catProf.isPresent()) {
-                redirectUrl = "/dashboards/service-vendor.html";
                 categoryLabel = catProf.get().getVendorCategory();
             }
+            redirectUrl = UserRole.VENDOR.getDashboardUrl();
         }
 
         return ResponseEntity.ok(new AuthResponse(

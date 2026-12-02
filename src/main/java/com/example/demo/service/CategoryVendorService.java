@@ -28,6 +28,7 @@ public class CategoryVendorService {
     public static final Path CAT_DOC_DIR = Paths.get("uploads", "category-vendor-docs").toAbsolutePath().normalize();
 
     public static final Set<String> ALLOWED_CATEGORIES = Set.of(
+            "Venue & Studio Services",
             "Production & Camera Services",
             "Video Editing & Post-Production",
             "Audio & Music Production",
@@ -322,6 +323,9 @@ public class CategoryVendorService {
         if (isNotBlank(str(body.get("mapLink")))) p.setMapLink(str(body.get("mapLink")).trim());
         if (isNotBlank(str(body.get("aboutBusiness")))) p.setAboutBusiness(str(body.get("aboutBusiness")).trim());
         if (body.containsKey("websiteUrl")) p.setWebsiteUrl(str(body.get("websiteUrl")));
+        if (isNotBlank(str(body.get("vendorCategory"))) && ALLOWED_CATEGORIES.contains(str(body.get("vendorCategory")).trim())) {
+            p.setVendorCategory(str(body.get("vendorCategory")).trim());
+        }
         if (body.containsKey("socialLinks")) p.setSocialLinks(str(body.get("socialLinks")));
         if (body.containsKey("workingHours")) p.setWorkingHours(str(body.get("workingHours")));
         if (body.containsKey("serviceAreas")) p.setServiceAreas(str(body.get("serviceAreas")));
@@ -334,6 +338,56 @@ public class CategoryVendorService {
         p.setUpdatedAt(LocalDateTime.now());
         Map<String, Object> m = toProfileMap(profileRepository.save(p), vendor);
         m.put("profileCompletion", computeProfileCompletion(p));
+        return m;
+    }
+
+    public Map<String, Object> getOrEmptyCategorySelection(UserAccount vendor) {
+        return profileRepository.findByUserAccount(vendor)
+                .map(p -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("vendorCategory", p.getVendorCategory());
+                    m.put("categoryDetailsJson", p.getCategoryDetailsJson() == null ? "{}" : p.getCategoryDetailsJson());
+                    m.put("businessName", p.getBusinessName());
+                    return m;
+                })
+                .orElseGet(() -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("vendorCategory", "");
+                    m.put("categoryDetailsJson", "{}");
+                    m.put("businessName", vendor.getOrganizationName() != null && !vendor.getOrganizationName().isBlank()
+                            ? vendor.getOrganizationName() : vendor.getFullName());
+                    return m;
+                });
+    }
+
+    @Transactional
+    public Map<String, Object> saveCategorySelection(UserAccount vendor, String vendorCategory, String categoryDetailsJson) {
+        if (!isNotBlank(vendorCategory) || !ALLOWED_CATEGORIES.contains(vendorCategory.trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a valid vendor category.");
+        }
+        CategoryVendorProfile p = profileRepository.findByUserAccount(vendor).orElseGet(() -> {
+            CategoryVendorProfile created = new CategoryVendorProfile();
+            created.setUserAccount(vendor);
+            created.setBusinessName(vendor.getOrganizationName() != null && !vendor.getOrganizationName().isBlank()
+                    ? vendor.getOrganizationName() : vendor.getFullName());
+            created.setContactPerson(vendor.getFullName());
+            created.setEmail(vendor.getEmail());
+            created.setPhone(vendor.getPhone());
+            created.setCity(vendor.getCity());
+            created.setProfileVisible(true);
+            created.setCreatedAt(LocalDateTime.now());
+            return created;
+        });
+        p.setVendorCategory(vendorCategory.trim());
+        p.setCategoryDetailsJson(isNotBlank(categoryDetailsJson) ? categoryDetailsJson : "{}");
+        p.setUpdatedAt(LocalDateTime.now());
+        CategoryVendorProfile saved = profileRepository.save(p);
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("saved", true);
+        m.put("vendorCategory", saved.getVendorCategory());
+        m.put("categoryDetailsJson", saved.getCategoryDetailsJson());
+        m.put("message", "Vendor category and details saved successfully.");
         return m;
     }
 
@@ -992,13 +1046,18 @@ public class CategoryVendorService {
         return profileRepository.findAll().stream()
                 .filter(p -> p.isProfileVisible() && p.getUserAccount() != null && !p.getUserAccount().isSuspended())
                 .filter(p -> p.getUserAccount().getVerificationStatus() == null || p.getUserAccount().getVerificationStatus() == VerificationStatus.APPROVED)
-                .filter(p -> catF == null || p.getVendorCategory().toLowerCase().contains(catF))
                 .filter(p -> cityF == null || (p.getCity() != null && p.getCity().toLowerCase().contains(cityF)) || (p.getServiceAreas() != null && p.getServiceAreas().toLowerCase().contains(cityF)))
                 .map(p -> {
                     UserAccount v = p.getUserAccount();
                     List<CategoryVendorServiceItem> activeServices = serviceRepository.findByVendorOrderByIdDesc(v).stream()
                             .filter(CategoryVendorServiceItem::isActive)
                             .toList();
+                    boolean categoryMatches = catF == null
+                            || (p.getVendorCategory() != null && p.getVendorCategory().toLowerCase().contains(catF))
+                            || activeServices.stream().anyMatch(s -> s.getVendorCategory() != null && s.getVendorCategory().toLowerCase().contains(catF));
+                    if (!categoryMatches) {
+                        return null;
+                    }
                     BigDecimal minPrice = activeServices.stream()
                             .map(CategoryVendorServiceItem::getPrice)
                             .filter(Objects::nonNull)

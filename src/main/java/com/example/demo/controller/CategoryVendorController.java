@@ -34,18 +34,11 @@ public class CategoryVendorController {
     }
 
     @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<Map<String, Object>> register(
-            @RequestParam String vendorCategory, @RequestParam String businessName, @RequestParam String contactPerson,
-            @RequestParam String email, @RequestParam String phone, @RequestParam String password,
-            @RequestParam String confirmPassword, @RequestParam String country, @RequestParam String state,
-            @RequestParam String city, @RequestParam String areaLocality, @RequestParam String address,
-            @RequestParam String pincode, @RequestParam String mapLink, @RequestParam String aboutBusiness,
-            @RequestParam(required = false) String categoryDetailsJson, @RequestParam(required = false) MultipartFile logoFile,
-            @RequestParam(required = false) String referralCode
-    ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(categoryVendorService.registerCategoryVendor(
-                vendorCategory, businessName, contactPerson, email, phone, password, confirmPassword,
-                country, state, city, areaLocality, address, pincode, mapLink, aboutBusiness, categoryDetailsJson, logoFile, referralCode
+    public ResponseEntity<Map<String, Object>> register() {
+        return ResponseEntity.status(HttpStatus.GONE).body(Map.of(
+                "success", false,
+                "message", "Obsolete category-vendor registration is disabled. Use common vendor registration at /vendors-login.html (/api/auth/vendors/register).",
+                "redirectUrl", "/vendors-login.html"
         ));
     }
 

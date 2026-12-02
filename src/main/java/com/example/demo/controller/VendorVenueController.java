@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.service.CategoryVendorService;
 import com.example.demo.service.SessionAuthService;
 import com.example.demo.service.SubscriptionService;
 import com.example.demo.service.VenueManagementService;
@@ -27,23 +28,42 @@ public class VendorVenueController {
     private final VenueManagementService venueService;
     private final VendorPortalService vendorPortalService;
     private final SubscriptionService subscriptionService;
+    private final CategoryVendorService categoryVendorService;
 
     public VendorVenueController(
             SessionAuthService sessionAuthService,
             VenueManagementService venueService,
             VendorPortalService vendorPortalService,
-            SubscriptionService subscriptionService
+            SubscriptionService subscriptionService,
+            CategoryVendorService categoryVendorService
     ) {
         this.sessionAuthService = sessionAuthService;
         this.venueService = venueService;
         this.vendorPortalService = vendorPortalService;
         this.subscriptionService = subscriptionService;
+        this.categoryVendorService = categoryVendorService;
     }
 
     @GetMapping("/dashboard")
     public Map<String, Object> dashboard(HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.getDashboardOverview(vendor);
+    }
+
+    @GetMapping("/category-profile")
+    public Map<String, Object> getCategoryProfile(HttpServletRequest request) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        return categoryVendorService.getOrEmptyCategorySelection(vendor);
+    }
+
+    @PutMapping("/category-profile")
+    public Map<String, Object> saveCategoryProfile(
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        String cat = body != null && body.get("vendorCategory") != null ? String.valueOf(body.get("vendorCategory")) : "";
+        String details = body != null && body.get("categoryDetailsJson") != null ? String.valueOf(body.get("categoryDetailsJson")) : "{}";
+        return categoryVendorService.saveCategorySelection(vendor, cat, details);
     }
 
     @GetMapping("/profile")
