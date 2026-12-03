@@ -190,6 +190,19 @@ public class EventManagementService {
         p.setEmail(strOrDefault(body.get("email"), org.getEmail()));
         p.setWebsite(trimOrNull(str(body.get("website"))));
         p.setSocialLinks(trimOrNull(str(body.get("socialLinks"))));
+        BigDecimal budgetMin = body.get("budgetMin") != null && !str(body.get("budgetMin")).isBlank()
+                ? toDecimal(body.get("budgetMin"), null) : null;
+        BigDecimal budgetMax = body.get("budgetMax") != null && !str(body.get("budgetMax")).isBlank()
+                ? toDecimal(body.get("budgetMax"), null) : null;
+        if ((budgetMin != null && budgetMin.compareTo(BigDecimal.ZERO) < 0)
+                || (budgetMax != null && budgetMax.compareTo(BigDecimal.ZERO) < 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event budget must be zero or positive.");
+        }
+        if (budgetMin != null && budgetMax != null && budgetMax.compareTo(budgetMin) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Maximum event budget must be greater than or equal to minimum budget.");
+        }
+        p.setBudgetMin(budgetMin);
+        p.setBudgetMax(budgetMax);
         p.setUpdatedAt(LocalDateTime.now());
         return toProfileMap(profileRepository.save(p), org);
     }
@@ -310,6 +323,11 @@ public class EventManagementService {
         LocalDate date = parseDate(body.get("eventDate"));
         Integer guests = toInt(body.get("expectedGuests"), 0);
         BigDecimal budget = toDecimal(body.get("budget"), BigDecimal.ZERO);
+        BigDecimal budgetMin = body.get("budgetMin") != null ? toDecimal(body.get("budgetMin"), BigDecimal.ZERO) : budget;
+        BigDecimal budgetMax = body.get("budgetMax") != null ? toDecimal(body.get("budgetMax"), budgetMin) : budget;
+        if (body.get("budget") == null) {
+            budget = budgetMax;
+        }
 
         if (!isNotBlank(name) || !isNotBlank(type) || !isNotBlank(city) || date == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event Name, Type, City, and Event Date are required.");
@@ -317,8 +335,11 @@ public class EventManagementService {
         if (guests <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected guests must be a positive number.");
         }
-        if (budget.compareTo(BigDecimal.ZERO) < 0) {
+        if (budgetMin.compareTo(BigDecimal.ZERO) < 0 || budgetMax.compareTo(BigDecimal.ZERO) < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Budget must be zero or positive.");
+        }
+        if (budgetMax.compareTo(budgetMin) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Maximum budget must be greater than or equal to minimum budget.");
         }
         String start = trimOrNull(str(body.get("startTime")));
         String end = trimOrNull(str(body.get("endTime")));
@@ -343,6 +364,8 @@ public class EventManagementService {
         ev.setStartTime(start);
         ev.setEndTime(end);
         ev.setBudget(budget);
+        ev.setBudgetMin(budgetMin);
+        ev.setBudgetMax(budgetMax);
         ev.setExpectedGuests(guests);
         ev.setRequirements(trimOrNull(str(body.get("requirements"))));
         ev.setStatus(targetStatus);
@@ -388,6 +411,39 @@ public class EventManagementService {
                     });
         }
         return toEventMap(saved);
+    }
+
+    @Transactional
+    public Map<String, Object> publishEventPasses(UserAccount org, Long id, Map<String, Object> body) {
+        Event ev = eventRepository.findByIdAndOrganizer(id, org)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+        if ("CANCELLED".equalsIgnoreCase(ev.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cancelled events cannot publish passes.");
+        }
+        boolean publish = body.get("published") == null || Boolean.parseBoolean(String.valueOf(body.get("published")));
+        if (body.get("passPrice") != null && !String.valueOf(body.get("passPrice")).isBlank()) {
+            BigDecimal price = new BigDecimal(String.valueOf(body.get("passPrice")));
+            if (price.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pass price cannot be negative.");
+            }
+            ev.setPassPrice(price);
+        }
+        if (body.get("totalQuantity") != null && !String.valueOf(body.get("totalQuantity")).isBlank()) {
+            int qty = Integer.parseInt(String.valueOf(body.get("totalQuantity")));
+            ev.setPassTotalQuantity(Math.max(1, qty));
+        }
+        ev.setPassesPublished(publish);
+        if (publish && "DRAFT".equalsIgnoreCase(ev.getStatus())) {
+            OrganizerPlanLimits limits = getPlanLimits(org);
+            long activeCount = eventRepository.countByOrganizerAndStatusIn(org, List.of("PUBLISHED", "ONGOING"));
+            if (activeCount >= limits.maxActiveEvents()) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Active event limit reached (" + activeCount + "/" + limits.maxActiveEvents() + "). Upgrade your plan.");
+            }
+            ev.setStatus("PUBLISHED");
+        }
+        ev.setUpdatedAt(LocalDateTime.now());
+        return toEventMap(eventRepository.save(ev));
     }
 
     @Transactional
@@ -878,6 +934,8 @@ public class EventManagementService {
         m.put("email", p.getEmail());
         m.put("website", p.getWebsite());
         m.put("socialLinks", p.getSocialLinks());
+        m.put("budgetMin", p.getBudgetMin());
+        m.put("budgetMax", p.getBudgetMax());
         m.put("logoUrl", isNotBlank(p.getLogoFileName()) ? "/api/organizer/media/" + p.getLogoFileName() : null);
         m.put("coverImageUrl", isNotBlank(p.getCoverImageFileName()) ? "/api/organizer/media/" + p.getCoverImageFileName() : null);
         m.put("organizationName", org.getOrganizationName());
@@ -905,9 +963,14 @@ public class EventManagementService {
         m.put("startTime", e.getStartTime());
         m.put("endTime", e.getEndTime());
         m.put("budget", e.getBudget());
+        m.put("budgetMin", e.getBudgetMin() != null && e.getBudgetMin().compareTo(BigDecimal.ZERO) > 0 ? e.getBudgetMin() : e.getBudget());
+        m.put("budgetMax", e.getBudgetMax() != null && e.getBudgetMax().compareTo(BigDecimal.ZERO) > 0 ? e.getBudgetMax() : e.getBudget());
         m.put("expectedGuests", e.getExpectedGuests());
         m.put("requirements", e.getRequirements());
         m.put("status", e.getStatus());
+        m.put("passesPublished", e.isPassesPublished());
+        m.put("passPrice", e.getPassPrice() != null ? e.getPassPrice() : BigDecimal.ZERO);
+        m.put("passTotalQuantity", e.getPassTotalQuantity() != null ? e.getPassTotalQuantity() : 100);
         return m;
     }
 

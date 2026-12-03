@@ -1079,14 +1079,20 @@
         const data = await EW.api('/api/public/landing-data');
         const passes = data.passes || [];
         const grid = document.getElementById('public-passes-grid');
+        const mktMonthly = { PASS_1_CONTACT: 3500, PASS_2_PROMOTION: 4500, PASS_3_SUBSCRIPTION: 5000 };
         grid.innerHTML = passes.map(p => {
           const rec = Boolean(p.badgeText);
+          const mktPrice = Math.round((mktMonthly[p.passCode] || Math.round(p.basePriceInr / 0.9)) * (p.defaultMonths || 1));
           return `
             <div class="card" style="padding:28px; position:relative; ${rec ? 'border:2px solid var(--gold); background:linear-gradient(180deg, #FFFDF8 0%, #FFFFFF 100%);' : ''}">
-              ${rec ? `<span class="badge badge-showcase" style="margin-bottom:10px;">★ ${EW.esc(p.badgeText)}</span>` : '<span class="badge badge-neutral" style="margin-bottom:10px;">Casting Pass</span>'}
+              ${rec ? `<span class="badge badge-showcase" style="margin-bottom:10px;">★ ${EW.esc(p.badgeText)}</span>` : '<span class="badge badge-neutral" style="margin-bottom:10px;">Casting Pass · -10% Market</span>'}
               <h3 style="font-size:1.35rem; margin-bottom:6px;">${EW.esc(p.passName)}</h3>
               <p style="font-size:0.86rem; color:var(--text-muted); min-height:38px;">${EW.esc(p.subtitle)}</p>
-              <div style="font-size:2rem; font-weight:900; color:var(--crimson); margin:12px 0;">
+              <div style="display:flex; align-items:center; gap:6px; margin-top:8px;">
+                <span style="font-size:0.82rem; color:var(--text-muted); text-decoration:line-through;">Market: ${EW.formatInr(mktPrice)}</span>
+                <span class="badge badge-approved" style="font-size:0.65rem;">10% Lower</span>
+              </div>
+              <div style="font-size:2rem; font-weight:900; color:var(--crimson); margin:6px 0 12px;">
                 ${EW.formatInr(p.basePriceInr)}
                 <span style="font-size:0.85rem; color:var(--text-muted); font-weight:600;"> / ${p.defaultMonths} mo</span>
               </div>

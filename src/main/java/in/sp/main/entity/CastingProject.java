@@ -200,6 +200,17 @@ public class CastingProject {
     @Column(nullable = false)
     private boolean promoted = false;
 
+    private LocalDateTime promotionExpiryDate;
+
+    @Column(length = 64)
+    private String promotionPackageCode;
+
+    @Column(length = 120)
+    private String promotionRazorpayOrderId;
+
+    @Column(length = 120)
+    private String promotionRazorpayPaymentId;
+
     @Column(nullable = false, length = 30)
     private String status = "ACTIVE";
 
@@ -558,6 +569,18 @@ public class CastingProject {
 
     public String getFundraisingReviewedBy() { return fundraisingReviewedBy; }
     public void setFundraisingReviewedBy(String fundraisingReviewedBy) { this.fundraisingReviewedBy = fundraisingReviewedBy; }
+
+    public LocalDateTime getPromotionExpiryDate() { return promotionExpiryDate; }
+    public void setPromotionExpiryDate(LocalDateTime promotionExpiryDate) { this.promotionExpiryDate = promotionExpiryDate; }
+
+    public String getPromotionPackageCode() { return promotionPackageCode; }
+    public void setPromotionPackageCode(String promotionPackageCode) { this.promotionPackageCode = promotionPackageCode; }
+
+    public String getPromotionRazorpayOrderId() { return promotionRazorpayOrderId; }
+    public void setPromotionRazorpayOrderId(String promotionRazorpayOrderId) { this.promotionRazorpayOrderId = promotionRazorpayOrderId; }
+
+    public String getPromotionRazorpayPaymentId() { return promotionRazorpayPaymentId; }
+    public void setPromotionRazorpayPaymentId(String promotionRazorpayPaymentId) { this.promotionRazorpayPaymentId = promotionRazorpayPaymentId; }
 
     public List<ActingRequirement> getActingRequirements() { return actingRequirements; }
     public void setActingRequirements(List<ActingRequirement> actingRequirements) { this.actingRequirements = actingRequirements; }

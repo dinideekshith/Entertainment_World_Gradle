@@ -45,6 +45,7 @@
         if (view === 'profile') loadProfile();
         if (view === 'posts') loadPosts();
         if (view === 'manage-events') loadEvents();
+        if (view === 'organizer-passes') loadOrganizerPasses();
         if (view === 'professionals') loadProfessionals();
         if (view === 'casting-studios') loadCastingStudios(true);
         if (view === 'prof-bookings') loadProfBookings();
@@ -185,6 +186,8 @@
         document.getElementById('op-address').value = p.address || '';
         document.getElementById('op-web').value = p.website || '';
         document.getElementById('op-social').value = p.socialLinks || '';
+        document.getElementById('op-budget-min').value = p.budgetMin ?? '';
+        document.getElementById('op-budget-max').value = p.budgetMax ?? '';
         document.getElementById('op-bio').value = p.bio || '';
         document.getElementById('op-about').value = p.aboutUs || '';
         document.getElementById('op-ver-badge').textContent = p.verificationStatus || 'APPROVED';
@@ -192,6 +195,14 @@
     }
     document.getElementById('org-profile-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const minVal = document.getElementById('op-budget-min').value;
+        const maxVal = document.getElementById('op-budget-max').value;
+        const budgetMin = minVal !== '' ? Number(minVal) : null;
+        const budgetMax = maxVal !== '' ? Number(maxVal) : null;
+        if (budgetMin !== null && budgetMax !== null && budgetMax < budgetMin) {
+            notify('Maximum event budget must be greater than or equal to minimum budget.', 'error');
+            return;
+        }
         try {
             await api('/api/organizer/profile', {
                 method: 'PUT',
@@ -208,6 +219,8 @@
                     address: document.getElementById('op-address').value,
                     website: document.getElementById('op-web').value,
                     socialLinks: document.getElementById('op-social').value,
+                    budgetMin,
+                    budgetMax,
                     bio: document.getElementById('op-bio').value,
                     aboutUs: document.getElementById('op-about').value
                 })
@@ -258,6 +271,12 @@
     // 4 & 5. CREATE & MANAGE EVENTS
     async function saveEventWithStatus(status) {
         const id = document.getElementById('ev-id').value;
+        const budgetMin = Number(document.getElementById('ev-budget-min').value);
+        const budgetMax = Number(document.getElementById('ev-budget-max').value);
+        if (budgetMax < budgetMin) {
+            showToast('Maximum budget must be greater than or equal to minimum budget', true);
+            return;
+        }
         try {
             await api(id ? `/api/events/${id}` : '/api/events', {
                 method: id ? 'PUT' : 'POST',
@@ -269,7 +288,9 @@
                     startTime: document.getElementById('ev-start').value,
                     endTime: document.getElementById('ev-end').value,
                     expectedGuests: Number(document.getElementById('ev-guests').value),
-                    budget: Number(document.getElementById('ev-budget').value),
+                    budgetMin,
+                    budgetMax,
+                    budget: budgetMax,
                     country: document.getElementById('ev-country').value,
                     state: document.getElementById('ev-state').value,
                     city: document.getElementById('ev-city').value,
@@ -303,7 +324,7 @@
                 <span class="module-tag">${esc(ev.eventType)} • ${esc(ev.status)}</span>
                 <h3>${esc(ev.eventName)}</h3>
                 <p>${esc(ev.city)} • ${esc(ev.eventDate)} • Guests: ${ev.expectedGuests}</p>
-                <p><strong>Budget: ₹${Number(ev.budget || 0).toLocaleString('en-IN')}</strong></p>
+                <p><strong>Budget Range: ₹${Number(ev.budgetMin || ev.budget || 0).toLocaleString('en-IN')} – ₹${Number(ev.budgetMax || ev.budget || 0).toLocaleString('en-IN')}</strong></p>
                 <div class="btn-row">
                     <button type="button" class="btn-sm btn-primary ev-det">Details</button>
                     ${ev.status === 'DRAFT' ? '<button type="button" class="btn-sm btn-secondary ev-pub">Publish</button>' : ''}
@@ -320,7 +341,7 @@
                 const pbHtml = (det.professionalBookings || []).map((b) => `<li>${esc(b.bookingCode)} — ${esc(b.professionalName)} (${esc(b.requiredCategory)}) <strong>${esc(b.status)}</strong></li>`).join('') || '<li>No professional bookings yet.</li>';
                 const sumHtml = vs ? `<div style="background:#faf8f5;border:1px solid #e7e2d9;border-radius:10px;padding:0.75rem;margin:0.75rem 0;"><strong>Event Vendor Summary:</strong> Enquiries: ${vs.totalVendorEnquiries} | Pending Quotes: ${vs.pendingQuotations} | Accepted: ${vs.acceptedQuotations} | Confirmed: ${vs.confirmedVendorBookings} | Completed: ${vs.completedVendorServices} | Pending Pay: ₹${Number(vs.pendingPayments || 0).toLocaleString('en-IN')}</div>` : '';
                 openModal(det.eventName, `
-                    <p><strong>Date:</strong> ${esc(det.eventDate)} | <strong>City:</strong> ${esc(det.city)} | <strong>Budget:</strong> ₹${det.budget}</p>
+                    <p><strong>Date:</strong> ${esc(det.eventDate)} | <strong>City:</strong> ${esc(det.city)} | <strong>Budget Range:</strong> ₹${Number(det.budgetMin || det.budget || 0).toLocaleString('en-IN')} – ₹${Number(det.budgetMax || det.budget || 0).toLocaleString('en-IN')}</p>
                     ${sumHtml}
                     <h4>Venue Bookings</h4><ul>${vbHtml}</ul>
                     <h4>Service Vendor Bookings</h4><ul>${svbHtml}</ul>
@@ -334,6 +355,70 @@
                 if (!confirm('Delete draft event?')) return;
                 await api(`/api/events/${ev.id}`, { method: 'DELETE' });
                 loadEvents();
+            });
+            grid.appendChild(c);
+        });
+    }
+
+    async function loadOrganizerPasses() {
+        const list = await refreshEventsCache();
+        const grid = document.getElementById('organizer-passes-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        if (!list.length) {
+            grid.innerHTML = '<p class="brand-subtitle">No saved events yet. Create an event first, then publish passes for it here.</p>';
+            return;
+        }
+        list.forEach((ev) => {
+            const published = Boolean(ev.passesPublished);
+            const c = document.createElement('article');
+            c.className = 'studio-work-card';
+            c.innerHTML = `
+                <span class="module-tag">${esc(ev.eventType)} • ${published ? 'Passes Published ✓' : 'Not Published'}</span>
+                <h3>${esc(ev.eventName)}</h3>
+                <p>${esc(ev.city)} • ${esc(ev.eventDate)} • Status: <strong>${esc(ev.status)}</strong></p>
+                <div class="form-grid" style="margin:10px 0;">
+                    <div class="field-group">
+                        <label>Pass Price (₹)</label>
+                        <input type="number" min="0" step="1" class="op-price" value="${Number(ev.passPrice || 0)}">
+                    </div>
+                    <div class="field-group">
+                        <label>Total Passes</label>
+                        <input type="number" min="1" step="1" class="op-qty" value="${Number(ev.passTotalQuantity || ev.expectedGuests || 100)}">
+                    </div>
+                </div>
+                <div class="btn-row">
+                    <button type="button" class="btn-sm btn-primary op-pub">${published ? 'Update &amp; Republish Passes' : 'Publish Passes to Users'}</button>
+                    ${published ? '<button type="button" class="btn-sm btn-secondary op-unpub">Unpublish Passes</button>' : ''}
+                </div>
+            `;
+            c.querySelector('.op-pub')?.addEventListener('click', async () => {
+                const passPrice = Number(c.querySelector('.op-price')?.value || 0);
+                const totalQuantity = Number(c.querySelector('.op-qty')?.value || 100);
+                try {
+                    await api(`/api/events/${ev.id}/passes/publish`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ passPrice, totalQuantity, published: true })
+                    });
+                    notify(`Passes published for "${ev.eventName}" — now bookable in User Dashboard!`);
+                    await loadOrganizerPasses();
+                } catch (err) {
+                    notify(err.message, 'error');
+                }
+            });
+            c.querySelector('.op-unpub')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/events/${ev.id}/passes/publish`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ published: false })
+                    });
+                    notify(`Passes unpublished for "${ev.eventName}".`);
+                    await loadOrganizerPasses();
+                } catch (err) {
+                    notify(err.message, 'error');
+                }
             });
             grid.appendChild(c);
         });
@@ -447,6 +532,70 @@
             grid.appendChild(c);
         });
     }
+
+    async function loadOrganizerPasses() {
+        const list = await refreshEventsCache();
+        const grid = document.getElementById('organizer-passes-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        if (!list.length) {
+            grid.innerHTML = '<p class="brand-subtitle">No saved events yet. Create an event first, then publish passes for it here.</p>';
+            return;
+        }
+        list.forEach((ev) => {
+            const published = Boolean(ev.passesPublished);
+            const c = document.createElement('article');
+            c.className = 'studio-work-card';
+            c.innerHTML = `
+                <span class="module-tag">${esc(ev.eventType)} • ${published ? 'Passes Published ✓' : 'Not Published'}</span>
+                <h3>${esc(ev.eventName)}</h3>
+                <p>${esc(ev.city)} • ${esc(ev.eventDate)} • Status: <strong>${esc(ev.status)}</strong></p>
+                <div class="form-grid" style="margin:10px 0;">
+                    <div class="field-group">
+                        <label>Pass Price (₹)</label>
+                        <input type="number" min="0" step="1" class="op-price" value="${Number(ev.passPrice || 0)}">
+                    </div>
+                    <div class="field-group">
+                        <label>Total Passes</label>
+                        <input type="number" min="1" step="1" class="op-qty" value="${Number(ev.passTotalQuantity || ev.expectedGuests || 100)}">
+                    </div>
+                </div>
+                <div class="btn-row">
+                    <button type="button" class="btn-sm btn-primary op-pub">${published ? 'Update &amp; Republish Passes' : 'Publish Passes to Users'}</button>
+                    ${published ? '<button type="button" class="btn-sm btn-secondary op-unpub">Unpublish Passes</button>' : ''}
+                </div>
+            `;
+            c.querySelector('.op-pub')?.addEventListener('click', async () => {
+                const passPrice = Number(c.querySelector('.op-price')?.value || 0);
+                const totalQuantity = Number(c.querySelector('.op-qty')?.value || 100);
+                try {
+                    await api(`/api/events/${ev.id}/passes/publish`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ passPrice, totalQuantity, published: true })
+                    });
+                    notify(`Passes published for "${ev.eventName}" — now bookable in User Dashboard!`);
+                    await loadOrganizerPasses();
+                } catch (err) {
+                    notify(err.message, 'error');
+                }
+            });
+            c.querySelector('.op-unpub')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/events/${ev.id}/passes/publish`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ published: false })
+                    });
+                    notify(`Passes unpublished for "${ev.eventName}".`);
+                    await loadOrganizerPasses();
+                } catch (err) {
+                    notify(err.message, 'error');
+                }
+            });
+            grid.appendChild(c);
+        });
+    }
     document.getElementById('pr-search-btn')?.addEventListener('click', loadProfessionals);
     document.getElementById('pr-clear-btn')?.addEventListener('click', () => { document.getElementById('pr-q').value = ''; document.getElementById('pr-cat').value = ''; document.getElementById('pr-city').value = ''; loadProfessionals(); });
 
@@ -499,10 +648,15 @@
             api('/api/organizer/venues/bookings')
         ]);
 
+        const terminalStatuses = new Set(['CANCELLED', 'REJECTED', 'DECLINED']);
         const grid = document.getElementById('org-venues-grid');
         grid.innerHTML = '';
         if (!venues.length) grid.innerHTML = '<p class="brand-subtitle">No approved venues match your filters.</p>';
         venues.forEach((v) => {
+            const activeBk = bookings.find((b) => (b.venueId === v.id || b.venueName === v.venueName) && !terminalStatuses.has(String(b.status || '').toUpperCase()));
+            const activeEnq = enquiries.find((e) => (e.venueId === v.id || e.venueName === v.venueName) && !terminalStatuses.has(String(e.status || '').toUpperCase()));
+            const enqDone = Boolean(activeBk || activeEnq);
+            const enqLabel = activeBk ? 'Booked' : (activeEnq ? 'Enquiry Sent' : 'Send Enquiry');
             const card = document.createElement('article');
             card.className = 'studio-work-card';
             card.innerHTML = `
@@ -512,14 +666,18 @@
                 <p>${esc(v.areaLocality ? v.areaLocality + ', ' : '')}${esc(v.city)} • Cap: ${v.minCapacity}-${v.maxCapacity}</p>
                 <p><strong>₹${Number(v.pricePerDay || 0).toLocaleString('en-IN')}/day</strong></p>
                 <div class="btn-row">
-                    <button type="button" class="btn-sm btn-primary v-enq">Send Enquiry</button>
+                    <button type="button" class="btn-sm ${enqDone ? 'btn-secondary' : 'btn-primary'} v-enq" ${enqDone ? 'disabled' : ''}>${enqLabel}</button>
                     <button type="button" class="btn-sm btn-secondary v-wish">Wishlist</button>
                 </div>
             `;
-            card.querySelector('.v-enq').addEventListener('click', async () => {
+            card.querySelector('.v-enq').addEventListener('click', async (evClick) => {
+                const btn = evClick.currentTarget;
+                if (btn.disabled) return;
                 const ev = eventsCache[0];
                 const d = prompt(`Booking Date (YYYY-MM-DD) for ${v.venueName}:`, ev?.eventDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
                 if (!d) return;
+                btn.disabled = true;
+                btn.textContent = 'Sending...';
                 try {
                     const res = await api(`/api/organizer/venues/${v.id}/enquiries`, {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -527,7 +685,11 @@
                     });
                     notify(`Enquiry ${res.enquiryCode} sent to ${v.venueName}!`);
                     loadVenuesWorkflow();
-                } catch (err) { notify(err.message, 'error'); }
+                } catch (err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Send Enquiry';
+                    notify(err.message, 'error');
+                }
             });
             card.querySelector('.v-wish').addEventListener('click', async () => {
                 try {
@@ -550,17 +712,26 @@
                 <td><strong>${esc(q.quotationCode)}</strong></td><td>${esc(q.venueName)}</td><td>${esc(q.eventDate)}</td>
                 <td>₹${q.totalAmount} (Adv ₹${q.advanceAmount})</td><td><span class="pill">${esc(q.status)}</span></td>
                 <td class="btn-row">
-                    ${q.status === 'SENT' ? '<button type="button" class="btn-sm btn-primary q-acc">Accept</button><button type="button" class="btn-sm btn-danger q-rej">Reject</button>' : ''}
+                    ${q.status === 'SENT'
+                        ? '<button type="button" class="btn-sm btn-primary q-acc">Accept</button><button type="button" class="btn-sm btn-danger q-rej">Reject</button>'
+                        : `<button type="button" class="btn-sm btn-secondary" disabled>${esc(q.status)}</button>`}
                 </td>
             `;
+            const lockVenueQtnBtns = (busy) => tr.querySelectorAll('.q-acc, .q-rej').forEach((b) => { b.disabled = busy; });
             tr.querySelector('.q-acc')?.addEventListener('click', async () => {
-                await api(`/api/organizer/venues/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
-                notify('Quotation accepted! Confirm booking in My Venue Bookings below.');
-                loadVenuesWorkflow();
+                lockVenueQtnBtns(true);
+                try {
+                    await api(`/api/organizer/venues/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
+                    notify('Quotation accepted! Confirm booking in My Venue Bookings below.');
+                    loadVenuesWorkflow();
+                } catch (err) { lockVenueQtnBtns(false); notify(err.message, 'error'); }
             });
             tr.querySelector('.q-rej')?.addEventListener('click', async () => {
-                await api(`/api/organizer/venues/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
-                loadVenuesWorkflow();
+                lockVenueQtnBtns(true);
+                try {
+                    await api(`/api/organizer/venues/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
+                    loadVenuesWorkflow();
+                } catch (err) { lockVenueQtnBtns(false); notify(err.message, 'error'); }
             });
             qBody.appendChild(tr);
         });
@@ -572,14 +743,23 @@
             tr.innerHTML = `
                 <td><strong>${esc(b.bookingCode)}</strong></td><td>${esc(b.eventName || b.eventType)}</td><td>${esc(b.venueName)}</td>
                 <td>${esc(b.eventDate)}</td><td>₹${b.totalAmount}</td><td><span class="pill">${esc(b.status)}</span></td>
-                <td>${b.status === 'PENDING' ? '<button type="button" class="btn-sm btn-primary vb-conf">Confirm Booking</button>' : ''}</td>
+                <td>${b.status === 'PENDING'
+                    ? '<button type="button" class="btn-sm btn-primary vb-conf">Confirm Booking</button>'
+                    : `<button type="button" class="btn-sm btn-secondary" disabled>${esc(b.status)}</button>`}</td>
             `;
-            tr.querySelector('.vb-conf')?.addEventListener('click', async () => {
+            tr.querySelector('.vb-conf')?.addEventListener('click', async (evClick) => {
+                const btn = evClick.currentTarget;
+                btn.disabled = true;
+                btn.textContent = 'Confirming...';
                 try {
                     await api(`/api/organizer/venues/bookings/${b.id}/confirm`, { method: 'POST' });
                     notify(`Booking ${b.bookingCode} CONFIRMED and venue date blocked!`);
                     loadVenuesWorkflow();
-                } catch (err) { notify(err.message, 'error'); }
+                } catch (err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Confirm Booking';
+                    notify(err.message, 'error');
+                }
             });
             bBody.appendChild(tr);
         });
@@ -824,12 +1004,16 @@
             api('/api/organizer/service-vendors/bookings')
         ]);
 
+        const terminalStatuses = new Set(['CANCELLED', 'REJECTED', 'DECLINED']);
         const grid = document.getElementById('org-sv-grid');
         grid.innerHTML = '';
         if (!vendors.length) grid.innerHTML = '<p class="brand-subtitle">No service vendors match your filters.</p>';
         const today = new Date().toISOString().slice(0, 10);
 
         vendors.forEach((v) => {
+            const activeSvBk = bookings.find((b) => (b.vendorId === v.vendorId || b.vendorName === v.businessName) && !terminalStatuses.has(String(b.status || '').toUpperCase()));
+            const svDone = Boolean(activeSvBk);
+            const svDoneLabel = activeSvBk && ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(String(activeSvBk.status || '').toUpperCase()) ? 'Booked' : 'Enquiry Sent';
             const card = document.createElement('article');
             card.className = 'studio-work-card';
             const svcList = (v.services || []).slice(0, 3).map((s) => `${esc(s.serviceName)} (₹${Number(s.price || 0).toLocaleString('en-IN')})`).join(' • ') || 'Custom Packages';
@@ -841,11 +1025,12 @@
                 <p><small>${svcList}</small></p>
                 <p><strong>Starting ₹${Number(v.startingPrice || 0).toLocaleString('en-IN')}</strong></p>
                 <div class="btn-row">
-                    <button type="button" class="btn-sm btn-primary sv-enq">Send Enquiry</button>
+                    <button type="button" class="btn-sm ${svDone ? 'btn-secondary' : 'btn-primary'} sv-enq" ${svDone ? 'disabled' : ''}>${svDone ? svDoneLabel : 'Send Enquiry'}</button>
                     <button type="button" class="btn-sm btn-secondary sv-wish">Wishlist</button>
                 </div>
             `;
             card.querySelector('.sv-enq').addEventListener('click', () => {
+                if (svDone) return;
                 const evOpts = eventsCache.map((ev) => `<option value="${ev.id}" data-date="${ev.eventDate}" data-city="${esc(ev.city || '')}">${esc(ev.eventName)} (${esc(ev.eventDate)})</option>`).join('');
                 const svcOpts = `<option value="">Custom Package / General</option>` + (v.services || []).map((s) => `<option value="${s.id}">${esc(s.serviceName)} — ₹${s.price}</option>`).join('');
                 const defEv = eventsCache[0];
@@ -863,6 +1048,8 @@
                 `);
                 document.getElementById('sv-enq-modal-form').addEventListener('submit', async (e) => {
                     e.preventDefault();
+                    const submitBtn = e.target.querySelector('button[type="submit"]');
+                    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending...'; }
                     try {
                         const evSel = document.getElementById('m-sv-ev');
                         const res = await api(`/api/organizer/service-vendors/${v.vendorId}/enquiries`, {
@@ -881,7 +1068,10 @@
                         document.getElementById('org-modal').hidden = true;
                         notify(`Enquiry ${res.bookingCode} sent to ${v.businessName}!`);
                         loadServiceVendorsWorkflow();
-                    } catch (err) { notify(err.message, 'error'); }
+                    } catch (err) {
+                        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Submit Enquiry'; }
+                        notify(err.message, 'error');
+                    }
                 });
             });
             card.querySelector('.sv-wish').addEventListener('click', async () => {
@@ -907,28 +1097,38 @@
                 <td><small>${esc(q.deliveryTimeline || 'Standard')}<br>${esc(q.termsAndConditions || '')}</small></td>
                 <td><span class="pill">${esc(q.status)}</span></td>
                 <td class="btn-row">
-                    ${canRespond ? '<button type="button" class="btn-sm btn-primary svq-acc">Accept</button><button type="button" class="btn-sm btn-secondary svq-rev">Revision</button><button type="button" class="btn-sm btn-danger svq-rej">Reject</button>' : ''}
+                    ${canRespond
+                        ? '<button type="button" class="btn-sm btn-primary svq-acc">Accept</button><button type="button" class="btn-sm btn-secondary svq-rev">Revision</button><button type="button" class="btn-sm btn-danger svq-rej">Reject</button>'
+                        : `<button type="button" class="btn-sm btn-secondary" disabled>${esc(q.status)}</button>`}
                     <a href="${q.pdfUrl}" target="_blank" class="btn-sm btn-secondary">PDF</a>
                 </td>
             `;
+            const lockSvQtnBtns = (busy) => tr.querySelectorAll('.svq-acc, .svq-rev, .svq-rej').forEach((b) => { b.disabled = busy; });
             tr.querySelector('.svq-acc')?.addEventListener('click', async () => {
+                lockSvQtnBtns(true);
                 try {
                     await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
                     notify(`Quotation ${q.quotationCode} accepted! Booking confirmed and added to Event Budget.`);
                     loadServiceVendorsWorkflow();
-                } catch (err) { notify(err.message, 'error'); }
+                } catch (err) { lockSvQtnBtns(false); notify(err.message, 'error'); }
             });
             tr.querySelector('.svq-rev')?.addEventListener('click', async () => {
                 const note = prompt('Enter revision note for vendor:', 'Please review pricing / delivery terms');
                 if (note === null) return;
-                await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REVISION', note }) });
-                notify('Revision request sent.');
-                loadServiceVendorsWorkflow();
+                lockSvQtnBtns(true);
+                try {
+                    await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REVISION', note }) });
+                    notify('Revision request sent.');
+                    loadServiceVendorsWorkflow();
+                } catch (err) { lockSvQtnBtns(false); notify(err.message, 'error'); }
             });
             tr.querySelector('.svq-rej')?.addEventListener('click', async () => {
-                await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
-                notify('Quotation rejected.');
-                loadServiceVendorsWorkflow();
+                lockSvQtnBtns(true);
+                try {
+                    await api(`/api/organizer/service-vendors/quotations/${q.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'REJECT' }) });
+                    notify('Quotation rejected.');
+                    loadServiceVendorsWorkflow();
+                } catch (err) { lockSvQtnBtns(false); notify(err.message, 'error'); }
             });
             qBody.appendChild(tr);
         });

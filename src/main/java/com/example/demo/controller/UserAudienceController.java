@@ -4,6 +4,9 @@ import com.example.demo.model.*;
 import com.example.demo.repository.*;
 import com.example.demo.service.RoleAuthService;
 import com.example.demo.service.SessionAuthService;
+import com.example.demo.service.SmsWhatsAppNotificationService;
+import com.example.demo.service.SubscriptionService;
+import org.springframework.beans.factory.annotation.Autowired;
 import in.sp.main.entity.ArtistProfile;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
@@ -39,6 +42,7 @@ import java.util.stream.Collectors;
 public class UserAudienceController {
 
     private final SessionAuthService sessionAuthService;
+    private final SubscriptionService subscriptionService;
     private final UserAccountRepository userAccountRepo;
     private final CastingCompanyRepository companyRepo;
     private final CastingProjectRepository projectRepo;
@@ -55,9 +59,15 @@ public class UserAudienceController {
     private final UserFollowRepository followRepo;
     private final UserLikeRepository likeRepo;
     private final ProfessionalVideoRepository videoRepo;
+    private final MediaPromoViewRepository mediaPromoViewRepo;
+    private final BrandPromotionalPostRepository brandPromoPostRepo;
+
+    @Autowired(required = false)
+    private SmsWhatsAppNotificationService smsWhatsAppNotificationService;
 
     public UserAudienceController(
             SessionAuthService sessionAuthService,
+            SubscriptionService subscriptionService,
             UserAccountRepository userAccountRepo,
             CastingCompanyRepository companyRepo,
             CastingProjectRepository projectRepo,
@@ -73,9 +83,12 @@ public class UserAudienceController {
             MovieReelReviewRepository movieReelReviewRepo,
             UserFollowRepository followRepo,
             UserLikeRepository likeRepo,
-            ProfessionalVideoRepository videoRepo
+            ProfessionalVideoRepository videoRepo,
+            MediaPromoViewRepository mediaPromoViewRepo,
+            BrandPromotionalPostRepository brandPromoPostRepo
     ) {
         this.sessionAuthService = sessionAuthService;
+        this.subscriptionService = subscriptionService;
         this.userAccountRepo = userAccountRepo;
         this.companyRepo = companyRepo;
         this.projectRepo = projectRepo;
@@ -92,11 +105,19 @@ public class UserAudienceController {
         this.followRepo = followRepo;
         this.likeRepo = likeRepo;
         this.videoRepo = videoRepo;
+        this.mediaPromoViewRepo = mediaPromoViewRepo;
+        this.brandPromoPostRepo = brandPromoPostRepo;
+    }
+
+    private UserAccount requireSubscribedUser(HttpServletRequest request) {
+        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        subscriptionService.requireActiveSubscription(user);
+        return user;
     }
 
     @GetMapping("/overview")
     public Map<String, Object> overview(HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        UserAccount user = requireSubscribedUser(request);
 
         List<Map<String, Object>> movies = loadRealMovies();
         List<Map<String, Object>> promotions = loadRealPromotions();
@@ -108,6 +129,11 @@ public class UserAudienceController {
         List<UserAudienceBooking> bookings = bookingRepo.findByUserAccountOrderByIdDesc(user);
         List<VendorNotification> notifications = notificationRepo.findByRecipientOrderByCreatedAtDesc(user);
 
+        long eventPassUsed = bookings.stream()
+                .filter(b -> "EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && !"CANCELLED_REFUNDED".equalsIgnoreCase(b.getStatus()))
+                .count();
+        int eventPassLimit = subscriptionService.maxEventPassesForUser(user);
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("profile", toUserProfileMap(user));
         out.put("movies", movies);
@@ -117,6 +143,8 @@ public class UserAudienceController {
         out.put("managers", managers);
         out.put("savedItems", savedItems.stream().map(this::toSavedItemMap).toList());
         out.put("bookings", bookings.stream().map(this::toBookingMap).toList());
+        out.put("eventPassUsed", eventPassUsed);
+        out.put("eventPassLimit", eventPassLimit);
         out.put("notifications", notifications.stream().map(this::toNotificationMap).toList());
         return out;
     }
@@ -124,7 +152,7 @@ public class UserAudienceController {
     @PostMapping("/wishlist/toggle")
     @Transactional
     public Map<String, Object> toggleSavedItem(@RequestBody Map<String, Object> body, HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        UserAccount user = requireSubscribedUser(request);
         String itemType = str(body.get("itemType")).toUpperCase(Locale.ROOT);
         if (itemType.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "itemType is required.");
@@ -152,7 +180,7 @@ public class UserAudienceController {
     @PostMapping("/bookings")
     @Transactional
     public ResponseEntity<Map<String, Object>> createBooking(@RequestBody Map<String, Object> body, HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        UserAccount user = requireSubscribedUser(request);
         String bookingType = str(body.get("bookingType")).toUpperCase(Locale.ROOT);
         Long targetId = parseLong(body.get("targetId"));
         String title = str(body.get("title"));
@@ -161,6 +189,23 @@ public class UserAudienceController {
         }
 
         boolean isEnquiry = "MANAGER_ENQUIRY".equals(bookingType);
+        if (!isEnquiry) {
+            int maxPasses = subscriptionService.maxEventPassesForUser(user);
+            long activePasses = bookingRepo.findByUserAccountOrderByIdDesc(user).stream()
+                    .filter(b -> "EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && !"CANCELLED_REFUNDED".equalsIgnoreCase(b.getStatus()))
+                    .count();
+            if (activePasses >= maxPasses) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Event pass limit reached (" + activePasses + "/" + maxPasses + ") for your current plan. Upgrade your plan to book more passes."
+                );
+            }
+            Event ev = eventRepo.findById(targetId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+            if (!ev.isPassesPublished() || "CANCELLED".equalsIgnoreCase(ev.getStatus()) || "DRAFT".equalsIgnoreCase(ev.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Passes for this event have not been published by the organizer yet.");
+            }
+        }
         BigDecimal amount = parseBigDecimal(body.get("amount"), BigDecimal.ZERO);
         String rzpPayId = str(body.get("razorpayPaymentId"));
         if (!isEnquiry && amount.compareTo(BigDecimal.ZERO) > 0) {
@@ -205,24 +250,36 @@ public class UserAudienceController {
         );
         notificationRepo.save(notif);
 
+        if (smsWhatsAppNotificationService != null) {
+            smsWhatsAppNotificationService.sendBookingAlert(user, saved);
+            if (isEnquiry && targetId != null) {
+                userAccountRepo.findById(targetId).ifPresent(org ->
+                        smsWhatsAppNotificationService.sendEnquiryAlertToOrganizer(org, user, saved));
+            }
+        }
+
         return ResponseEntity.status(HttpStatus.CREATED).body(toBookingMap(saved));
     }
 
     @PostMapping("/bookings/{id}/cancel")
     @Transactional
     public Map<String, Object> cancelBooking(@PathVariable Long id, HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        UserAccount user = requireSubscribedUser(request);
         UserAudienceBooking booking = bookingRepo.findByIdAndUserAccount(id, user)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));
         booking.setStatus("CANCELLED_REFUNDED");
         booking.setRefundNote("Cancelled by user; refund initiated per organizer terms.");
-        return toBookingMap(bookingRepo.save(booking));
+        UserAudienceBooking saved = bookingRepo.save(booking);
+        if (smsWhatsAppNotificationService != null) {
+            smsWhatsAppNotificationService.sendBookingCancellationAlert(user, saved);
+        }
+        return toBookingMap(saved);
     }
 
     @PutMapping("/profile")
     @Transactional
     public Map<String, Object> updateProfile(@RequestBody Map<String, Object> body, HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        UserAccount user = requireSubscribedUser(request);
         String fullName = str(body.get("fullName"));
         if (!fullName.isBlank()) user.setFullName(truncate(fullName, 120));
         if (body.containsKey("phone")) user.setPhone(truncate(str(body.get("phone")), 30));
@@ -240,7 +297,7 @@ public class UserAudienceController {
     @PostMapping(value = "/profile/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Transactional
     public Map<String, Object> uploadPhoto(@RequestParam("photo") MultipartFile file, HttpServletRequest request) throws IOException {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        UserAccount user = requireSubscribedUser(request);
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please choose an image file.");
         }
@@ -256,7 +313,7 @@ public class UserAudienceController {
     @PostMapping("/notifications/{id}/read")
     @Transactional
     public Map<String, Object> markNotifRead(@PathVariable Long id, HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        UserAccount user = requireSubscribedUser(request);
         notificationRepo.findById(id)
                 .filter(n -> Objects.equals(n.getRecipient().getId(), user.getId()))
                 .ifPresent(n -> {
@@ -269,11 +326,52 @@ public class UserAudienceController {
     @PostMapping("/notifications/read-all")
     @Transactional
     public Map<String, Object> markAllNotifsRead(HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
+        UserAccount user = requireSubscribedUser(request);
         List<VendorNotification> list = notificationRepo.findByRecipientOrderByCreatedAtDesc(user);
         list.forEach(n -> n.setReadFlag(true));
         notificationRepo.saveAll(list);
         return Map.of("readAll", true);
+    }
+
+    @PostMapping("/views/casting-media/{companyId}/{movieId}")
+    public Map<String, Object> recordCastingMediaView(
+            @PathVariable Long companyId,
+            @PathVariable String movieId,
+            HttpServletRequest request
+    ) {
+        UserAccount user = requireSubscribedUser(request);
+        if (companyRepo.existsById(companyId)) {
+            mediaPromoViewRepo.save(new MediaPromoView("CASTING_VIDEO", companyId, movieId, user.getId()));
+        }
+        return Map.of("recorded", true);
+    }
+
+    @PostMapping("/views/brand-promo/{itemId}")
+    public Map<String, Object> recordBrandPromoView(
+            @PathVariable String itemId,
+            HttpServletRequest request
+    ) {
+        UserAccount user = requireSubscribedUser(request);
+        if (itemId != null && itemId.startsWith("post-")) {
+            try {
+                Long postId = Long.valueOf(itemId.substring(5));
+                brandPromoPostRepo.findById(postId).ifPresent(p -> {
+                    if (p.getBrand() != null) {
+                        mediaPromoViewRepo.save(new MediaPromoView("BRAND_PROMO", p.getBrand().getId(), itemId, user.getId()));
+                    }
+                });
+            } catch (NumberFormatException ignored) {}
+        } else {
+            try {
+                Long campaignId = Long.valueOf(itemId);
+                brandCampaignRepo.findById(campaignId).ifPresent(c -> {
+                    if (c.getBrand() != null) {
+                        mediaPromoViewRepo.save(new MediaPromoView("BRAND_PROMO", c.getBrand().getId(), String.valueOf(campaignId), user.getId()));
+                    }
+                });
+            } catch (NumberFormatException ignored) {}
+        }
+        return Map.of("recorded", true);
     }
 
     private List<Map<String, Object>> loadRealMovies() {
@@ -320,26 +418,52 @@ public class UserAudienceController {
     }
 
     private List<Map<String, Object>> loadRealPromotions() {
-        return brandCampaignRepo.findAll().stream()
+        List<Map<String, Object>> list = new ArrayList<>();
+        brandPromoPostRepo.findByStatusOrderByCreatedAtDescIdDesc("ACTIVE").forEach(p -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", "post-" + p.getId());
+            m.put("saveId", 1000000L + p.getId());
+            m.put("brand", p.getBrand() != null ? nonBlank(p.getBrand().getOrganizationName(), p.getBrand().getFullName()) : "Brand");
+            m.put("brandId", p.getBrand() != null ? p.getBrand().getId() : null);
+            m.put("title", p.getTitle());
+            m.put("type", "video");
+            m.put("desc", nonBlank(p.getDescription(), "Official brand promotional video"));
+            m.put("targetLocations", nonBlank(p.getTargetLocations(), "Pan-India"));
+            m.put("platforms", nonBlank(p.getPlatforms(), "Entertainment World"));
+            m.put("offerCode", nonBlank(p.getOfferCode(), ""));
+            m.put("videoUrl", p.getVideoUrl());
+            m.put("thumbUrl", p.getThumbUrl());
+            list.add(m);
+        });
+        brandCampaignRepo.findAll().stream()
                 .filter(c -> "PUBLISHED".equalsIgnoreCase(c.getStatus()) || "ACTIVE".equalsIgnoreCase(c.getStatus()))
-                .map(c -> {
+                .forEach(c -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", c.getId());
                     m.put("brand", c.getBrand() != null ? nonBlank(c.getBrand().getOrganizationName(), c.getBrand().getFullName()) : "Brand");
+                    m.put("brandId", c.getBrand() != null ? c.getBrand().getId() : null);
                     m.put("title", c.getTitle());
                     m.put("type", "featured");
                     m.put("desc", nonBlank(c.getDescription(), c.getBrandObjective()));
                     m.put("targetLocations", nonBlank(c.getTargetLocations(), "Pan-India"));
                     m.put("platforms", nonBlank(c.getTargetPlatforms(), "Multi-channel"));
                     m.put("offerCode", c.getCampaignCode());
-                    return m;
-                }).toList();
+                    list.add(m);
+                });
+        return list;
     }
 
     private List<Map<String, Object>> loadRealEvents() {
         return eventRepo.findAll().stream()
-                .filter(e -> !"CANCELLED".equalsIgnoreCase(e.getStatus()) && !"DRAFT".equalsIgnoreCase(e.getStatus()))
+                .filter(e -> e.isPassesPublished() && !"CANCELLED".equalsIgnoreCase(e.getStatus()) && !"DRAFT".equalsIgnoreCase(e.getStatus()))
                 .map(e -> {
+                    UserAccount org = e.getOrganizer();
+                    OrganizerProfile op = org != null ? organizerProfileRepo.findByUserAccount(org).orElse(null) : null;
+                    String orgName = org != null
+                            ? (op != null
+                                    ? nonBlank(op.getCompanyName(), nonBlank(org.getOrganizationName(), org.getFullName()))
+                                    : nonBlank(org.getOrganizationName(), org.getFullName()))
+                            : "Organizer";
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", e.getId());
                     m.put("title", e.getEventName());
@@ -348,8 +472,10 @@ public class UserAudienceController {
                     m.put("venue", nonBlank(e.getAddress(), nonBlank(e.getArea(), e.getCity())));
                     m.put("date", e.getEventDate() != null ? e.getEventDate().toString() : "");
                     m.put("time", nonBlank(e.getStartTime(), "TBA"));
-                    m.put("organizer", e.getOrganizer() != null ? nonBlank(e.getOrganizer().getOrganizationName(), e.getOrganizer().getFullName()) : "Organizer");
-                    m.put("price", e.getBudget() != null ? e.getBudget() : BigDecimal.ZERO);
+                    m.put("organizerId", org != null ? org.getId() : null);
+                    m.put("organizer", orgName);
+                    m.put("price", e.getPassPrice() != null ? e.getPassPrice() : BigDecimal.ZERO);
+                    m.put("passTotalQuantity", e.getPassTotalQuantity() != null ? e.getPassTotalQuantity() : 100);
                     m.put("desc", nonBlank(e.getDescription(), ""));
                     m.put("status", e.getStatus());
                     return m;
@@ -413,13 +539,71 @@ public class UserAudienceController {
                 .filter(u -> !u.isSuspended() && (u.getVerificationStatus() == null || u.getVerificationStatus() == VerificationStatus.APPROVED))
                 .map(u -> {
                     OrganizerProfile op = organizerProfileRepo.findByUserAccount(u).orElse(null);
+                    List<Event> orgEvents = eventRepo.findByOrganizerOrderByIdDesc(u);
+                    BigDecimal startingPrice = orgEvents.stream()
+                            .map(ev -> ev.getBudgetMin() != null && ev.getBudgetMin().compareTo(BigDecimal.ZERO) > 0
+                                    ? ev.getBudgetMin()
+                                    : (ev.getBudget() != null && ev.getBudget().compareTo(BigDecimal.ZERO) > 0
+                                            ? ev.getBudget()
+                                            : (ev.getPassPrice() != null ? ev.getPassPrice() : BigDecimal.ZERO)))
+                            .filter(p -> p.compareTo(BigDecimal.ZERO) > 0)
+                            .min(BigDecimal::compareTo)
+                            .orElse(op != null && op.getBudgetMin() != null && op.getBudgetMin().compareTo(BigDecimal.ZERO) > 0
+                                    ? op.getBudgetMin()
+                                    : BigDecimal.ZERO);
+
+                    Set<String> facilities = new LinkedHashSet<>();
+                    for (Event ev : orgEvents) {
+                        if (ev.getRequirements() != null && !ev.getRequirements().isBlank()) {
+                            for (String part : ev.getRequirements().split("[,;|\\n]+")) {
+                                String cleaned = part.trim();
+                                if (!cleaned.isEmpty() && cleaned.length() <= 60) {
+                                    facilities.add(cleaned);
+                                }
+                            }
+                        }
+                        if (ev.getEventType() != null && !ev.getEventType().isBlank()) {
+                            facilities.add(ev.getEventType().trim() + " Production");
+                        }
+                    }
+                    if (facilities.isEmpty()) {
+                        facilities.add("End-to-End Event Coordination");
+                        facilities.add("Stage, Sound & Lighting Setup");
+                        facilities.add("Vendor & Venue Management");
+                        facilities.add("Guest & Hospitality Desk");
+                    }
+
+                    List<Map<String, Object>> orgEventList = orgEvents.stream()
+                            .filter(ev -> !"CANCELLED".equalsIgnoreCase(ev.getStatus()))
+                            .limit(5)
+                            .map(ev -> {
+                                Map<String, Object> em = new LinkedHashMap<>();
+                                em.put("id", ev.getId());
+                                em.put("title", ev.getEventName());
+                                em.put("eventType", ev.getEventType());
+                                em.put("date", ev.getEventDate() != null ? ev.getEventDate().toString() : "");
+                                em.put("city", ev.getCity());
+                                em.put("budget", ev.getBudget());
+                                em.put("requirements", nonBlank(ev.getRequirements(), ""));
+                                return em;
+                            }).toList();
+
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", u.getId());
                     m.put("name", op != null ? nonBlank(op.getCompanyName(), u.getFullName()) : nonBlank(u.getOrganizationName(), u.getFullName()));
                     m.put("city", op != null ? nonBlank(op.getCity(), nonBlank(u.getCity(), "India")) : nonBlank(u.getCity(), "India"));
+                    m.put("area", op != null ? nonBlank(op.getArea(), "") : "");
+                    m.put("address", op != null ? nonBlank(op.getAddress(), "") : "");
                     m.put("specialization", op != null ? nonBlank(op.getSpecialization(), "Event Management") : "Event Management");
                     m.put("desc", op != null ? nonBlank(op.getAboutUs(), nonBlank(op.getBio(), "")) : nonBlank(u.getPortfolioOrBio(), ""));
                     m.put("website", op != null ? nonBlank(op.getWebsite(), "") : "");
+                    m.put("socialLinks", op != null ? nonBlank(op.getSocialLinks(), "") : "");
+                    m.put("contactNumber", op != null ? nonBlank(op.getContactNumber(), nonBlank(u.getPhone(), "")) : nonBlank(u.getPhone(), ""));
+                    m.put("email", op != null ? nonBlank(op.getEmail(), u.getEmail()) : u.getEmail());
+                    m.put("startingPrice", startingPrice);
+                    m.put("eventsCount", orgEvents.size());
+                    m.put("facilities", new ArrayList<>(facilities));
+                    m.put("events", orgEventList);
                     return m;
                 }).toList();
     }

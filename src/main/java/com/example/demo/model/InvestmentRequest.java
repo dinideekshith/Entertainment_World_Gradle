@@ -40,6 +40,12 @@ public class InvestmentRequest {
     @Column(nullable = false, length = 32)
     private String status = "PENDING"; // PENDING, MORE_INFO_REQUESTED, ACCEPTED, DECLINED
 
+    @Column(nullable = false, length = 24)
+    private String priorityLevel = "NORMAL"; // NORMAL, HIGH (PRO), VIP (ENTERPRISE)
+
+    @Column(nullable = false, length = 32)
+    private String direction = "COMPANY_TO_INVESTOR"; // COMPANY_TO_INVESTOR, INVESTOR_TO_COMPANY
+
     @Column(length = 1500)
     private String investorResponseNote;
 
@@ -65,6 +71,10 @@ public class InvestmentRequest {
     public void setPitchMessage(String pitchMessage) { this.pitchMessage = pitchMessage; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getPriorityLevel() { return priorityLevel; }
+    public void setPriorityLevel(String priorityLevel) { this.priorityLevel = priorityLevel; }
+    public String getDirection() { return direction; }
+    public void setDirection(String direction) { this.direction = direction; }
     public String getInvestorResponseNote() { return investorResponseNote; }
     public void setInvestorResponseNote(String investorResponseNote) { this.investorResponseNote = investorResponseNote; }
     public LocalDateTime getCreatedAt() { return createdAt; }

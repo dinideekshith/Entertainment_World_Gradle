@@ -32,13 +32,52 @@ public class InvestmentDeal {
     private Long investmentRequestId;
 
     @Column(nullable = false, length = 32)
-    private String dealStage = "INTEREST_EXPRESSED"; // INTEREST_EXPRESSED, DUE_DILIGENCE, TERM_SHEET, COMMITTED
+    private String dealStage = "REQUEST_SENT"; // REQUEST_SENT, UNDER_REVIEW, NDA_SIGNED, INTEREST_EXPRESSED, DUE_DILIGENCE, TERM_SHEET, COMMITTED, FUNDED
+
+    @Column(nullable = false, length = 24)
+    private String priorityLevel = "NORMAL"; // NORMAL, HIGH, VIP
+
+    @Column(nullable = false)
+    private boolean ndaSigned = false;
+
+    private LocalDateTime ndaSignedAt;
+
+    @Column(columnDefinition = "TEXT")
+    private String tranchesJson;
+
+    @Column(precision = 6, scale = 2)
+    private BigDecimal projectedRoiPercent;
 
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal committedAmount = BigDecimal.ZERO;
 
+    @Column(precision = 15, scale = 2)
+    private BigDecimal actualReturnedAmount = BigDecimal.ZERO;
+
     @Column(length = 1500)
     private String agreedTerms;
+
+    @Column(length = 200)
+    private String termSheetTitle;
+
+    @Column(precision = 6, scale = 2)
+    private BigDecimal equityOrSharePercent;
+
+    @Column(length = 120)
+    private String recoupmentPriority;
+
+    @Column(length = 2000)
+    private String termSheetNotes;
+
+    @Column(length = 32)
+    private String termSheetStatus = "NONE"; // NONE, SENT, SIGNED
+
+    private LocalDateTime termSheetSentAt;
+
+    @Column(length = 150)
+    private String termSheetSignedBy;
+
+    private LocalDateTime termSheetSignedAt;
 
     @Column(length = 2000)
     private String notes;
@@ -61,10 +100,38 @@ public class InvestmentDeal {
     public void setInvestmentRequestId(Long investmentRequestId) { this.investmentRequestId = investmentRequestId; }
     public String getDealStage() { return dealStage; }
     public void setDealStage(String dealStage) { this.dealStage = dealStage; }
+    public String getPriorityLevel() { return priorityLevel; }
+    public void setPriorityLevel(String priorityLevel) { this.priorityLevel = priorityLevel; }
+    public boolean isNdaSigned() { return ndaSigned; }
+    public void setNdaSigned(boolean ndaSigned) { this.ndaSigned = ndaSigned; }
+    public LocalDateTime getNdaSignedAt() { return ndaSignedAt; }
+    public void setNdaSignedAt(LocalDateTime ndaSignedAt) { this.ndaSignedAt = ndaSignedAt; }
+    public String getTranchesJson() { return tranchesJson; }
+    public void setTranchesJson(String tranchesJson) { this.tranchesJson = tranchesJson; }
+    public BigDecimal getProjectedRoiPercent() { return projectedRoiPercent; }
+    public void setProjectedRoiPercent(BigDecimal projectedRoiPercent) { this.projectedRoiPercent = projectedRoiPercent; }
     public BigDecimal getCommittedAmount() { return committedAmount; }
     public void setCommittedAmount(BigDecimal committedAmount) { this.committedAmount = committedAmount; }
+    public BigDecimal getActualReturnedAmount() { return actualReturnedAmount; }
+    public void setActualReturnedAmount(BigDecimal actualReturnedAmount) { this.actualReturnedAmount = actualReturnedAmount; }
     public String getAgreedTerms() { return agreedTerms; }
     public void setAgreedTerms(String agreedTerms) { this.agreedTerms = agreedTerms; }
+    public String getTermSheetTitle() { return termSheetTitle; }
+    public void setTermSheetTitle(String termSheetTitle) { this.termSheetTitle = termSheetTitle; }
+    public BigDecimal getEquityOrSharePercent() { return equityOrSharePercent; }
+    public void setEquityOrSharePercent(BigDecimal equityOrSharePercent) { this.equityOrSharePercent = equityOrSharePercent; }
+    public String getRecoupmentPriority() { return recoupmentPriority; }
+    public void setRecoupmentPriority(String recoupmentPriority) { this.recoupmentPriority = recoupmentPriority; }
+    public String getTermSheetNotes() { return termSheetNotes; }
+    public void setTermSheetNotes(String termSheetNotes) { this.termSheetNotes = termSheetNotes; }
+    public String getTermSheetStatus() { return termSheetStatus; }
+    public void setTermSheetStatus(String termSheetStatus) { this.termSheetStatus = termSheetStatus; }
+    public LocalDateTime getTermSheetSentAt() { return termSheetSentAt; }
+    public void setTermSheetSentAt(LocalDateTime termSheetSentAt) { this.termSheetSentAt = termSheetSentAt; }
+    public String getTermSheetSignedBy() { return termSheetSignedBy; }
+    public void setTermSheetSignedBy(String termSheetSignedBy) { this.termSheetSignedBy = termSheetSignedBy; }
+    public LocalDateTime getTermSheetSignedAt() { return termSheetSignedAt; }
+    public void setTermSheetSignedAt(LocalDateTime termSheetSignedAt) { this.termSheetSignedAt = termSheetSignedAt; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
     public LocalDateTime getCreatedAt() { return createdAt; }

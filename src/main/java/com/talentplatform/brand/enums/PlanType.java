@@ -6,8 +6,9 @@ public enum PlanType {
     PRO(4999, 0, 20, 10, Integer.MAX_VALUE, 200, "Advanced"),
     ENTERPRISE(9999, 0, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, 1000, "Advanced"),
     // Kept for rows created by earlier versions of the Brand module.
-    PREMIUM_1499(1499, 0, 5, 3, 5, 0, "Basic profile stats"),
-    PRO_3999(3999, 0, 20, 10, Integer.MAX_VALUE, 0, "Engagement & reach insights"),
+    BASIC(999, 9590, 1, 1, 5, 20, "Basic · 1 Active Project"),
+    PREMIUM_1499(1499, 14390, 5, 3, 5, 50, "Premium · 5 Active Projects"),
+    PRO_3999(3999, 38390, 20, 10, Integer.MAX_VALUE, 200, "Pro · 20 Active Projects"),
     // Merged Brand plans (Monthly + Annual with 2 months free).
     BRAND_STARTER(1999, 19990, 5, 1, 5, 30, "Basic · Basic profile stats"),
     BRAND_GROWTH(4999, 49990, 20, 3, Integer.MAX_VALUE, 150, "Advanced · Engagement & reach insights"),
@@ -40,7 +41,7 @@ public enum PlanType {
     public int getContactUnlocksPerMonth() { return contactUnlocksPerMonth; }
     public String getMetricsLabel() { return metricsLabel; }
     public int getBookingCommissionPercent() { return 0; }
-    public boolean isAdsPlan() { return this == BRAND_STARTER || this == BRAND_GROWTH || this == BRAND_AGENCY; }
+    public boolean isAdsPlan() { return this == BASIC || this == PREMIUM_1499 || this == PRO_3999 || this == BRAND_STARTER || this == BRAND_GROWTH || this == BRAND_AGENCY; }
     public boolean hasAdvancedSearch() { return this != FREE; }
     public boolean hasDetailedAnalytics() { return this != FREE && this != BRAND_STARTER; }
     public boolean canExportReports() { return this != FREE && this != BRAND_STARTER; }
@@ -56,9 +57,9 @@ public enum PlanType {
     }
     public boolean allowsFeature(String key) {
         return switch (key) {
-            case "TEAMS" -> this == PRO || this == ENTERPRISE || this == PRO_3999
-                    || this == BRAND_GROWTH || this == BRAND_AGENCY;
-            case "INFLUENCER_TEAM_BUILDER", "CREATOR_REVIEW" -> canBuildTeams();
+            case "TEAMS", "CREATOR_REVIEW" -> this == PREMIUM_1499 || this == PRO_3999
+                    || this == PRO || this == ENTERPRISE || this == BRAND_GROWTH || this == BRAND_AGENCY;
+            case "INFLUENCER_TEAM_BUILDER" -> canBuildTeams();
             default -> true;
         };
     }

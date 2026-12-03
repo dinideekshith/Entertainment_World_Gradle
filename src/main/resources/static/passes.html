@@ -86,7 +86,7 @@
       <div>
         <span class="badge badge-approved" style="margin-bottom:10px;">✓ Verified Studio Approved</span>
         <h1 style="font-size:2.3rem;">Select your pass. <span class="serif-accent" style="color:var(--crimson);">Cast artists directly.</span></h1>
-        <p style="margin:6px 0 0; color:var(--text-muted);">Choose any of our 3 flexible subscription passes to unlock your full Entertainment World Recruiter Dashboard.</p>
+        <p style="margin:6px 0 0; color:var(--text-muted);">Choose any of our 3 flexible subscription passes — priced <strong>10% below Indian casting &amp; talent portal benchmarks</strong> (Talentrack, Naukri Resdex &amp; WorkIndia). Your Casting Dashboard features &amp; quotas unlock dynamically by plan tier.</p>
       </div>
       <div id="already-active-btn"></div>
     </div>
@@ -138,11 +138,23 @@
     let selectedDuration = 3;
     let chosenPass = null;
 
+    const MARKET_BENCHMARK_MONTHLY = {
+      PASS_1_CONTACT: 3500,
+      PASS_2_PROMOTION: 4500,
+      PASS_3_SUBSCRIPTION: 5000
+    };
+
     function computePassPrice(pass, months) {
       if (months === pass.defaultMonths) return pass.basePriceInr;
       const monthly = pass.basePriceInr / Math.max(1, pass.defaultMonths);
       const factor = months === 6 ? 0.90 : months === 12 ? 0.80 : 1.0;
       return Math.round(monthly * months * factor);
+    }
+
+    function computeMarketPrice(pass, months) {
+      const mktMonthly = MARKET_BENCHMARK_MONTHLY[pass.passCode] || Math.round((pass.basePriceInr / Math.max(1, pass.defaultMonths)) / 0.9);
+      const factor = months === 6 ? 0.90 : months === 12 ? 0.80 : 1.0;
+      return Math.round(mktMonthly * months * factor);
     }
 
     function setDuration(m, btn) {
@@ -155,6 +167,12 @@
     function renderPasses() {
       if (!passesData.length) return;
       const p = passesData;
+      const tierCapability = (code, key) => {
+        if (key === 'recommended') return code === 'PASS_1_CONTACT' ? '<span style="color:var(--text-muted);">— (Pass 2+)</span>' : '<span style="color:var(--emerald); font-weight:800;">✓ Included</span>';
+        if (key === 'excel') return code === 'PASS_1_CONTACT' ? '<span style="color:var(--text-muted);">— (Pass 2+)</span>' : '<span style="color:var(--emerald); font-weight:800;">✓ Included</span>';
+        if (key === 'aimatch') return code === 'PASS_3_SUBSCRIPTION' ? '<span style="color:var(--emerald); font-weight:800;">✓ Full AI Match</span>' : '<span style="color:var(--text-muted);">— (Pass 3)</span>';
+        return '—';
+      };
       const html = `
         <table class="plan-table">
           <thead>
@@ -164,13 +182,17 @@
                 <th class="${item.badgeText ? 'rec-col' : ''}" style="vertical-align:top;">
                   ${item.badgeText ? `<div class="badge badge-showcase" style="margin-bottom:8px;">${EW.esc(item.badgeText)}</div>` : ''}
                   <div style="font-size:1.18rem; font-weight:800; color:var(--bg-obsidian);">${EW.esc(item.passName)}</div>
-                  <div style="font-size:0.78rem; font-weight:500; color:var(--text-muted); margin:4px 0 12px;">${EW.esc(item.subtitle)}</div>
+                  <div style="font-size:0.78rem; font-weight:500; color:var(--text-muted); margin:4px 0 8px;">${EW.esc(item.subtitle)}</div>
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:2px;">
+                    <span style="font-size:0.82rem; color:var(--text-muted); text-decoration:line-through;">Market: ${EW.formatInr(computeMarketPrice(item, selectedDuration))}</span>
+                    <span class="badge badge-approved" style="font-size:0.64rem; padding:2px 6px;">-10% VS MARKET</span>
+                  </div>
                   <div style="font-size:1.75rem; font-weight:900; color:var(--crimson); margin-bottom:12px;">
                     ${EW.formatInr(computePassPrice(item, selectedDuration))}
                     <span style="font-size:0.8rem; color:var(--text-muted); font-weight:600;"> / ${selectedDuration} mo</span>
                   </div>
                   <button type="button" onclick="openCheckout('${item.passCode}')" class="btn ${item.badgeText ? 'btn-primary' : 'btn-outline-dark'}" style="width:100%;">
-                    Select Pass
+                    ${activeCompany && activeCompany.activePassCode === item.passCode && activeCompany.subscriptionActive ? '✓ Renew Current Pass' : 'Select Pass'}
                   </button>
                 </th>`).join('')}
             </tr>
@@ -185,7 +207,7 @@
               ${p.map(item => `<td class="${item.badgeText ? 'rec-col' : ''}"><strong>${EW.esc(item.portfolioViewsLabel)}</strong></td>`).join('')}
             </tr>
             <tr>
-              <td>Invite to Audition</td>
+              <td>Invite &amp; Schedule Auditions</td>
               ${p.map(item => `<td class="${item.badgeText ? 'rec-col' : ''}">${item.inviteAuditionLimit}</td>`).join('')}
             </tr>
             <tr>
@@ -201,8 +223,16 @@
               ${p.map(item => `<td class="${item.badgeText ? 'rec-col' : ''}" style="color:var(--emerald); font-weight:800;">✓</td>`).join('')}
             </tr>
             <tr>
-              <td>Promotion of Project</td>
+              <td>Promotion of Project (Spotlight Boost)</td>
               ${p.map(item => `<td class="${item.badgeText ? 'rec-col' : ''}">${EW.esc(item.projectPromotionLabel)}</td>`).join('')}
+            </tr>
+            <tr>
+              <td>Recommended Talent &amp; Bulk Excel Export</td>
+              ${p.map(item => `<td class="${item.badgeText ? 'rec-col' : ''}">${tierCapability(item.passCode, 'recommended')}</td>`).join('')}
+            </tr>
+            <tr>
+              <td>AI Best Match Scoring</td>
+              ${p.map(item => `<td class="${item.badgeText ? 'rec-col' : ''}">${tierCapability(item.passCode, 'aimatch')}</td>`).join('')}
             </tr>
             <tr>
               <td>Call backs from Entertainment World</td>

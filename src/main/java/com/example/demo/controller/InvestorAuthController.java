@@ -29,6 +29,7 @@ public class InvestorAuthController {
             @RequestParam String fullName,
             @RequestParam String email,
             @RequestParam String password,
+            @RequestParam(required = false) String phone,
             @RequestParam(required = false) String firmName,
             @RequestParam(required = false) String minTicketSize,
             @RequestParam(required = false) String maxTicketSize,
@@ -43,7 +44,7 @@ public class InvestorAuthController {
     ) {
         return roleAuthService.registerInvestor(
                 fullName, email, password, firmName, minTicketSize, maxTicketSize,
-                preferredGenres, investmentModel, bio, city, documentType, documentNumber, documentFile, referralCode
+                preferredGenres, investmentModel, bio, city, documentType, documentNumber, documentFile, referralCode, phone
         );
     }
 }

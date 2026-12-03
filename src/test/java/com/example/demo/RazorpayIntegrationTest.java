@@ -351,5 +351,76 @@ class RazorpayIntegrationTest {
                 .andExpect(jsonPath("$.received").value(true));
 
         assertTrue(razorpayTxRepository.findByRazorpayOrderId(orderId).isPresent());
+
+        // 8. Brand Promotion Subscription (BRAND_SUBSCRIPTION) & Brand Invoice (BRAND_INVOICE) via Razorpay
+        UserAccount brandUser = new UserAccount("Brand Admin " + suffix, "brand-rzp-" + suffix + "@example.org", "Secret123!", UserRole.BRAND);
+        brandUser.setVerificationStatus(VerificationStatus.APPROVED);
+        brandUser = userAccountRepository.save(brandUser);
+
+        MvcResult brandSignIn = mockMvc.perform(post("/api/v1/brand/auth/sign-in")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + brandUser.getEmail() + "\",\"password\":\"Secret123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession brandSession = (MockHttpSession) brandSignIn.getRequest().getSession(false);
+        Long brandId = objectMapper.readTree(brandSignIn.getResponse().getContentAsString()).get("brandId").asLong();
+
+        // Direct unpaid paid-plan switch is blocked (402 Payment Required)
+        mockMvc.perform(put("/api/v1/brand/" + brandId + "/subscription")
+                        .session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"planType\":\"BRAND_GROWTH\",\"billingCycle\":\"MONTHLY\"}"))
+                .andExpect(status().isPaymentRequired());
+
+        // Authoritative BRAND_SUBSCRIPTION order (4999 + 18% GST = 5898.82)
+        MvcResult brandSubOrder = mockMvc.perform(post("/api/payments/create-order")
+                        .session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":1,\"currency\":\"INR\",\"metadata\":{\"moduleType\":\"BRAND_SUBSCRIPTION\",\"brandId\":" + brandId + ",\"planType\":\"BRAND_GROWTH\",\"billingCycle\":\"MONTHLY\"}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amountInr").value(5898.82))
+                .andReturn();
+        String bSubOrderId = objectMapper.readTree(brandSubOrder.getResponse().getContentAsString()).get("orderId").asText();
+        String bSubPayId = "pay_bsub_" + suffix;
+        mockMvc.perform(post("/api/payments/verify")
+                        .session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razorpay_order_id\":\"" + bSubOrderId + "\",\"razorpay_payment_id\":\"" + bSubPayId
+                                + "\",\"razorpay_signature\":\"" + hmacHex(bSubOrderId + "|" + bSubPayId, TEST_SECRET) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.fulfillmentResult.subscriptionTier").value("BRAND_GROWTH"))
+                .andExpect(jsonPath("$.fulfillmentResult.subscriptionSelected").value(true));
+
+        // Brand Invoice settlement via Razorpay (10000 + 1800 GST - 1000 TDS = 10800)
+        MvcResult invCreate = mockMvc.perform(post("/api/v1/brand/" + brandId + "/invoices")
+                        .session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subtotal\":10000}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long invoiceId = objectMapper.readTree(invCreate.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(patch("/api/v1/brand/" + brandId + "/invoices/" + invoiceId + "/paid")
+                        .session(brandSession))
+                .andExpect(status().isPaymentRequired());
+
+        MvcResult bInvOrder = mockMvc.perform(post("/api/payments/create-order")
+                        .session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":1,\"currency\":\"INR\",\"metadata\":{\"moduleType\":\"BRAND_INVOICE\",\"brandId\":" + brandId + ",\"invoiceId\":" + invoiceId + "}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amountInr").value(10800.0))
+                .andReturn();
+        String bInvOrderId = objectMapper.readTree(bInvOrder.getResponse().getContentAsString()).get("orderId").asText();
+        String bInvPayId = "pay_binv_" + suffix;
+        mockMvc.perform(post("/api/payments/verify")
+                        .session(brandSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razorpay_order_id\":\"" + bInvOrderId + "\",\"razorpay_payment_id\":\"" + bInvPayId
+                                + "\",\"razorpay_signature\":\"" + hmacHex(bInvOrderId + "|" + bInvPayId, TEST_SECRET) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.fulfillmentResult.status").value("PAID"));
     }
 }

@@ -46,6 +46,7 @@ public class BrandAuthController {
             @RequestParam String fullName,
             @RequestParam String email,
             @RequestParam String password,
+            @RequestParam(required = false) String phone,
             @RequestParam String organizationName,
             @RequestParam String documentType,
             @RequestParam String documentNumber,
@@ -53,7 +54,7 @@ public class BrandAuthController {
             @RequestParam(required = false) String referralCode
     ) {
         return roleAuthService.registerWithDocuments(
-                UserRole.BRAND, fullName, email, password, organizationName, documentType, documentNumber, documentFile, referralCode);
+                UserRole.BRAND, fullName, email, password, organizationName, documentType, documentNumber, documentFile, referralCode, phone);
     }
 
     @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)

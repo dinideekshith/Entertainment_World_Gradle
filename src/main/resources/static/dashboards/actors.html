@@ -726,6 +726,26 @@
                 </div>
             </section>
 
+            <!-- 4b. Movie Contracts -->
+            <section class="ew-view" data-view-panel="movie-contracts">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Movie Contracts</h1>
+                        <p class="ew-page-subtitle">Review, download, and sign contracts &amp; agreements sent by movie and casting studios</p>
+                    </div>
+                    <button type="button" id="movie-contracts-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
+                </div>
+                <div class="ew-toolbar" style="margin-bottom:14px;">
+                    <div class="ew-chip-row" id="movie-contracts-filters">
+                        <button type="button" class="ew-chip active" data-mc-filter="ALL">All Contracts</button>
+                        <button type="button" class="ew-chip" data-mc-filter="PENDING">Pending Signature</button>
+                        <button type="button" class="ew-chip" data-mc-filter="SIGNED">Signed / Accepted</button>
+                    </div>
+                    <input id="movie-contracts-search" class="ew-input ew-search-input" type="search" placeholder="Search by movie, studio, or contract title...">
+                </div>
+                <div id="movie-contracts-list" class="ew-card-stack"></div>
+            </section>
+
             <!-- 5. My Wishlist -->
             <section class="ew-view" data-view-panel="wishlist">
                 <div class="ew-page-header">
@@ -877,6 +897,7 @@
                                     <th>Billing Period</th>
                                     <th>Payment / Invoice</th>
                                     <th>Status</th>
+                                    <th>Invoice PDF</th>
                                 </tr>
                             </thead>
                             <tbody id="plan-history-tbody"></tbody>
@@ -1052,6 +1073,16 @@
                         <line x1="8" y1="16" x2="14" y2="16"></line>
                     </svg>
                     <span>My Applications</span>
+                </button>
+
+                <button type="button" class="ew-nav-item" data-view="movie-contracts">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <path d="M9 15l2 2 4-4"></path>
+                    </svg>
+                    <span>Movie Contracts</span>
+                    <span id="movie-contracts-nav-badge" class="ew-nav-badge">0</span>
                 </button>
 
                 <button type="button" class="ew-nav-item" data-view="wishlist">
@@ -1252,6 +1283,7 @@
     </div>
 
     <script src="/js/dashboard.js?v=5"></script>
+    <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
     <script src="/js/professional-dashboard.js?v=15"></script>

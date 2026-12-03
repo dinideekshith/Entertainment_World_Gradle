@@ -92,91 +92,6 @@
                     </div>
                 </div>
 
-                <!-- Unified Multi-Category Vendor Dashboard -->
-                <div id="mc-dashboard-content">
-                <div class="vp-header-row">
-                    <div>
-                        <h2>Vendor Dashboard</h2>
-                        <p>Manage all your businesses from one place • <strong id="mc-vendor-code-pill" style="color:#e11d48;">VND</strong></p>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:10px;">
-                        <select id="mc-overview-range" class="vp-range-select" aria-label="Date range">
-                            <option value="30d">Last 30 Days</option>
-                            <option value="90d">Last 90 Days</option>
-                            <option value="all">All Time</option>
-                        </select>
-                        <button type="button" class="vp-btn-primary" id="mc-hero-add-cat-btn">+ Add Category</button>
-                    </div>
-                </div>
-
-                <!-- Dynamic Active Category Overview Cards -->
-                <div id="mc-overview-category-cards" class="vp-category-cards-grid"></div>
-
-                <!-- KPI Trend Charts + Grow Your Business Promo Banner -->
-                <div class="vp-mid-grid">
-                    <div class="vp-kpi-chart-card">
-                        <div class="vp-kpi-head">
-                            <div>
-                                <div class="vp-kpi-label">Total Bookings</div>
-                                <div class="vp-kpi-value" id="mc-kpi-bookings">0</div>
-                                <div class="vp-kpi-delta" id="mc-kpi-bookings-delta">Live DB Count</div>
-                            </div>
-                            <div class="vp-kpi-icon-pill">📅</div>
-                        </div>
-                        <svg id="mc-chart-bookings" class="vp-sparkline" viewBox="0 0 280 76" preserveAspectRatio="none"></svg>
-                    </div>
-                    <div class="vp-kpi-chart-card">
-                        <div class="vp-kpi-head">
-                            <div>
-                                <div class="vp-kpi-label">Total Earnings</div>
-                                <div class="vp-kpi-value" id="mc-kpi-earnings">₹0</div>
-                                <div class="vp-kpi-delta" id="mc-kpi-earnings-delta">Confirmed &amp; Paid</div>
-                            </div>
-                            <div class="vp-kpi-icon-pill green">💰</div>
-                        </div>
-                        <svg id="mc-chart-earnings" class="vp-sparkline" viewBox="0 0 280 76" preserveAspectRatio="none"></svg>
-                    </div>
-                    <div class="vp-promo-banner">
-                        <div>
-                            <h3>Grow Your Business<br>Add More Categories!</h3>
-                            <p>Expand your services like Decoration, DJ &amp; Sound, Photography, Catering, Transportation and more under one account.</p>
-                        </div>
-                        <button type="button" class="vp-promo-btn" id="mc-promo-add-cat-btn">Add New Category &rarr;</button>
-                    </div>
-                </div>
-
-                <!-- Recent Bookings + Quick Actions & Verification -->
-                <div class="vp-bottom-grid" style="margin-bottom:22px;">
-                    <div class="vp-panel-card">
-                        <div class="vp-panel-head">
-                            <h3>Recent Bookings</h3>
-                            <button type="button" class="vp-link-btn" data-jump="unified-bookings">View All &rarr;</button>
-                        </div>
-                        <div id="mc-recent-bookings-list" style="overflow-x:auto;"></div>
-                    </div>
-                    <div>
-                        <div class="vp-panel-card">
-                            <div class="vp-panel-head">
-                                <h3>Quick Actions</h3>
-                            </div>
-                            <div class="vp-quick-grid">
-                                <button type="button" class="vp-quick-btn" id="mc-qa-add-service">➕ Add New Service</button>
-                                <button type="button" class="vp-quick-btn" data-jump="availability">📅 Manage Calendar</button>
-                                <button type="button" class="vp-quick-btn" data-jump="payments">💳 View Earnings</button>
-                                <button type="button" class="vp-quick-btn" id="mc-qa-download-csv">⬇️ Download Reports</button>
-                            </div>
-                        </div>
-                        <div class="vp-verified-card" id="mc-verification-card">
-                            <div class="vp-verified-icon">✓</div>
-                            <div>
-                                <strong style="display:block;font-size:0.88rem;color:#065F46;" id="mc-verification-title">Your Profile is Verified</strong>
-                                <span style="font-size:0.76rem;color:#047857;" id="mc-verification-sub">All active categories are ready to receive bookings.</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                </div><!-- /#mc-dashboard-content -->
                 <div class="ew-pass-banner">
                     <button type="button" class="ew-pass-pill" data-jump="subscription">
                         <span class="ew-plan-dot"></span>
@@ -263,6 +178,91 @@
                     <div class="kpi-card"><span>Available Venues</span><strong id="kpi-available-venues">0</strong></div>
                     <div class="kpi-card"><span>Current Plan</span><strong id="kpi-current-plan">FREE</strong></div>
                 </div>
+
+                <!-- Unified Multi-Category Vendor Dashboard -->
+                <div id="mc-dashboard-content">
+                <div class="vp-header-row">
+                    <div>
+                        <h2>Vendor Dashboard</h2>
+                        <p>Manage all your businesses from one place • <strong id="mc-vendor-code-pill" style="color:#e11d48;">VND</strong></p>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <select id="mc-overview-range" class="vp-range-select" aria-label="Date range">
+                            <option value="30d">Last 30 Days</option>
+                            <option value="90d">Last 90 Days</option>
+                            <option value="all">All Time</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Dynamic Active Category Overview Cards -->
+                <div id="mc-overview-category-cards" class="vp-category-cards-grid"></div>
+
+                <!-- KPI Trend Charts + Grow Your Business Promo Banner -->
+                <div class="vp-mid-grid">
+                    <div class="vp-kpi-chart-card">
+                        <div class="vp-kpi-head">
+                            <div>
+                                <div class="vp-kpi-label">Total Bookings</div>
+                                <div class="vp-kpi-value" id="mc-kpi-bookings">0</div>
+                                <div class="vp-kpi-delta" id="mc-kpi-bookings-delta">Live DB Count</div>
+                            </div>
+                            <div class="vp-kpi-icon-pill">📅</div>
+                        </div>
+                        <svg id="mc-chart-bookings" class="vp-sparkline" viewBox="0 0 280 76" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div class="vp-kpi-chart-card">
+                        <div class="vp-kpi-head">
+                            <div>
+                                <div class="vp-kpi-label">Total Earnings</div>
+                                <div class="vp-kpi-value" id="mc-kpi-earnings">₹0</div>
+                                <div class="vp-kpi-delta" id="mc-kpi-earnings-delta">Confirmed &amp; Paid</div>
+                            </div>
+                            <div class="vp-kpi-icon-pill green">💰</div>
+                        </div>
+                        <svg id="mc-chart-earnings" class="vp-sparkline" viewBox="0 0 280 76" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div class="vp-promo-banner">
+                        <div>
+                            <h3>Grow Your Business<br>Add More Categories!</h3>
+                            <p>Expand your services like Decoration, DJ &amp; Sound, Photography, Catering, Transportation and more under one account.</p>
+                        </div>
+                        <button type="button" class="vp-promo-btn" id="mc-promo-add-cat-btn">Add New Category &rarr;</button>
+                    </div>
+                </div>
+
+                <!-- Recent Bookings + Quick Actions & Verification -->
+                <div class="vp-bottom-grid" style="margin-bottom:22px;">
+                    <div class="vp-panel-card">
+                        <div class="vp-panel-head">
+                            <h3>Recent Bookings</h3>
+                            <button type="button" class="vp-link-btn" data-jump="unified-bookings">View All &rarr;</button>
+                        </div>
+                        <div id="mc-recent-bookings-list" style="overflow-x:auto;"></div>
+                    </div>
+                    <div>
+                        <div class="vp-panel-card">
+                            <div class="vp-panel-head">
+                                <h3>Quick Actions</h3>
+                            </div>
+                            <div class="vp-quick-grid">
+                                <button type="button" class="vp-quick-btn" id="mc-qa-add-service">➕ Add New Service</button>
+                                <button type="button" class="vp-quick-btn" data-jump="availability">📅 Manage Calendar</button>
+                                <button type="button" class="vp-quick-btn" data-jump="payments">💳 View Earnings</button>
+                                <button type="button" class="vp-quick-btn" id="mc-qa-download-csv">⬇️ Download Reports</button>
+                            </div>
+                        </div>
+                        <div class="vp-verified-card" id="mc-verification-card">
+                            <div class="vp-verified-icon">✓</div>
+                            <div>
+                                <strong style="display:block;font-size:0.88rem;color:#065F46;" id="mc-verification-title">Your Profile is Verified</strong>
+                                <span style="font-size:0.76rem;color:#047857;" id="mc-verification-sub">All active categories are ready to receive bookings.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                </div><!-- /#mc-dashboard-content -->
 
                 <div class="dashboard-grid" style="margin-bottom:1.25rem;">
                     <article class="panel-card" style="margin-bottom:0;">
@@ -972,7 +972,7 @@
                 <button type="button" class="nav-item ew-nav-item" data-view="profile"><span>🏢</span><span>Business Profile</span></button>
                 <button type="button" class="nav-item ew-nav-item" data-view="all-listings"><span>🗂️</span><span>All Services / Listings</span></button>
                 <button type="button" class="nav-item ew-nav-item" data-view="unified-bookings"><span>📅</span><span>All Bookings</span></button>
-                <button type="button" class="nav-item ew-nav-item" data-view="booking-requests"><span>🔔</span><span>Booking Requests</span></button>
+                <button type="button" class="nav-item ew-nav-item" data-view="booking-requests"><span>🔔</span><span>Booking Requests</span><span id="enq-badge" class="ew-nav-badge" hidden>0</span></button>
                 <button type="button" class="nav-item ew-nav-item" data-view="unified-quotations"><span>📄</span><span>Quotations</span></button>
                 <button type="button" class="nav-item ew-nav-item" data-view="availability"><span>🗓️</span><span>Availability Calendar</span></button>
 
@@ -989,15 +989,12 @@
                 <button type="button" class="nav-item ew-nav-item" data-view="reviews"><span>⭐</span><span>Reviews &amp; Ratings</span></button>
                 <button type="button" class="nav-item ew-nav-item" data-view="analytics"><span>📊</span><span>Analytics &amp; Reports</span></button>
                 <button type="button" class="nav-item ew-nav-item" data-view="subscription"><span>💎</span><span>Subscription</span></button>
-                <button type="button" class="nav-item ew-nav-item" data-view="settings"><span>🔔</span><span>Notifications</span><span id="notif-badge" class="ew-nav-badge" hidden>0</span></button>
-                <button type="button" class="nav-item ew-nav-item" data-view="settings"><span>⚙️</span><span>Settings</span></button>
-                <button type="button" class="nav-item ew-nav-item" id="mc-sidebar-support-btn" data-view="settings"><span>🛟</span><span>Help &amp; Support</span></button>
+                <button type="button" class="nav-item ew-nav-item" data-view="settings"><span>🔔</span><span>Notifications &amp; Settings</span><span id="notif-badge" class="ew-nav-badge" hidden>0</span></button>
             </nav>
 
             <button type="button" id="mc-open-add-category-btn" class="vp-add-cat-cta">+ Add New Category</button>
             <div class="ew-sidebar-footer">
-                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-jump="profile" style="width: 100%;">Vendor Profile</button>
-                <button type="button" id="signout-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="width: 100%; margin-top: 8px;">Logout</button>
+                <button type="button" id="signout-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="width: 100%;">Logout</button>
                 <span class="ew-category-pill" id="mc-sidebar-code-pill" style="display:block;text-align:center;margin-top:8px;">Multi-Category Portal</span>
             </div>
         </aside>
@@ -1028,11 +1025,13 @@
     </div>
 
     <script src="/js/dashboard.js?v=5"></script>
+    <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/subscription-widget.js?v=5"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
-    <script src="/js/vendor-dashboard.js?v=15"></script>
-    <script src="/js/vendor-category-management.js?v=3"></script>
+    <style>button:disabled,select:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(25%);}</style>
+    <script src="/js/vendor-dashboard.js?v=17"></script>
+    <script src="/js/vendor-category-management.js?v=4"></script>
     <script src="/js/brand-pitch-bridge.js?v=1"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>
 </body>

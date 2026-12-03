@@ -8,7 +8,8 @@
     <style>
         .ew-progress-bar { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 8px 0; }
         .ew-progress-fill { height: 100%; background: linear-gradient(90deg, #be123c, #f59e0b); border-radius: 999px; transition: width 0.3s ease; }
-        .ew-stage-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
+        .ew-stage-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
+        @media (max-width: 780px) { .ew-stage-track { grid-template-columns: repeat(2, 1fr); } }
         .ew-stage-step { padding: 8px 10px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; }
         .ew-stage-step.done { background: #ecfdf5; border-color: #10b981; color: #065f46; }
         .ew-stage-step.active { background: #be123c; border-color: #be123c; color: #fff; }
@@ -18,6 +19,21 @@
         .ew-thread-msg { padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #e7e2d9; margin-bottom: 8px; font-size: 13px; }
         .ew-badge-verified { display: inline-flex; align-items: center; gap: 4px; background: #dbeafe; color: #1d4ed8; font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
         .ew-badge-unverified { display: inline-flex; align-items: center; gap: 4px; background: #fef3c7; color: #92400e; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+        .ew-tier-badge { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 12px; padding: 4px 11px; border-radius: 999px; letter-spacing: 0.03em; }
+        .ew-tier-FREE { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .ew-tier-PRO { background: #fdf2f8; color: #be123c; border: 1px solid #fda4af; }
+        .ew-tier-ENTERPRISE { background: linear-gradient(135deg, #312e81, #7c3aed); color: #fff; }
+        .ew-badge-promoted { display: inline-flex; align-items: center; gap: 4px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; font-weight: 800; font-size: 11px; padding: 3px 9px; border-radius: 999px; }
+        .ew-lock-pill { display: inline-flex; align-items: center; gap: 4px; background: #fef2f2; color: #991b1b; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-left: auto; }
+        .ew-plan-quota-card { background: linear-gradient(135deg, #fff, #fff8f6); border: 1px solid #f3d6dc; border-radius: 16px; padding: 16px 20px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+        .ew-featured-banner { background: linear-gradient(135deg, #1e1b4b, #881337); color: #fff; border-radius: 16px; padding: 16px 20px; margin-bottom: 16px; }
+        .ew-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+        .ew-plan-card { border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
+        .ew-plan-card.recommended { border: 2px solid #be123c; background: #fff9fa; }
+        .ew-soft-lock-panel { text-align: center; padding: 36px 22px; border: 2px dashed #fda4af; border-radius: 16px; background: #fff9fb; }
+        .ew-chart-bar-row { display: grid; grid-template-columns: 130px 1fr 70px; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
+        .ew-chart-bar-track { height: 10px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+        .ew-chart-bar-fill { height: 100%; background: linear-gradient(90deg, #be123c, #7c3aed); border-radius: 999px; }
     </style>
 </head>
 <body data-role="INVESTOR" data-login="/investor-login.html">
@@ -34,10 +50,12 @@
         </div>
 
         <nav class="ew-topbar-nav" aria-label="Investor views">
-            <button type="button" class="ew-topbar-link" data-goto-view="requests">Direct Inbox</button>
-            <button type="button" class="ew-topbar-link" data-goto-view="marketplace">Project Marketplace</button>
-            <button type="button" class="ew-topbar-link" data-goto-view="deals">Active Deals</button>
-            <button type="button" class="ew-topbar-link" data-goto-view="profile">Investor Profile</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="requests">Requests</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="marketplace">Marketplace</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="deals">Pipeline</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="tranches">Tranches</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="analytics">Analytics</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="profile">Profile</button>
         </nav>
 
         <div class="ew-topbar-right">
@@ -90,10 +108,13 @@
                     </div>
                 </div>
                 <div class="ew-hero-right">
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="profile">Edit Investor Profile</button>
-                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" id="inv-refresh-btn">Refresh Live Data</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="hero-promote-btn">★ Promote / Spotlight</button>
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" id="hero-upgrade-btn">Upgrade Plan</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="inv-refresh-btn">Refresh</button>
                 </div>
             </div>
+
+            <div id="investor-plan-quota-widget"></div>
 
             <div id="investor-kpi-strip" class="ew-stats-grid" style="margin-bottom: 22px;"></div>
 
@@ -127,10 +148,12 @@
                         <option value="Shooting Started">Shooting Started</option>
                         <option value="Post-production">Post-production</option>
                     </select>
-                    <input id="mp-min-ticket" class="ew-input" type="number" min="0" style="max-width:150px;" placeholder="Min Goal (INR)">
-                    <input id="mp-max-ticket" class="ew-input" type="number" min="0" style="max-width:150px;" placeholder="Max Goal (INR)">
+                    <input id="mp-min-ticket" class="ew-input" type="number" min="0" style="max-width:140px;" placeholder="Min Goal (INR)">
+                    <input id="mp-max-ticket" class="ew-input" type="number" min="0" style="max-width:140px;" placeholder="Max Goal (INR)">
+                    <input id="mp-min-roi" class="ew-input" type="number" min="0" step="0.5" style="max-width:140px;" placeholder="Min ROI % (PRO)">
                     <button type="button" id="mp-filter-btn" class="ew-btn ew-btn-primary ew-btn-sm">Filter</button>
                 </div>
+                <div id="inv-featured-spotlight-banner"></div>
                 <div id="inv-marketplace-grid" class="ew-cards-grid"></div>
             </section>
 
@@ -138,11 +161,44 @@
             <section class="ew-view" data-view-panel="deals">
                 <div class="ew-page-header">
                     <div>
-                        <h1>Active Deals &amp; Deal Room</h1>
-                        <p class="ew-page-subtitle">Track Interest Expressed &rarr; Due Diligence &rarr; Term Sheet &rarr; Committed and collaborate directly with Casting Companies</p>
+                        <h1>Deal Pipeline &amp; Room</h1>
+                        <p class="ew-page-subtitle">Track Request Sent &rarr; Under Review &rarr; NDA Signed &rarr; Due Diligence &rarr; Funded and collaborate directly with Casting Companies</p>
                     </div>
                 </div>
                 <div id="inv-deals-grid" style="display:grid; gap:16px;"></div>
+            </section>
+
+            <!-- Tab 4: Milestone & Tranche Funding Tracker (ENTERPRISE) -->
+            <section class="ew-view" data-view-panel="tranches">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Milestone &amp; Tranche Funding Tracker</h1>
+                        <p class="ew-page-subtitle">Track production fund releases across Pre-Production, Filming, and Post-Production</p>
+                    </div>
+                </div>
+                <div id="inv-tranches-container"></div>
+            </section>
+
+            <!-- Tab 5: ROI & Portfolio Analytics (ENTERPRISE) -->
+            <section class="ew-view" data-view-panel="analytics">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>ROI &amp; Portfolio Analytics</h1>
+                        <p class="ew-page-subtitle">Real-time capital allocation, projected returns, pipeline velocity, and genre exposure</p>
+                    </div>
+                </div>
+                <div id="inv-analytics-container"></div>
+            </section>
+
+            <!-- Tab 6: Team Access (ENTERPRISE) -->
+            <section class="ew-view" data-view-panel="team">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Multi-Member Team Access</h1>
+                        <p class="ew-page-subtitle">Manage partners, analysts, and legal diligence seats under your Enterprise syndicate</p>
+                    </div>
+                </div>
+                <div id="inv-team-container"></div>
             </section>
 
             <!-- Tab 4: Investor Profile Setup -->
@@ -217,13 +273,18 @@
         <aside id="ew-sidebar" class="ew-sidebar" aria-label="Investor navigation">
             <h2 class="ew-sidebar-title">INVESTOR DESK</h2>
             <nav class="ew-nav">
-                <button type="button" class="ew-nav-item active" data-view="requests">1. Direct Requests Inbox <span id="badge-requests" class="ew-nav-badge">0</span></button>
-                <button type="button" class="ew-nav-item" data-view="marketplace">2. Live Project Marketplace <span id="badge-marketplace" class="ew-nav-badge">0</span></button>
-                <button type="button" class="ew-nav-item" data-view="deals">3. Active Deals &amp; Deal Room <span id="badge-deals" class="ew-nav-badge">0</span></button>
-                <button type="button" class="ew-nav-item" data-view="profile">4. My Investor Profile</button>
+                <button type="button" class="ew-nav-item active" data-view="requests">1. Requests &amp; Inbox <span id="badge-requests" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="marketplace">2. Project Marketplace <span id="badge-marketplace" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="deals">3. Deal Pipeline <span id="badge-deals" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="tranches" id="nav-tranches">4. Tranche Tracker <span id="lock-tranches" class="ew-lock-pill">🔒 ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="analytics" id="nav-analytics">5. ROI Analytics <span id="lock-analytics" class="ew-lock-pill">🔒 ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="team" id="nav-team">6. Team Access <span id="lock-team" class="ew-lock-pill">🔒 ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="profile">7. My Investor Profile</button>
             </nav>
-            <div class="ew-sidebar-footer">
+            <div class="ew-sidebar-footer" style="display:grid;gap:8px;">
                 <span class="ew-category-pill" id="side-model-pill">Investor</span>
+                <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" id="side-upgrade-btn">Upgrade via Razorpay</button>
+                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="side-promote-btn">★ Promote Brand</button>
             </div>
         </aside>
     </div>
@@ -242,7 +303,7 @@
 
     <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
-    <script src="/js/investor-dashboard.js?v=1"></script>
+    <script src="/js/investor-dashboard.js?v=3"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>
 </body>
 </html>

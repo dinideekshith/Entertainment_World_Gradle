@@ -69,6 +69,17 @@ public class CastingInvestmentController {
                 .body(investorWorkspaceService.sendDirectPitch(company, body));
     }
 
+    @PostMapping("/requests/{id}/respond")
+    public Map<String, Object> respondToIncomingRequest(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.respondToCompanyIncomingRequest(company, id, body.get("action"), body.get("note"));
+    }
+
     @GetMapping("/deals")
     public List<Map<String, Object>> myProjectDeals(HttpServletRequest request, HttpSession session) {
         CastingCompany company = requireCastingCompany(request, session);
@@ -96,6 +107,47 @@ public class CastingInvestmentController {
         return investorWorkspaceService.postDealMessageAsCompany(company, dealId, body.get("messageText"));
     }
 
+    @PostMapping("/deals/{dealId}/term-sheet")
+    public Map<String, Object> sendTermSheet(
+            @PathVariable Long dealId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.sendTermSheetAsCompany(company, dealId, body);
+    }
+
+    @PostMapping("/deals/{dealId}/tranches/{trancheId}/submit-proof")
+    public Map<String, Object> submitTrancheProof(
+            @PathVariable Long dealId,
+            @PathVariable String trancheId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.submitTrancheProofAsCompany(company, dealId, trancheId, body);
+    }
+
+    @GetMapping("/payouts")
+    public List<Map<String, Object>> listPayouts(HttpServletRequest request, HttpSession session) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.listCompanyPayouts(company);
+    }
+
+    @PostMapping("/deals/{dealId}/payouts")
+    public ResponseEntity<Map<String, Object>> recordPayoutDistribution(
+            @PathVariable Long dealId,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(investorWorkspaceService.recordPayoutDistributionAsCompany(company, dealId, body));
+    }
+
     @GetMapping("/fundraising-requests")
     public List<Map<String, Object>> listFundraisingRequests(HttpServletRequest request, HttpSession session) {
         CastingCompany company = requireCastingCompany(request, session);
@@ -113,14 +165,20 @@ public class CastingInvestmentController {
                 .body(investorWorkspaceService.submitFundraisingRequest(company, body));
     }
 
+    @GetMapping("/promotion-status")
+    public Map<String, Object> promotionStatus(HttpServletRequest request, HttpSession session) {
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.getCompanyPromotionStatus(company);
+    }
+
     @GetMapping("/projects/{projectId}/budget-breakdown")
-    public List<Map<String, Object>> projectBudgetBreakdown(
+    public Map<String, Object> projectBudgetBreakdown(
             @PathVariable Long projectId,
             HttpServletRequest request,
             HttpSession session
     ) {
-        requireCastingCompany(request, session);
-        return investorWorkspaceService.getProjectBudgetBreakdown(projectId);
+        CastingCompany company = requireCastingCompany(request, session);
+        return investorWorkspaceService.getCompanyProjectBudgetSummary(company, projectId);
     }
 
     private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
