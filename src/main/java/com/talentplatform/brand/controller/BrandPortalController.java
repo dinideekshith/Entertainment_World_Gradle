@@ -483,6 +483,19 @@ public class BrandPortalController {
         return notifications.save(notification);
     }
 
+    @PatchMapping("/{brandId}/notifications/read-all")
+    public Map<String, Object> markAllNotificationsRead(@PathVariable Long brandId, HttpServletRequest httpRequest) {
+        requireOwnedBrand(brandId, httpRequest);
+        List<Notification> unread = notifications.findByBrandIdOrderByCreatedAtDesc(brandId).stream()
+                .filter(n -> !n.isRead())
+                .toList();
+        if (!unread.isEmpty()) {
+            unread.forEach(n -> n.setRead(true));
+            notifications.saveAll(unread);
+        }
+        return Map.of("markedRead", unread.size(), "unreadCount", 0);
+    }
+
     @GetMapping("/{brandId}/notifications")
     public List<Notification> notifications(@PathVariable Long brandId, HttpServletRequest httpRequest) {
         requireOwnedBrand(brandId, httpRequest);

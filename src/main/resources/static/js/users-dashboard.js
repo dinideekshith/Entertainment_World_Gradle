@@ -17,6 +17,7 @@
         profile: null,
         movies: [],
         promotions: [],
+        brandVideos: [],
         events: [],
         talent: [],
         managers: [],
@@ -321,16 +322,41 @@
         }
     }
 
+    function buildInlineBrandVideoHtml(rawUrl) {
+        const url = String(rawUrl || '').trim();
+        if (!url) return '';
+        const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+        if (yt) return `<iframe src="https://www.youtube.com/embed/${yt[1]}" title="Brand Promotional Video" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;margin-top:8px;"></iframe>`;
+        const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+        if (vm) return `<iframe src="https://player.vimeo.com/video/${vm[1]}" title="Brand Promotional Video" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;margin-top:8px;"></iframe>`;
+        return `<video controls preload="metadata" style="width:100%;max-height:240px;border-radius:10px;background:#000;margin-top:8px;" src="${esc(url)}"></video>`;
+    }
+
     function renderPromotions() {
         const tab = state.tabs.promo;
+        const grid = $('#promotions-grid');
+        if (!grid) return;
+
+        if (tab === 'videos') {
+            grid.innerHTML = state.brandVideos.length ? state.brandVideos.map((v) => `
+                <article class="ew-panel">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                        <span class="ew-media-pill">${esc(v.brandName || 'Brand Partner')}</span>
+                        <span class="ew-meta-note">${esc(v.category || 'Brand Promo')}</span>
+                    </div>
+                    <strong style="display:block;font-size:15px;margin-bottom:4px;">${esc(v.title)}</strong>
+                    ${v.description ? `<p style="font-size:13px;margin:0 0 6px;">${esc(v.description)}</p>` : ''}
+                    ${buildInlineBrandVideoHtml(v.videoUrl)}
+                </article>`).join('') : '<p class="ew-meta-note">No brand promotional videos published yet.</p>';
+            return;
+        }
+
         const followedBrandIds = new Set(state.savedItems.filter((s) => s.itemType === 'USER_FOLLOW_BRAND').map((s) => Number(s.targetId)));
         const items = state.promotions.filter((p) => {
             if (tab === 'followed') return followedBrandIds.has(Number(p.id));
             return true;
         });
-        const grid = $('#promotions-grid');
-        if (!grid) return;
-        grid.innerHTML = items.length ? items.map((p) => {
+        const promoCards = items.map((p) => {
             const saved = isSaved('USER_WISHLIST_PROMO', p.id);
             const following = isSaved('USER_FOLLOW_BRAND', p.id);
             return `
@@ -346,7 +372,19 @@
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_PROMO" data-id="${p.id}" data-title="${esc(p.title)}" data-sub="${esc(p.brand)}">${saved ? 'Saved ✓' : 'Save'}</button>
                     </div>
                 </article>`;
-        }).join('') : '<p class="ew-meta-note">No active brand promotion campaigns published yet.</p>';
+        });
+        const videoCards = (tab === 'all' ? state.brandVideos : []).map((v) => `
+            <article class="ew-panel">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                    <span class="ew-media-pill">${esc(v.brandName || 'Brand Partner')}</span>
+                    <span class="ew-meta-note">${esc(v.category || 'Promotional Video')}</span>
+                </div>
+                <strong style="display:block;font-size:15px;margin-bottom:4px;">${esc(v.title)}</strong>
+                ${v.description ? `<p style="font-size:13px;margin:0 0 6px;">${esc(v.description)}</p>` : ''}
+                ${buildInlineBrandVideoHtml(v.videoUrl)}
+            </article>`);
+        const combined = [...videoCards, ...promoCards];
+        grid.innerHTML = combined.length ? combined.join('') : '<p class="ew-meta-note">No active brand promotion campaigns published yet.</p>';
     }
 
     function eventCardHtml(e) {
@@ -613,10 +651,14 @@
     }
 
     async function loadOverview() {
-        const d = await api('/api/users/dashboard/overview');
+        const [d, brandVideos] = await Promise.all([
+            api('/api/users/dashboard/overview'),
+            api('/api/public/brand-videos').catch(() => [])
+        ]);
         state.profile = d.profile;
         state.movies = d.movies || [];
         state.promotions = d.promotions || [];
+        state.brandVideos = Array.isArray(brandVideos) ? brandVideos : [];
         state.events = d.events || [];
         state.talent = d.talent || [];
         state.managers = d.managers || [];
