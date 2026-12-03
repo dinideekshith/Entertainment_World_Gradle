@@ -1,0 +1,41 @@
+import { useState } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import Navbar from './components/Navbar';
+import HeroSlider from './components/HeroSlider';
+import WorkspaceDashboards from './components/WorkspaceDashboards';
+import HowItWorksAndRoles from './components/HowItWorksAndRoles';
+import StatsAndTestimonials from './components/StatsAndTestimonials';
+import { ContactModal, Footer, PortalModal } from './components/FooterAndModals';
+import EventManagementLogin from './pages/EventManagementLogin';
+
+function HomePage() {
+  const [portalMode, setPortalMode] = useState(null);
+  const [contactOpen, setContactOpen] = useState(false);
+
+  return (
+    <div id="top" className="min-h-screen bg-white text-slate-900">
+      <Navbar onOpenPortal={setPortalMode} />
+      <main>
+        <HeroSlider />
+        <WorkspaceDashboards />
+        <HowItWorksAndRoles />
+        <StatsAndTestimonials />
+      </main>
+      <Footer onOpenContact={() => setContactOpen(true)} />
+      <PortalModal mode={portalMode} onClose={() => setPortalMode(null)} />
+      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/events-login" element={<EventManagementLogin />} />
+        <Route path="/events-login.html" element={<EventManagementLogin />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

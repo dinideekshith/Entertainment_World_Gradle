@@ -3,853 +3,634 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Entertainment World — Casting, Talent, Brand &amp; Event Marketplace</title>
-    <link rel="stylesheet" href="/css/auth.css">
-    <style>
-        :root {
-            --ew-bg: #f8fafc;
-            --ew-surface: #ffffff;
-            --ew-border: #e2e8f0;
-            --ew-text: #0f172a;
-            --ew-muted: #64748b;
-            --ew-accent: #e11d48;
-            --ew-accent-dark: #be123c;
-            --ew-accent-soft: #fff1f2;
-            --ew-accent-border: #fecdd3;
-        }
-        html { scroll-behavior: smooth; }
-        body.ew-portal-home {
-            margin: 0;
-            background: var(--ew-bg);
-            color: var(--ew-text);
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        }
-
-        /* Sticky White Top Navigation Bar */
-        .ew-home-topbar {
-            position: sticky;
-            top: 0;
-            z-index: 60;
-            background: rgba(255, 255, 255, 0.96);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--ew-border);
-            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
-        }
-        .ew-home-topbar-inner {
-            max-width: 1240px;
-            margin: 0 auto;
-            padding: 12px 24px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-        }
-        .pro-brand-lockup { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ew-text); }
-        .pro-brand-logo {
-            width: 38px; height: 38px; border-radius: 11px;
-            background: linear-gradient(135deg, #e11d48, #be123c);
-            display: grid; place-items: center;
-            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
-        }
-        .pro-brand-name { display: block; font-weight: 800; font-size: 16px; color: var(--ew-text); letter-spacing: -0.02em; }
-        .pro-brand-sub { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: var(--ew-accent); }
-
-        .ew-center-nav { display: flex; align-items: center; gap: 24px; }
-        .ew-center-nav > a,
-        .ew-nav-dropdown-btn {
-            text-decoration: none;
-            color: #334155;
-            font-size: 14px;
-            font-weight: 650;
-            background: transparent;
-            border: 0;
-            padding: 8px 4px;
-            font-family: inherit;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            transition: color 0.15s ease;
-        }
-        .ew-center-nav > a:hover,
-        .ew-nav-dropdown-btn:hover,
-        .ew-nav-dropdown.open .ew-nav-dropdown-btn { color: var(--ew-accent); }
-        .ew-nav-dropdown { position: relative; }
-        .ew-dropdown-menu {
-            position: absolute;
-            top: calc(100% + 8px);
-            left: 0;
-            min-width: 268px;
-            background: #ffffff;
-            border: 1px solid var(--ew-border);
-            border-radius: 14px;
-            padding: 8px;
-            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.10);
-            display: none;
-            flex-direction: column;
-            gap: 2px;
-            z-index: 90;
-        }
-        .ew-nav-dropdown.open .ew-dropdown-menu { display: flex; }
-        @media (hover: hover) {
-            .ew-nav-dropdown:hover .ew-dropdown-menu { display: flex; }
-        }
-        .ew-dropdown-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            width: 100%;
-            text-align: left;
-            text-decoration: none;
-            background: transparent;
-            border: 0;
-            border-radius: 10px;
-            padding: 8px 10px;
-            font-family: inherit;
-            font-size: 13.5px;
-            font-weight: 650;
-            color: #334155;
-            cursor: pointer;
-            transition: background 0.14s ease, color 0.14s ease;
-        }
-        .ew-dropdown-item:hover { background: #fff1f2; color: #e11d48; }
-        .ew-dropdown-item span { font-size: 11px; font-weight: 700; color: #94a3b8; }
-        .ew-dropdown-item:hover span { color: #e11d48; }
-        .ew-dd-left {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            color: inherit !important;
-            font-size: 13.5px !important;
-            font-weight: 650 !important;
-        }
-        .ew-dd-icon {
-            width: 28px;
-            height: 28px;
-            border-radius: 8px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            background: color-mix(in srgb, var(--dd-accent, #e11d48) 12%, #ffffff);
-            color: var(--dd-accent, #e11d48) !important;
-            border: 1px solid color-mix(in srgb, var(--dd-accent, #e11d48) 22%, #ffffff);
-            transition: transform 0.14s ease, background 0.14s ease;
-        }
-        .ew-dropdown-item:hover .ew-dd-icon {
-            transform: scale(1.06);
-            background: color-mix(in srgb, var(--dd-accent, #e11d48) 18%, #ffffff);
-        }
-
-        .ew-auth-actions { display: flex; align-items: center; gap: 10px; }
-        .ew-btn-outline {
-            text-decoration: none;
-            padding: 9px 18px;
-            border-radius: 999px;
-            border: 1px solid var(--ew-border);
-            background: #ffffff;
-            color: var(--ew-text);
-            font-size: 13.5px;
-            font-weight: 700;
-            transition: all 0.15s ease;
-        }
-        .ew-btn-outline:hover { border-color: var(--ew-accent-border); color: var(--ew-accent); background: var(--ew-accent-soft); }
-        .ew-btn-solid {
-            text-decoration: none;
-            padding: 10px 20px;
-            border-radius: 999px;
-            background: var(--ew-accent);
-            color: #ffffff;
-            font-size: 13.5px;
-            font-weight: 700;
-            border: 0;
-            cursor: pointer;
-            box-shadow: 0 4px 14px rgba(225, 29, 72, 0.24);
-            transition: background 0.15s ease, transform 0.15s ease;
-        }
-        .ew-btn-solid:hover { background: var(--ew-accent-dark); transform: translateY(-1px); }
-
-        /* Talentrack-Style Split Hero */
-        .ew-home-hero { max-width: 1240px; margin: 26px auto 0; padding: 0 24px; }
-        .ew-light-hero-card {
-            background: radial-gradient(circle at top right, rgba(225, 29, 72, 0.08), transparent 45%), #ffffff;
-            border: 1px solid var(--ew-border);
-            border-radius: 22px;
-            padding: 36px;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
-            display: grid;
-            grid-template-columns: 1.35fr 0.95fr;
-            gap: 28px;
-            align-items: center;
-        }
-        .ew-hero-kicker {
-            display: inline-block;
-            padding: 5px 12px;
-            border-radius: 999px;
-            background: var(--ew-accent-soft);
-            color: var(--ew-accent-dark);
-            border: 1px solid var(--ew-accent-border);
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-        }
-        .ew-light-hero-card h1 {
-            margin: 14px 0 10px;
-            font-size: clamp(28px, 3.6vw, 42px);
-            line-height: 1.12;
-            letter-spacing: -0.03em;
-            color: var(--ew-text);
-        }
-        .ew-light-hero-card h1 em { font-style: normal; color: var(--ew-accent); }
-        .ew-hero-copy { margin: 0; color: var(--ew-muted); font-size: 15px; line-height: 1.6; max-width: 640px; }
-        .ew-hero-cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-
-        .ew-see-dashboard-bar {
-            margin-top: 20px;
-            padding: 12px 14px;
-            background: #f8fafc;
-            border: 1px solid var(--ew-border);
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .ew-see-dashboard-bar label {
-            font-size: 12px; font-weight: 800; text-transform: uppercase;
-            letter-spacing: 0.06em; color: #334155;
-        }
-        .ew-see-dashboard-bar select {
-            flex: 1; min-width: 210px; padding: 9px 12px; border-radius: 10px;
-            border: 1px solid #cbd5e1; background: #ffffff; color: var(--ew-text);
-            font: inherit; font-size: 13.5px; font-weight: 600;
-        }
-        .ew-role-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
-        .ew-role-pill {
-            text-decoration: none;
-            padding: 6px 13px;
-            border-radius: 999px;
-            background: #ffffff;
-            border: 1px solid var(--ew-border);
-            color: #334155;
-            font-size: 12px;
-            font-weight: 700;
-            transition: all 0.15s ease;
-        }
-        .ew-role-pill:hover { background: var(--ew-accent-soft); border-color: var(--ew-accent-border); color: var(--ew-accent-dark); }
-
-        .ew-hero-stats-panel {
-            background: #f8fafc;
-            border: 1px solid var(--ew-border);
-            border-radius: 18px;
-            padding: 20px;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-        .ew-stat-tile {
-            background: #ffffff;
-            border: 1px solid var(--ew-border);
-            border-radius: 14px;
-            padding: 14px;
-        }
-        .ew-stat-tile strong { display: block; font-size: 22px; color: var(--ew-accent); font-weight: 800; }
-        .ew-stat-tile span { display: block; margin-top: 4px; font-size: 12px; color: var(--ew-muted); font-weight: 600; }
-
-        /* Shared Section Containers */
-        .ew-home-container { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
-        .ew-section-pad { padding: 44px 0; }
-        .ew-home-kicker {
-            display: inline-block; font-size: 11px; font-weight: 800;
-            letter-spacing: 0.14em; text-transform: uppercase; color: var(--ew-accent);
-        }
-        .ew-home-section-head {
-            display: flex; justify-content: space-between; align-items: flex-end;
-            gap: 16px; flex-wrap: wrap; margin-bottom: 22px;
-        }
-        .ew-home-section-head h2 { margin: 6px 0 0; font-size: 27px; letter-spacing: -0.02em; color: var(--ew-text); }
-        .ew-home-section-head p { margin: 0; color: var(--ew-muted); font-size: 14px; }
-
-        /* Talentrack-Style Talent Categories Strip */
-        .ew-cat-grid {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 14px;
-        }
-        .ew-cat-card {
-            background: #ffffff;
-            border: 1px solid var(--ew-border);
-            border-radius: 16px;
-            overflow: hidden;
-            text-decoration: none;
-            color: var(--ew-text);
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-        }
-        .ew-cat-card:hover { transform: translateY(-3px); border-color: var(--ew-accent-border); box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08); }
-        .ew-cat-card img { width: 100%; height: 128px; object-fit: cover; display: block; }
-        .ew-cat-card-foot { padding: 11px 13px; display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; font-weight: 750; }
-        .ew-cat-card-foot span { color: var(--ew-accent); }
-
-        /* Portal Modules Light Cards (Talentrack Top-Image Card Style) */
-        .ew-home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-        .ew-home-grid .module-card {
-            background: #ffffff;
-            border: 1px solid var(--ew-border);
-            border-radius: 18px;
-            padding: 14px;
-            text-decoration: none;
-            color: var(--ew-text);
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-        }
-        .ew-home-grid .module-card:hover { transform: translateY(-4px); border-color: var(--ew-accent-border); box-shadow: 0 14px 30px rgba(15, 23, 42, 0.10); }
-        .ew-module-thumb {
-            width: 100%;
-            height: 148px;
-            border-radius: 12px;
-            overflow: hidden;
-            background: #f1f5f9;
-        }
-        .ew-module-thumb img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-            transition: transform 0.25s ease;
-        }
-        .ew-home-grid .module-card:hover .ew-module-thumb img { transform: scale(1.04); }
-        .ew-module-body { padding: 4px 6px 6px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
-        .ew-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-        .ew-card-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--ew-accent-soft); color: var(--accent, var(--ew-accent)); display: grid; place-items: center; }
-        .module-tag { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #f1f5f9; color: #475569; }
-        .ew-home-grid .module-card h2 { margin: 2px 0 0; font-size: 17px; color: var(--ew-text); }
-        .ew-home-grid .module-card p { margin: 0; font-size: 13px; color: var(--ew-muted); line-height: 1.5; flex: 1; }
-        .module-cta { font-size: 13px; font-weight: 750; color: var(--ew-accent); margin-top: 4px; }
-
-        /* Talentrack Project Types & Plans */
-        .ew-plans-section {
-            padding: 48px 0;
-            background: #ffffff;
-            border-top: 1px solid var(--ew-border);
-            border-bottom: 1px solid var(--ew-border);
-        }
-        .ew-plan-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
-        .ew-plan-tab {
-            padding: 9px 16px; border-radius: 999px; border: 1px solid var(--ew-border);
-            background: #f8fafc; color: #334155; font-family: inherit; font-size: 13px;
-            font-weight: 700; cursor: pointer; transition: all 0.15s ease;
-        }
-        .ew-plan-tab:hover { border-color: var(--ew-accent-border); color: var(--ew-accent); }
-        .ew-plan-tab.active { background: var(--ew-accent); border-color: var(--ew-accent); color: #ffffff; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25); }
-        .ew-pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-        .ew-pricing-card {
-            background: #ffffff; border: 1px solid var(--ew-border); border-radius: 18px;
-            padding: 24px; display: flex; flex-direction: column; gap: 12px;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
-        }
-        .ew-pricing-card.featured { border: 2px solid var(--ew-accent); box-shadow: 0 12px 30px rgba(225, 29, 72, 0.08); }
-        .ew-pricing-price { font-size: 30px; font-weight: 800; color: var(--ew-text); letter-spacing: -0.03em; }
-        .ew-pricing-price small { font-size: 13px; font-weight: 500; color: var(--ew-muted); }
-        .ew-pricing-list { list-style: none; margin: 6px 0 12px; padding: 0; flex: 1; }
-        .ew-pricing-list li { padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #334155; display: flex; align-items: center; gap: 8px; }
-        .ew-pricing-list li::before { content: "✓"; color: var(--ew-accent); font-weight: 800; }
-
-        .ew-info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-        .ew-info-card {
-            background: #ffffff; border: 1px solid var(--ew-border); border-radius: 16px;
-            padding: 24px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
-        }
-        .ew-info-card h3 { margin: 10px 0 8px; font-size: 18px; color: var(--ew-text); }
-        .ew-info-card p { margin: 0; color: var(--ew-muted); font-size: 14px; line-height: 1.6; }
-
-        .ew-contact-card {
-            background: #ffffff; border: 1px solid var(--ew-border); border-radius: 18px;
-            padding: 28px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;
-            align-items: center; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-        }
-        .ew-home-footer { background: #ffffff; border-top: 1px solid var(--ew-border); padding: 22px 24px; color: var(--ew-muted); font-size: 13px; }
-        .ew-home-footer-inner { max-width: 1240px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
-        .ew-home-footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
-        .ew-home-footer-links a { text-decoration: none; color: #475569; font-weight: 600; }
-        .ew-home-footer-links a:hover { color: var(--ew-accent); }
-
-        @media (max-width: 1024px) {
-            .ew-light-hero-card { grid-template-columns: 1fr; }
-            .ew-cat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-            .ew-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .ew-pricing-grid, .ew-info-grid { grid-template-columns: 1fr; }
-            .ew-contact-card { grid-template-columns: 1fr; }
-        }
-        @media (max-width: 760px) {
-            .ew-center-nav { display: none; }
-            .ew-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .ew-home-grid { grid-template-columns: 1fr; }
-            .ew-light-hero-card { padding: 24px 18px; }
-        }
-    </style>
+    <title>Entertainment World&trade; &mdash; The Complete Entertainment Business Platform</title>
+    <meta name="description" content="Connect Actors, Models, Directors, Film Production Houses, Event Organizers, Venues, Vendors, Brands, and Influencers on Entertainment World.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/landing.css?v=12">
 </head>
-<body class="ew-portal-home">
-    <!-- Sticky White Top Navigation Bar with Services & Plans Dropdowns -->
-    <header class="ew-home-topbar">
-        <div class="ew-home-topbar-inner">
-            <a href="/index.html" class="pro-brand-lockup">
-                <span class="pro-brand-logo" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#fbbf24">
-                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                    </svg>
-                </span>
-                <div>
-                    <span class="pro-brand-name">Entertainment World</span>
-                    <span class="pro-brand-sub">CASTING &bull; CONTENT &bull; BRAND MARKETPLACE</span>
-                </div>
-            </a>
+<body class="ew-tk-body" id="top">
 
-            <nav class="ew-center-nav" aria-label="Primary navigation">
-                <div class="ew-nav-dropdown" id="servicesDropdown">
-                    <button type="button" class="ew-nav-dropdown-btn" aria-expanded="false" aria-haspopup="true">Services ▾</button>
-                    <div class="ew-dropdown-menu" role="menu" aria-label="Services dashboards">
-                        <a class="ew-dropdown-item" role="menuitem" href="/admin-login.html" style="--dd-accent:#ef4444;">
-                            <span class="ew-dd-left"><span class="ew-dd-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>Admin</span></span>
-                            <span>&rarr;</span>
-                        </a>
-                        <a class="ew-dropdown-item" role="menuitem" href="/actors-login.html" style="--dd-accent:#e11d48;">
-                            <span class="ew-dd-left"><span class="ew-dd-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><span>Professionals</span></span>
-                            <span>&rarr;</span>
-                        </a>
-                        <a class="ew-dropdown-item" role="menuitem" href="/vendors-login.html" style="--dd-accent:#f59e0b;">
-                            <span class="ew-dd-left"><span class="ew-dd-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span><span>Vendors Management</span></span>
-                            <span>&rarr;</span>
-                        </a>
-                        <a class="ew-dropdown-item" role="menuitem" href="/events-login.html" style="--dd-accent:#06b6d4;">
-                            <span class="ew-dd-left"><span class="ew-dd-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><span>Event Management</span></span>
-                            <span>&rarr;</span>
-                        </a>
-                        <a class="ew-dropdown-item" role="menuitem" href="/login.html" style="--dd-accent:#6366f1;">
-                            <span class="ew-dd-left"><span class="ew-dd-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span><span>Casting Productions</span></span>
-                            <span>&rarr;</span>
-                        </a>
-                        <a class="ew-dropdown-item" role="menuitem" href="/brands-login.html" style="--dd-accent:#10b981;">
-                            <span class="ew-dd-left"><span class="ew-dd-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span><span>Brand Promotions</span></span>
-                            <span>&rarr;</span>
-                        </a>
-                        <a class="ew-dropdown-item" role="menuitem" href="/users-login.html" style="--dd-accent:#8b5cf6;">
-                            <span class="ew-dd-left"><span class="ew-dd-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span>Users</span></span>
-                            <span>&rarr;</span>
-                        </a>
-                        <a class="ew-dropdown-item" role="menuitem" href="/investor-login.html" style="--dd-accent:#0ea5e9;">
-                            <span class="ew-dd-left"><span class="ew-dd-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span><span>Investors</span></span>
-                            <span>&rarr;</span>
-                        </a>
-                    </div>
+    <!-- 1. DARK NAVY TOP UTILITY BAR + STICKY WHITE MAIN NAVIGATION -->
+    <header class="ew-header-wrap">
+        <div class="ew-topbar">
+            <div class="ew-container ew-topbar-inner">
+                <div class="ew-topbar-left">
+                    <span class="ew-topbar-tag">The Complete Entertainment Ecosystem</span>
+                    <a href="mailto:info@entertainmentworld.com" class="ew-topbar-mail">info@entertainmentworld.com</a>
                 </div>
-                <a href="#about-us">About Us</a>
-                <div class="ew-nav-dropdown" id="plansDropdown">
-                    <button type="button" class="ew-nav-dropdown-btn" aria-expanded="false" aria-haspopup="true">Plans ▾</button>
-                    <div class="ew-dropdown-menu" role="menu" aria-label="Subscription plan categories">
-                        <button type="button" class="ew-dropdown-item" role="menuitem" data-plan-jump="Professionals">Professionals <span>Plans</span></button>
-                        <button type="button" class="ew-dropdown-item" role="menuitem" data-plan-jump="Vendors">Vendors Management <span>Plans</span></button>
-                        <button type="button" class="ew-dropdown-item" role="menuitem" data-plan-jump="Event Management">Event Management <span>Plans</span></button>
-                        <button type="button" class="ew-dropdown-item" role="menuitem" data-plan-jump="Casting Productions">Casting Productions <span>Plans</span></button>
-                        <button type="button" class="ew-dropdown-item" role="menuitem" data-plan-jump="Brand Promotions">Brand Promotions <span>Plans</span></button>
-                        <button type="button" class="ew-dropdown-item" role="menuitem" data-plan-jump="Users">Users <span>Plans</span></button>
-                        <button type="button" class="ew-dropdown-item" role="menuitem" data-plan-jump="Investors">Investors <span>Plans</span></button>
-                    </div>
+                <div class="ew-topbar-right">
+                    <a href="/admin-login.html" class="ew-topbar-link">Admin Portal</a>
+                    <a href="/investor-login.html" class="ew-topbar-link">Investors</a>
+                    <button type="button" class="ew-topbar-btn" data-open-portal="login">Login / Sign In</button>
+                    <button type="button" class="ew-topbar-btn is-gold" data-open-portal="register">Join Now</button>
                 </div>
-                <a href="#contact-us">Contact Us</a>
-            </nav>
-
-            <div class="ew-auth-actions">
-                <a href="/actors-login.html" class="ew-btn-outline">Login</a>
-                <a href="/actors-login.html" class="ew-btn-solid">Sign Up</a>
             </div>
         </div>
+
+        <nav class="ew-navbar" aria-label="Primary Navigation">
+            <div class="ew-container ew-nav-inner">
+                <a href="#top" class="ew-brand" aria-label="Entertainment World Home">
+                    <span class="ew-brand-mark" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="#F5B841"/>
+                        </svg>
+                    </span>
+                    <span class="ew-brand-text">
+                        <strong>Entertainment World&trade;</strong>
+                        <small>Talent &bull; Production &bull; Events &bull; Brands</small>
+                    </span>
+                </a>
+
+                <button type="button" class="ew-nav-toggle" id="ew-nav-toggle" aria-label="Toggle Menu" aria-expanded="false" aria-controls="ew-nav-menu">
+                    <span></span><span></span><span></span>
+                </button>
+
+                <div class="ew-nav-menu" id="ew-nav-menu">
+                    <ul class="ew-nav-links">
+                        <li><a href="#top" class="is-active">Home</a></li>
+                        <li><a href="#about-us">About Us</a></li>
+                        <li><a href="#categories">Industry Categories</a></li>
+                        <li><a href="/actors-login.html">Professionals</a></li>
+                        <li><a href="/login.html">Casting &amp; Production</a></li>
+                        <li><a href="/vendors-login.html">Vendors</a></li>
+                        <li><a href="/events-login.html">Events</a></li>
+                        <li><a href="/brands-login.html">Brand Promotions</a></li>
+                        <li><a href="#how-it-works">How It Works</a></li>
+                        <li><a href="#contact">Contact</a></li>
+                    </ul>
+                    <div class="ew-nav-actions">
+                        <button type="button" class="ew-btn-outline" data-open-portal="login">Login / Sign In</button>
+                        <button type="button" class="ew-btn-primary" data-open-portal="register">Join Now</button>
+                    </div>
+                </div>
+            </div>
+        </nav>
     </header>
 
-    <!-- 8 Workspace Modules (#portal-modules) with Related Background Pictures -->
-    <main id="portal-modules" class="ew-section-pad">
-        <div id="register-section" class="ew-home-container">
-            <div class="ew-home-section-head">
-                <div>
-                    <span class="ew-home-kicker">SERVICES &amp; WORKSPACE DIRECTORY</span>
-                    <h2>Choose your workspace module</h2>
-                </div>
-                <p>Select your role to sign in, register, or submit verification documents.</p>
+    <main>
+        <!-- 2. FULL-WIDTH HERO IMAGE SLIDER -->
+        <section class="ew-hero-slider" aria-label="Featured Entertainment Opportunities">
+            <div class="ew-slides-track" id="ew-hero-slides">
+                <article class="ew-slide is-active" style="background-image: url('/images/landing/hero-collage.jpg');">
+                    <div class="ew-slide-scrim"></div>
+                    <div class="ew-container ew-slide-content">
+                        <span class="ew-slide-eyebrow">ENTERTAINMENT PROFESSIONALS</span>
+                        <h1>Actors, Models, Singers &amp; Musicians</h1>
+                        <p>Build a verified portfolio, showcase showreels, apply to casting calls, and connect directly with production houses and brand campaigns.</p>
+                        <div class="ew-slide-ctas">
+                            <a href="/actors-login.html" class="ew-btn-gold">Register Now &rarr;</a>
+                            <a href="#categories" class="ew-btn-glass">Explore Opportunities</a>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="ew-slide" style="background-image: url('/images/studio-galaxy-stage.jpg');">
+                    <div class="ew-slide-scrim"></div>
+                    <div class="ew-container ew-slide-content">
+                        <span class="ew-slide-eyebrow">CASTING &amp; FILM PRODUCTION</span>
+                        <h1>Film Production, Directors, Cinematographers &amp; Camera Crew</h1>
+                        <p>Publish casting calls, shortlist verified talent, book studio floors, and coordinate technical crews from pre-production to wrap.</p>
+                        <div class="ew-slide-ctas">
+                            <a href="/login.html" class="ew-btn-gold">Register Now &rarr;</a>
+                            <a href="#roles" class="ew-btn-glass">Explore Opportunities</a>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="ew-slide" style="background-image: url('/images/vendor-slide-2.jpg');">
+                    <div class="ew-slide-scrim"></div>
+                    <div class="ew-container ew-slide-content">
+                        <span class="ew-slide-eyebrow">EVENTS, VENUES &amp; VENDORS</span>
+                        <h1>Event Organizers, Venues &amp; Entertainment Vendors</h1>
+                        <p>Organize live concerts, premieres, and corporate shows while booking verified banquet halls, sound rigs, lighting, and production vendors.</p>
+                        <div class="ew-slide-ctas">
+                            <a href="/vendors-login.html" class="ew-btn-gold">Register Now &rarr;</a>
+                            <a href="/events-login.html" class="ew-btn-glass">Explore Opportunities</a>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="ew-slide" style="background-image: url('/images/talent-model.jpg');">
+                    <div class="ew-slide-scrim"></div>
+                    <div class="ew-container ew-slide-content">
+                        <span class="ew-slide-eyebrow">BRANDS &amp; CREATOR ECONOMY</span>
+                        <h1>Brand Promotions, Influencers &amp; Creative Professionals</h1>
+                        <p>Launch sponsored campaigns, discover creators, manage deliverables, and scale brand collaborations across cinema and digital media.</p>
+                        <div class="ew-slide-ctas">
+                            <a href="/brands-login.html" class="ew-btn-gold">Register Now &rarr;</a>
+                            <a href="/influencer-login.html" class="ew-btn-glass">Explore Opportunities</a>
+                        </div>
+                    </div>
+                </article>
             </div>
 
-            <section class="module-grid ew-home-grid" aria-label="Dashboard Login Modules">
-                <a class="module-card" href="/admin-login.html" style="--accent: #ef4444;">
-                    <div class="ew-module-thumb"><img src="/assets/images/module-admin.jpg" alt="Admin Governance"></div>
-                    <div class="ew-module-body">
-                        <div class="ew-card-top">
-                            <span class="ew-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
-                            <span class="module-tag">Governance</span>
-                        </div>
-                        <h2>Admin</h2>
-                        <p>Verify submitted documents, approve accounts, and oversee all 8 portals.</p>
-                        <span class="module-cta">Admin Login &rarr;</span>
-                    </div>
-                </a>
+            <button type="button" class="ew-slider-arrow is-prev" id="ew-hero-prev" aria-label="Previous slide">&#10094;</button>
+            <button type="button" class="ew-slider-arrow is-next" id="ew-hero-next" aria-label="Next slide">&#10095;</button>
+            <div class="ew-slider-dots" id="ew-hero-dots" role="tablist" aria-label="Hero slide indicators"></div>
+        </section>
 
-                <a class="module-card" href="/actors-login.html" style="--accent: #e11d48;">
-                    <div class="ew-module-thumb"><img src="/assets/images/cat-actor.jpg" alt="Professionals"></div>
-                    <div class="ew-module-body">
-                        <div class="ew-card-top">
-                            <span class="ew-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-                            <span class="module-tag">Actor &bull; Model &bull; Creator</span>
-                        </div>
-                        <h2>Professionals</h2>
-                        <p>Build your digital portfolio, apply to auditions, and pitch directly to Brand campaigns.</p>
-                        <span class="module-cta">Professionals Login &rarr;</span>
-                    </div>
-                </a>
+        <!-- 3. ENTERTAINMENT INDUSTRY CATEGORIES (17 VERTICALS) -->
+        <!-- 3. UNIFIED PORTAL DIRECTORY (8 WORKSPACE DASHBOARDS) -->
+        <section class="ew-section ew-bg-white" id="categories" aria-labelledby="categories-heading">
+            <div class="ew-container">
+                <header class="ew-section-head ew-reveal">
+                    <span class="ew-eyebrow">UNIFIED PORTAL DIRECTORY</span>
+                    <h2 id="categories-heading">Choose Your Workspace Dashboard</h2>
+                    <p>Select your role to sign in, register, or submit verification documents.</p>
+                </header>
 
-                <a class="module-card" href="/vendors-login.html" style="--accent: #f59e0b;">
-                    <div class="ew-module-thumb"><img src="/assets/images/module-vendor-venue.jpg" alt="Vendors Management"></div>
-                    <div class="ew-module-body">
-                        <div class="ew-card-top">
-                            <span class="ew-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>
-                            <span class="module-tag">Venues &amp; Equipment</span>
+                <div class="ew-cat-grid" id="ew-cat-grid">
+                    <!-- 1. Admin -->
+                    <a href="/admin-login.html" class="ew-cat-card ew-reveal">
+                        <div class="ew-cat-media"><img src="/images/tour/tour-step1.jpg" loading="lazy" alt="Admin Dashboard"></div>
+                        <div class="ew-cat-body">
+                            <div class="ew-cat-meta">
+                                <span class="ew-cat-icon is-rose" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+                                <span class="ew-cat-pill">GOVERNANCE</span>
+                            </div>
+                            <h3>Admin</h3>
+                            <p>Verify submitted documents, approve accounts, and oversee all 8 portals.</p>
+                            <span class="ew-cat-link">Admin Login &rarr;</span>
                         </div>
-                        <h2>Vendors Management</h2>
-                        <p>List shooting studios, lighting, sound, and gear, and pitch to Brand &amp; Event shoots.</p>
-                        <span class="module-cta">Vendors Login &rarr;</span>
-                    </div>
-                </a>
+                    </a>
 
-                <a class="module-card" href="/events-login.html" style="--accent: #06b6d4;">
-                    <div class="ew-module-thumb"><img src="/images/tour/tour-step3.jpg" alt="Event Management"></div>
-                    <div class="ew-module-body">
-                        <div class="ew-card-top">
-                            <span class="ew-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
-                            <span class="module-tag">Shows &amp; Premieres</span>
+                    <!-- 2. Professionals -->
+                    <a href="/actors-login.html" class="ew-cat-card ew-reveal">
+                        <div class="ew-cat-media"><img src="/images/talent-actor.jpg" loading="lazy" alt="Professionals Dashboard"></div>
+                        <div class="ew-cat-body">
+                            <div class="ew-cat-meta">
+                                <span class="ew-cat-icon is-crimson" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
+                                <span class="ew-cat-pill">ACTOR &bull; MODEL &bull; CREATOR</span>
+                            </div>
+                            <h3>Professionals</h3>
+                            <p>Build your digital portfolio, apply to auditions, and pitch directly to Brand campaigns.</p>
+                            <span class="ew-cat-link">Professionals Login &rarr;</span>
                         </div>
-                        <h2>Event Management</h2>
-                        <p>Organize live shows, concerts &amp; award nights, book talent, and pitch brand sponsorships.</p>
-                        <span class="module-cta">Event Management Login &rarr;</span>
-                    </div>
-                </a>
+                    </a>
 
-                <a class="module-card" href="/login.html" style="--accent: #6366f1;">
-                    <div class="ew-module-thumb"><img src="/assets/images/module-casting-shooting.jpg" alt="Casting Productions"></div>
-                    <div class="ew-module-body">
-                        <div class="ew-card-top">
-                            <span class="ew-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-                            <span class="module-tag">Studios &amp; Casting</span>
+                    <!-- 3. Vendors Management -->
+                    <a href="/vendors-login.html" class="ew-cat-card ew-reveal">
+                        <div class="ew-cat-media"><img src="/images/vendor-slide-1.jpg" loading="lazy" alt="Vendors Management Dashboard"></div>
+                        <div class="ew-cat-body">
+                            <div class="ew-cat-meta">
+                                <span class="ew-cat-icon is-amber" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></span>
+                                <span class="ew-cat-pill">VENUES &amp; EQUIPMENT</span>
+                            </div>
+                            <h3>Vendors Management</h3>
+                            <p>List shooting studios, lighting, sound, and gear, and pitch to Brand &amp; Event shoots.</p>
+                            <span class="ew-cat-link">Vendors Login &rarr;</span>
                         </div>
-                        <h2>Casting Productions</h2>
-                        <p>Publish casting calls, showcase movies &amp; reels, pitch investors, and shortlist verified talent.</p>
-                        <span class="module-cta">Casting Studio Login &rarr;</span>
-                    </div>
-                </a>
+                    </a>
 
-                <a class="module-card" href="/brands-login.html" style="--accent: #10b981;">
-                    <div class="ew-module-thumb"><img src="/assets/images/module-brand-promotions.jpg" alt="Brand Promotions"></div>
-                    <div class="ew-module-body">
-                        <div class="ew-card-top">
-                            <span class="ew-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
-                            <span class="module-tag">Ads &amp; Sponsorships</span>
+                    <!-- 4. Event Management -->
+                    <a href="/events-login.html" class="ew-cat-card ew-reveal">
+                        <div class="ew-cat-media"><img src="/images/vendor-slide-2.jpg" loading="lazy" alt="Event Management Dashboard"></div>
+                        <div class="ew-cat-body">
+                            <div class="ew-cat-meta">
+                                <span class="ew-cat-icon is-cyan" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+                                <span class="ew-cat-pill">SHOWS &amp; PREMIERES</span>
+                            </div>
+                            <h3>Event Management</h3>
+                            <p>Organize live shows, concerts &amp; award nights, book talent, and pitch brand sponsorships.</p>
+                            <span class="ew-cat-link">Event Management Login &rarr;</span>
                         </div>
-                        <h2>Brand Promotions</h2>
-                        <p>Post ad &amp; photoshoot campaigns and review incoming pitches in your Applicant Inbox.</p>
-                        <span class="module-cta">Brand Login &rarr;</span>
-                    </div>
-                </a>
+                    </a>
 
-                <a class="module-card" href="/users-login.html" style="--accent: #8b5cf6;">
-                    <div class="ew-module-thumb"><img src="/images/tour/tour-step4.jpg" alt="Users Streaming and Passes"></div>
-                    <div class="ew-module-body">
-                        <div class="ew-card-top">
-                            <span class="ew-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
-                            <span class="module-tag">Streaming &amp; Passes</span>
+                    <!-- 5. Casting Productions -->
+                    <a href="/login.html" class="ew-cat-card ew-reveal">
+                        <div class="ew-cat-media"><img src="/images/studio-galaxy-stage.jpg" loading="lazy" alt="Casting Productions Dashboard"></div>
+                        <div class="ew-cat-body">
+                            <div class="ew-cat-meta">
+                                <span class="ew-cat-icon is-purple" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+                                <span class="ew-cat-pill">STUDIOS &amp; CASTING</span>
+                            </div>
+                            <h3>Casting Productions</h3>
+                            <p>Publish casting calls, showcase movies &amp; reels, pitch investors, and shortlist verified talent.</p>
+                            <span class="ew-cat-link">Casting Studio Login &rarr;</span>
                         </div>
-                        <h2>Users</h2>
-                        <p>Stream movies &amp; trailers, book live event passes, and follow your favourite stars &amp; brands.</p>
-                        <span class="module-cta">Users Login &rarr;</span>
-                    </div>
-                </a>
+                    </a>
 
-                <a class="module-card" href="/investor-login.html" style="--accent: #0ea5e9;">
-                    <div class="ew-module-thumb"><img src="/assets/images/module-investors.jpg" alt="Investors Deal Rooms"></div>
-                    <div class="ew-module-body">
-                        <div class="ew-card-top">
-                            <span class="ew-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
-                            <span class="module-tag">Equity &amp; Deal Rooms</span>
+                    <!-- 6. Brand Promotions -->
+                    <a href="/brands-login.html" class="ew-cat-card ew-reveal">
+                        <div class="ew-cat-media"><img src="/images/talent-model.jpg" loading="lazy" alt="Brand Promotions Dashboard"></div>
+                        <div class="ew-cat-body">
+                            <div class="ew-cat-meta">
+                                <span class="ew-cat-icon is-emerald" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg></span>
+                                <span class="ew-cat-pill">ADS &amp; SPONSORSHIPS</span>
+                            </div>
+                            <h3>Brand Promotions</h3>
+                            <p>Post ad &amp; photoshoot campaigns and review incoming pitches in your Applicant Inbox.</p>
+                            <span class="ew-cat-link">Brand Login &rarr;</span>
                         </div>
-                        <h2>Investors</h2>
-                        <p>Discover funding-open film slates, review studio pitches, and manage active Deal Rooms.</p>
-                        <span class="module-cta">Investor Login &rarr;</span>
+                    </a>
+
+                    <!-- 7. Users -->
+                    <a href="/users-login.html" class="ew-cat-card ew-reveal">
+                        <div class="ew-cat-media"><img src="/images/tour/tour-step3.jpg" loading="lazy" alt="Users Dashboard"></div>
+                        <div class="ew-cat-body">
+                            <div class="ew-cat-meta">
+                                <span class="ew-cat-icon is-violet" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                                <span class="ew-cat-pill">STREAMING &amp; PASSES</span>
+                            </div>
+                            <h3>Users</h3>
+                            <p>Stream movies &amp; trailers, book live event passes, and follow your favourite stars &amp; brands.</p>
+                            <span class="ew-cat-link">Users Login &rarr;</span>
+                        </div>
+                    </a>
+
+                    <!-- 8. Investors -->
+                    <a href="/investor-login.html" class="ew-cat-card ew-reveal">
+                        <div class="ew-cat-media"><img src="/images/tour/tour-step4.jpg" loading="lazy" alt="Investors Dashboard"></div>
+                        <div class="ew-cat-body">
+                            <div class="ew-cat-meta">
+                                <span class="ew-cat-icon is-teal" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                                <span class="ew-cat-pill">EQUITY &amp; DEAL ROOMS</span>
+                            </div>
+                            <h3>Investors</h3>
+                            <p>Discover funding-open film slates, review studio pitches, and manage active Deal Rooms.</p>
+                            <span class="ew-cat-link">Investor Login &rarr;</span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. HOW ENTERTAINMENT WORLD WORKS -->
+        <section class="ew-section ew-bg-light" id="how-it-works" aria-labelledby="how-heading">
+            <div class="ew-container">
+                <div class="ew-how-grid">
+                    <div class="ew-how-visual ew-reveal">
+                        <img src="/images/tour/tour-step2.jpg" loading="lazy" alt="Entertainment World studio workflow and collaboration" class="ew-how-main-img">
+                        <div class="ew-how-float-card">
+                            <strong>Verified Onboarding</strong>
+                            <span>Role-based workspaces for talent, studios, vendors &amp; brands.</span>
+                        </div>
                     </div>
-                </a>
-            </section>
-        </div>
+
+                    <div class="ew-how-content ew-reveal">
+                        <span class="ew-eyebrow">SIMPLE WORKFLOW</span>
+                        <h2 id="how-heading">How Entertainment World Works</h2>
+                        <p class="ew-how-lead">From building your verified industry presence to closing production bookings and brand deals, every step happens in one structured platform.</p>
+
+                        <ol class="ew-steps-list">
+                            <li>
+                                <span class="ew-step-num">01</span>
+                                <div>
+                                    <h3>Create Your Profile</h3>
+                                    <p>Register in your role portal, upload verification documents, and publish your portfolio, venue, or service catalog.</p>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="ew-step-num">02</span>
+                                <div>
+                                    <h3>Discover Opportunities</h3>
+                                    <p>Browse active casting calls, live event briefs, equipment inquiries, and brand sponsorship campaigns.</p>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="ew-step-num">03</span>
+                                <div>
+                                    <h3>Connect with Professionals and Vendors</h3>
+                                    <p>Shortlist talent, request vendor quotations, book shooting venues, and message stakeholders directly.</p>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="ew-step-num">04</span>
+                                <div>
+                                    <h3>Collaborate and Grow</h3>
+                                    <p>Execute productions, track milestones, manage event passes, and scale your entertainment business.</p>
+                                </div>
+                            </li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. TALENT / TALENT SEEKER / ECOSYSTEM ROLES (MEA TRIANGLE ADAPTATION) -->
+        <section class="ew-section ew-bg-white" id="roles" aria-labelledby="roles-heading">
+            <div class="ew-container">
+                <header class="ew-section-head ew-reveal">
+                    <span class="ew-eyebrow">THE ENTERTAINMENT ECOSYSTEM</span>
+                    <h2 id="roles-heading">Built for Talent, Production Seekers &amp; Service Enablers</h2>
+                    <p>Inspired by a balanced three-pillar marketplace connecting creators, opportunity providers, and production infrastructure.</p>
+                </header>
+
+                <!-- 3-Pillar Triangle Overview -->
+                <div class="ew-triangle-strip ew-reveal">
+                    <div class="ew-pillar-box">
+                        <span class="ew-pillar-badge">PILLAR 01 &bull; TALENT</span>
+                        <h3>Creators &amp; Performers</h3>
+                        <p>Actors, models, singers, dancers, directors, and influencers showcasing verified portfolios.</p>
+                    </div>
+                    <div class="ew-pillar-box is-purple">
+                        <span class="ew-pillar-badge">PILLAR 02 &bull; SEEKERS</span>
+                        <h3>Studios, Events &amp; Brands</h3>
+                        <p>Casting houses, production companies, event organizers, and brands hiring verified talent.</p>
+                    </div>
+                    <div class="ew-pillar-box is-gold">
+                        <span class="ew-pillar-badge">PILLAR 03 &bull; ENABLERS</span>
+                        <h3>Venues &amp; Production Vendors</h3>
+                        <p>Sound, camera, lighting, set decor, and venue partners powering every shoot and live show.</p>
+                    </div>
+                </div>
+
+                <!-- Alternating Image-and-Content Role Sections -->
+                <div class="ew-alt-stack">
+                    <article class="ew-alt-row ew-reveal">
+                        <div class="ew-alt-media"><img src="/images/talent-actor.jpg" loading="lazy" alt="Entertainment Professionals"></div>
+                        <div class="ew-alt-copy">
+                            <span class="ew-role-tag">ENTERTAINMENT PROFESSIONALS</span>
+                            <h3>Showcase Profiles, Skills, Portfolios &amp; Experience</h3>
+                            <p>Actors, directors, singers, makeup artists, and cinematographers maintain a verified digital portfolio, upload showreels, and respond to auditions and brand invites.</p>
+                            <a href="/actors-login.html" class="ew-btn-primary">Open Professionals Portal &rarr;</a>
+                        </div>
+                    </article>
+
+                    <article class="ew-alt-row is-reverse ew-reveal">
+                        <div class="ew-alt-media"><img src="/images/studio-galaxy-stage.jpg" loading="lazy" alt="Casting and Production Companies"></div>
+                        <div class="ew-alt-copy">
+                            <span class="ew-role-tag">CASTING &amp; PRODUCTION COMPANIES</span>
+                            <h3>Discover Talent &amp; Manage Production Opportunities</h3>
+                            <p>Publish structured casting calls, review applicant reels, shortlist verified artists, and coordinate studio schedules and investor pitches in one workspace.</p>
+                            <a href="/login.html" class="ew-btn-primary">Open Casting &amp; Production &rarr;</a>
+                        </div>
+                    </article>
+
+                    <article class="ew-alt-row ew-reveal">
+                        <div class="ew-alt-media"><img src="/images/vendor-slide-2.jpg" loading="lazy" alt="Event Organizers"></div>
+                        <div class="ew-alt-copy">
+                            <span class="ew-role-tag">EVENT ORGANIZERS</span>
+                            <h3>Discover Professionals, Book Venues &amp; Organize Events</h3>
+                            <p>Plan concerts, film premieres, college fests, and corporate shows by booking verified artists, locking venue dates, and issuing audience passes.</p>
+                            <a href="/events-login.html" class="ew-btn-primary">Open Event Management &rarr;</a>
+                        </div>
+                    </article>
+
+                    <article class="ew-alt-row is-reverse ew-reveal">
+                        <div class="ew-alt-media"><img src="/images/vendor-slide-1.jpg" loading="lazy" alt="Vendors and Venues"></div>
+                        <div class="ew-alt-copy">
+                            <span class="ew-role-tag">VENDORS &amp; VENUE PARTNERS</span>
+                            <h3>Showcase Services, Venues, Equipment &amp; Business Offerings</h3>
+                            <p>List shooting floors, banquet halls, camera rigs, sound desks, lighting, and logistics across 8 vendor categories with instant quotation workflows.</p>
+                            <a href="/vendors-login.html" class="ew-btn-primary">Open Vendors Portal &rarr;</a>
+                        </div>
+                    </article>
+
+                    <article class="ew-alt-row ew-reveal">
+                        <div class="ew-alt-media"><img src="/images/talent-model.jpg" loading="lazy" alt="Brand Promotions and Influencers"></div>
+                        <div class="ew-alt-copy">
+                            <span class="ew-role-tag">BRAND PROMOTIONS</span>
+                            <h3>Connect Brands with Influencers &amp; Creative Professionals</h3>
+                            <p>Launch ad campaigns, product endorsements, and event sponsorships by collaborating directly with verified influencers, actors, and production teams.</p>
+                            <a href="/brands-login.html" class="ew-btn-primary">Open Brand Promotions &rarr;</a>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. NETWORKING AND COLLABORATION -->
+        <section class="ew-section ew-bg-light" id="about-us" aria-labelledby="network-heading">
+            <div class="ew-container">
+                <div class="ew-network-grid">
+                    <div class="ew-network-copy ew-reveal">
+                        <span class="ew-eyebrow">NETWORKING &amp; COLLABORATION</span>
+                        <h2 id="network-heading">One Connected Network Across Every Entertainment Stakeholder</h2>
+                        <p>Entertainment World bridges the gap between creative talent, production leadership, live event execution, and commercial brand sponsorships.</p>
+
+                        <ul class="ew-stakeholder-list">
+                            <li><strong>Professionals</strong><span>Verified actors, models, directors, singers, and crew</span></li>
+                            <li><strong>Casting Agencies</strong><span>Structured audition pipelines and talent shortlisting</span></li>
+                            <li><strong>Production Houses</strong><span>End-to-end crew, studio, and investor coordination</span></li>
+                            <li><strong>Event Organizers</strong><span>Live shows, concerts, award nights, and ticketing</span></li>
+                            <li><strong>Venue Vendors</strong><span>Studios, banquet halls, convention centers, and sets</span></li>
+                            <li><strong>Service Vendors</strong><span>Camera, lighting, audio, costume, catering, and logistics</span></li>
+                            <li><strong>Brands &amp; Influencers</strong><span>Sponsored campaigns, ads, and creator partnerships</span></li>
+                        </ul>
+                    </div>
+
+                    <div class="ew-network-gallery ew-reveal">
+                        <img src="/images/tour/tour-step3.jpg" loading="lazy" alt="Production team collaborating on set">
+                        <img src="/images/tour/tour-step4.jpg" loading="lazy" alt="Live stage and entertainment networking">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. PLATFORM STATISTICS (CONFIGURABLE SAMPLE PLACEHOLDER VALUES) -->
+        <section class="ew-stats-band" id="stats" aria-labelledby="stats-heading">
+            <div class="ew-container">
+                <header class="ew-stats-head">
+                    <h2 id="stats-heading">Platform Ecosystem Snapshot</h2>
+                    <span class="ew-sample-badge">Configurable Sample Metrics</span>
+                </header>
+
+                <div class="ew-stats-grid" id="ew-stats-grid">
+                    <div class="ew-stat-card">
+                        <strong class="ew-stat-num" data-stat-key="professionals" data-target="1250" data-suffix="+">0</strong>
+                        <span>Verified Professionals</span>
+                    </div>
+                    <div class="ew-stat-card">
+                        <strong class="ew-stat-num" data-stat-key="productions" data-target="180" data-suffix="+">0</strong>
+                        <span>Casting &amp; Production Houses</span>
+                    </div>
+                    <div class="ew-stat-card">
+                        <strong class="ew-stat-num" data-stat-key="vendors" data-target="320" data-suffix="+">0</strong>
+                        <span>Venues &amp; Service Vendors</span>
+                    </div>
+                    <div class="ew-stat-card">
+                        <strong class="ew-stat-num" data-stat-key="events" data-target="95" data-suffix="+">0</strong>
+                        <span>Events &amp; Brand Campaigns</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 8. TESTIMONIALS CAROUSEL (CLEARLY MARKED SAMPLE CONTENT) -->
+        <section class="ew-section ew-bg-white" id="testimonials" aria-labelledby="testimonials-heading">
+            <div class="ew-container">
+                <header class="ew-section-head ew-reveal">
+                    <span class="ew-eyebrow">COMMUNITY STORIES &bull; SAMPLE SHOWCASE</span>
+                    <h2 id="testimonials-heading">How Teams Use Entertainment World</h2>
+                    <p>Illustrative sample stories demonstrating workflows for professionals, vendors, and event organizers.</p>
+                </header>
+
+                <div class="ew-testi-wrap ew-reveal">
+                    <button type="button" class="ew-testi-nav" id="ew-testi-prev" aria-label="Previous testimonial">&#10094;</button>
+                    <div class="ew-testi-viewport">
+                        <div class="ew-testi-track" id="ew-testi-track">
+                            <article class="ew-testi-card">
+                                <span class="ew-sample-pill">Sample Professional Story</span>
+                                <blockquote>&ldquo;Having my showreel, headshots, and audition applications inside one verified profile makes connecting with casting teams much faster.&rdquo;</blockquote>
+                                <div class="ew-testi-author">
+                                    <img src="/images/avatars/actor-female-1.jpg" loading="lazy" alt="Sample Actor Profile">
+                                    <div><strong>Ananya Sharma</strong><span>Actor &amp; Performer (Sample Profile)</span></div>
+                                </div>
+                            </article>
+
+                            <article class="ew-testi-card">
+                                <span class="ew-sample-pill">Sample Vendor Story</span>
+                                <blockquote>&ldquo;Managing studio floor availability, camera rental inquiries, and PDF quotations from one vendor dashboard streamlines production bookings.&rdquo;</blockquote>
+                                <div class="ew-testi-author">
+                                    <img src="/images/avatars/producer-male-1.jpg" loading="lazy" alt="Sample Vendor Profile">
+                                    <div><strong>Vikram Rao</strong><span>Studio &amp; Equipment Partner (Sample Profile)</span></div>
+                                </div>
+                            </article>
+
+                            <article class="ew-testi-card">
+                                <span class="ew-sample-pill">Sample Event Organizer Story</span>
+                                <blockquote>&ldquo;From shortlisting live performers to locking banquet venues and coordinating brand sponsors, everything stays organized in one place.&rdquo;</blockquote>
+                                <div class="ew-testi-author">
+                                    <img src="/images/avatars/director-female-1.jpg" loading="lazy" alt="Sample Event Organizer Profile">
+                                    <div><strong>Meera Nair</strong><span>Live Event Producer (Sample Profile)</span></div>
+                                </div>
+                            </article>
+                        </div>
+                    </div>
+                    <button type="button" class="ew-testi-nav" id="ew-testi-next" aria-label="Next testimonial">&#10095;</button>
+                </div>
+                <div class="ew-testi-dots" id="ew-testi-dots"></div>
+            </div>
+        </section>
+
+        <!-- 9. CALL TO ACTION -->
+        <section class="ew-cta-section" aria-labelledby="cta-heading">
+            <div class="ew-container ew-cta-inner ew-reveal">
+                <span class="ew-eyebrow is-gold">START YOUR JOURNEY</span>
+                <h2 id="cta-heading">Be Part of the Entertainment World</h2>
+                <p>Choose your workspace to showcase talent, book venues and equipment, organize live events, or discover verified opportunities.</p>
+                <div class="ew-cta-actions">
+                    <a href="/actors-login.html" class="ew-btn-gold">Join as Professional</a>
+                    <a href="/vendors-login.html" class="ew-btn-white">Register as Vendor</a>
+                    <a href="/events-login.html" class="ew-btn-white">Join as Event Organizer</a>
+                    <a href="#categories" class="ew-btn-glass">Explore Opportunities</a>
+                </div>
+            </div>
+        </section>
     </main>
 
-    <!-- Subscription Plans Section (#plans) -->
-    <section id="plans" class="ew-plans-section">
-        <div class="ew-home-container">
-            <div class="ew-home-section-head">
-                <div>
-                    <span class="ew-home-kicker">TRANSPARENT INR PRICING</span>
-                    <h2>Subscription Plans by Module</h2>
+    <!-- 10. COMPLETE DARK NAVY FOOTER -->
+    <footer class="ew-footer" id="contact">
+        <div class="ew-container">
+            <div class="ew-footer-grid">
+                <div class="ew-footer-brand">
+                    <div class="ew-brand">
+                        <span class="ew-brand-mark" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="#F5B841"/>
+                            </svg>
+                        </span>
+                        <span class="ew-brand-text"><strong>Entertainment World&trade;</strong></span>
+                    </div>
+                    <p>A full-service entertainment business platform connecting professionals, casting houses, event organizers, venues, vendors, brands, and audiences.</p>
+                    <div class="ew-social-links" aria-label="Social Media">
+                        <a href="#contact" aria-label="Instagram">IG</a>
+                        <a href="#contact" aria-label="YouTube">YT</a>
+                        <a href="#contact" aria-label="LinkedIn">IN</a>
+                        <a href="#contact" aria-label="X">X</a>
+                    </div>
                 </div>
-                <p>Select a module tab to compare Free/Starter, Pro/Growth, and Enterprise/VIP plans in ₹.</p>
+
+                <div class="ew-footer-col">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="#top">Home</a></li>
+                        <li><a href="#about-us">About Us</a></li>
+                        <li><a href="#how-it-works">How It Works</a></li>
+                        <li><a href="/pricing.html">Pricing</a></li>
+                        <li><a href="/passes.html">Event Passes</a></li>
+                    </ul>
+                </div>
+
+                <div class="ew-footer-col">
+                    <h4>Industry Categories</h4>
+                    <ul>
+                        <li><a href="#categories">Actors &amp; Models</a></li>
+                        <li><a href="#categories">Film Production &amp; Directors</a></li>
+                        <li><a href="#categories">Event Management</a></li>
+                        <li><a href="#categories">Venues &amp; Equipment Rentals</a></li>
+                        <li><a href="#categories">Brand Promotions &amp; Influencers</a></li>
+                    </ul>
+                </div>
+
+                <div class="ew-footer-col">
+                    <h4>User Portals</h4>
+                    <ul>
+                        <li><a href="/actors-login.html">Professionals Portal</a></li>
+                        <li><a href="/login.html">Casting &amp; Production</a></li>
+                        <li><a href="/vendors-login.html">Vendors &amp; Venues</a></li>
+                        <li><a href="/events-login.html">Event Management</a></li>
+                        <li><a href="/brands-login.html">Brand Promotions</a></li>
+                        <li><a href="/influencer-login.html">Influencer Portal</a></li>
+                        <li><a href="/users-login.html">Audience Portal</a></li>
+                        <li><a href="/investor-login.html">Investor Deal Rooms</a></li>
+                    </ul>
+                </div>
+
+                <div class="ew-footer-col">
+                    <h4>Contact &amp; Legal</h4>
+                    <ul>
+                        <li><span>Hyderabad, Telangana, India</span></li>
+                        <li><a href="mailto:info@entertainmentworld.com">info@entertainmentworld.com</a></li>
+                        <li><a href="tel:+919876543210">+91 98765 43210</a></li>
+                        <li><button type="button" class="ew-footer-link-btn" data-open-contact>Send an Enquiry &rarr;</button></li>
+                        <li><button type="button" class="ew-footer-link-btn" data-open-terms>Privacy Policy &amp; Terms</button></li>
+                    </ul>
+                </div>
             </div>
 
-            <div id="planRoleTabs" class="ew-plan-tabs" role="tablist" aria-label="Module subscription plans"></div>
-            <div id="planCardsGrid" class="ew-pricing-grid"></div>
-        </div>
-    </section>
-
-    <!-- About Us (#about-us) in Paragraph Format -->
-    <section id="about-us" class="ew-section-pad">
-        <div class="ew-home-container">
-            <div style="background:#ffffff;border:1px solid var(--ew-border);border-radius:18px;padding:32px 36px;box-shadow:0 4px 16px rgba(15,23,42,0.04);">
-                <span class="ew-home-kicker">ABOUT US</span>
-                <h2 style="margin:8px 0 14px;font-size:28px;letter-spacing:-0.02em;color:var(--ew-text);">About Entertainment World</h2>
-                <p style="margin:0 0 14px;color:#334155;font-size:15px;line-height:1.75;">
-                    Entertainment World is a unified casting, content, and event collaboration marketplace built to connect every corner of the media and entertainment industry. From actors, models, singers, and influencers building digital portfolios to production houses, event organizers, equipment vendors, and brand sponsors, our platform brings verified talent and real opportunities together in one seamless light-mode workspace.
-                </p>
-                <p style="margin:0;color:#475569;font-size:15px;line-height:1.75;">
-                    With Super Admin KYC verification, 0% booking commission on Brand subscriptions, direct Apply / Pitch workflows into the Brand Applicant Inbox, private Investor Deal Rooms for funding-open film slates, and audience streaming with live event passes, Entertainment World empowers creators and partners to discover, collaborate, and grow with confidence.
-                </p>
-            </div>
-        </div>
-    </section>
-
-    <!-- Contact Us (#contact-us) -->
-    <section id="contact-us" class="ew-section-pad" style="background:#ffffff;border-top:1px solid var(--ew-border);position:relative;">
-        <div class="ew-home-container" style="max-width:560px;text-align:center;">
-            <h2 style="margin:0;font-size:34px;letter-spacing:-0.03em;color:var(--ew-text);">Contact Us</h2>
-            <p style="margin:10px 0 28px;color:var(--ew-muted);font-size:15px;">What can we help you with?</p>
-            <form id="homeContactForm" style="display:flex;flex-direction:column;gap:16px;text-align:left;">
-                <label style="display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600;color:#334155;">Name
-                    <input type="text" name="name" required placeholder="Enter your name" style="width:100%;padding:12px 14px;border:1px solid var(--ew-border);border-radius:10px;font:inherit;background:#ffffff;color:var(--ew-text);">
-                </label>
-                <label style="display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600;color:#334155;">Email
-                    <input type="email" name="email" required placeholder="Enter your email" style="width:100%;padding:12px 14px;border:1px solid var(--ew-border);border-radius:10px;font:inherit;background:#ffffff;color:var(--ew-text);">
-                </label>
-                <label style="display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600;color:#334155;">Message
-                    <textarea name="message" rows="5" required placeholder="Enter your message" style="width:100%;padding:12px 14px;border:1px solid var(--ew-border);border-radius:10px;font:inherit;background:#ffffff;color:var(--ew-text);resize:vertical;"></textarea>
-                </label>
-                <button type="submit" style="width:100%;padding:13px 18px;border:0;border-radius:10px;background:#9ca3af;color:#ffffff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background 0.15s ease;" onmouseover="this.style.background='#e11d48'" onmouseout="this.style.background='#9ca3af'">Submit</button>
-                <p id="homeContactStatus" style="margin:2px 0 0;font-size:13.5px;font-weight:600;color:#047857;text-align:center;" role="status"></p>
-            </form>
-        </div>
-        <button type="button" id="homeScrollTopBtn" aria-label="Scroll to top" style="position:fixed;right:24px;bottom:24px;display:inline-flex;align-items:center;gap:8px;background:transparent;border:0;cursor:pointer;font:inherit;font-size:13px;font-weight:650;color:#334155;z-index:55;">
-            Up <span style="width:36px;height:36px;border-radius:50%;border:1px solid #cbd5e1;background:#ffffff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(15,23,42,0.08);">&#8593;</span>
-        </button>
-    </section>
-
-    <footer class="ew-home-footer">
-        <div class="ew-home-footer-inner">
-            <span>&copy; 2026 Entertainment World &bull; Unified Talent, Event, Brand &amp; Studio Network</span>
-            <div class="ew-home-footer-links">
-                <a href="/actors-login.html">Professionals</a>
-                <a href="/login.html">Casting</a>
-                <a href="/events-login.html">Events</a>
-                <a href="/brands-login.html">Brands</a>
-                <a href="/vendors-login.html">Vendors</a>
-                <a href="/investor-login.html">Investors</a>
-                <a href="/users-login.html">Users</a>
-                <a href="/admin-login.html">Admin</a>
+            <div class="ew-footer-bottom">
+                <span>&copy; 2026 Entertainment World&trade;. All Rights Reserved.</span>
+                <span>
+                    <button type="button" class="ew-footer-link-btn" data-open-terms>Privacy Policy</button> &bull;
+                    <button type="button" class="ew-footer-link-btn" data-open-terms>Terms &amp; Conditions</button>
+                </span>
             </div>
         </div>
     </footer>
 
-    <script>
-        (function () {
-            const select = document.getElementById('heroDashboardSelect');
-            const goBtn = document.getElementById('heroSeeDashboardBtn');
-            if (select && goBtn) {
-                goBtn.addEventListener('click', () => {
-                    window.location.href = select.value || '/actors-login.html';
-                });
-            }
+    <!-- Portal Role Picker Modal (Preserves All Existing Login & Registration Routes) -->
+    <div id="ew-portal-modal" class="ew-portal-modal" role="dialog" aria-modal="true" aria-labelledby="ew-portal-modal-title" hidden>
+        <div class="ew-portal-modal-card">
+            <div class="ew-portal-modal-head">
+                <div><h3 id="ew-portal-modal-title">Select Your Portal</h3><p id="ew-portal-modal-sub">Choose your Entertainment World role to continue.</p></div>
+                <button type="button" id="ew-portal-modal-close" class="ew-portal-modal-close" aria-label="Close portal selector">&times;</button>
+            </div>
+            <div class="ew-portal-grid">
+                <a class="ew-portal-choice" href="/actors-login.html"><div><strong>Professionals</strong><span>Actors, Directors, Singers</span></div><span>&rarr;</span></a>
+                <a class="ew-portal-choice" href="/login.html"><div><strong>Casting &amp; Production</strong><span>Auditions &amp; Studios</span></div><span>&rarr;</span></a>
+                <a class="ew-portal-choice" href="/vendors-login.html"><div><strong>Vendor Management</strong><span>Venues &amp; Equipment</span></div><span>&rarr;</span></a>
+                <a class="ew-portal-choice" href="/events-login.html"><div><strong>Event Management</strong><span>Shows &amp; Premieres</span></div><span>&rarr;</span></a>
+                <a class="ew-portal-choice" href="/brands-login.html"><div><strong>Brand Promotions</strong><span>Campaigns &amp; Ads</span></div><span>&rarr;</span></a>
+                <a class="ew-portal-choice" href="/influencer-login.html"><div><strong>Influencer</strong><span>Creator Collaborations</span></div><span>&rarr;</span></a>
+                <a class="ew-portal-choice" href="/users-login.html"><div><strong>Audience</strong><span>Streaming &amp; Passes</span></div><span>&rarr;</span></a>
+                <a class="ew-portal-choice" href="/investor-login.html"><div><strong>Investors</strong><span>Film Equity &amp; Deal Rooms</span></div><span>&rarr;</span></a>
+                <a class="ew-portal-choice" href="/admin-login.html"><div><strong>Admin</strong><span>Governance &amp; Verification</span></div><span>&rarr;</span></a>
+            </div>
+        </div>
+    </div>
 
-            const planCatalog = {
-                Professionals: {
-                    login: '/actors-login.html',
-                    tiers: [
-                        { name: 'Free', badge: 'Starter', price: '₹0', period: '/ month', features: ['Create verified talent profile', '5 portfolio uploads', 'Apply to casting & brand calls', 'Availability calendar'] },
-                        { name: 'Pro', badge: 'Most Popular', price: '₹199', period: '/ month', featured: true, features: ['20 portfolio & showreel uploads', 'AI Portfolio Builder & analytics', 'AI Audition Practice (5/mo)', 'Priority brand campaign pitching'] },
-                        { name: 'VIP / Studio Pro', badge: 'Enterprise', price: '₹399', period: '/ month', features: ['50 portfolio uploads', 'AI Audition Practice (20/mo)', '500 wishlist saves & priority badge', 'Dedicated talent support'] }
-                    ]
-                },
-                Vendors: {
-                    login: '/vendors-login.html',
-                    tiers: [
-                        { name: 'Free', badge: 'Starter', price: '₹0', period: '/ month', features: ['Vendor & studio profile', '1 equipment/venue listing', '5 photos per listing', 'Booking enquiry inbox'] },
-                        { name: 'Growth', badge: 'Popular', price: '₹999', period: '/ month', featured: true, features: ['3 listings & 20 photos/listing', '360° Venue Tour & availability', 'Multi-location management', 'Pitch directly to Brand shoots'] },
-                        { name: 'Enterprise', badge: 'Scale', price: '₹2,499', period: '/ month', features: ['10 listings & 50 photos/listing', '10 team member accounts', 'Detailed analytics & report export', 'Priority vendor verification'] }
-                    ]
-                },
-                'Event Management': {
-                    login: '/events-login.html',
-                    tiers: [
-                        { name: 'Starter', badge: 'Free', price: '₹0', period: '/ month', features: ['Organizer profile', '1 active live event', 'Basic talent & vendor search', 'Booking request management'] },
-                        { name: 'Growth', badge: 'Popular', price: '₹799', period: '/ month', featured: true, features: ['5 active events & team builder', 'AI Professional Matching (20/mo)', 'Event budget planner', 'Pitch sponsorships to Brands'] },
-                        { name: 'Enterprise', badge: 'Scale', price: '₹1,999', period: '/ month', features: ['20 active events', 'AI Professional Matching (100/mo)', '10 team accounts & detailed reports', 'Dedicated event coordinator'] }
-                    ]
-                },
-                'Casting Productions': {
-                    login: '/login.html',
-                    tiers: [
-                        { name: 'Starter', badge: 'Free', price: '₹0', period: '/ month', features: ['Studio profile & verification', '1 active casting call', 'Basic talent search', '20 saved talent profiles'] },
-                        { name: 'Pro', badge: 'Popular', price: '₹999', period: '/ month', featured: true, features: ['5 active casting calls', 'AI Talent Matching (20/mo)', 'Virtual auditions & Crew Builder', '3 studio team accounts'] },
-                        { name: 'Enterprise', badge: 'Studio', price: '₹2,499', period: '/ month', features: ['20 active casting calls', 'AI Talent Matching (100/mo)', 'Emergency talent search & analytics', '10 studio team accounts'] }
-                    ]
-                },
-                'Brand Promotions': {
-                    login: '/brands-login.html',
-                    tiers: [
-                        { name: 'Brand Starter / Starter', badge: 'Starter', price: '₹1,999', period: '/ month', features: ['5 campaigns/mo (2 Ad / Shoot)', '30 talent contact unlocks/mo', '0% booking commission', '1 user seat & basic stats'] },
-                        { name: 'Brand Growth / Pro', badge: 'Popular', price: '₹4,999', period: '/ month', featured: true, features: ['20 campaigns/mo (10 Ad / Shoot)', '150 talent contact unlocks/mo', '0% booking commission & reach insights', '3 user seats & Applicant Inbox'] },
-                        { name: 'Agency / Enterprise', badge: 'Enterprise', price: '₹9,999', period: '/ month', features: ['Unlimited campaigns & contact unlocks', 'Full campaign analytics & audience insights', '0% booking commission & dedicated support', '10 user seats & Team Builder'] }
-                    ]
-                },
-                Users: {
-                    login: '/users-login.html',
-                    tiers: [
-                        { name: 'Free Viewer', badge: 'Free', price: '₹0', period: '/ month', features: ['Stream public trailers & reels', 'Browse upcoming live events', 'Follow actors, studios & brands', 'Basic event pass booking'] },
-                        { name: 'Streaming Plus', badge: 'Popular', price: '₹149', period: '/ month', featured: true, features: ['Ad-free HD movie & series streaming', 'Early access to premiere passes', 'Exclusive behind-the-scenes clips', 'Priority event seat selection'] },
-                        { name: 'VIP All-Access', badge: 'VIP', price: '₹499', period: '/ month', features: ['4K streaming + offline downloads', 'VIP backstage & premiere passes', '2 complimentary event tickets/quarter', 'Direct Q&A fan club invites'] }
-                    ]
-                },
-                Investors: {
-                    login: '/investor-login.html',
-                    tiers: [
-                        { name: 'Angel Starter', badge: 'Starter', price: '₹0', period: '/ month', features: ['Browse funding-open film slates', 'View public studio profiles', 'Save up to 10 project pitches', 'Standard ROI summary cards'] },
-                        { name: 'Syndicate Pro', badge: 'Popular', price: '₹2,999', period: '/ month', featured: true, features: ['Access verified Studio Deal Rooms', 'Full budget & waterfall breakdowns', 'Direct co-production chat with studios', 'Term-sheet & milestone alerts'] },
-                        { name: 'Fund / VIP Partner', badge: 'Enterprise', price: '₹9,999', period: '/ month', features: ['Unlimited Deal Rooms & slate analytics', 'Priority first-look studio pitches', 'Multi-partner syndicate seats', 'Dedicated investment desk support'] }
-                    ]
-                }
-            };
+    <!-- Contact Enquiry Modal (Wired to POST /api/public/contact-enquiries) -->
+    <div id="ew-contact-modal" class="ew-portal-modal" role="dialog" aria-modal="true" aria-labelledby="ew-contact-modal-title" hidden>
+        <div class="ew-portal-modal-card is-compact">
+            <div class="ew-portal-modal-head">
+                <div><h3 id="ew-contact-modal-title">Contact Entertainment World</h3><p>Hyderabad, Telangana, India &bull; info@entertainmentworld.com</p></div>
+                <button type="button" id="ew-contact-modal-close" class="ew-portal-modal-close" aria-label="Close Contact Us">&times;</button>
+            </div>
+            <form id="homeContactForm" class="ew-contact-form" novalidate>
+                <input type="text" name="name" class="ew-contact-input" placeholder="Your Full Name" required>
+                <input type="email" name="email" class="ew-contact-input" placeholder="Your Email Address" required>
+                <textarea name="message" rows="3" class="ew-contact-input" placeholder="Tell us how we can help..." required></textarea>
+                <button type="submit" class="ew-btn-primary" style="width:100%;justify-content:center;">Send Message</button>
+                <div id="homeContactStatus" style="font-size:0.84rem;font-weight:600;min-height:18px;"></div>
+            </form>
+        </div>
+    </div>
 
-            const tabsBox = document.getElementById('planRoleTabs');
-            const gridBox = document.getElementById('planCardsGrid');
-            const roles = Object.keys(planCatalog);
-            let activeRole = 'Brand Promotions';
-
-            function renderPlans() {
-                tabsBox.innerHTML = roles.map((r) => `
-                    <button type="button" class="ew-plan-tab ${r === activeRole ? 'active' : ''}" role="tab" aria-selected="${r === activeRole}" data-role="${r}">${r}</button>
-                `).join('');
-                const cfg = planCatalog[activeRole];
-                gridBox.innerHTML = cfg.tiers.map((t) => `
-                    <article class="ew-pricing-card ${t.featured ? 'featured' : ''}">
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                            <h3 style="margin:0;font-size:19px;">${t.name}</h3>
-                            <span class="module-tag" style="${t.featured ? 'background:#fff1f2;color:#be123c;' : ''}">${t.badge}</span>
-                        </div>
-                        <div class="ew-pricing-price">${t.price} <small>${t.period}</small></div>
-                        <ul class="ew-pricing-list">${t.features.map((f) => `<li>${f}</li>`).join('')}</ul>
-                        <a href="${cfg.login}" class="${t.featured ? 'ew-btn-solid' : 'ew-btn-outline'}" style="text-align:center;">Get Started &rarr;</a>
-                    </article>
-                `).join('');
-                tabsBox.querySelectorAll('.ew-plan-tab').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        activeRole = btn.dataset.role;
-                        renderPlans();
-                    });
-                });
-            }
-
-            renderPlans();
-
-            const dropdowns = Array.from(document.querySelectorAll('.ew-nav-dropdown'));
-            function closeAllDropdowns() {
-                dropdowns.forEach((d) => {
-                    d.classList.remove('open');
-                    const b = d.querySelector('.ew-nav-dropdown-btn');
-                    if (b) b.setAttribute('aria-expanded', 'false');
-                });
-            }
-            dropdowns.forEach((dd) => {
-                const btn = dd.querySelector('.ew-nav-dropdown-btn');
-                if (!btn) return;
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const isOpen = dd.classList.contains('open');
-                    closeAllDropdowns();
-                    if (!isOpen) {
-                        dd.classList.add('open');
-                        btn.setAttribute('aria-expanded', 'true');
-                    }
-                });
-            });
-            document.addEventListener('click', (e) => {
-                if (!e.target.closest('.ew-nav-dropdown')) closeAllDropdowns();
-            });
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') closeAllDropdowns();
-            });
-
-            document.querySelectorAll('[data-plan-jump]').forEach((item) => {
-                item.addEventListener('click', () => {
-                    const role = item.dataset.planJump;
-                    if (planCatalog[role]) {
-                        activeRole = role;
-                        renderPlans();
-                    }
-                    closeAllDropdowns();
-                    document.getElementById('plans')?.scrollIntoView({ behavior: 'smooth' });
-                });
-            });
-
-            document.getElementById('homeContactForm')?.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const status = document.getElementById('homeContactStatus');
-                const submitBtn = form.querySelector('button[type="submit"]');
-                const name = form.elements.name.value.trim();
-                const email = form.elements.email.value.trim();
-                const message = form.elements.message.value.trim();
-                if (!name || !email || !message) {
-                    if (status) {
-                        status.style.color = '#e11d48';
-                        status.textContent = 'Please fill in your name, email, and message.';
-                    }
-                    return;
-                }
-                if (submitBtn) {
-                    submitBtn.disabled = true;
-                    submitBtn.textContent = 'Sending...';
-                }
-                try {
-                    const res = await fetch('/api/public/contact-enquiries', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ name, email, message })
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok) throw new Error(data.message || 'Unable to send enquiry.');
-                    if (status) {
-                        status.style.color = '#059669';
-                        status.textContent = data.message || ('Thank you, ' + name + '! Your enquiry has been sent directly to the Admin team.');
-                    }
-                    form.reset();
-                } catch (err) {
-                    if (status) {
-                        status.style.color = '#e11d48';
-                        status.textContent = err.message || 'Something went wrong. Please try again.';
-                    }
-                } finally {
-                    if (submitBtn) {
-                        submitBtn.disabled = false;
-                        submitBtn.textContent = 'Submit';
-                    }
-                }
-            });
-            document.getElementById('homeScrollTopBtn')?.addEventListener('click', () => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
-        })();
-    </script>
+    <script src="/js/landing.js?v=12" defer></script>
+    <script src="/js/ew-terms.js?v=1" defer></script>
 </body>
 </html>
