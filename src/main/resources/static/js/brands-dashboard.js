@@ -57,6 +57,7 @@
             talents: 'Discover talent',
             wishlist: 'Wishlist',
             campaigns: 'Project posts',
+            'promotional-posts': 'Promotional posts',
             messages: 'Messages',
             reviews: 'Creator reviews',
             requests: 'Requests & alerts',
@@ -71,6 +72,7 @@
         if (page === 'talents') searchTalents();
         if (page === 'wishlist') loadWishlist();
         if (page === 'campaigns') loadCampaigns();
+        if (page === 'promotional-posts') loadPromotionalPosts();
         if (page === 'messages') loadMessageContacts();
         if (page === 'reviews') loadReviews();
         if (page === 'requests') loadRequestsAndNotifications();
@@ -403,10 +405,16 @@
 
     async function loadCampaigns() {
         try {
-            const items = await api('/campaigns');
+            const [items, viewData] = await Promise.all([
+                api('/campaigns'),
+                api('/promo-views').catch(() => ({ byCampaignId: {}, totalViews: 0 }))
+            ]);
+            const viewsByCampaign = viewData?.byCampaignId || {};
             allCampaigns = items;
             const box = $('#campaignResults');
-            box.innerHTML = items.length ? items.map((c) => `
+            box.innerHTML = items.length ? items.map((c) => {
+                const vw = viewsByCampaign[String(c.id)] || { views: 0, uniqueViewers: 0 };
+                return `
                 <article class="card">
                     <div class="card-top">
                         <div><h3>${esc(c.title)}</h3><div class="muted">${esc(c.shootType || 'Collaboration')} · ${esc(c.shootCity || 'Remote')}</div></div>
@@ -416,12 +424,13 @@
                     <div>
                         <span class="tag">${esc(c.deliverables || 'Deliverables to discuss')}</span>
                         <span class="tag">${money(c.budgetPerTalent)} / talent</span>
+                        <span class="tag" style="background:#ecfdf5;color:#065f46;font-weight:700;">👁 ${Number(vw.views || 0)} views (${Number(vw.uniqueViewers || 0)} unique)</span>
                         ${c.usageRightsDuration ? `<span class="tag">${esc(c.usageRightsDuration)} usage rights</span>` : ''}
                     </div>
                     <p class="muted" style="font-size:12px">Posted ${esc((c.createdAt || '').replace('T', ' ').slice(0, 16))}</p>
                     <div class="card-actions"><button class="button secondary" data-edit-campaign="${c.id}">Edit post</button></div>
-                </article>
-            `).join('') : '<div class="empty">No project posts yet. Use the form to post an upcoming ad or collaboration.</div>';
+                </article>`;
+            }).join('') : '<div class="empty">No project posts yet. Use the form to post an upcoming ad or collaboration.</div>';
             const byId = new Map(items.map((c) => [String(c.id), c]));
             box.querySelectorAll('[data-edit-campaign]').forEach((b) => {
                 b.onclick = () => beginCampaignEdit(byId.get(String(b.dataset.editCampaign)));
@@ -430,6 +439,75 @@
             $('#campaignResults').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
         }
     }
+
+    async function loadPromotionalPosts() {
+        const box = $('#promoPostResults');
+        if (!box) return;
+        try {
+            const posts = await api('/promotional-posts');
+            box.innerHTML = posts.length ? posts.map((p) => {
+                const isDirect = /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(p.videoUrl || '') || String(p.videoUrl || '').startsWith('/uploads/');
+                const mediaPreview = isDirect
+                    ? `<video controls playsinline style="width:100%;max-height:190px;border-radius:10px;background:#000;margin:8px 0;" src="${esc(p.videoUrl)}"${p.thumbUrl ? ` poster="${esc(p.thumbUrl)}"` : ''}></video>`
+                    : `<p style="margin:8px 0;"><a class="button secondary" href="${esc(p.videoUrl)}" target="_blank" rel="noopener noreferrer">Open Video Link ↗</a></p>`;
+                return `
+                    <article class="card">
+                        <div class="card-top">
+                            <div><h3>${esc(p.title)}</h3><div class="muted">${esc(p.platforms || 'Entertainment World')} · ${esc(p.targetLocations || 'Pan-India')}</div></div>
+                            <span class="badge">${esc(p.status || 'ACTIVE')}</span>
+                        </div>
+                        ${mediaPreview}
+                        <p class="sub">${esc(p.description || '')}</p>
+                        <div>
+                            <span class="tag" style="background:#ecfdf5;color:#065f46;font-weight:700;">👁 ${Number(p.views || 0)} views (${Number(p.uniqueViewers || 0)} unique)</span>
+                            ${p.offerCode ? `<span class="tag">Code: ${esc(p.offerCode)}</span>` : ''}
+                        </div>
+                        <p class="muted" style="font-size:12px">Published ${esc((p.createdAt || '').replace('T', ' ').slice(0, 16))}</p>
+                        <div class="card-actions"><button type="button" class="button secondary" data-delete-promo-post="${p.id}">Delete</button></div>
+                    </article>`;
+            }).join('') : '<div class="empty">No promotional video posts published yet. Use the form above to upload your first promotional video.</div>';
+
+            box.querySelectorAll('[data-delete-promo-post]').forEach((btn) => {
+                btn.onclick = async () => {
+                    try {
+                        await api(`/promotional-posts/${btn.dataset.deletePromoPost}`, { method: 'DELETE' });
+                        await loadPromotionalPosts();
+                    } catch (err) {
+                        const msg = $('#promoPostMessage');
+                        if (msg) msg.textContent = err.message;
+                    }
+                };
+            });
+        } catch (e) {
+            box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+        }
+    }
+
+    $('#promoPostForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const form = ev.target;
+        const msg = $('#promoPostMessage');
+        const submitBtn = $('#publishPromoPost');
+        if (msg) msg.textContent = '';
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            const fd = new FormData(form);
+            const res = await fetch('/api/v1/brand/promotional-posts', {
+                method: 'POST',
+                credentials: 'same-origin',
+                body: fd
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.message || data.error || 'Could not publish promotional video.');
+            form.reset();
+            if (msg) msg.textContent = 'Promotional video published to User Dashboard!';
+            await loadPromotionalPosts();
+        } catch (err) {
+            if (msg) msg.textContent = err.message;
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    });
 
     function beginCampaignEdit(c) {
         if (!c) return;

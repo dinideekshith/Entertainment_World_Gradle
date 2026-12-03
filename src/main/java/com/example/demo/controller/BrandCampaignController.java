@@ -1,11 +1,20 @@
 package com.example.demo.controller;
 
+import com.example.demo.model.BrandPromotionalPost;
+import com.example.demo.model.MediaPromoView;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.repository.BrandPromotionalPostRepository;
+import com.example.demo.repository.MediaPromoViewRepository;
 import com.example.demo.service.BrandCampaignService;
 import com.example.demo.service.SessionAuthService;
+import in.sp.main.service.FileStorageService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -16,12 +25,130 @@ public class BrandCampaignController {
 
     private final SessionAuthService sessionAuthService;
     private final BrandCampaignService brandCampaignService;
+    private final MediaPromoViewRepository mediaPromoViewRepo;
+    private final BrandPromotionalPostRepository promoPostRepo;
+    private final FileStorageService fileStorage;
 
     public BrandCampaignController(
             SessionAuthService sessionAuthService,
-            BrandCampaignService brandCampaignService) {
+            BrandCampaignService brandCampaignService,
+            MediaPromoViewRepository mediaPromoViewRepo,
+            BrandPromotionalPostRepository promoPostRepo,
+            FileStorageService fileStorage) {
         this.sessionAuthService = sessionAuthService;
         this.brandCampaignService = brandCampaignService;
+        this.mediaPromoViewRepo = mediaPromoViewRepo;
+        this.promoPostRepo = promoPostRepo;
+        this.fileStorage = fileStorage;
+    }
+
+    @GetMapping("/api/v1/brand/promotional-posts")
+    public List<Map<String, Object>> listPromotionalPosts(HttpServletRequest request) {
+        UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
+        List<BrandPromotionalPost> posts = promoPostRepo.findByBrandOrderByCreatedAtDescIdDesc(brand);
+        List<MediaPromoView> rows = mediaPromoViewRepo.findByTargetTypeAndOwnerId("BRAND_PROMO", brand.getId());
+        Map<String, List<MediaPromoView>> byItem = rows.stream()
+                .collect(java.util.stream.Collectors.groupingBy(MediaPromoView::getItemId));
+
+        return posts.stream().map(p -> {
+            String key = "post-" + p.getId();
+            List<MediaPromoView> views = byItem.getOrDefault(key, List.of());
+            long uniqueViewers = views.stream().map(MediaPromoView::getViewerUserId).distinct().count();
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", p.getId());
+            m.put("viewKey", key);
+            m.put("title", p.getTitle());
+            m.put("description", p.getDescription());
+            m.put("videoUrl", p.getVideoUrl());
+            m.put("thumbUrl", p.getThumbUrl());
+            m.put("offerCode", p.getOfferCode());
+            m.put("targetLocations", p.getTargetLocations());
+            m.put("platforms", p.getPlatforms());
+            m.put("status", p.getStatus());
+            m.put("createdAt", p.getCreatedAt());
+            m.put("views", views.size());
+            m.put("uniqueViewers", uniqueViewers);
+            return m;
+        }).toList();
+    }
+
+    @PostMapping(value = "/api/v1/brand/promotional-posts", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> createPromotionalPost(
+            HttpServletRequest request,
+            @RequestParam("title") String title,
+            @RequestParam(value = "description", required = false) String description,
+            @RequestParam(value = "offerCode", required = false) String offerCode,
+            @RequestParam(value = "targetLocations", required = false) String targetLocations,
+            @RequestParam(value = "platforms", required = false) String platforms,
+            @RequestParam(value = "videoUrl", required = false) String externalVideoUrl,
+            @RequestParam(value = "videoFile", required = false) MultipartFile videoFile,
+            @RequestParam(value = "posterFile", required = false) MultipartFile posterFile) {
+        UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
+        if (title == null || title.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Promotional post title is required.");
+        }
+        String storedVideoUrl = null;
+        if (videoFile != null && !videoFile.isEmpty()) {
+            storedVideoUrl = fileStorage.store(videoFile, "brand-promos");
+        } else if (externalVideoUrl != null && !externalVideoUrl.isBlank()) {
+            String trimmed = externalVideoUrl.trim();
+            if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Video URL must start with http:// or https://");
+            }
+            storedVideoUrl = trimmed;
+        }
+        if (storedVideoUrl == null || storedVideoUrl.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please upload a promotional video file or provide a video URL.");
+        }
+        String storedThumbUrl = null;
+        if (posterFile != null && !posterFile.isEmpty()) {
+            storedThumbUrl = fileStorage.store(posterFile, "brand-promos");
+        }
+
+        BrandPromotionalPost post = new BrandPromotionalPost();
+        post.setBrand(brand);
+        post.setTitle(title.trim());
+        post.setDescription(description != null ? description.trim() : "");
+        post.setVideoUrl(storedVideoUrl);
+        post.setThumbUrl(storedThumbUrl);
+        post.setOfferCode(offerCode != null ? offerCode.trim() : "");
+        post.setTargetLocations(targetLocations != null && !targetLocations.isBlank() ? targetLocations.trim() : "Pan-India");
+        post.setPlatforms(platforms != null && !platforms.isBlank() ? platforms.trim() : "Entertainment World");
+        post.setStatus("ACTIVE");
+        BrandPromotionalPost saved = promoPostRepo.save(post);
+        return Map.of("id", saved.getId(), "title", saved.getTitle(), "videoUrl", saved.getVideoUrl());
+    }
+
+    @DeleteMapping("/api/v1/brand/promotional-posts/{id}")
+    public Map<String, Object> deletePromotionalPost(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
+        BrandPromotionalPost post = promoPostRepo.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Promotional post not found."));
+        if (!post.getBrand().getId().equals(brand.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to delete another brand's promotional post.");
+        }
+        promoPostRepo.delete(post);
+        return Map.of("deleted", true);
+    }
+
+    @GetMapping("/api/v1/brand/promo-views")
+    public Map<String, Object> getMyPromoViews(HttpServletRequest request) {
+        UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
+        List<MediaPromoView> rows = mediaPromoViewRepo.findByTargetTypeAndOwnerId("BRAND_PROMO", brand.getId());
+        Map<String, List<MediaPromoView>> byItem = rows.stream()
+                .collect(java.util.stream.Collectors.groupingBy(MediaPromoView::getItemId));
+        Map<String, Map<String, Object>> byCampaignId = new java.util.LinkedHashMap<>();
+        byItem.forEach((itemId, list) -> {
+            long uniqueViewers = list.stream().map(MediaPromoView::getViewerUserId).distinct().count();
+            byCampaignId.put(itemId, Map.of(
+                    "views", list.size(),
+                    "uniqueViewers", uniqueViewers
+            ));
+        });
+        return Map.of(
+                "byCampaignId", byCampaignId,
+                "totalViews", rows.size()
+        );
     }
 
     // ==================== BRAND PROFILE & CAMPAIGNS ====================

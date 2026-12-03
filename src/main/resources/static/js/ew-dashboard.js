@@ -553,12 +553,14 @@
   };
 
   async function renderMoviesReels() {
-    const [ov, reviewData] = await Promise.all([
+    const [ov, reviewData, viewData] = await Promise.all([
       refreshOverview(),
-      EW.api('/api/dashboard/movies-reels/reviews').catch(() => ({ byMovieId: {} }))
+      EW.api('/api/dashboard/movies-reels/reviews').catch(() => ({ byMovieId: {} })),
+      EW.api('/api/dashboard/movies-reels/views').catch(() => ({ byMovieId: {}, totalViews: 0 }))
     ]);
     const c = ov.company;
     const reviewsByMovie = reviewData?.byMovieId || {};
+    const viewsByMovie = viewData?.byMovieId || {};
     let items = [];
     try { items = JSON.parse(c.showreelVideosJson || '[]') || []; } catch (_) {}
 
@@ -608,6 +610,7 @@
     const renderReelCards = (list) => list.length ? list.map((v, idx) => {
       const itemId = v.id || `idx-${idx}`;
       const st = reviewsByMovie[itemId] || { avgRating: 0, ratingCount: 0, commentCount: 0 };
+      const vw = viewsByMovie[itemId] || { views: 0, uniqueViewers: 0 };
       return `
         <div style="border:1px solid var(--border-light); border-radius:14px; overflow:hidden; display:flex; flex-direction:column;">
           <div style="position:relative; height:148px; background:#14131B; cursor:pointer;" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')">
@@ -621,6 +624,7 @@
           <div style="padding:12px; display:flex; flex-direction:column; gap:4px; flex:1;">
             <div style="font-weight:800; font-size:0.92rem;">${EW.esc(v.title)}${v.releaseYear ? ` <span style="font-weight:500; color:var(--text-muted);">(${EW.esc(v.releaseYear)})</span>` : ''}</div>
             <div style="font-size:0.78rem; color:#B45309; font-weight:700;">★ ${Number(st.avgRating || 0).toFixed(1)} (${st.ratingCount || 0} ratings) · <span style="color:var(--text-muted);">💬 ${st.commentCount || 0} comments</span></div>
+            <div style="font-size:0.78rem; color:#0f766e; font-weight:700;">👁 ${Number(vw.views || 0)} views (${Number(vw.uniqueViewers || 0)} unique viewers)</div>
             ${v.description ? `<p style="margin:0; font-size:0.8rem; color:var(--text-body);">${EW.esc(v.description)}</p>` : ''}
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:8px;">
               <button type="button" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')" class="btn btn-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Preview</button>
@@ -653,6 +657,8 @@
                 <label class="form-label">Format <span class="req">*</span></label>
                 <select name="category" class="form-select" required>
                   <option value="Movie">Movie</option>
+                  <option value="Trailer">Movie Trailer / Teaser</option>
+                  <option value="Promotional Video">Promotional Video</option>
                   <option value="Reel">Reel / Short Video</option>
                   <option value="Web Series">Web Series</option>
                   <option value="Ad Film">Ad Film / Commercial</option>
@@ -705,6 +711,8 @@
             <select id="mr-filter-cat" class="form-select" style="max-width:165px;">
               <option value="">All Formats</option>
               <option value="Movie">Movie</option>
+              <option value="Trailer">Movie Trailer / Teaser</option>
+              <option value="Promotional Video">Promotional Video</option>
               <option value="Reel">Reel / Short Video</option>
               <option value="Web Series">Web Series</option>
               <option value="Ad Film">Ad Film / Commercial</option>

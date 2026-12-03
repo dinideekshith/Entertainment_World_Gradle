@@ -1737,6 +1737,14 @@
         state.directory = dir;
         state.network = net;
         renderDirectoryAndNetwork();
+        const sharedActorId = new URLSearchParams(window.location.search).get('actorId');
+        if (sharedActorId && !state._openedSharedActor) {
+            const target = (state.directory || []).find((d) => String(d.id) === String(sharedActorId));
+            if (target) {
+                state._openedSharedActor = true;
+                openPersonModal(target);
+            }
+        }
     }
 
     async function sendConnectionRequest(person) {
@@ -1837,6 +1845,11 @@
             }
         }
 
+        const enrichPerson = (p) => {
+            const match = (state.directory || []).find((d) => Number(d.id) === Number(p.id));
+            return match ? { ...match, ...p, videos: p.videos || match.videos } : p;
+        };
+
         const netBox = $('#network-list');
         if (netBox) {
             netBox.innerHTML = connections.length ? '' : '<div class="ew-panel"><p>No mutual connections yet. Accept an incoming request or connect with a member below — chat unlocks once both members mutually accept.</p></div>';
@@ -1844,17 +1857,20 @@
                 const card = document.createElement('article');
                 card.className = 'ew-app-card';
                 card.innerHTML = `
-                    <div class="ew-app-info">
-                        <h3>${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span> <span class="ew-badge accepted">Connected ✓</span></h3>
+                    <div class="ew-app-info net-profile-trigger" style="cursor:pointer;" title="Click to view profile">
+                        <h3 style="text-decoration:underline;text-decoration-color:rgba(190,18,60,0.35);text-underline-offset:3px;">${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span> <span class="ew-badge accepted">Connected ✓</span></h3>
                         <div class="ew-app-meta">${escapeHtml(p.organizationName || p.professionalCategory || '')}${p.city ? ' • ' + escapeHtml(p.city) : ''} • ${p.followersCount} followers • ${p.likesCount || 0} likes</div>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-profile-btn">View Profile</button>
                         <button type="button" class="ew-btn ${p.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm like-btn">${p.liked ? '♥ Liked' : '♡ Like'} (${p.likesCount || 0})</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm follow-btn">${p.following ? 'Unfollow' : 'Follow'}</button>
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm chat-btn">Message</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm remove-conn-btn">Remove</button>
                     </div>
                 `;
+                card.querySelector('.net-profile-trigger')?.addEventListener('click', () => openPersonModal(enrichPerson(p)));
+                card.querySelector('.view-profile-btn')?.addEventListener('click', () => openPersonModal(enrichPerson(p)));
                 card.querySelector('.like-btn').addEventListener('click', () => toggleLike(p));
                 card.querySelector('.follow-btn').addEventListener('click', () => toggleFollow(p));
                 card.querySelector('.chat-btn').addEventListener('click', () => openChatModal(p));
@@ -1870,15 +1886,18 @@
                 const card = document.createElement('article');
                 card.className = 'ew-app-card';
                 card.innerHTML = `
-                    <div class="ew-app-info">
-                        <h3>${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span></h3>
+                    <div class="ew-app-info net-profile-trigger" style="cursor:pointer;" title="Click to view profile">
+                        <h3 style="text-decoration:underline;text-decoration-color:rgba(190,18,60,0.35);text-underline-offset:3px;">${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span></h3>
                         <div class="ew-app-meta">${escapeHtml(p.organizationName || p.professionalCategory || '')}${p.city ? ' • ' + escapeHtml(p.city) : ''} • ${p.followersCount || 0} followers</div>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-profile-btn">View Profile</button>
                         <button type="button" class="ew-btn ${p.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm follow-btn">${p.following ? 'Following ✓' : 'Follow'}</button>
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm connect-btn">Connect</button>
                     </div>
                 `;
+                card.querySelector('.net-profile-trigger')?.addEventListener('click', () => openPersonModal(enrichPerson(p)));
+                card.querySelector('.view-profile-btn')?.addEventListener('click', () => openPersonModal(enrichPerson(p)));
                 card.querySelector('.follow-btn').addEventListener('click', () => toggleFollow(p));
                 card.querySelector('.connect-btn').addEventListener('click', () => sendConnectionRequest(p));
                 discBox.appendChild(card);
@@ -1937,15 +1956,16 @@
                 card.style.alignItems = 'stretch';
                 card.innerHTML = `
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-                        <div style="display:flex;gap:12px;align-items:flex-start;flex:1;min-width:220px;">
+                        <div class="actor-card-trigger" style="display:flex;gap:12px;align-items:flex-start;flex:1;min-width:220px;cursor:pointer;" title="Click to view actor profile">
                             ${avatarHtml}
                             <div class="ew-app-info">
-                                <h3>${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.professionalCategory || p.roleDisplayName)}</span></h3>
+                                <h3 style="text-decoration:underline;text-decoration-color:rgba(190,18,60,0.35);text-underline-offset:3px;">${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.professionalCategory || p.roleDisplayName)}</span></h3>
                                 <div class="ew-app-meta">${escapeHtml(p.city || 'India')} • ${p.followersCount || 0} followers • ${p.likesCount || 0} likes • ${reels.length} reels</div>
                                 ${p.bio ? `<p class="ew-app-note">${escapeHtml(p.bio)}</p>` : ''}
                             </div>
                         </div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <button type="button" class="ew-btn ew-btn-primary ew-btn-sm view-profile-btn">View Profile</button>
                             <button type="button" class="ew-btn ${p.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm like-btn">${p.liked ? '♥ Liked' : '♡ Like'} (${p.likesCount || 0})</button>
                             <button type="button" class="ew-btn ${p.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm follow-btn">${p.following ? 'Following ✓' : 'Follow'}</button>
                             <button type="button" class="ew-btn ew-btn-outline ew-btn-sm reels-btn">Reels (${reels.length})</button>
@@ -1953,6 +1973,8 @@
                     </div>
                     ${reelsHtml}
                 `;
+                card.querySelector('.actor-card-trigger')?.addEventListener('click', () => openPersonModal(p));
+                card.querySelector('.view-profile-btn')?.addEventListener('click', () => openPersonModal(p));
                 card.querySelector('.like-btn').addEventListener('click', () => toggleLike(p));
                 card.querySelector('.follow-btn').addEventListener('click', () => toggleFollow(p));
                 card.querySelector('.reels-btn').addEventListener('click', () => openPersonModal(p));
@@ -2005,11 +2027,21 @@
         const reels = Array.isArray(person.videos) ? person.videos : [];
         const body = $('#ew-person-modal-body');
         if (!body) return;
+        const details = [
+            person.planTier ? `Plan: ${person.planTier}` : '',
+            person.skills ? `Skills: ${person.skills}` : '',
+            person.languages ? `Languages: ${person.languages}` : '',
+            person.experience ? `Experience: ${person.experience}` : '',
+            person.availability ? `Availability: ${person.availability}` : ''
+        ].filter(Boolean);
+
         body.innerHTML = `
             ${person.bio ? `<p style="margin:0;">${escapeHtml(person.bio)}</p>` : ''}
+            ${details.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${details.map((d) => `<span class="module-tag">${escapeHtml(d)}</span>`).join('')}</div>` : ''}
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="ew-btn ${person.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm modal-like-btn">${person.liked ? '♥ Liked' : '♡ Like'} (${person.likesCount || 0})</button>
                 <button type="button" class="ew-btn ${person.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm modal-follow-btn">${person.following ? 'Following ✓' : 'Follow'}</button>
+                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm modal-copy-link-btn">Copy Profile Link</button>
             </div>
             <div class="ew-profile-videos-section">
                 <div class="ew-profile-videos-header">
@@ -2032,6 +2064,15 @@
         `;
         body.querySelector('.modal-like-btn')?.addEventListener('click', () => toggleLike(person));
         body.querySelector('.modal-follow-btn')?.addEventListener('click', () => toggleFollow(person));
+        body.querySelector('.modal-copy-link-btn')?.addEventListener('click', async () => {
+            const url = `${window.location.origin}/dashboards/actors.html?actorId=${encodeURIComponent(person.id)}`;
+            try {
+                await navigator.clipboard.writeText(url);
+                showToast('Public actor profile link copied!');
+            } catch (_) {
+                prompt('Copy actor profile link:', url);
+            }
+        });
     }
 
     $('#ew-person-modal-close')?.addEventListener('click', () => {
@@ -2054,6 +2095,14 @@
             document.querySelectorAll('[data-cat-filter]').forEach((c) => c.classList.remove('active'));
             chip.classList.add('active');
             renderDirectoryAndNetwork();
+        const sharedActorId = new URLSearchParams(window.location.search).get('actorId');
+        if (sharedActorId && !state._openedSharedActor) {
+            const target = (state.directory || []).find((d) => String(d.id) === String(sharedActorId));
+            if (target) {
+                state._openedSharedActor = true;
+                openPersonModal(target);
+            }
+        }
         });
     });
 
@@ -2141,6 +2190,8 @@
     });
 
     // ==================== PLANS, CAREER & SUPPORT ====================
+    let proBillingCycle = 'MONTHLY';
+
     function renderPlans() {
         const plans = state.subData?.availablePlans || [];
         const active = state.subData?.activeSubscription;
@@ -2151,27 +2202,76 @@
         if (bannerTitle && active) bannerTitle.textContent = `You are on ${active.planName}`;
         if (activeStatus && active) activeStatus.textContent = `Active: ${active.planName}`;
 
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const isActiveNotExpired = Boolean(
+            active
+            && String(active.status || '').toUpperCase() === 'ACTIVE'
+            && (!active.endDate || String(active.endDate).slice(0, 10) >= todayIso)
+        );
+        const activePlanObj = isActiveNotExpired ? plans.find((x) => Number(x.id) === Number(active.planId)) : null;
+        const activeMonthlyPrice = activePlanObj ? Number(activePlanObj.monthlyPrice || 0) : 0;
+
+        const cycleSuffixMap = { MONTHLY: '/ month', QUARTERLY: '/ 3 months', HALF_YEARLY: '/ 6 months', ANNUAL: '/ year' };
+        const cycleBasePrice = (p) => {
+            const m = Number(p.monthlyPrice || 0);
+            if (proBillingCycle === 'QUARTERLY') return Number(p.quarterlyPrice ?? (m * 3 * 0.95).toFixed(2));
+            if (proBillingCycle === 'HALF_YEARLY') return Number(p.halfYearlyPrice ?? (m * 6 * 0.90).toFixed(2));
+            if (proBillingCycle === 'ANNUAL') return Number(p.annualPrice ?? (m * 12 * 0.80).toFixed(2));
+            return m;
+        };
+
+        const renderCycleBar = (container) => {
+            if (!container || !container.parentElement) return;
+            let bar = container.parentElement.querySelector('.ew-pro-cycle-bar');
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.className = 'ew-pro-cycle-bar';
+                bar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;';
+                container.parentElement.insertBefore(bar, container);
+            }
+            const opts = [
+                ['MONTHLY', 'Monthly'],
+                ['QUARTERLY', '3 Months (5% OFF)'],
+                ['HALF_YEARLY', '6 Months (10% OFF)'],
+                ['ANNUAL', 'Yearly (20% OFF)']
+            ];
+            bar.innerHTML = opts.map(([k, lbl]) => `<button type="button" class="ew-btn ${proBillingCycle === k ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm" data-pro-cycle="${k}">${lbl}</button>`).join('');
+            bar.querySelectorAll('[data-pro-cycle]').forEach((b) => {
+                b.onclick = () => { proBillingCycle = b.dataset.proCycle; renderPlans(); };
+            });
+        };
+
         const renderGrid = (container) => {
             if (!container) return;
+            renderCycleBar(container);
             container.innerHTML = '';
             plans.forEach((p) => {
-                const isCurrent = active && active.planId === p.id && active.status === 'ACTIVE';
+                const isCurrent = active && active.planId === p.id && active.status === 'ACTIVE' && String(active.billingCycle || 'MONTHLY').toUpperCase() === proBillingCycle;
                 const monthly = Number(p.monthlyPrice || 0);
+                const price = cycleBasePrice(p);
+                const isDowngradeLocked = isActiveNotExpired && !isCurrent && monthly < activeMonthlyPrice;
                 const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
-                const totalInclGst = Number((monthly * (1 + taxPct / 100)).toFixed(2));
+                const totalInclGst = Number((price * (1 + taxPct / 100)).toFixed(2));
                 const card = document.createElement('article');
                 card.className = `ew-plan-card ${isCurrent ? 'current' : ''}`;
+                if (isDowngradeLocked) card.style.opacity = '0.68';
+                const btnLabel = isCurrent
+                    ? 'Current Plan'
+                    : (isDowngradeLocked
+                        ? `Locked until ${active.endDate ? String(active.endDate).slice(0, 10) : 'expiry'}`
+                        : (price > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} via Razorpay` : 'Activate Plan'));
                 card.innerHTML = `
-                    <span class="module-tag">${escapeHtml(p.tier)}</span>
+                    <span class="module-tag">${escapeHtml(p.tier)}${isDowngradeLocked ? ' · Locked' : ''}</span>
                     <h3>${escapeHtml(p.planName)}</h3>
-                    <div class="ew-plan-price">₹${monthly.toLocaleString('en-IN')} <span>/ month${monthly > 0 ? ' + GST' : ''}</span></div>
+                    <div class="ew-plan-price">₹${price.toLocaleString('en-IN', { minimumFractionDigits: price % 1 ? 2 : 0, maximumFractionDigits: 2 })} <span>${cycleSuffixMap[proBillingCycle] || '/ month'}${price > 0 ? ' + GST' : ''}</span></div>
                     <ul class="ew-plan-features">${(p.features || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
-                    <button type="button" class="ew-btn ${isCurrent ? 'ew-btn-outline' : 'ew-btn-primary'} ew-btn-sm" ${isCurrent ? 'disabled' : ''}>
-                        ${isCurrent ? 'Current Plan' : (monthly > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} via Razorpay` : 'Activate Plan')}
+                    <button type="button" class="ew-btn ${(isCurrent || isDowngradeLocked) ? 'ew-btn-outline' : 'ew-btn-primary'} ew-btn-sm" ${(isCurrent || isDowngradeLocked) ? 'disabled' : ''}>
+                        ${escapeHtml(btnLabel)}
                     </button>
                 `;
                 const btn = card.querySelector('button');
                 btn.addEventListener('click', async () => {
+                    if (isDowngradeLocked) return;
                     try {
                         if (totalInclGst > 0) {
                             if (!window.EWRazorpay) {
@@ -2180,20 +2280,20 @@
                             await window.EWRazorpay.checkout({
                                 amount: totalInclGst,
                                 currency: 'INR',
-                                receipt: `pro_sub_${p.id}`,
-                                description: `${p.planName} (Monthly incl. GST)`,
+                                receipt: `pro_sub_${p.id}_${proBillingCycle}`,
+                                description: `${p.planName} (${proBillingCycle} incl. GST)`,
                                 buttonEl: btn,
                                 metadata: {
                                     moduleType: 'SUBSCRIPTION',
                                     planId: p.id,
-                                    billingCycle: 'MONTHLY'
+                                    billingCycle: proBillingCycle
                                 }
                             });
                         } else {
                             await api('/api/subscriptions/subscribe', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ planId: p.id, billingCycle: 'MONTHLY' })
+                                body: JSON.stringify({ planId: p.id, billingCycle: proBillingCycle })
                             });
                         }
                         state.subData = await api('/api/subscriptions/my');
@@ -2216,15 +2316,28 @@
         const histCount = $('#plan-history-count');
         if (histCount) histCount.textContent = `${history.length} records`;
         if (histBody) {
-            histBody.innerHTML = history.length ? history.map((h) => `
+            histBody.innerHTML = history.length ? history.map((h, idx) => `
                 <tr>
                     <td><strong>${escapeHtml(h.planName)}</strong></td>
                     <td>₹${Number(h.totalPaid || 0).toLocaleString('en-IN')}</td>
                     <td>${escapeHtml(h.startDate)} → ${escapeHtml(h.endDate)}</td>
                     <td>${escapeHtml(h.invoiceNumber)}</td>
                     <td><span class="ew-badge shortlisted">${escapeHtml(h.status)}</span></td>
+                    <td><button type="button" class="ew-btn ew-btn-outline ew-btn-sm pro-inv-pdf-btn" data-idx="${idx}">Download PDF</button></td>
                 </tr>
-            `).join('') : '<tr><td colspan="5">No billing history yet.</td></tr>';
+            `).join('') : '<tr><td colspan="6">No billing history yet.</td></tr>';
+            histBody.querySelectorAll('.pro-inv-pdf-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const h = history[Number(btn.dataset.idx)];
+                    if (!h || !window.EWInvoicePdf) return;
+                    window.EWInvoicePdf.download({
+                        ...h,
+                        customerName: state.profile?.fullName || 'Entertainment Professional',
+                        customerEmail: state.profile?.email || '',
+                        customerRole: 'Professional'
+                    });
+                });
+            });
         }
         renderPlanComparison();
     }
@@ -2808,6 +2921,14 @@
         renderEventInvitations();
         renderBrandInvitations();
         renderDirectoryAndNetwork();
+        const sharedActorId = new URLSearchParams(window.location.search).get('actorId');
+        if (sharedActorId && !state._openedSharedActor) {
+            const target = (state.directory || []).find((d) => String(d.id) === String(sharedActorId));
+            if (target) {
+                state._openedSharedActor = true;
+                openPersonModal(target);
+            }
+        }
     }
 
     async function loadAllData() {
@@ -2863,6 +2984,14 @@
         renderBrandInvitations();
         renderWishlist();
         renderDirectoryAndNetwork();
+        const sharedActorId = new URLSearchParams(window.location.search).get('actorId');
+        if (sharedActorId && !state._openedSharedActor) {
+            const target = (state.directory || []).find((d) => String(d.id) === String(sharedActorId));
+            if (target) {
+                state._openedSharedActor = true;
+                openPersonModal(target);
+            }
+        }
         renderAvailabilityCalendar();
         renderVideos();
         renderNotifications();

@@ -220,10 +220,16 @@ public class BrandPortalController {
             }
         }
         profile.setPlanType(plan);
-        String cycle = request.getOrDefault("billingCycle", "MONTHLY");
-        profile.setBillingCycle(plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(cycle) ? "ANNUAL" : "MONTHLY");
+        String normCycle = com.example.demo.service.SubscriptionService.normalizeBillingCycle(request.getOrDefault("billingCycle", "MONTHLY"));
+        profile.setBillingCycle(normCycle);
         profile.setSubscriptionSelected(true);
-        profile.setSubscriptionLockedUntil(java.time.LocalDateTime.now().plusMonths(1));
+        int lockMonths = switch (normCycle) {
+            case "QUARTERLY" -> 3;
+            case "HALF_YEARLY" -> 6;
+            case "ANNUAL" -> 12;
+            default -> 1;
+        };
+        profile.setSubscriptionLockedUntil(java.time.LocalDateTime.now().plusMonths(lockMonths));
         return brands.save(profile);
     }
 
@@ -231,8 +237,9 @@ public class BrandPortalController {
         String norm = rawPlan == null ? "" : rawPlan.trim().toUpperCase(Locale.ROOT);
         return switch (norm) {
             case "FREE" -> PlanType.FREE;
+            case "BASIC" -> PlanType.BASIC;
             case "PREMIUM", "PREMIUM_1499" -> PlanType.PREMIUM_1499;
-            case "PRO_3999" -> PlanType.PRO_3999;
+            case "PRO_3999", "BRAND_PRO" -> PlanType.PRO_3999;
             case "STARTER" -> PlanType.STARTER;
             case "PRO" -> PlanType.PRO;
             case "ENTERPRISE" -> PlanType.ENTERPRISE;

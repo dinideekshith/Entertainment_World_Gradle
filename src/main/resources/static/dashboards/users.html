@@ -167,6 +167,7 @@
                         <option value="trailers">Trailers</option>
                         <option value="continue">Continue Watching</option>
                         <option value="history">Watch History</option>
+                        <option value="downloads">My Downloads (In-App)</option>
                     </select>
                     <input id="movie-search-input" class="ew-input ew-search-input" type="search" placeholder="Search movies, production studios, genres, or languages...">
                     <select id="movie-genre-filter" class="ew-select" style="max-width: 195px;">
@@ -208,9 +209,56 @@
                     </select>
                 </div>
                 <div id="movies-grid" class="ew-cards-grid"></div>
+                <div id="movies-related-section" style="margin-top: 24px;" hidden>
+                    <div class="ew-page-header" style="margin-bottom: 12px;">
+                        <div>
+                            <h2 id="movies-related-heading" style="margin:0;font-size:18px;">Related Movies &amp; Shows</h2>
+                            <p id="movies-related-subtitle" class="ew-page-subtitle" style="margin:2px 0 0;">Suggested based on what you just watched</p>
+                        </div>
+                    </div>
+                    <div id="movies-related-grid" class="ew-cards-grid"></div>
+                </div>
             </section>
 
-            <!-- 3. Brand Promotions -->
+            <!-- 3. Movie Promotions -->
+            <section class="ew-view" data-view-panel="movie-promotions">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Movie Promotions</h1>
+                        <p class="ew-page-subtitle">Watch trailers, teasers, and promotional videos uploaded by casting &amp; production companies</p>
+                    </div>
+                </div>
+                <div class="ew-subtabs" id="movie-promo-subtabs">
+                    <button type="button" class="ew-subtab active" data-movie-promo-tab="all">All Trailers &amp; Promos</button>
+                    <button type="button" class="ew-subtab" data-movie-promo-tab="trailers">Trailers &amp; Teasers</button>
+                    <button type="button" class="ew-subtab" data-movie-promo-tab="promos">Promotional Videos &amp; Reels</button>
+                    <button type="button" class="ew-subtab" data-movie-promo-tab="showreels">Studio Showreels</button>
+                </div>
+                <div class="ew-toolbar">
+                    <input id="movie-promo-search-input" class="ew-input ew-search-input" type="search" placeholder="Search trailers, promotional videos, or production studios...">
+                    <select id="movie-promo-studio-filter" class="ew-select" style="max-width: 240px;">
+                        <option value="">All Production Studios</option>
+                    </select>
+                </div>
+                <div id="movie-promotions-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 4. Downloaded Movies -->
+            <section class="ew-view" data-view-panel="downloaded-movies">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Downloaded Movies</h1>
+                        <p class="ew-page-subtitle">Movies saved inside Entertainment World only — automatically expire when your subscription ends</p>
+                    </div>
+                </div>
+                <div id="downloaded-movies-banner" class="ew-panel" style="margin-bottom:14px;"></div>
+                <div class="ew-toolbar">
+                    <input id="downloaded-movies-search" class="ew-input ew-search-input" type="search" placeholder="Search your downloaded movies...">
+                </div>
+                <div id="downloaded-movies-grid" class="ew-cards-grid"></div>
+            </section>
+
+            <!-- 5. Brand Promotions -->
             <section class="ew-view" data-view-panel="promotions">
                 <div class="ew-page-header">
                     <div>
@@ -268,21 +316,21 @@
                 <div id="talent-grid" class="ew-cards-grid"></div>
             </section>
 
-            <!-- 6. Event Managers -->
+            <!-- 6. Event Enquires -->
             <section class="ew-view" data-view-panel="event-managers">
                 <div class="ew-page-header">
                     <div>
-                        <h1>Event Managers</h1>
-                        <p class="ew-page-subtitle">Discover event management companies, compare services &amp; portfolios, and send enquiries</p>
+                        <h1>Event Enquires</h1>
+                        <p class="ew-page-subtitle">Discover event management companies, compare same-type managers &amp; prices, and send enquiries</p>
                     </div>
                 </div>
                 <div class="ew-subtabs" id="managers-subtabs">
                     <button type="button" class="ew-subtab active" data-manager-tab="discover">Discover Companies</button>
                     <button type="button" class="ew-subtab" data-manager-tab="services">Explore Services</button>
-                    <button type="button" class="ew-subtab" data-manager-tab="compare">Compare Event Managers</button>
+                    <button type="button" class="ew-subtab" data-manager-tab="compare">Compare Event Enquires</button>
                 </div>
                 <div class="ew-toolbar">
-                    <input id="manager-search-input" class="ew-input ew-search-input" type="search" placeholder="Search event managers by city or specialty...">
+                    <input id="manager-search-input" class="ew-input ew-search-input" type="search" placeholder="Search event enquiries by city, specialty, or company...">
                 </div>
                 <div id="managers-grid" class="ew-cards-grid"></div>
             </section>
@@ -318,7 +366,7 @@
                     <button type="button" class="ew-subtab" data-wish-tab="events">Saved Events</button>
                     <button type="button" class="ew-subtab" data-wish-tab="promotions">Saved Promotions</button>
                     <button type="button" class="ew-subtab" data-wish-tab="talent">Saved Actors &amp; Influencers</button>
-                    <button type="button" class="ew-subtab" data-wish-tab="managers">Saved Event Managers</button>
+                    <button type="button" class="ew-subtab" data-wish-tab="managers">Saved Event Enquires</button>
                 </div>
                 <div id="wishlist-grid" class="ew-cards-grid"></div>
             </section>
@@ -335,7 +383,7 @@
                     <button type="button" class="ew-subtab active" data-follow-tab="actors">Followed Actors</button>
                     <button type="button" class="ew-subtab" data-follow-tab="influencers">Followed Influencers</button>
                     <button type="button" class="ew-subtab" data-follow-tab="brands">Followed Brands</button>
-                    <button type="button" class="ew-subtab" data-follow-tab="managers">Followed Event Managers</button>
+                    <button type="button" class="ew-subtab" data-follow-tab="managers">Followed Event Enquires</button>
                 </div>
                 <div id="following-grid" class="ew-cards-grid"></div>
             </section>
@@ -464,28 +512,75 @@
                     </div>
                 </div>
             </section>
+
+            <!-- 13. My Subscription -->
+            <section class="ew-view" data-view-panel="subscription">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>My Subscription &amp; Upgrades</h1>
+                        <p class="ew-page-subtitle">Manage your current User plan, upgrade for more in-app downloads &amp; 4K streaming, and view billing history</p>
+                    </div>
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                        <button type="button" id="sub-cycle-monthly" class="ew-btn ew-btn-primary ew-btn-sm">Monthly</button>
+                        <button type="button" id="sub-cycle-quarterly" class="ew-btn ew-btn-outline ew-btn-sm">3 Months (5% OFF)</button>
+                        <button type="button" id="sub-cycle-halfyearly" class="ew-btn ew-btn-outline ew-btn-sm">6 Months (10% OFF)</button>
+                        <button type="button" id="sub-cycle-annual" class="ew-btn ew-btn-outline ew-btn-sm">Yearly (20% OFF)</button>
+                    </div>
+                </div>
+                <div id="user-sub-current-card" class="ew-panel" style="margin-bottom:18px;"></div>
+                <h2 style="margin:0 0 12px;font-size:18px;">Available Plans</h2>
+                <div id="user-sub-plans-grid" class="ew-cards-grid" style="margin-bottom:24px;"></div>
+                <div class="ew-panel">
+                    <h2 style="margin:0 0 10px;font-size:16px;">Subscription Billing History</h2>
+                    <div id="user-sub-history"></div>
+                </div>
+            </section>
         </main>
 
-        <!-- Right Floating Navigation Menu (11 User Modules) -->
+        <!-- Right Floating Navigation Menu (14 User Modules) -->
         <aside id="ew-sidebar" class="ew-sidebar" aria-label="User navigation">
             <h2 class="ew-sidebar-title">USER MENU</h2>
             <nav class="ew-nav">
                 <button type="button" class="ew-nav-item active" data-view="home">1. Home Dashboard</button>
                 <button type="button" class="ew-nav-item" data-view="movies">2. Movies &amp; Streaming</button>
-                <button type="button" class="ew-nav-item" data-view="promotions">3. Brand Promotions</button>
-                <button type="button" class="ew-nav-item" data-view="events">4. Events &amp; Passes</button>
-                <button type="button" class="ew-nav-item" data-view="talent">5. Influencers &amp; Actors</button>
-                <button type="button" class="ew-nav-item" data-view="event-managers">6. Event Managers</button>
-                <button type="button" class="ew-nav-item" data-view="bookings">7. My Bookings</button>
-                <button type="button" class="ew-nav-item" data-view="wishlist">8. My Wishlist</button>
-                <button type="button" class="ew-nav-item" data-view="following">9. My Following</button>
-                <button type="button" class="ew-nav-item" data-view="notifications">10. Notifications <span id="notif-nav-badge" class="ew-nav-badge">0</span></button>
-                <button type="button" class="ew-nav-item" data-view="profile">11. My Profile &amp; Settings</button>
+                <button type="button" class="ew-nav-item" data-view="movie-promotions">3. Movie Promotions</button>
+                <button type="button" class="ew-nav-item" data-view="downloaded-movies">4. Downloaded Movies</button>
+                <button type="button" class="ew-nav-item" data-view="promotions">5. Brand Promotions</button>
+                <button type="button" class="ew-nav-item" data-view="events">6. Events &amp; Passes</button>
+                <button type="button" class="ew-nav-item" data-view="talent">7. Influencers &amp; Actors</button>
+                <button type="button" class="ew-nav-item" data-view="event-managers">8. Event Enquires</button>
+                <button type="button" class="ew-nav-item" data-view="bookings">9. My Bookings</button>
+                <button type="button" class="ew-nav-item" data-view="wishlist">10. My Wishlist</button>
+                <button type="button" class="ew-nav-item" data-view="following">11. My Following</button>
+                <button type="button" class="ew-nav-item" data-view="notifications">12. Notifications <span id="notif-nav-badge" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="profile">13. My Profile &amp; Settings</button>
+                <button type="button" class="ew-nav-item" data-view="subscription">14. My Subscription</button>
             </nav>
             <div class="ew-sidebar-footer">
                 <span class="ew-category-pill">Audience &amp; User</span>
             </div>
         </aside>
+    </div>
+
+    <!-- Subscription Gate (Shown until User has an active subscription) -->
+    <div id="user-subscription-gate" hidden style="position:fixed;inset:0;z-index:9990;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%);overflow-y:auto;padding:32px 16px;">
+        <div style="max-width:980px;margin:0 auto;color:#f8fafc;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
+                <div>
+                    <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(251,191,36,0.18);color:#fbbf24;font-size:12px;font-weight:700;letter-spacing:0.04em;">SUBSCRIPTION REQUIRED</span>
+                    <h1 style="margin:8px 0 4px;font-size:28px;color:#fff;">Subscribe to Enter User Dashboard</h1>
+                    <p style="margin:0;color:#cbd5e1;font-size:14px;">Choose a User / Audience plan below to unlock Movies &amp; Streaming, Movie Promotions, In-App Downloads, and Event Bookings.</p>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" id="gate-cycle-monthly" class="ew-btn ew-btn-primary ew-btn-sm">Monthly</button>
+                    <button type="button" id="gate-cycle-quarterly" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.35);">3 Months (5% OFF)</button>
+                    <button type="button" id="gate-cycle-halfyearly" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.35);">6 Months (10% OFF)</button>
+                    <button type="button" id="gate-cycle-annual" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.35);">Yearly (20% OFF)</button>
+                    <button type="button" id="gate-signout-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fda4af;border-color:rgba(253,164,175,0.4);">Sign Out</button>
+                </div>
+            </div>
+            <div id="user-gate-plans-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;"></div>
+        </div>
     </div>
 
     <!-- Reusable Detail / Player / Booking Modal -->
@@ -502,6 +597,7 @@
     <div id="ew-toast" class="ew-toast" role="status" aria-live="polite" hidden></div>
 
     <script src="/js/dashboard.js?v=5"></script>
+    <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/users-dashboard.js?v=6"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>

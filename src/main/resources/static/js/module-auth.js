@@ -406,6 +406,7 @@
                 submitBtn,
                 (data) => {
                     registerForm.reset();
+                    otpGate?.reset?.();
                     if (photoPreview) {
                         photoPreview.hidden = true;
                         photoPreview.src = '';
@@ -508,7 +509,7 @@
                     (data) => {
                         registerForm.reset();
                         otpGate?.reset?.();
-                        switchTab('login');
+                            switchTab('login');
                         document.getElementById('login-email').value = data.email;
                         showStatus(data.message || 'Registration submitted and sent for Admin approval.', 'success');
                     }
@@ -527,6 +528,7 @@
             formData.append('fullName', fullName);
             formData.append('email', email);
             formData.append('password', password);
+            formData.append('phone', document.getElementById('register-phone')?.value.trim() || '');
             formData.append('firmName', document.getElementById('register-firm')?.value.trim() || '');
             formData.append('city', document.getElementById('register-city')?.value.trim() || '');
             formData.append('minTicketSize', document.getElementById('register-min-ticket')?.value.trim() || '0');
@@ -546,6 +548,7 @@
                 submitBtn,
                 (data) => {
                     registerForm.reset();
+                    otpGate?.reset?.();
                     switchTab('login');
                     document.getElementById('login-email').value = data.email;
                     showStatus(`${data.message} You can now sign in.`, 'success');
@@ -579,6 +582,7 @@
                 submitBtn,
                 (data) => {
                     registerForm.reset();
+                    otpGate?.reset?.();
                     switchTab('login');
                     document.getElementById('login-email').value = data.email;
                     showStatus(`${data.message} You can now sign in.`, 'success');

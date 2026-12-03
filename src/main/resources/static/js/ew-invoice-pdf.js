@@ -1,0 +1,583 @@
+(() => {
+    function esc(v) {
+        return String(v ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function fmtInr(val) {
+        const num = Number(val || 0);
+        return '₹' + num.toLocaleString('en-IN', {
+            minimumFractionDigits: num % 1 !== 0 ? 2 : 0,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function buildInvoiceHtml(inv) {
+        const invoiceNo = inv.invoiceNumber || `INV-${inv.id || '001'}`;
+        const title = inv.planName || inv.description || inv.serviceDetails || 'Entertainment World Subscription';
+        const tier = inv.tier ? ` (${inv.tier})` : '';
+        const cycle = inv.billingCycle || 'MONTHLY';
+        const status = String(inv.status || 'PAID').toUpperCase();
+        const isPaid = ['PAID', 'ACTIVE', 'COMPLETED'].includes(status);
+
+        const subtotal = Number(inv.amountPaid ?? inv.subtotal ?? inv.totalPaid ?? inv.totalAmount ?? 0);
+        const tax = Number(inv.taxAmount ?? inv.gstAmount ?? 0);
+        const tds = Number(inv.tdsAmount ?? 0);
+        const total = Number(inv.totalPaid ?? inv.totalAmount ?? (subtotal + tax));
+
+        const issued = String(inv.createdAt || inv.startDate || new Date().toISOString().slice(0, 10)).replace('T', ' ').slice(0, 16);
+        const period = (inv.startDate || inv.endDate)
+            ? `${inv.startDate || '—'} to ${inv.endDate || '—'}`
+            : 'Standard Billing Period';
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice ${esc(invoiceNo)} — Entertainment World</title>
+    <style>
+        @page { size: A4; margin: 14mm; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #0f172a;
+            background: #ffffff;
+            line-height: 1.5;
+        }
+        .inv-sheet {
+            max-width: 780px;
+            margin: 0 auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+        .inv-header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #4c0519 100%);
+            color: #ffffff;
+            padding: 28px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+        }
+        .inv-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .inv-logo {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: rgba(251, 191, 36, 0.16);
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fbbf24;
+            font-size: 20px;
+            font-weight: 800;
+        }
+        .inv-brand-name { font-size: 18px; font-weight: 800; letter-spacing: 0.02em; }
+        .inv-brand-sub { font-size: 11px; color: #cbd5e1; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 2px; }
+        .inv-badge-wrap { text-align: right; }
+        .inv-doc-type {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+        .inv-number { font-size: 18px; font-weight: 800; margin-top: 8px; color: #fbbf24; }
+        .inv-body { padding: 28px 32px; }
+        .inv-meta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+        .inv-meta-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .inv-meta-label {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+        .inv-meta-row { font-size: 13px; color: #334155; margin: 3px 0; }
+        .inv-meta-row strong { color: #0f172a; }
+        .inv-status {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: ${isPaid ? '#dcfce7' : '#fef3c7'};
+            color: ${isPaid ? '#166534' : '#92400e'};
+            border: 1px solid ${isPaid ? '#86efac' : '#fde68a'};
+        }
+        .inv-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 22px;
+        }
+        .inv-table thead th {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 11px 14px;
+            text-align: left;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .inv-table thead th.num,
+        .inv-table tbody td.num { text-align: right; }
+        .inv-table tbody td {
+            padding: 14px;
+            font-size: 13.5px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: top;
+        }
+        .inv-item-sub { font-size: 12px; color: #64748b; margin-top: 3px; }
+        .inv-summary-wrap {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 24px;
+        }
+        .inv-summary {
+            width: 310px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 18px;
+        }
+        .inv-sum-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #475569;
+            padding: 5px 0;
+        }
+        .inv-sum-total {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 2px solid #cbd5e1;
+            margin-top: 8px;
+            padding-top: 10px;
+            font-size: 16px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .inv-sum-total span:last-child { color: #be123c; font-size: 18px; }
+        .inv-footer {
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11.5px;
+            color: #64748b;
+            gap: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="inv-sheet">
+        <div class="inv-header">
+            <div class="inv-brand">
+                <div class="inv-logo">★</div>
+                <div>
+                    <div class="inv-brand-name">Entertainment World</div>
+                    <div class="inv-brand-sub">Official Platform Billing</div>
+                </div>
+            </div>
+            <div class="inv-badge-wrap">
+                <span class="inv-doc-type">Tax Invoice</span>
+                <div class="inv-number">${esc(invoiceNo)}</div>
+            </div>
+        </div>
+        <div class="inv-body">
+            <div class="inv-meta-grid">
+                <div class="inv-meta-box">
+                    <div class="inv-meta-label">Billed To</div>
+                    <div class="inv-meta-row"><strong>${esc(inv.customerName || 'Entertainment World Member')}</strong></div>
+                    ${inv.customerEmail ? `<div class="inv-meta-row">${esc(inv.customerEmail)}</div>` : ''}
+                    ${inv.customerRole ? `<div class="inv-meta-row">Account Role: ${esc(inv.customerRole)}</div>` : ''}
+                </div>
+                <div class="inv-meta-box">
+                    <div class="inv-meta-label">Invoice Details</div>
+                    <div class="inv-meta-row">Issued: <strong>${esc(issued)}</strong></div>
+                    <div class="inv-meta-row">Validity: <strong>${esc(period)}</strong></div>
+                    ${inv.paymentReference ? `<div class="inv-meta-row">Payment Ref: <strong>${esc(inv.paymentReference)}</strong></div>` : ''}
+                    <div class="inv-meta-row">Status: <span class="inv-status">${esc(status)}</span></div>
+                </div>
+            </div>
+
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th>Description</th>
+                        <th>Cycle</th>
+                        <th class="num">Base Amount</th>
+                        <th class="num">GST / Tax</th>
+                        <th class="num">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            <strong>${esc(title)}${esc(tier)}</strong>
+                            <div class="inv-item-sub">Subscription &amp; Platform Access • Validity: ${esc(period)}</div>
+                        </td>
+                        <td>${esc(cycle)}</td>
+                        <td class="num">${esc(fmtInr(subtotal))}</td>
+                        <td class="num">${esc(fmtInr(tax))}</td>
+                        <td class="num"><strong>${esc(fmtInr(total))}</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="inv-summary-wrap">
+                <div class="inv-summary">
+                    <div class="inv-sum-row"><span>Subtotal (after discount)</span><strong>${esc(fmtInr(subtotal))}</strong></div>
+                    <div class="inv-sum-row"><span>GST / Tax</span><strong>${esc(fmtInr(tax))}</strong></div>
+                    ${tds > 0 ? `<div class="inv-sum-row"><span>TDS</span><strong>${esc(fmtInr(tds))}</strong></div>` : ''}
+                    <div class="inv-sum-total">
+                        <span>Total Amount</span>
+                        <span>${esc(fmtInr(total))}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="inv-footer">
+            <span>Computer-generated invoice • Entertainment World</span>
+            <span>Thank you for choosing Entertainment World</span>
+        </div>
+    </div>
+</body>
+</html>`;
+    }
+
+    function buildQrSvg(codeText) {
+        const text = String(codeText || 'EW-PASS');
+        const size = 21;
+        let hash = 2166136261;
+        for (let i = 0; i < text.length; i++) {
+            hash ^= text.charCodeAt(i);
+            hash = Math.imul(hash, 16777619);
+        }
+        const isFinder = (r, c) => (
+            (r < 7 && c < 7)
+            || (r < 7 && c >= size - 7)
+            || (r >= size - 7 && c < 7)
+        );
+        const finderFill = (r, c, r0, c0) => {
+            const lr = r - r0;
+            const lc = c - c0;
+            return lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+        };
+        let rects = '';
+        for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+                let on = false;
+                if (r < 7 && c < 7) on = finderFill(r, c, 0, 0);
+                else if (r < 7 && c >= size - 7) on = finderFill(r, c, 0, size - 7);
+                else if (r >= size - 7 && c < 7) on = finderFill(r, c, size - 7, 0);
+                else if (!isFinder(r, c)) {
+                    const bit = (hash ^ (r * 31 + c * 17) ^ text.charCodeAt((r + c) % text.length)) & 1;
+                    on = bit === 1;
+                }
+                if (on) {
+                    rects += `<rect x="${c * 4}" y="${r * 4}" width="4" height="4" fill="#0f172a"/>`;
+                }
+            }
+        }
+        return `<svg width="84" height="84" viewBox="0 0 ${size * 4} ${size * 4}" style="background:#fff;padding:4px;border:1px solid #cbd5e1;border-radius:8px;">${rects}</svg>`;
+    }
+
+    function buildEventPassHtml(pass) {
+        const ticketCode = pass.ticketCode || pass.bookingCode || `PASS-${pass.id || '001'}`;
+        const title = pass.title || 'Entertainment World Event';
+        const venue = pass.venueOrHost || 'Official Venue';
+        const slot = pass.scheduledSlot || pass.date || 'Upcoming Schedule';
+        const attendee = pass.attendeeName || 'Verified Guest';
+        const status = String(pass.status || 'CONFIRMED').toUpperCase();
+        const amount = Number(pass.amount || 0);
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Event Pass ${esc(ticketCode)} — Entertainment World</title>
+    <style>
+        @page { size: A4; margin: 16mm; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #0f172a;
+            background: #ffffff;
+        }
+        .pass-card {
+            max-width: 720px;
+            margin: 24px auto;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+        }
+        .pass-head {
+            background: linear-gradient(135deg, #0f172a 0%, #312e81 55%, #be123c 100%);
+            color: #ffffff;
+            padding: 26px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+        .pass-pill {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: rgba(251, 191, 36, 0.2);
+            border: 1px solid rgba(251, 191, 36, 0.5);
+            color: #fbbf24;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+        .pass-title { margin: 10px 0 4px; font-size: 24px; font-weight: 800; }
+        .pass-venue { font-size: 13.5px; color: #e2e8f0; }
+        .pass-code-box {
+            text-align: right;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 12px;
+            padding: 12px 16px;
+            min-width: 190px;
+        }
+        .pass-code-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #cbd5e1; }
+        .pass-code-val { font-size: 18px; font-weight: 800; color: #fbbf24; margin-top: 4px; letter-spacing: 0.04em; }
+        .pass-body {
+            padding: 26px 30px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            background: #ffffff;
+        }
+        .pass-field {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+        .pass-field-label {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+        .pass-field-val { font-size: 14px; font-weight: 700; color: #0f172a; }
+        .pass-tear {
+            border-top: 2px dashed #cbd5e1;
+            padding: 18px 30px;
+            background: #f8fafc;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #475569;
+        }
+        .pass-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+    </style>
+</head>
+<body>
+    <div class="pass-card">
+        <div class="pass-head">
+            <div>
+                <span class="pass-pill">Official Event Pass • Admit One</span>
+                <h1 class="pass-title">${esc(title)}</h1>
+                <div class="pass-venue">${esc(venue)}</div>
+            </div>
+            <div class="pass-code-box">
+                <div class="pass-code-label">Ticket Pass Code</div>
+                <div class="pass-code-val">${esc(ticketCode)}</div>
+            </div>
+        </div>
+        <div class="pass-body">
+            <div class="pass-field">
+                <div class="pass-field-label">Attendee Name</div>
+                <div class="pass-field-val">${esc(attendee)}</div>
+            </div>
+            <div class="pass-field">
+                <div class="pass-field-label">Date &amp; Time Slot</div>
+                <div class="pass-field-val">${esc(slot)}</div>
+            </div>
+            <div class="pass-field">
+                <div class="pass-field-label">Booking Reference</div>
+                <div class="pass-field-val">${esc(pass.bookingCode || ticketCode)}</div>
+            </div>
+            <div class="pass-field">
+                <div class="pass-field-label">Pass Amount</div>
+                <div class="pass-field-val">${amount > 0 ? esc(fmtInr(amount)) : 'Complimentary / Free'}</div>
+            </div>
+        </div>
+        <div class="pass-tear">
+            <div style="display:flex;align-items:center;gap:14px;">
+                ${buildQrSvg(ticketCode)}
+                <div>
+                    <div style="font-weight:700;color:#0f172a;margin-bottom:2px;">Venue Check-In Verification</div>
+                    <div>Present this pass at the venue entrance • Entertainment World</div>
+                </div>
+            </div>
+            <span class="pass-status">${esc(status)}</span>
+        </div>
+    </div>
+</body>
+</html>`;
+    }
+
+    function buildSignedContractHtml(c) {
+        const title = c.title || c.contractTitle || 'Studio Artist Agreement';
+        const studio = c.companyName || c.subtitle || 'Casting Studio';
+        const project = c.projectTitle || 'Movie Project';
+        const actor = c.signedBy || c.actorSignatureName || 'Artist';
+        const signedAt = c.actorSignedAt ? String(c.actorSignedAt).replace('T', ' ').slice(0, 16) : new Date().toISOString().slice(0, 10);
+        const amount = Number(c.amount ?? c.compensationAmount ?? 0);
+        const sigImg = c.signedData || c.actorSignatureData || '';
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>${esc(title)} — Signed Contract</title>
+    <style>
+        @page { size: A4; margin: 16mm; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; background: #fff; line-height: 1.55; }
+        .doc { max-width: 760px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; }
+        .doc-head { background: linear-gradient(135deg, #0f172a, #1e1b4b); color: #fff; padding: 26px 30px; display: flex; justify-content: space-between; align-items: center; }
+        .doc-badge { padding: 4px 12px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+        .doc-body { padding: 26px 30px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+        .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+        .lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 4px; }
+        .terms { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px; font-size: 13px; }
+        .sig-box { border-top: 2px solid #e2e8f0; padding-top: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+        .sig-img { max-height: 70px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px; background: #fff; }
+    </style>
+</head>
+<body>
+    <div class="doc">
+        <div class="doc-head">
+            <div>
+                <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#cbd5e1;">Entertainment World • Movie Contract</div>
+                <h1 style="margin:6px 0 0;font-size:22px;">${esc(title)}</h1>
+            </div>
+            <span class="doc-badge">${esc(c.status || c.contractStatus || 'SIGNED')}</span>
+        </div>
+        <div class="doc-body">
+            <div class="grid">
+                <div class="box"><div class="lbl">Production Studio</div><strong>${esc(studio)}</strong><div>${esc(project)}</div></div>
+                <div class="box"><div class="lbl">Artist / Professional</div><strong>${esc(actor)}</strong><div>Role: ${esc(c.roleName || 'Artist')}</div></div>
+                <div class="box"><div class="lbl">Compensation</div><strong>${esc(fmtInr(amount))}</strong><div>${esc(c.paymentTerms || 'Standard terms')}</div></div>
+                <div class="box"><div class="lbl">Shoot Schedule</div><strong>${esc(c.shootingDates || 'TBD')}</strong><div>Signed: ${esc(signedAt)}</div></div>
+            </div>
+            <div class="terms">
+                <div class="lbl">Working Conditions &amp; Agreement Terms</div>
+                <div>${esc(c.conditions || c.workingConditions || 'Standard Entertainment World artist production agreement terms apply.')}</div>
+            </div>
+            <div class="sig-box">
+                <div>
+                    <div class="lbl">Digitally Signed By</div>
+                    <div style="font-size:16px;font-weight:800;">${esc(actor)}</div>
+                    <div style="font-size:12px;color:#64748b;">Signed on ${esc(signedAt)}</div>
+                </div>
+                ${sigImg ? `<img src="${esc(sigImg)}" alt="Digital Signature" class="sig-img">` : ''}
+            </div>
+        </div>
+    </div>
+</body>
+</html>`;
+    }
+
+    function printHtmlAsPdf(html) {
+        const frame = document.createElement('iframe');
+        frame.style.position = 'fixed';
+        frame.style.right = '0';
+        frame.style.bottom = '0';
+        frame.style.width = '0';
+        frame.style.height = '0';
+        frame.style.border = '0';
+        document.body.appendChild(frame);
+
+        const doc = frame.contentWindow?.document;
+        if (!doc) {
+            frame.remove();
+            return;
+        }
+        doc.open();
+        doc.write(html);
+        doc.close();
+
+        setTimeout(() => {
+            try {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+            } finally {
+                setTimeout(() => frame.remove(), 1500);
+            }
+        }, 250);
+    }
+
+    function downloadInvoicePdf(inv) {
+        printHtmlAsPdf(buildInvoiceHtml(inv || {}));
+    }
+
+    function downloadEventPassPdf(pass) {
+        printHtmlAsPdf(buildEventPassHtml(pass || {}));
+    }
+
+    function downloadSignedContractPdf(contract) {
+        printHtmlAsPdf(buildSignedContractHtml(contract || {}));
+    }
+
+    window.EWInvoicePdf = {
+        download: downloadInvoicePdf,
+        downloadEventPass: downloadEventPassPdf,
+        downloadSignedContract: downloadSignedContractPdf
+    };
+})();

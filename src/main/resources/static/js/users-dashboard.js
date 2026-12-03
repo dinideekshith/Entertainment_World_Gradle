@@ -5,6 +5,7 @@
         activeView: 'home',
         tabs: {
             movie: 'explore',
+            moviePromo: 'all',
             promo: 'all',
             event: 'explore',
             talent: 'actors',
@@ -24,8 +25,15 @@
         bookings: [],
         notifications: [],
         compareManagers: [],
-        recentMovieIds: []
+        recentMovieIds: [],
+        lastWatchedMovieId: null,
+        subscription: null,
+        subscriptionDashboard: null,
+        subBillingCycle: 'MONTHLY',
+        downloadedMovies: {}
     };
+
+    let activeObjectUrl = null;
 
     const $ = (s) => document.querySelector(s);
 
@@ -87,6 +95,10 @@
             backdrop.querySelectorAll('video').forEach((v) => v.pause());
             backdrop.hidden = true;
         }
+        if (activeObjectUrl) {
+            URL.revokeObjectURL(activeObjectUrl);
+            activeObjectUrl = null;
+        }
         if (bodyEl) bodyEl.innerHTML = '';
         document.body.style.overflow = '';
     }
@@ -112,8 +124,8 @@
         if (vimeoMatch) {
             return `<iframe src="https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1" title="Movie player" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;"></iframe>`;
         }
-        if (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.startsWith('/uploads/') || url.startsWith('/api/')) {
-            return `<video controls autoplay playsinline style="width:100%;max-height:420px;border-radius:12px;background:#000;" src="${esc(url)}"></video>`;
+        if (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.startsWith('/uploads/') || url.startsWith('/api/') || url.startsWith('blob:')) {
+            return `<video controls autoplay playsinline controlsList="nodownload" disablePictureInPicture oncontextmenu="return false;" style="width:100%;max-height:420px;border-radius:12px;background:#000;" src="${esc(url)}"></video>`;
         }
         return `<p><a class="ew-btn ew-btn-primary ew-btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open Video Link ↗</a></p>`;
     }
@@ -272,8 +284,112 @@
         }
     }
 
+    function todayIso() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function isSubscriptionActive(sub) {
+        if (!sub || String(sub.status || '').toUpperCase() !== 'ACTIVE') return false;
+        const end = String(sub.endDate || '').slice(0, 10);
+        if (!end) return false;
+        return end >= todayIso();
+    }
+
+    const DL_DB_NAME = 'ew_inapp_downloads_db';
+    const DL_STORE = 'movies';
+
+    function openDownloadsDb() {
+        return new Promise((resolve, reject) => {
+            if (!window.indexedDB) {
+                reject(new Error('In-app offline storage is not supported in this browser.'));
+                return;
+            }
+            const req = indexedDB.open(DL_DB_NAME, 1);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains(DL_STORE)) {
+                    db.createObjectStore(DL_STORE, { keyPath: 'storageKey' });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error || new Error('Failed to open in-app downloads storage.'));
+        });
+    }
+
+    function dlStorageKey(movieId) {
+        const uid = state.profile?.id || 'guest';
+        return `${uid}::${Number(movieId)}`;
+    }
+
+    async function getAllDownloadsForUser() {
+        const db = await openDownloadsDb();
+        const uid = String(state.profile?.id || 'guest');
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(DL_STORE, 'readonly');
+            const store = tx.objectStore(DL_STORE);
+            const req = store.getAll();
+            req.onsuccess = () => {
+                const rows = (req.result || []).filter((r) => String(r.userId || 'guest') === uid);
+                resolve(rows);
+            };
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function putDownloadRecord(record) {
+        const db = await openDownloadsDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(DL_STORE, 'readwrite');
+            tx.objectStore(DL_STORE).put(record);
+            tx.oncomplete = () => resolve(record);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function deleteDownloadRecord(movieId) {
+        const db = await openDownloadsDb();
+        const key = dlStorageKey(movieId);
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(DL_STORE, 'readwrite');
+            tx.objectStore(DL_STORE).delete(key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function syncInAppDownloadsWithSubscription() {
+        try {
+            const rows = await getAllDownloadsForUser();
+            const subValid = isSubscriptionActive(state.subscription);
+            const today = todayIso();
+            const activeMap = {};
+            let expiredCount = 0;
+
+            for (const row of rows) {
+                const rowExpired = !subValid || !row.expiresAt || String(row.expiresAt).slice(0, 10) < today;
+                if (rowExpired) {
+                    await deleteDownloadRecord(row.movieId);
+                    expiredCount++;
+                } else {
+                    activeMap[Number(row.movieId)] = row;
+                }
+            }
+            state.downloadedMovies = activeMap;
+            if (expiredCount > 0) {
+                showToast(`${expiredCount} downloaded ${expiredCount === 1 ? 'movie has' : 'movies have'} expired with your subscription.`);
+            }
+        } catch (_) {
+            state.downloadedMovies = {};
+        }
+    }
+
     function movieCardHtml(m) {
         const saved = isSaved('USER_WISHLIST_MOVIE', m.id);
+        const dl = state.downloadedMovies[Number(m.id)];
         const avg = Number(m.avgRating || 0).toFixed(1);
         const rCount = Number(m.ratingCount || 0);
         const cCount = Number(m.commentCount || 0);
@@ -288,13 +404,113 @@
                     <span>★ ${avg} (${rCount} ${rCount === 1 ? 'rating' : 'ratings'})</span>
                     <span style="color:#475569;">💬 ${cCount} ${cCount === 1 ? 'comment' : 'comments'}</span>
                 </div>
+                ${dl ? `<p class="ew-meta-note" style="color:#059669;font-weight:700;margin-top:6px;">✓ Saved inside website • Expires ${esc(dl.expiresAt)}</p>` : ''}
                 <p style="font-size:13px; margin-top:8px;">${esc(m.desc || '')}</p>
                 <div class="ew-card-actions">
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-play-movie="${m.id}">Watch</button>
+                    ${dl
+                        ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-play-downloaded="${m.id}" style="border-color:#059669;color:#059669;">Play In-App Download</button>
+                           <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-remove-download="${m.id}">Remove</button>`
+                        : `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-download-movie="${m.id}">⬇ Download</button>`}
                     ${m.companyId && m.movieId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-rate-movie="${m.id}">★ Rate &amp; Comment</button>` : ''}
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_MOVIE" data-id="${m.id}" data-title="${esc(m.title)}" data-sub="${esc(m.studio)}">${saved ? 'Saved ✓' : 'Save'}</button>
                 </div>
             </article>`;
+    }
+
+    function getRelatedMovies(movie, limit = 4) {
+        if (!movie || !Array.isArray(state.movies)) return [];
+        const targetId = Number(movie.id);
+        const norm = (v) => String(v || '').trim().toLowerCase();
+        const tokenize = (v) => norm(v).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+
+        const mGenre = norm(movie.genre);
+        const mFormat = norm(movie.format);
+        const mKind = norm(movie.kind);
+        const mLang = norm(movie.language);
+        const mStudio = norm(movie.studio);
+        const mGenreTokens = new Set(tokenize(mGenre));
+        const mTextTokens = new Set(tokenize(`${movie.title || ''} ${movie.desc || ''}`).filter((w) => w.length >= 4));
+
+        return state.movies
+            .filter((x) => Number(x.id) !== targetId)
+            .map((x) => {
+                let score = 0;
+                const xGenre = norm(x.genre);
+                const xFormat = norm(x.format);
+                const xKind = norm(x.kind);
+                const xLang = norm(x.language);
+                const xStudio = norm(x.studio);
+
+                if (mGenre && xGenre) {
+                    if (mGenre === xGenre) score += 6;
+                    else {
+                        const overlap = tokenize(xGenre).filter((t) => mGenreTokens.has(t)).length;
+                        score += Math.min(4, overlap * 3);
+                    }
+                }
+                if (mFormat && xFormat && mFormat === xFormat) score += 3;
+                else if (mKind && xKind && mKind === xKind) score += 2;
+
+                if (mLang && xLang && mLang !== 'multi-lingual' && mLang === xLang) score += 3;
+                if ((movie.companyId && x.companyId && Number(movie.companyId) === Number(x.companyId)) || (mStudio && xStudio && mStudio === xStudio)) {
+                    score += 2;
+                }
+
+                const xTextTokens = tokenize(`${x.title || ''} ${x.desc || ''}`);
+                const textMatches = xTextTokens.filter((t) => mTextTokens.has(t)).length;
+                score += Math.min(3, textMatches);
+
+                return { item: x, score };
+            })
+            .sort((a, b) => (
+                b.score - a.score
+                || Number(b.item.avgRating || 0) - Number(a.item.avgRating || 0)
+                || Number(b.item.ratingCount || 0) - Number(a.item.ratingCount || 0)
+            ))
+            .slice(0, limit)
+            .map((entry) => entry.item);
+    }
+
+    function relatedMovieMiniCardHtml(m) {
+        const avg = Number(m.avgRating || 0).toFixed(1);
+        return `
+            <div style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                <div>
+                    <div style="height:76px;border-radius:8px;margin-bottom:8px;display:flex;align-items:flex-end;padding:6px 8px;color:#fff;font-size:12px;font-weight:700;background:linear-gradient(135deg,#0f172a,#312e81);${m.thumbUrl ? `background-image:linear-gradient(180deg,rgba(15,23,42,0.25),rgba(15,23,42,0.88)),url('${esc(m.thumbUrl)}');background-size:cover;background-position:center;` : ''}">
+                        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.title)}</span>
+                    </div>
+                    <div style="font-size:12px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.studio || 'Studio')}</div>
+                    <div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(m.genre || m.format || 'Movie')} · <span style="color:#b45309;font-weight:700;">★ ${avg}</span></div>
+                </div>
+                <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-play-movie="${m.id}" style="width:100%;">Watch</button>
+            </div>`;
+    }
+
+    function watchProgressKey() {
+        return `ew_watch_progress_${state.profile?.id || 'guest'}`;
+    }
+
+    function loadWatchProgressMap() {
+        try {
+            return JSON.parse(localStorage.getItem(watchProgressKey()) || '{}') || {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function saveMovieWatchProgress(movieId, currentTime, duration) {
+        const map = loadWatchProgressMap();
+        if (!currentTime || currentTime < 5 || (duration && currentTime >= duration - 3)) {
+            delete map[String(movieId)];
+        } else {
+            map[String(movieId)] = {
+                currentTime: Math.floor(currentTime),
+                duration: Math.floor(duration || 0),
+                updatedAt: new Date().toISOString()
+            };
+        }
+        try { localStorage.setItem(watchProgressKey(), JSON.stringify(map)); } catch (_) {}
     }
 
     function renderMovies() {
@@ -302,9 +518,12 @@
         const genre = ($('#movie-genre-filter')?.value || '').trim().toLowerCase();
         const lang = ($('#movie-language-filter')?.value || '').trim().toLowerCase();
         const kindTab = state.tabs.movie;
+        const progressMap = loadWatchProgressMap();
         let filtered = state.movies.filter((m) => {
             if (kindTab === 'trailers' && m.kind !== 'trailer') return false;
             if (kindTab === 'history' && !state.recentMovieIds.includes(Number(m.id))) return false;
+            if (kindTab === 'continue' && !(Number(progressMap[String(m.id)]?.currentTime || 0) >= 5)) return false;
+            if (kindTab === 'downloads' && !state.downloadedMovies[Number(m.id)]) return false;
             if (genre && !`${m.genre || ''} ${m.format || ''} ${m.desc || ''}`.toLowerCase().includes(genre)) return false;
             if (lang && !`${m.language || ''} ${m.releaseLabel || ''} ${m.desc || ''}`.toLowerCase().includes(lang)) return false;
             if (q && ![m.title, m.studio, m.genre, m.format, m.language, m.desc].join(' ').toLowerCase().includes(q)) return false;
@@ -319,31 +538,140 @@
                 ? filtered.map(movieCardHtml).join('')
                 : '<p class="ew-meta-note">No movies or reels match your search criteria yet.</p>';
         }
+
+        const relSection = $('#movies-related-section');
+        const relGrid = $('#movies-related-grid');
+        const relHeading = $('#movies-related-heading');
+        if (relSection && relGrid) {
+            const anchorId = state.lastWatchedMovieId || state.recentMovieIds[0];
+            const anchorMovie = anchorId ? state.movies.find((x) => Number(x.id) === Number(anchorId)) : null;
+            const related = anchorMovie ? getRelatedMovies(anchorMovie, 4) : [];
+            if (anchorMovie && related.length) {
+                if (relHeading) relHeading.textContent = `Related to "${anchorMovie.title}"`;
+                relGrid.innerHTML = related.map(movieCardHtml).join('');
+                relSection.hidden = false;
+            } else {
+                relSection.hidden = true;
+                relGrid.innerHTML = '';
+            }
+        }
+    }
+
+    function moviePromoKind(m) {
+        const text = `${m.kind || ''} ${m.format || ''} ${m.genre || ''} ${m.title || ''} ${m.desc || ''}`.toLowerCase();
+        if (/\b(trailer|teaser|first look|glimpse)\b/.test(text) || m.kind === 'trailer') return 'trailers';
+        if (/\b(showreel)\b/.test(text)) return 'showreels';
+        if (/\b(promo|promotional|reel|ad film|commercial|music video|behind the scenes|bts)\b/.test(text)) return 'promos';
+        return null;
+    }
+
+    function renderMoviePromotions() {
+        const promoItems = state.movies.filter((m) => moviePromoKind(m) !== null);
+        const studioSelect = $('#movie-promo-studio-filter');
+        if (studioSelect) {
+            const prevStudio = studioSelect.value;
+            const studios = [...new Set(promoItems.map((m) => String(m.studio || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+            studioSelect.innerHTML = '<option value="">All Production Studios</option>'
+                + studios.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+            if (studios.includes(prevStudio)) studioSelect.value = prevStudio;
+        }
+
+        const tab = state.tabs.moviePromo;
+        const q = ($('#movie-promo-search-input')?.value || '').trim().toLowerCase();
+        const studioFilter = ($('#movie-promo-studio-filter')?.value || '').trim().toLowerCase();
+
+        const filtered = promoItems.filter((m) => {
+            const pKind = moviePromoKind(m);
+            if (tab !== 'all' && pKind !== tab) return false;
+            if (studioFilter && String(m.studio || '').trim().toLowerCase() !== studioFilter) return false;
+            if (q && ![m.title, m.studio, m.genre, m.format, m.language, m.desc].join(' ').toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        const grid = $('#movie-promotions-grid');
+        if (grid) {
+            grid.innerHTML = filtered.length
+                ? filtered.map(movieCardHtml).join('')
+                : '<p class="ew-meta-note">No trailers or promotional videos uploaded by casting production companies match your filter yet.</p>';
+        }
+    }
+
+    function renderDownloadedMovies() {
+        const banner = $('#downloaded-movies-banner');
+        const grid = $('#downloaded-movies-grid');
+        if (!grid) return;
+
+        const allDownloads = Object.values(state.downloadedMovies || {}).sort((a, b) => String(b.downloadedAt || '').localeCompare(String(a.downloadedAt || '')));
+        if (banner) {
+            const active = state.subscription;
+            const limit = Number(active?.usageLimit || 10);
+            banner.innerHTML = active
+                ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                       <span><strong>${allDownloads.length} / ${limit}</strong> downloads used • Plan: <strong>${esc(active.planName || 'Active')}</strong></span>
+                       <span class="ew-meta-note">Valid until <strong>${esc(String(active.endDate || '').slice(0, 10))}</strong> (downloads expire automatically after this date)</span>
+                   </div>`
+                : '<span class="ew-meta-note">No active subscription.</span>';
+        }
+
+        const q = ($('#downloaded-movies-search')?.value || '').trim().toLowerCase();
+        const filtered = allDownloads.filter((dl) => (
+            !q || [dl.title, dl.studio, dl.genre, dl.format, dl.desc].join(' ').toLowerCase().includes(q)
+        ));
+
+        if (!filtered.length) {
+            grid.innerHTML = `
+                <div class="ew-panel">
+                    <p class="ew-meta-note" style="margin:0 0 10px;">${allDownloads.length ? 'No downloaded movies match your search.' : 'You have not downloaded any movies yet. Open Movies & Streaming and click ⬇ Download on any title to save it inside the website.'}</p>
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-goto-movies="1">Browse Movies &amp; Streaming</button>
+                </div>`;
+            return;
+        }
+
+        grid.innerHTML = filtered.map((dl) => `
+            <article class="ew-panel">
+                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#0f172a,#312e81); ${dl.thumbUrl ? `background-image:linear-gradient(180deg,rgba(15,23,42,0.35),rgba(15,23,42,0.88)),url('${esc(dl.thumbUrl)}');background-size:cover;background-position:center;` : ''}">
+                    <span class="ew-media-pill">${esc(dl.genre || dl.format || 'Movie')}</span>
+                    <strong>${esc(dl.title)}</strong>
+                </div>
+                <p class="ew-meta-note">${esc(dl.studio || 'Studio')}</p>
+                <p class="ew-meta-note" style="color:#059669;font-weight:700;margin-top:6px;">✓ Saved inside website • Expires ${esc(dl.expiresAt)}</p>
+                <p style="font-size:13px; margin-top:8px;">${esc(dl.desc || '')}</p>
+                <div class="ew-card-actions">
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-play-downloaded="${dl.movieId}">Play In-App Download</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-remove-download="${dl.movieId}">Remove</button>
+                </div>
+            </article>`).join('');
     }
 
     function renderPromotions() {
         const tab = state.tabs.promo;
         const followedBrandIds = new Set(state.savedItems.filter((s) => s.itemType === 'USER_FOLLOW_BRAND').map((s) => Number(s.targetId)));
         const items = state.promotions.filter((p) => {
-            if (tab === 'followed') return followedBrandIds.has(Number(p.id));
+            const followId = Number(p.brandId || p.id);
+            if (tab === 'followed') return followedBrandIds.has(followId);
+            if (tab === 'videos') return Boolean(p.videoUrl);
+            if (tab === 'offers') return Boolean(p.offerCode);
             return true;
         });
         const grid = $('#promotions-grid');
         if (!grid) return;
         grid.innerHTML = items.length ? items.map((p) => {
-            const saved = isSaved('USER_WISHLIST_PROMO', p.id);
-            const following = isSaved('USER_FOLLOW_BRAND', p.id);
+            const saveTargetId = Number(p.saveId || p.id);
+            const followTargetId = Number(p.brandId || p.id);
+            const saved = isSaved('USER_WISHLIST_PROMO', saveTargetId);
+            const following = isSaved('USER_FOLLOW_BRAND', followTargetId);
             return `
                 <article class="ew-panel">
-                    <div class="ew-media-thumb" style="background:linear-gradient(135deg,#059669,#10b981);">
-                        <span class="ew-media-pill">${esc(p.brand)}</span>
+                    <div class="ew-media-thumb" style="background:linear-gradient(135deg,#059669,#10b981); ${p.thumbUrl ? `background-image:linear-gradient(180deg,rgba(6,78,59,0.35),rgba(6,78,59,0.88)),url('${esc(p.thumbUrl)}');background-size:cover;background-position:center;` : ''}">
+                        <span class="ew-media-pill">${esc(p.brand)}${p.videoUrl ? ' · Promo Video' : ''}</span>
                         <strong>${esc(p.title)}</strong>
                     </div>
                     <p style="font-size:13px;">${esc(p.desc || '')}</p>
-                    <p class="ew-meta-note" style="margin-top:6px;">Code: <strong>${esc(p.offerCode)}</strong> • ${esc(p.targetLocations || '')}</p>
+                    <p class="ew-meta-note" style="margin-top:6px;">${p.offerCode ? `Code: <strong>${esc(p.offerCode)}</strong> • ` : ''}${esc(p.targetLocations || '')}</p>
                     <div class="ew-card-actions">
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_FOLLOW_BRAND" data-id="${p.id}" data-title="${esc(p.brand)}" data-sub="${esc(p.title)}">${following ? 'Following Brand' : 'Follow Brand'}</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_PROMO" data-id="${p.id}" data-title="${esc(p.title)}" data-sub="${esc(p.brand)}">${saved ? 'Saved ✓' : 'Save'}</button>
+                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-view-brand-promo="${esc(p.id)}">${p.videoUrl ? '▶ Watch Promo' : 'View Promo'}</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_FOLLOW_BRAND" data-id="${followTargetId}" data-title="${esc(p.brand)}" data-sub="${esc(p.title)}">${following ? 'Following Brand' : 'Follow Brand'}</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_PROMO" data-id="${saveTargetId}" data-title="${esc(p.title)}" data-sub="${esc(p.brand)}">${saved ? 'Saved ✓' : 'Save'}</button>
                     </div>
                 </article>`;
         }).join('') : '<p class="ew-meta-note">No active brand promotion campaigns published yet.</p>';
@@ -352,24 +680,48 @@
     function eventCardHtml(e) {
         const saved = isSaved('USER_WISHLIST_EVENT', e.id);
         return `
-            <article class="ew-panel">
-                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#1e1b4b,#6366f1);">
+            <article class="ew-panel" data-event-card="${e.id}" style="cursor:pointer;">
+                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#1e1b4b,#6366f1);" title="Click to view company profile">
                     <span class="ew-media-pill">${esc(e.city || 'India')} • ${esc(e.date || '')}</span>
                     <strong>${esc(e.title)}</strong>
                 </div>
-                <p class="ew-meta-note">${esc(e.venue || '')} • Organized by ${esc(e.organizer)}</p>
+                <p class="ew-meta-note">${esc(e.venue || '')} • Organized by <button type="button" class="ew-link-btn" data-view-event-company="${e.id}" style="font-weight:700;">${esc(e.organizer)}</button></p>
                 <p style="font-size:13px; margin-top:6px;">${esc(e.desc || '')}</p>
                 <div class="ew-card-actions">
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-book-event="${e.id}">Book Event Pass</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-event-company="${e.id}">Company Profile</button>
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_EVENT" data-id="${e.id}" data-title="${esc(e.title)}" data-sub="${esc(e.city)}">${saved ? 'Saved ✓' : 'Save'}</button>
                 </div>
             </article>`;
+    }
+
+    function getEventPassQuota() {
+        const tier = String(state.subscription?.tier || 'STANDARD').toUpperCase();
+        const fallbackLimit = tier === 'PRO' ? 15 : (tier === 'PREMIUM' ? 10 : 5);
+        const limit = Number(state.eventPassLimit || fallbackLimit);
+        const used = state.bookings.filter((b) => b.bookingType === 'EVENT_PASS' && b.status !== 'CANCELLED_REFUNDED').length;
+        return { used, limit };
     }
 
     function renderEvents() {
         const tab = state.tabs.event;
         const grid = $('#events-grid');
         if (!grid) return;
+        const quota = getEventPassQuota();
+        let quotaBanner = document.getElementById('events-pass-quota-banner');
+        if (!quotaBanner && grid.parentElement) {
+            quotaBanner = document.createElement('div');
+            quotaBanner.id = 'events-pass-quota-banner';
+            quotaBanner.className = 'ew-panel';
+            quotaBanner.style.marginBottom = '14px';
+            grid.parentElement.insertBefore(quotaBanner, grid);
+        }
+        if (quotaBanner) {
+            quotaBanner.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <span>Event Passes Booked: <strong>${quota.used} / ${quota.limit}</strong></span>
+                <span class="ew-meta-note">Plan Limits: Standard (5) • Premium (10) • VIP Pro (15)</span>
+            </div>`;
+        }
         if (tab === 'tickets') {
             const eventBookings = state.bookings.filter((b) => b.bookingType === 'EVENT_PASS');
             grid.innerHTML = eventBookings.length ? eventBookings.map((b) => `
@@ -488,29 +840,54 @@
         const q = ($('#manager-search-input')?.value || '').trim().toLowerCase();
         if (tab === 'compare') {
             const selected = state.managers.filter((m) => state.compareManagers.includes(Number(m.id)));
+            const specLabel = selected[0]?.specialization || 'Same Type';
             grid.innerHTML = selected.length ? `
                 <article class="ew-panel" style="grid-column:1 / -1;">
-                    <table class="ew-compare-table">
-                        <thead><tr><th>Attribute</th>${selected.map((m) => `<th>${esc(m.name)}</th>`).join('')}</tr></thead>
-                        <tbody>
-                            <tr><td>City</td>${selected.map((m) => `<td>${esc(m.city)}</td>`).join('')}</tr>
-                            <tr><td>Specialization</td>${selected.map((m) => `<td>${esc(m.specialization)}</td>`).join('')}</tr>
-                        </tbody>
-                    </table>
-                </article>` : '<p class="ew-meta-note">Select Event Managers using "Compare" in Discover Companies.</p>';
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                        <div>
+                            <h3 style="margin:0;">Comparing Same-Type Event Managers (${esc(specLabel)})</h3>
+                            <p class="ew-meta-note" style="margin:2px 0 0;">Showing ${selected.length} ${selected.length === 1 ? 'manager' : 'managers'} in this category and their starting prices</p>
+                        </div>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="mgr-back-discover">← Back to Discover</button>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table class="ew-compare-table">
+                            <thead><tr><th>Attribute</th>${selected.map((m) => `<th><button type="button" class="ew-link-btn" data-view-manager="${m.id}" style="font-weight:800;">${esc(m.name)}</button></th>`).join('')}</tr></thead>
+                            <tbody>
+                                <tr><td>Type / Specialization</td>${selected.map((m) => `<td>${esc(m.specialization)}</td>`).join('')}</tr>
+                                <tr><td>City</td>${selected.map((m) => `<td>${esc(m.city)}</td>`).join('')}</tr>
+                                <tr><td>Starting Price</td>${selected.map((m) => `<td><strong>${Number(m.startingPrice || 0) > 0 ? '₹' + Number(m.startingPrice).toLocaleString('en-IN') : 'On Enquiry'}</strong></td>`).join('')}</tr>
+                                <tr><td>Package Facilities</td>${selected.map((m) => `<td>${(m.facilities || []).length ? (m.facilities || []).map((f) => `<span class="ew-media-pill" style="display:inline-block;margin:2px;">${esc(f)}</span>`).join('') : 'Standard Event Package'}</td>`).join('')}</tr>
+                                <tr><td>Events Managed</td>${selected.map((m) => `<td>${Number(m.eventsCount || 0)}</td>`).join('')}</tr>
+                                <tr><td>Action</td>${selected.map((m) => `<td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-manager="${m.id}">View Profile</button><button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-enquire-mgr="${m.id}">Send Enquiry</button></div></td>`).join('')}</tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>` : '<p class="ew-meta-note">Click "Compare" on any Event Manager in Discover Companies to compare same-type managers, package facilities, and their prices.</p>';
+            document.getElementById('mgr-back-discover')?.addEventListener('click', () => {
+                state.tabs.manager = 'discover';
+                document.querySelectorAll('#managers-subtabs .ew-subtab').forEach((b) => b.classList.toggle('active', b.dataset.managerTab === 'discover'));
+                renderManagers();
+            });
             return;
         }
-        const items = state.managers.filter((m) => !q || [m.name, m.city, m.specialization].join(' ').toLowerCase().includes(q));
+        const items = state.managers.filter((m) => !q || [m.name, m.city, m.specialization, ...(m.facilities || [])].join(' ').toLowerCase().includes(q));
         grid.innerHTML = items.length ? items.map((m) => {
             const following = isSaved('USER_FOLLOW_MANAGER', m.id);
             const saved = isSaved('USER_WISHLIST_MANAGER', m.id);
             const isComp = state.compareManagers.includes(Number(m.id));
+            const priceLabel = Number(m.startingPrice || 0) > 0 ? `Starting ₹${Number(m.startingPrice).toLocaleString('en-IN')}` : 'Price on Enquiry';
+            const facs = Array.isArray(m.facilities) ? m.facilities.slice(0, 4) : [];
             return `
                 <article class="ew-panel">
-                    <h3>${esc(m.name)}</h3>
-                    <p class="ew-meta-note">${esc(m.city)} • ${esc(m.specialization)}</p>
+                    <div data-view-manager="${m.id}" style="cursor:pointer;" title="Click to view event profile">
+                        <h3 style="text-decoration:underline;text-decoration-color:rgba(190,18,60,0.35);text-underline-offset:3px;">${esc(m.name)}</h3>
+                        <p class="ew-meta-note">${esc(m.city)} • ${esc(m.specialization)} • <strong>${priceLabel}</strong></p>
+                    </div>
                     <p style="font-size:13px; margin-top:8px;">${esc(m.desc || '')}</p>
+                    ${facs.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${facs.map((f) => `<span class="ew-media-pill" style="background:#f1f5f9;color:#334155;">${esc(f)}</span>`).join('')}</div>` : ''}
                     <div class="ew-card-actions">
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-manager="${m.id}">View Profile</button>
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-enquire-mgr="${m.id}">Send Enquiry</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-compare-mgr="${m.id}">${isComp ? 'Comparing ✓' : 'Compare'}</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_FOLLOW_MANAGER" data-id="${m.id}" data-title="${esc(m.name)}" data-sub="${esc(m.city)}">${following ? 'Following' : 'Follow'}</button>
@@ -538,7 +915,11 @@
                 ${b.ticketCode ? `<p class="ew-meta-note">Ticket Code: <strong>${esc(b.ticketCode)}</strong></p>` : ''}
                 ${b.notes ? `<p class="ew-meta-note">${esc(b.notes)}</p>` : ''}
                 ${b.refundNote ? `<p class="ew-meta-note">${esc(b.refundNote)}</p>` : ''}
-                ${b.status !== 'CANCELLED_REFUNDED' ? `<div class="ew-card-actions"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-cancel-booking="${b.id}">Cancel Booking</button></div>` : ''}
+                ${b.status !== 'CANCELLED_REFUNDED' ? `
+                    <div class="ew-card-actions">
+                        ${(b.bookingType === 'EVENT_PASS' || b.ticketCode) ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-download-pass="${b.id}">⬇ Download Event Pass</button>` : ''}
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-cancel-booking="${b.id}">Cancel Booking</button>
+                    </div>` : ''}
             </article>`).join('') : '<p class="ew-meta-note">No bookings or event enquiries in your account yet.</p>';
     }
 
@@ -580,10 +961,168 @@
         }
     }
 
+    function renderSubscriptionModule() {
+        const currentCard = $('#user-sub-current-card');
+        const plansGrid = $('#user-sub-plans-grid');
+        const historyEl = $('#user-sub-history');
+        if (!currentCard || !plansGrid || !historyEl) return;
+
+        const data = state.subscriptionDashboard;
+        const active = data?.activeSubscription || state.subscription;
+        const plans = data?.availablePlans || [];
+        const history = data?.history || [];
+        const cycle = state.subBillingCycle || 'MONTHLY';
+
+        const btnM = document.getElementById('sub-cycle-monthly');
+        const btnQ = document.getElementById('sub-cycle-quarterly');
+        const btnH = document.getElementById('sub-cycle-halfyearly');
+        const btnA = document.getElementById('sub-cycle-annual');
+        [
+            [btnM, 'MONTHLY'],
+            [btnQ, 'QUARTERLY'],
+            [btnH, 'HALF_YEARLY'],
+            [btnA, 'ANNUAL']
+        ].forEach(([btn, key]) => {
+            if (!btn) return;
+            btn.className = cycle === key ? 'ew-btn ew-btn-primary ew-btn-sm' : 'ew-btn ew-btn-outline ew-btn-sm';
+            btn.onclick = () => { state.subBillingCycle = key; renderSubscriptionModule(); };
+        });
+
+        const cycleBasePrice = (p) => {
+            const m = Number(p.monthlyPrice || 0);
+            if (cycle === 'QUARTERLY') return Number(p.quarterlyPrice ?? (m * 3 * 0.95).toFixed(2));
+            if (cycle === 'HALF_YEARLY') return Number(p.halfYearlyPrice ?? (m * 6 * 0.90).toFixed(2));
+            if (cycle === 'ANNUAL') return Number(p.annualPrice ?? (m * 12 * 0.80).toFixed(2));
+            return m;
+        };
+        const cycleLabels = { MONTHLY: '/month', QUARTERLY: '/3 months', HALF_YEARLY: '/6 months', ANNUAL: '/year' };
+
+        if (active) {
+            currentCard.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                    <div>
+                        <span class="ew-media-pill" style="background:#dcfce7;color:#166534;">${esc(active.status)} • ${esc(active.tier)}</span>
+                        <h3 style="margin:8px 0 4px;">Current Plan: ${esc(active.planName)}</h3>
+                        <p class="ew-meta-note" style="margin:0;">Billing Cycle: <strong>${esc(active.billingCycle)}</strong> • Valid until: <strong>${esc(active.endDate)}</strong> • Invoice: ${esc(active.invoiceNumber || '—')}</p>
+                    </div>
+                </div>`;
+        } else {
+            currentCard.innerHTML = '<p class="ew-meta-note">No active subscription found. Choose a plan below to activate.</p>';
+        }
+
+        const isActiveNotExpired = isSubscriptionActive(active);
+        const activePlanObj = isActiveNotExpired ? plans.find((x) => Number(x.id) === Number(active.planId)) : null;
+        const activeMonthlyPrice = activePlanObj ? Number(activePlanObj.monthlyPrice || 0) : 0;
+
+        plansGrid.innerHTML = plans.length ? plans.map((p) => {
+            const isCurrent = active && Number(active.planId) === Number(p.id) && active.status === 'ACTIVE' && String(active.billingCycle || '').toUpperCase() === cycle;
+            const isSamePlanDifferentCycle = active && Number(active.planId) === Number(p.id) && active.status === 'ACTIVE' && !isCurrent;
+            const isDowngradeLocked = isActiveNotExpired && !isCurrent && !isSamePlanDifferentCycle && Number(p.monthlyPrice || 0) < activeMonthlyPrice;
+            const basePrice = cycleBasePrice(p);
+            const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
+            const totalInclGst = Number((basePrice * (1 + taxPct / 100)).toFixed(2));
+            const suffix = cycleLabels[cycle] || '/month';
+            const feats = (p.features || []).map((f) => `<li>${esc(f)}</li>`).join('');
+            const btnLabel = isCurrent
+                ? 'Current Active Plan'
+                : (isDowngradeLocked
+                    ? `Locked until ${esc(String(active.endDate || '').slice(0, 10) || 'expiry')}`
+                    : (isSamePlanDifferentCycle
+                        ? `Switch to ${suffix.replace('/', '')} (₹${totalInclGst.toLocaleString('en-IN')})`
+                        : (totalInclGst > 0 ? `Upgrade to ${esc(p.planName)} — ₹${totalInclGst.toLocaleString('en-IN')}` : `Activate ${esc(p.planName)}`)));
+            return `
+                <article class="ew-panel" style="display:flex;flex-direction:column;justify-content:space-between;${isDowngradeLocked ? 'opacity:0.68;' : ''}border:${isCurrent ? '2px solid #16a34a' : (p.tier === 'PREMIUM' && !isDowngradeLocked ? '2px solid #e11d48' : '')};">
+                    <div>
+                        <span class="ew-media-pill">${esc(p.tier)}${isCurrent ? ' • Active' : (isDowngradeLocked ? ' · Locked' : '')}</span>
+                        <h3 style="margin:10px 0 4px;">${esc(p.planName)}</h3>
+                        <p style="font-size:24px;font-weight:800;margin:6px 0;">₹${totalInclGst.toLocaleString('en-IN', { minimumFractionDigits: totalInclGst % 1 ? 2 : 0, maximumFractionDigits: 2 })} <small style="font-size:12px;font-weight:600;color:#64748b;">${suffix} (incl. 18% GST)</small></p>
+                        <ul style="margin:8px 0 14px;padding-left:18px;font-size:13px;color:#475569;line-height:1.55;">${feats}</ul>
+                    </div>
+                    <button type="button" class="ew-btn ${(isCurrent || isDowngradeLocked) ? 'ew-btn-outline' : 'ew-btn-primary'} ew-btn-sm user-sub-upgrade-btn" data-plan-id="${p.id}" data-total="${totalInclGst}" data-plan-name="${esc(p.planName)}" ${(isCurrent || isDowngradeLocked) ? 'disabled' : ''}>${btnLabel}</button>
+                </article>`;
+        }).join('') : '<p class="ew-meta-note">No plans available.</p>';
+
+        plansGrid.querySelectorAll('.user-sub-upgrade-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const planId = Number(btn.dataset.planId);
+                const totalInclGst = Number(btn.dataset.total || 0);
+                const planName = btn.dataset.planName || 'Subscription';
+                try {
+                    if (totalInclGst > 0) {
+                        if (!window.EWRazorpay) throw new Error('Razorpay checkout script is not loaded.');
+                        await window.EWRazorpay.checkout({
+                            amount: totalInclGst,
+                            currency: 'INR',
+                            receipt: `user_upg_${planId}_${cycle}`,
+                            description: `${planName} (${cycle} incl. GST)`,
+                            buttonEl: btn,
+                            metadata: { moduleType: 'SUBSCRIPTION', planId, billingCycle: cycle }
+                        });
+                    } else {
+                        await api('/api/subscriptions/subscribe', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ planId, billingCycle: cycle })
+                        });
+                    }
+                    showToast(`Upgraded to ${planName}!`);
+                    await loadOverview();
+                } catch (err) {
+                    if (!err || !err.cancelled) showToast(err.message || 'Upgrade failed.');
+                }
+            });
+        });
+
+        historyEl.innerHTML = history.length ? `
+            <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                    <thead>
+                        <tr style="text-align:left;border-bottom:1px solid #e2e8f0;color:#64748b;">
+                            <th style="padding:8px;">Invoice</th>
+                            <th style="padding:8px;">Plan</th>
+                            <th style="padding:8px;">Cycle</th>
+                            <th style="padding:8px;">Total Paid</th>
+                            <th style="padding:8px;">Status</th>
+                            <th style="padding:8px;">Valid Until</th>
+                            <th style="padding:8px;">PDF</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${history.map((h, idx) => `
+                            <tr style="border-bottom:1px solid #f1f5f9;">
+                                <td style="padding:8px;font-weight:700;">${esc(h.invoiceNumber || '—')}</td>
+                                <td style="padding:8px;">${esc(h.planName)} (${esc(h.tier)})</td>
+                                <td style="padding:8px;">${esc(h.billingCycle)}</td>
+                                <td style="padding:8px;">₹${esc(h.totalPaid)}</td>
+                                <td style="padding:8px;">${esc(h.status)}</td>
+                                <td style="padding:8px;">${esc(h.endDate)}</td>
+                                <td style="padding:8px;"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm user-inv-pdf-btn" data-idx="${idx}">Download PDF</button></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>` : '<p class="ew-meta-note">No billing history yet.</p>';
+
+        historyEl.querySelectorAll('.user-inv-pdf-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const h = history[Number(btn.dataset.idx)];
+                if (!h || !window.EWInvoicePdf) return;
+                window.EWInvoicePdf.download({
+                    ...h,
+                    customerName: state.profile?.fullName || 'Entertainment World User',
+                    customerEmail: state.profile?.email || '',
+                    customerRole: 'User / Audience'
+                });
+            });
+        });
+    }
+
     function renderAll() {
         syncProfileHeader();
         renderHome();
         renderMovies();
+        renderMoviePromotions();
+        renderDownloadedMovies();
         renderPromotions();
         renderEvents();
         renderTalent();
@@ -610,10 +1149,14 @@
             }, state.tabs.follow);
         }
         renderNotifications();
+        renderSubscriptionModule();
     }
 
     async function loadOverview() {
-        const d = await api('/api/users/dashboard/overview');
+        const [d, subData] = await Promise.all([
+            api('/api/users/dashboard/overview'),
+            api('/api/subscriptions/my').catch(() => null)
+        ]);
         state.profile = d.profile;
         state.movies = d.movies || [];
         state.promotions = d.promotions || [];
@@ -622,15 +1165,25 @@
         state.managers = d.managers || [];
         state.savedItems = d.savedItems || [];
         state.bookings = d.bookings || [];
+        state.eventPassLimit = d.eventPassLimit || null;
         state.notifications = d.notifications || [];
+        state.subscriptionDashboard = subData || null;
+        state.subscription = subData?.activeSubscription || null;
+        await syncInAppDownloadsWithSubscription();
         renderAll();
     }
 
     document.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-goto-movies]')) {
+            switchView('movies');
+            return;
+        }
+
         const sub = e.target.closest('.ew-subtab');
         if (sub) {
             sub.parentElement.querySelectorAll('.ew-subtab').forEach((b) => b.classList.remove('active'));
             sub.classList.add('active');
+            if (sub.dataset.moviePromoTab) state.tabs.moviePromo = sub.dataset.moviePromoTab;
             if (sub.dataset.promoTab) state.tabs.promo = sub.dataset.promoTab;
             if (sub.dataset.eventTab) state.tabs.event = sub.dataset.eventTab;
             if (sub.dataset.talentTab) state.tabs.talent = sub.dataset.talentTab;
@@ -691,6 +1244,142 @@
             return;
         }
 
+        const downloadBtn = e.target.closest('[data-download-movie]');
+        if (downloadBtn) {
+            const movieId = Number(downloadBtn.dataset.downloadMovie);
+            const m = state.movies.find((x) => Number(x.id) === movieId);
+            if (!m) return;
+            try {
+                const subData = await api('/api/subscriptions/my').catch(() => null);
+                if (subData) state.subscription = subData.activeSubscription || null;
+                if (!isSubscriptionActive(state.subscription)) {
+                    await syncInAppDownloadsWithSubscription();
+                    renderAll();
+                    showToast('An active subscription is required to download movies in-app.');
+                    return;
+                }
+                const dlLimit = Number(state.subscription?.usageLimit || 10);
+                const currentDlCount = Object.keys(state.downloadedMovies || {}).length;
+                if (!state.downloadedMovies[movieId] && currentDlCount >= dlLimit) {
+                    showToast(`Download limit reached (${currentDlCount}/${dlLimit}). Upgrade your plan in My Subscription for more downloads.`);
+                    return;
+                }
+                if (!m.videoUrl) {
+                    showToast('No video source available to download for this title.');
+                    return;
+                }
+                downloadBtn.disabled = true;
+                downloadBtn.textContent = 'Downloading...';
+                let videoBlob = null;
+                const url = String(m.videoUrl || '').trim();
+                const isDirectStream = url.startsWith('/uploads/') || url.startsWith('/api/') || /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url);
+                if (isDirectStream) {
+                    try {
+                        const resp = await fetch(url, { credentials: 'include' });
+                        if (resp.ok) videoBlob = await resp.blob();
+                    } catch (_) {
+                        videoBlob = null;
+                    }
+                }
+                const expiresAt = String(state.subscription.endDate).slice(0, 10);
+                const record = {
+                    storageKey: dlStorageKey(m.id),
+                    movieId: Number(m.id),
+                    userId: String(state.profile?.id || 'guest'),
+                    title: m.title,
+                    studio: m.studio,
+                    genre: m.genre,
+                    format: m.format,
+                    desc: m.desc,
+                    thumbUrl: m.thumbUrl,
+                    videoUrl: m.videoUrl,
+                    blob: videoBlob,
+                    isOfflineBlob: Boolean(videoBlob),
+                    subscriptionId: state.subscription.id,
+                    planName: state.subscription.planName || 'Active Plan',
+                    expiresAt,
+                    downloadedAt: new Date().toISOString()
+                };
+                await putDownloadRecord(record);
+                state.downloadedMovies[Number(m.id)] = record;
+                renderAll();
+                showToast(`Downloaded "${m.title}" inside Entertainment World (valid until ${expiresAt}).`);
+            } catch (err) {
+                downloadBtn.disabled = false;
+                downloadBtn.textContent = '⬇ Download';
+                showToast(err.message || 'Could not save movie in-app.');
+            }
+            return;
+        }
+
+        const playDlBtn = e.target.closest('[data-play-downloaded]');
+        if (playDlBtn) {
+            const movieId = Number(playDlBtn.dataset.playDownloaded);
+            const subData = await api('/api/subscriptions/my').catch(() => null);
+            if (subData) state.subscription = subData.activeSubscription || null;
+            await syncInAppDownloadsWithSubscription();
+            const record = state.downloadedMovies[movieId];
+            if (!record) {
+                renderAll();
+                showToast('This downloaded movie has expired with your subscription.');
+                return;
+            }
+            let srcUrl = record.videoUrl;
+            if (record.blob) {
+                if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
+                activeObjectUrl = URL.createObjectURL(record.blob);
+                srcUrl = activeObjectUrl;
+            }
+            if (record.companyId && record.movieId) {
+                api(`/api/users/dashboard/views/casting-media/${record.companyId}/${encodeURIComponent(record.movieId)}`, { method: 'POST' }).catch(() => {});
+            } else {
+                const matched = state.movies.find((x) => Number(x.id) === movieId);
+                if (matched?.companyId && matched?.movieId) {
+                    api(`/api/users/dashboard/views/casting-media/${matched.companyId}/${encodeURIComponent(matched.movieId)}`, { method: 'POST' }).catch(() => {});
+                }
+            }
+            const playerHtml = buildPopupPlayerHtml(srcUrl);
+            openModal(
+                `${record.title} (In-App Download)`,
+                `${playerHtml}
+                 <p style="margin-top:10px;"><strong>${esc(record.studio)}</strong> · <span class="ew-meta-note">${esc(record.genre || 'Movie')}</span></p>
+                 <p class="ew-meta-note" style="color:#059669;font-weight:700;">Stored inside Entertainment World only • Plan: ${esc(record.planName)} • Expires on ${esc(record.expiresAt)}</p>
+                 <p>${esc(record.desc || '')}</p>`
+            );
+            return;
+        }
+
+        const removeDlBtn = e.target.closest('[data-remove-download]');
+        if (removeDlBtn) {
+            const movieId = Number(removeDlBtn.dataset.removeDownload);
+            try {
+                await deleteDownloadRecord(movieId);
+                delete state.downloadedMovies[movieId];
+                renderAll();
+                showToast('Removed movie from in-app downloads.');
+            } catch (err) {
+                showToast(err.message || 'Could not remove download.');
+            }
+            return;
+        }
+
+        const viewBrandPromoBtn = e.target.closest('[data-view-brand-promo]');
+        if (viewBrandPromoBtn) {
+            const targetId = String(viewBrandPromoBtn.dataset.viewBrandPromo);
+            const p = state.promotions.find((x) => String(x.id) === targetId);
+            if (!p) return;
+            api(`/api/users/dashboard/views/brand-promo/${encodeURIComponent(p.id)}`, { method: 'POST' }).catch(() => {});
+            const playerHtml = p.videoUrl ? buildPopupPlayerHtml(p.videoUrl) : '';
+            openModal(
+                `${p.title} — ${p.brand}`,
+                `${playerHtml}
+                 <p style="margin-top:10px;"><strong>${esc(p.brand)}</strong> · <span class="ew-meta-note">${esc(p.platforms || 'Multi-channel')}</span></p>
+                 <p>${esc(p.desc || '')}</p>
+                 <p class="ew-meta-note">Offer Code: <strong>${esc(p.offerCode || '—')}</strong> • Locations: ${esc(p.targetLocations || 'Pan-India')}</p>`
+            );
+            return;
+        }
+
         const playBtn = e.target.closest('[data-play-movie]');
         const rateBtn = e.target.closest('[data-rate-movie]');
         if (playBtn || rateBtn) {
@@ -698,10 +1387,29 @@
             const m = state.movies.find((x) => Number(x.id) === targetMovieId);
             if (!m) return;
             if (playBtn) {
+                state.lastWatchedMovieId = Number(m.id);
                 state.recentMovieIds = [Number(m.id), ...state.recentMovieIds.filter((x) => x !== Number(m.id))].slice(0, 6);
+                if (m.companyId && m.movieId) {
+                    api(`/api/users/dashboard/views/casting-media/${m.companyId}/${encodeURIComponent(m.movieId)}`, { method: 'POST' }).catch(() => {});
+                }
                 renderHome();
+                renderMovies();
             }
             const player = playBtn ? (typeof buildPopupPlayerHtml === 'function' ? buildPopupPlayerHtml(m.videoUrl) : `<video controls autoplay style="width:100%;max-height:320px;border-radius:12px;background:#000;" src="${esc(m.videoUrl)}"></video>`) : '';
+
+            const relatedMovies = playBtn ? getRelatedMovies(m, 4) : [];
+            const relatedMoviesHtml = relatedMovies.length ? `
+                <hr style="margin:14px 0;border:none;border-top:1px solid #e2e8f0;">
+                <div id="mv-related-box">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <strong style="font-size:14px;">Suggested Related Movies &amp; Shows</strong>
+                        <span class="ew-meta-note">${esc(m.genre || m.format || 'Recommended')}</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
+                        ${relatedMovies.map(relatedMovieMiniCardHtml).join('')}
+                    </div>
+                </div>
+            ` : '';
 
             const canReview = Boolean(m.companyId && m.movieId);
             const reviewBoxHtml = canReview ? `
@@ -726,7 +1434,69 @@
                 <div id="mv-reviews-list" style="max-height:220px;overflow-y:auto;display:grid;gap:8px;"><p class="ew-meta-note">Loading comments...</p></div>
             ` : '';
 
-            openModal(m.title, `${player}<p style="margin-top:10px;"><strong>${esc(m.studio)}</strong> · <span class="ew-meta-note">${esc(m.genre || 'Movie')}</span></p><p>${esc(m.desc || '')}</p>${reviewBoxHtml}`);
+            openModal(m.title, `${player}<div id="mv-up-next-banner" hidden style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"></div><p style="margin-top:10px;"><strong>${esc(m.studio)}</strong> · <span class="ew-meta-note">${esc(m.genre || 'Movie')}</span></p><p>${esc(m.desc || '')}</p>${relatedMoviesHtml}${reviewBoxHtml}`);
+
+            if (playBtn) {
+                const videoEl = document.querySelector('#user-modal-body video');
+                if (videoEl) {
+                    const savedProg = loadWatchProgressMap()[String(m.id)];
+                    if (savedProg && Number(savedProg.currentTime) >= 5) {
+                        videoEl.addEventListener('loadedmetadata', () => {
+                            if (videoEl.duration && savedProg.currentTime < videoEl.duration - 3) {
+                                videoEl.currentTime = Number(savedProg.currentTime);
+                            }
+                        }, { once: true });
+                    }
+                    let lastSavedAt = 0;
+                    videoEl.addEventListener('timeupdate', () => {
+                        const now = Date.now();
+                        if (now - lastSavedAt > 2000) {
+                            lastSavedAt = now;
+                            saveMovieWatchProgress(m.id, videoEl.currentTime, videoEl.duration);
+                        }
+                    });
+                    videoEl.addEventListener('ended', () => {
+                        saveMovieWatchProgress(m.id, 0, videoEl.duration);
+                        renderMovies();
+                        const nextMovie = relatedMovies[0];
+                        const upNextEl = document.getElementById('mv-up-next-banner');
+                        if (nextMovie && upNextEl) {
+                            let secs = 5;
+                            upNextEl.hidden = false;
+                            const drawUpNext = () => {
+                                upNextEl.innerHTML = `
+                                    <span style="font-size:13px;">Up Next in <strong>${secs}s</strong>: <strong>${esc(nextMovie.title)}</strong></span>
+                                    <div style="display:flex;gap:6px;">
+                                        <button type="button" id="mv-upnext-now" class="ew-btn ew-btn-primary ew-btn-sm">Watch Now</button>
+                                        <button type="button" id="mv-upnext-cancel" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.4);">Cancel</button>
+                                    </div>`;
+                                document.getElementById('mv-upnext-now')?.addEventListener('click', () => {
+                                    clearInterval(timer);
+                                    document.querySelector(`#mv-related-box [data-play-movie="${nextMovie.id}"]`)?.click();
+                                });
+                                document.getElementById('mv-upnext-cancel')?.addEventListener('click', () => {
+                                    clearInterval(timer);
+                                    upNextEl.hidden = true;
+                                });
+                            };
+                            drawUpNext();
+                            const timer = setInterval(() => {
+                                if (document.getElementById('user-modal-backdrop')?.hidden) {
+                                    clearInterval(timer);
+                                    return;
+                                }
+                                secs -= 1;
+                                if (secs <= 0) {
+                                    clearInterval(timer);
+                                    document.querySelector(`#mv-related-box [data-play-movie="${nextMovie.id}"]`)?.click();
+                                } else {
+                                    drawUpNext();
+                                }
+                            }, 1000);
+                        }
+                    });
+                }
+            }
 
             if (canReview) {
                 let chosenRating = 5;
@@ -798,6 +1568,11 @@
         if (bookBtn) {
             const ev = state.events.find((x) => Number(x.id) === Number(bookBtn.dataset.bookEvent));
             if (!ev) return;
+            const quota = getEventPassQuota();
+            if (quota.used >= quota.limit) {
+                showToast(`Event pass limit reached (${quota.used}/${quota.limit}). Upgrade your plan in My Subscription to book more passes.`);
+                return;
+            }
             const amount = Number(ev.price || 0);
             try {
                 if (amount > 0) {
@@ -842,6 +1617,68 @@
             return;
         }
 
+        function openManagerProfileModal(m) {
+            if (!m) return;
+            const priceLabel = Number(m.startingPrice || 0) > 0 ? `₹${Number(m.startingPrice).toLocaleString('en-IN')}` : 'Price on Enquiry';
+            const facsHtml = (m.facilities || []).length
+                ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${m.facilities.map((f) => `<span class="ew-media-pill" style="background:#f1f5f9;color:#0f172a;">✓ ${esc(f)}</span>`).join('')}</div>`
+                : '<p class="ew-meta-note">Standard Event Management Package</p>';
+            const eventsHtml = (m.events || []).length
+                ? m.events.map((ev) => `
+                    <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;">
+                        <strong>${esc(ev.title)}</strong> <span class="ew-meta-note">(${esc(ev.eventType || 'Event')})</span>
+                        <div class="ew-meta-note">${esc(ev.city || '')}${ev.date ? ' • ' + esc(ev.date) : ''}${Number(ev.budget || 0) > 0 ? ' • Budget: ₹' + Number(ev.budget).toLocaleString('en-IN') : ''}</div>
+                        ${ev.requirements ? `<div style="margin-top:3px;font-size:12px;color:#475569;">Facilities: ${esc(ev.requirements)}</div>` : ''}
+                    </div>`).join('')
+                : '<p class="ew-meta-note">No public events listed yet.</p>';
+            openModal(
+                `${m.name} — Company Profile`,
+                `<p class="ew-meta-note" style="margin:0 0 8px;">${esc(m.specialization || 'Event Management')} • ${esc([m.area, m.city].filter(Boolean).join(', '))} • Starting Price: <strong>${priceLabel}</strong></p>
+                 ${m.desc ? `<p style="font-size:13.5px;">${esc(m.desc)}</p>` : ''}
+                 ${m.address ? `<p class="ew-meta-note">📍 ${esc(m.address)}</p>` : ''}
+                 ${(m.contactNumber || m.email || m.website) ? `<p class="ew-meta-note">${m.contactNumber ? '📞 ' + esc(m.contactNumber) + ' ' : ''}${m.email ? '• ✉ ' + esc(m.email) + ' ' : ''}${m.website ? `• <a href="${esc(m.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>` : ''}</p>` : ''}
+                 <hr style="margin:12px 0;border:none;border-top:1px solid #e2e8f0;">
+                 <strong style="font-size:14px;">Package Facilities Provided</strong>
+                 ${facsHtml}
+                 <hr style="margin:12px 0;border:none;border-top:1px solid #e2e8f0;">
+                 <strong style="font-size:14px;">Managed Events (${Number(m.eventsCount || 0)})</strong>
+                 <div style="display:grid;gap:8px;margin-top:8px;">${eventsHtml}</div>
+                 ${m.id ? `<div class="ew-card-actions" style="margin-top:14px;">
+                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-enquire-mgr="${m.id}">Send Enquiry</button>
+                     ${m.contactNumber ? `<a class="ew-btn ew-btn-outline ew-btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/${String(m.contactNumber).replace(/\D/g, '').length === 10 ? '91' + String(m.contactNumber).replace(/\D/g, '') : String(m.contactNumber).replace(/\D/g, '')}?text=${encodeURIComponent('Hi ' + m.name + ', I found your profile on Entertainment World and would like to enquire about an event.')}">WhatsApp ↗</a>` : ''}
+                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-compare-mgr="${m.id}">Compare Same Type</button>
+                 </div>` : ''}`
+            );
+        }
+
+        const viewEventCompanyBtn = e.target.closest('[data-view-event-company]');
+        const eventCardEl = !e.target.closest('button, a, input') ? e.target.closest('[data-event-card]') : null;
+        if (viewEventCompanyBtn || eventCardEl) {
+            const evId = Number(viewEventCompanyBtn ? viewEventCompanyBtn.dataset.viewEventCompany : eventCardEl.dataset.eventCard);
+            const ev = state.events.find((x) => Number(x.id) === evId);
+            if (!ev) return;
+            const mgr = state.managers.find((x) => (ev.organizerId != null && Number(x.id) === Number(ev.organizerId)) || String(x.name || '').toLowerCase() === String(ev.organizer || '').toLowerCase());
+            openManagerProfileModal(mgr || {
+                id: ev.organizerId || null,
+                name: ev.organizer || 'Event Organizer',
+                city: ev.city || 'India',
+                specialization: ev.eventType || 'Event Management',
+                desc: ev.desc || '',
+                startingPrice: ev.price || 0,
+                eventsCount: 1,
+                facilities: [],
+                events: [ev]
+            });
+            return;
+        }
+
+        const viewMgrBtn = e.target.closest('[data-view-manager]');
+        if (viewMgrBtn) {
+            const m = state.managers.find((x) => Number(x.id) === Number(viewMgrBtn.dataset.viewManager));
+            openManagerProfileModal(m);
+            return;
+        }
+
         const enqBtn = e.target.closest('[data-enquire-mgr]');
         if (enqBtn) {
             const m = state.managers.find((x) => Number(x.id) === Number(enqBtn.dataset.enquireMgr));
@@ -870,10 +1707,31 @@
         const cmpBtn = e.target.closest('[data-compare-mgr]');
         if (cmpBtn) {
             const id = Number(cmpBtn.dataset.compareMgr);
-            state.compareManagers = state.compareManagers.includes(id)
-                ? state.compareManagers.filter((x) => x !== id)
-                : [...state.compareManagers.slice(-2), id];
+            const clicked = state.managers.find((x) => Number(x.id) === id);
+            if (!clicked) return;
+            const targetSpec = String(clicked.specialization || '').trim().toLowerCase();
+            const sameTypeIds = state.managers
+                .filter((x) => {
+                    const s = String(x.specialization || '').trim().toLowerCase();
+                    return s === targetSpec || (targetSpec && s && (s.includes(targetSpec) || targetSpec.includes(s)));
+                })
+                .map((x) => Number(x.id));
+            state.compareManagers = sameTypeIds.length ? sameTypeIds : [id];
+            state.tabs.manager = 'compare';
+            document.querySelectorAll('#managers-subtabs .ew-subtab').forEach((b) => b.classList.toggle('active', b.dataset.managerTab === 'compare'));
             renderManagers();
+            return;
+        }
+
+        const dlPassBtn = e.target.closest('[data-download-pass]');
+        if (dlPassBtn) {
+            const b = state.bookings.find((x) => Number(x.id) === Number(dlPassBtn.dataset.downloadPass));
+            if (b && window.EWInvoicePdf?.downloadEventPass) {
+                window.EWInvoicePdf.downloadEventPass({
+                    ...b,
+                    attendeeName: state.profile?.fullName || 'Entertainment World Guest'
+                });
+            }
             return;
         }
 
@@ -899,6 +1757,9 @@
         renderMovies();
     }));
     document.getElementById('movie-search-input')?.addEventListener('input', renderMovies);
+    document.getElementById('downloaded-movies-search')?.addEventListener('input', renderDownloadedMovies);
+    document.getElementById('movie-promo-search-input')?.addEventListener('input', renderMoviePromotions);
+    document.getElementById('movie-promo-studio-filter')?.addEventListener('change', renderMoviePromotions);
     document.getElementById('event-search-input')?.addEventListener('input', renderEvents);
     document.getElementById('talent-search-input')?.addEventListener('input', renderTalent);
     document.getElementById('manager-search-input')?.addEventListener('input', renderManagers);
@@ -948,12 +1809,120 @@
         } catch (err) { showToast(err.message); }
     });
 
+    function setDashboardVisible(visible) {
+        const topbar = document.querySelector('.ew-topbar');
+        const shell = document.querySelector('.ew-layout');
+        const gate = document.getElementById('user-subscription-gate');
+        if (topbar) topbar.style.display = visible ? '' : 'none';
+        if (shell) shell.style.display = visible ? '' : 'none';
+        if (gate) gate.hidden = visible;
+    }
+
+    function renderSubscriptionGate(subData) {
+        setDashboardVisible(false);
+        const grid = document.getElementById('user-gate-plans-grid');
+        if (!grid) return;
+        const plans = subData?.availablePlans || [];
+        let cycle = renderSubscriptionGate._cycle || 'MONTHLY';
+        const btnM = document.getElementById('gate-cycle-monthly');
+        const btnQ = document.getElementById('gate-cycle-quarterly');
+        const btnH = document.getElementById('gate-cycle-halfyearly');
+        const btnA = document.getElementById('gate-cycle-annual');
+        [
+            [btnM, 'MONTHLY'],
+            [btnQ, 'QUARTERLY'],
+            [btnH, 'HALF_YEARLY'],
+            [btnA, 'ANNUAL']
+        ].forEach(([btn, key]) => {
+            if (!btn) return;
+            btn.className = cycle === key ? 'ew-btn ew-btn-primary ew-btn-sm' : 'ew-btn ew-btn-outline ew-btn-sm';
+            btn.style.color = cycle === key ? '' : '#fff';
+            btn.onclick = () => { renderSubscriptionGate._cycle = key; renderSubscriptionGate(subData); };
+        });
+        const gateCycleLabels = { MONTHLY: '/month', QUARTERLY: '/3 months', HALF_YEARLY: '/6 months', ANNUAL: '/year' };
+        const gateBasePrice = (p) => {
+            const m = Number(p.monthlyPrice || 0);
+            if (cycle === 'QUARTERLY') return Number(p.quarterlyPrice ?? (m * 3 * 0.95).toFixed(2));
+            if (cycle === 'HALF_YEARLY') return Number(p.halfYearlyPrice ?? (m * 6 * 0.90).toFixed(2));
+            if (cycle === 'ANNUAL') return Number(p.annualPrice ?? (m * 12 * 0.80).toFixed(2));
+            return m;
+        };
+        document.getElementById('gate-signout-btn')?.addEventListener('click', () => {
+            if (window.EWAuth?.logout) window.EWAuth.logout('/users-login.html');
+            else window.location.href = '/users-login.html';
+        });
+
+        if (!plans.length) {
+            grid.innerHTML = '<div class="ew-panel" style="background:#fff;color:#0f172a;"><p>No user subscription plans are available right now. Please contact support.</p></div>';
+            return;
+        }
+
+        grid.innerHTML = plans.map((p) => {
+            const basePrice = gateBasePrice(p);
+            const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
+            const totalInclGst = Number((basePrice * (1 + taxPct / 100)).toFixed(2));
+            const suffix = gateCycleLabels[cycle] || '/month';
+            const feats = (p.features || []).map((f) => `<li>${esc(f)}</li>`).join('');
+            return `
+                <article class="ew-panel" style="background:#fff;color:#0f172a;display:flex;flex-direction:column;justify-content:space-between;border:${p.tier === 'PREMIUM' ? '2px solid #e11d48' : '1px solid #e2e8f0'};">
+                    <div>
+                        <span class="ew-media-pill" style="background:${p.tier === 'PREMIUM' ? '#ffe4e6' : '#f1f5f9'};color:${p.tier === 'PREMIUM' ? '#be123c' : '#334155'};">${esc(p.tier)}${p.tier === 'PREMIUM' ? ' • Recommended' : ''}</span>
+                        <h2 style="margin:10px 0 4px;font-size:20px;">${esc(p.planName)}</h2>
+                        <div style="font-size:28px;font-weight:800;margin:8px 0;">₹${totalInclGst.toLocaleString('en-IN', { minimumFractionDigits: totalInclGst % 1 ? 2 : 0, maximumFractionDigits: 2 })} <small style="font-size:13px;font-weight:600;color:#64748b;">${suffix} (incl. 18% GST)</small></div>
+                        <ul style="margin:10px 0 16px;padding-left:18px;font-size:13px;color:#475569;line-height:1.6;">${feats}</ul>
+                    </div>
+                    <button type="button" class="ew-btn ew-btn-primary gate-pay-btn" data-plan-id="${p.id}" data-total="${totalInclGst}" data-plan-name="${esc(p.planName)}" style="width:100%;">
+                        ${totalInclGst > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} &amp; Enter Dashboard` : `Activate ${esc(p.planName)}`}
+                    </button>
+                </article>`;
+        }).join('');
+
+        grid.querySelectorAll('.gate-pay-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const planId = Number(btn.dataset.planId);
+                const totalInclGst = Number(btn.dataset.total || 0);
+                const planName = btn.dataset.planName || 'Subscription';
+                try {
+                    if (totalInclGst > 0) {
+                        if (!window.EWRazorpay) throw new Error('Razorpay checkout script is not loaded.');
+                        await window.EWRazorpay.checkout({
+                            amount: totalInclGst,
+                            currency: 'INR',
+                            receipt: `user_sub_${planId}_${cycle}`,
+                            description: `${planName} (${cycle} incl. GST)`,
+                            buttonEl: btn,
+                            metadata: { moduleType: 'SUBSCRIPTION', planId, billingCycle: cycle }
+                        });
+                    } else {
+                        await api('/api/subscriptions/subscribe', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ planId, billingCycle: cycle })
+                        });
+                    }
+                    showToast(`${planName} activated! Welcome to Entertainment World.`);
+                    setDashboardVisible(true);
+                    await loadOverview();
+                } catch (err) {
+                    if (!err || !err.cancelled) showToast(err.message || 'Subscription failed.');
+                }
+            });
+        });
+    }
+
     (async () => {
         if (window.EWAuth?.getReadySession) {
             const session = await window.EWAuth.getReadySession();
             if (!session) return;
         }
         try {
+            const subData = await api('/api/subscriptions/my');
+            state.subscription = subData?.activeSubscription || null;
+            if (!isSubscriptionActive(state.subscription)) {
+                renderSubscriptionGate(subData);
+                return;
+            }
+            setDashboardVisible(true);
             await loadOverview();
         } catch (err) {
             showToast(err.message);
