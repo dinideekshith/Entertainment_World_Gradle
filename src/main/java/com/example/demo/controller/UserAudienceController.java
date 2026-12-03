@@ -487,12 +487,47 @@ public class UserAudienceController {
                 .filter(a -> a.getEmail() != null)
                 .collect(Collectors.toMap(a -> a.getEmail().toLowerCase(Locale.ROOT), Function.identity(), (a, b) -> a));
 
+        Long viewerId = viewer.getId();
+        Map<Long, Long> followerCounts = new HashMap<>();
+        Set<Long> myFollowingIds = new HashSet<>();
+        for (UserFollow f : followRepo.findAll()) {
+            if (f.getFollowing() != null) {
+                Long tid = f.getFollowing().getId();
+                followerCounts.merge(tid, 1L, Long::sum);
+                if (f.getFollower() != null && viewerId.equals(f.getFollower().getId())) {
+                    myFollowingIds.add(tid);
+                }
+            }
+        }
+        Map<Long, Long> likeCounts = new HashMap<>();
+        Set<Long> myLikedIds = new HashSet<>();
+        for (UserLike l : likeRepo.findAll()) {
+            if (l.getLikedUser() != null) {
+                Long tid = l.getLikedUser().getId();
+                likeCounts.merge(tid, 1L, Long::sum);
+                if (l.getLiker() != null && viewerId.equals(l.getLiker().getId())) {
+                    myLikedIds.add(tid);
+                }
+            }
+        }
+        Map<Long, List<ProfessionalVideo>> videosByUserId = new HashMap<>();
+        for (ProfessionalVideo v : videoRepo.findAll()) {
+            if (v.getUser() != null) {
+                videosByUserId.computeIfAbsent(v.getUser().getId(), k -> new ArrayList<>()).add(v);
+            }
+        }
+        videosByUserId.values().forEach(list -> list.sort(
+                Comparator.comparing(ProfessionalVideo::getUploadedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(ProfessionalVideo::getId, Comparator.nullsLast(Comparator.reverseOrder()))
+        ));
+
         return userAccountRepo.findByRoleInOrderByIdDesc(List.of(UserRole.ACTOR, UserRole.INFLUENCER)).stream()
-                .filter(u -> !u.isSuspended())
+                .filter(u -> !u.isSuspended() && u.isPublicProfile())
                 .map(u -> {
+                    Long uid = u.getId();
                     ArtistProfile ap = artistsByEmail.get(u.getEmail().toLowerCase(Locale.ROOT));
                     Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("id", u.getId());
+                    m.put("id", uid);
                     m.put("kind", u.getRole() == UserRole.INFLUENCER || "Influencer".equalsIgnoreCase(u.getProfessionalCategory()) ? "influencer" : "actor");
                     m.put("name", u.getFullName());
                     m.put("role", nonBlank(u.getProfessionalCategory(), u.getRole().getDisplayName()));
@@ -505,11 +540,11 @@ public class UserAudienceController {
                     m.put("bio", nonBlank(u.getPortfolioOrBio(), ap != null ? nonBlank(ap.getSkills(), "") : ""));
                     m.put("photoUrl", u.getProfilePhotoFileName() != null ? "/api/auth/actors/photo/" + u.getProfilePhotoFileName() : "");
                     m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
-                    m.put("followersCount", followRepo.countByFollowing(u));
-                    m.put("following", followRepo.findByFollowerAndFollowing(viewer, u).isPresent());
-                    m.put("likesCount", likeRepo.countByLikedUser(u));
-                    m.put("liked", likeRepo.findByLikerAndLikedUser(viewer, u).isPresent());
-                    List<Map<String, Object>> videos = videoRepo.findByUserOrderByUploadedAtDescIdDesc(u).stream()
+                    m.put("followersCount", followerCounts.getOrDefault(uid, 0L));
+                    m.put("following", myFollowingIds.contains(uid));
+                    m.put("likesCount", likeCounts.getOrDefault(uid, 0L));
+                    m.put("liked", myLikedIds.contains(uid));
+                    List<Map<String, Object>> videos = videosByUserId.getOrDefault(uid, List.of()).stream()
                             .filter(v -> v.getVideoUrl() != null && !v.getVideoUrl().isBlank())
                             .map(v -> Map.<String, Object>of(
                                     "id", v.getId(),

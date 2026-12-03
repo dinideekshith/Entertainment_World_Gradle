@@ -824,9 +824,16 @@
             if (q && ![t.name, t.role, t.city, t.bio, t.skills, t.languages].join(' ').toLowerCase().includes(q)) return false;
             return true;
         });
-        if (tab === 'popular') {
-            filtered = [...filtered].sort((a, b) => ((b.followersCount || 0) + (b.likesCount || 0)) - ((a.followersCount || 0) + (a.likesCount || 0)));
-        }
+        const sortBy = $('#talent-sort-select')?.value || 'followers_desc';
+        filtered = [...filtered].sort((a, b) => {
+            if (sortBy === 'followers_asc') return (a.followersCount || 0) - (b.followersCount || 0);
+            if (sortBy === 'likes_desc') return (b.likesCount || 0) - (a.likesCount || 0);
+            if (sortBy === 'name_asc') return String(a.name || '').localeCompare(String(b.name || ''));
+            if (tab === 'popular') {
+                return ((b.followersCount || 0) + (b.likesCount || 0)) - ((a.followersCount || 0) + (a.likesCount || 0));
+            }
+            return (b.followersCount || 0) - (a.followersCount || 0);
+        });
         const grid = $('#talent-grid');
         if (grid) {
             grid.innerHTML = filtered.length ? filtered.map(talentCardHtml).join('') : '<p class="ew-meta-note">No registered actors or influencers match your filter.</p>';
@@ -1762,6 +1769,7 @@
     document.getElementById('movie-promo-studio-filter')?.addEventListener('change', renderMoviePromotions);
     document.getElementById('event-search-input')?.addEventListener('input', renderEvents);
     document.getElementById('talent-search-input')?.addEventListener('input', renderTalent);
+    document.getElementById('talent-sort-select')?.addEventListener('change', renderTalent);
     document.getElementById('manager-search-input')?.addEventListener('input', renderManagers);
 
     document.getElementById('clear-recent-btn')?.addEventListener('click', () => {
@@ -1807,6 +1815,23 @@
             showToast('Profile saved.');
             await loadOverview();
         } catch (err) { showToast(err.message); }
+    });
+
+    ['priv-public-profile', 'acc-movie-alerts', 'acc-event-reminders', 'acc-promo-alerts'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', async () => {
+            try {
+                await api('/api/users/dashboard/profile', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        publicProfile: Boolean(document.getElementById('priv-public-profile')?.checked),
+                        emailAlerts: Boolean(document.getElementById('acc-movie-alerts')?.checked || document.getElementById('acc-promo-alerts')?.checked),
+                        eventReminders: Boolean(document.getElementById('acc-event-reminders')?.checked)
+                    })
+                });
+                showToast('Settings saved.');
+            } catch (err) { showToast(err.message); }
+        });
     });
 
     function setDashboardVisible(visible) {

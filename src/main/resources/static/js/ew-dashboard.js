@@ -2669,9 +2669,80 @@
           </div>
         </div>
       </div>
+      <div style="margin:14px 0 16px; padding:12px 14px; border-radius:12px; border:1px solid var(--border-light, #e5e7eb); background:var(--bg-ivory, #faf8f5);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div>
+            <strong style="font-size:0.92rem;">Booking Availability Calendar</strong>
+            <div style="font-size:0.8rem; color:var(--text-muted);">${EW.esc(a.availabilityLabel || 'No dates marked in calendar')}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" id="am-avail-prev" class="btn btn-outline-dark btn-sm" style="padding:4px 9px;">&larr;</button>
+            <strong id="am-avail-month-label" style="font-size:0.84rem; min-width:118px; text-align:center;"></strong>
+            <button type="button" id="am-avail-next" class="btn btn-outline-dark btn-sm" style="padding:4px 9px;">&rarr;</button>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; font-size:0.72rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+        <div id="am-avail-cal-grid" style="display:grid; grid-template-columns:repeat(7,1fr); gap:4px;"></div>
+        <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-top:10px; font-size:0.76rem; color:var(--text-muted);">
+          <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:#16a34a; display:inline-block;"></span> Available</span>
+          <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:#dc2626; display:inline-block;"></span> Blocked / Booked</span>
+          <span id="am-avail-counts" style="margin-left:auto;"></span>
+        </div>
+      </div>
       ${a.hasVideo && a.videoUrl ? `
         <h4 style="margin-bottom:8px;">Self-Tape Audition: ${EW.esc(a.videoTitle)}</h4>
         <video controls style="width:100%; border-radius:14px; background:#000;" src="${EW.esc(a.videoUrl)}"></video>` : ''}`;
+
+    const calDates = Array.isArray(a.availabilityDates) ? a.availabilityDates : [];
+    const byDate = new Map(calDates.map((d) => [d.date, d]));
+    let monthOffset = 0;
+    const renderArtistModalCalendar = () => {
+      const base = new Date();
+      base.setDate(1);
+      base.setMonth(base.getMonth() + monthOffset);
+      const year = base.getFullYear();
+      const month = base.getMonth();
+      const labelEl = document.getElementById('am-avail-month-label');
+      if (labelEl) labelEl.textContent = base.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+      const availCount = calDates.filter((d) => String(d.status || '').toUpperCase() === 'AVAILABLE').length;
+      const blockedCount = calDates.filter((d) => String(d.status || '').toUpperCase() !== 'AVAILABLE').length;
+      const countsEl = document.getElementById('am-avail-counts');
+      if (countsEl) countsEl.textContent = `${availCount} Available • ${blockedCount} Blocked`;
+
+      const grid = document.getElementById('am-avail-cal-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      for (let i = 0; i < firstDay; i++) {
+        const blank = document.createElement('div');
+        grid.appendChild(blank);
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const entry = byDate.get(iso);
+        const cell = document.createElement('div');
+        cell.textContent = String(d);
+        let bg = 'rgba(148,163,184,0.12)';
+        let color = 'inherit';
+        let border = '1px solid transparent';
+        if (entry) {
+          const isAvail = String(entry.status || '').toUpperCase() === 'AVAILABLE';
+          bg = isAvail ? 'rgba(22,163,74,0.16)' : 'rgba(220,38,38,0.16)';
+          color = isAvail ? '#15803d' : '#b91c1c';
+          border = isAvail ? '1px solid rgba(22,163,74,0.45)' : '1px solid rgba(220,38,38,0.45)';
+          cell.title = `${iso}: ${isAvail ? 'Available' : 'Blocked'}${entry.note ? ' — ' + entry.note : ''}`;
+        }
+        cell.style.cssText = `padding:6px 4px; text-align:center; border-radius:7px; font-size:0.78rem; font-weight:600; background:${bg}; color:${color}; border:${border};`;
+        grid.appendChild(cell);
+      }
+    };
+    renderArtistModalCalendar();
+    document.getElementById('am-avail-prev')?.addEventListener('click', () => { monthOffset -= 1; renderArtistModalCalendar(); });
+    document.getElementById('am-avail-next')?.addEventListener('click', () => { monthOffset += 1; renderArtistModalCalendar(); });
+
     document.getElementById('artist-modal').classList.add('open');
   }
 

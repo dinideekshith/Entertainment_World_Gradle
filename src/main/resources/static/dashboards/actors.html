@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Professional Dashboard — Entertainment World</title>
-    <link rel="stylesheet" href="/css/professional-dashboard.css?v=4">
+    <link rel="stylesheet" href="/css/professional-dashboard.css?v=8">
 </head>
 <body data-role="ACTOR" data-login="/actors-login.html">
     <!-- Top Header -->
@@ -33,8 +33,7 @@
         <nav class="ew-topbar-nav" aria-label="Quick navigation">
             <button type="button" class="ew-topbar-link" data-goto-view="opportunities">Opportunities</button>
             <button type="button" class="ew-topbar-link" data-goto-view="audition-invitations">Audition Invites</button>
-            <button type="button" class="ew-topbar-link" data-goto-view="event-invitations">Event Invites</button>
-            <button type="button" class="ew-topbar-link" data-goto-view="brand-invitations">Brand Invites</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="event-invitations">Event &amp; Brand Invites</button>
             <button type="button" class="ew-topbar-link" data-goto-view="plans">Plans</button>
         </nav>
 
@@ -179,16 +178,7 @@
                                 <line x1="8" y1="2" x2="8" y2="6"></line>
                                 <line x1="3" y1="10" x2="21" y2="10"></line>
                             </svg>
-                            <span>Event Invitations</span>
-                            <span class="ew-action-arrow">→</span>
-                        </button>
-                        <button type="button" class="ew-action-tile" data-goto-view="brand-invitations">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
-                                <path d="M2 17l10 5 10-5"></path>
-                                <path d="M2 12l10 5 10-5"></path>
-                            </svg>
-                            <span>Brand Invitations</span>
+                            <span>Event &amp; Brand Invitations</span>
                             <span class="ew-action-arrow">→</span>
                         </button>
                     </div>
@@ -216,7 +206,7 @@
                                 <span>View your event invitations &rarr;</span>
                             </div>
                         </button>
-                        <button type="button" class="ew-spotlight-card" data-goto-view="brand-invitations">
+                        <button type="button" class="ew-spotlight-card" data-goto-view="event-invitations">
                             <img src="/images/tour/tour-step4.jpg" alt="Brand Campaigns &amp; Collaborations" class="ew-spotlight-img">
                             <div class="ew-spotlight-overlay">
                                 <span class="ew-spotlight-tag">BRAND COLLABS</span>
@@ -309,8 +299,8 @@
                             <input id="profile-city" class="ew-input" type="text">
                         </div>
                         <div class="ew-field">
-                            <label for="profile-dob">Date of Birth</label>
-                            <input id="profile-dob" class="ew-input" type="date">
+                            <label for="profile-dob">Date of Birth <span class="ew-meta-note" id="profile-dob-lock-note" style="font-size:0.75rem;">(Locked)</span></label>
+                            <input id="profile-dob" class="ew-input" type="date" readonly>
                         </div>
                         <div class="ew-field">
                             <label for="profile-gender">Gender</label>
@@ -334,12 +324,8 @@
                         </div>
                         <div class="ew-field">
                             <label for="profile-availability">Booking Availability</label>
-                            <select id="profile-availability" class="ew-select">
-                                <option value="Available immediately">Available immediately</option>
-                                <option value="Available next month">Available next month</option>
-                                <option value="Weekends only">Weekends only</option>
-                                <option value="Currently booked">Currently booked</option>
-                            </select>
+                            <input id="profile-availability" class="ew-input" type="text" readonly placeholder="Synced from Availability Calendar">
+                            <small id="profile-availability-hint" class="ew-app-meta" style="display:block;margin-top:4px;">Automatically updated from your Availability Calendar below.</small>
                         </div>
                         <div class="ew-field">
                             <label for="profile-languages">Languages Known</label>
@@ -587,41 +573,45 @@
                 <div id="audition-casting-calls-list" class="ew-grid-2"></div>
             </section>
 
-            <!-- 3a. Event Management Invitations -->
+            <!-- 3. Event & Brand Invitations (Unified Dashboard) -->
             <section class="ew-view" data-view-panel="event-invitations">
                 <div class="ew-page-header">
                     <div>
-                        <h1>Event Management Invitations</h1>
-                        <p class="ew-page-subtitle">Review invitations from event organizers for award nights, premieres, live shows, and VIP appearances</p>
+                        <h1>Event &amp; Brand Invitations</h1>
+                        <p class="ew-page-subtitle">Manage event organizer bookings and brand sponsorship collaborations from one unified inbox</p>
                     </div>
-                    <span id="event-inv-header-meta" class="ew-meta-note">0 Pending RSVPs</span>
+                    <span id="event-inv-header-meta" class="ew-meta-note">0 Pending</span>
                 </div>
 
-                <div id="event-inv-summary" class="ew-inv-summary-strip"></div>
+                <div id="merged-inv-summary" class="ew-inv-summary-strip"></div>
 
                 <div class="ew-toolbar">
-                    <input id="event-inv-search" class="ew-input ew-search-input" type="search" placeholder="Search event name, organizer, venue, or city...">
-                    <select id="event-inv-type" class="ew-select">
-                        <option value="All">All Event Types</option>
-                        <option value="Award Show">Award Show</option>
-                        <option value="Film Premiere">Film Premiere</option>
-                        <option value="Music Festival">Music Festival</option>
-                        <option value="Corporate Gala">Corporate Gala</option>
-                        <option value="Wedding / Private">Wedding / Private</option>
+                    <input id="merged-inv-search" class="ew-input ew-search-input" type="search" placeholder="Search event, brand, campaign, organizer, city, or deliverables...">
+                    <select id="merged-inv-scope-select" class="ew-select" aria-label="Invitation type">
+                        <option value="all">All Invitations (Event &amp; Brand)</option>
+                        <option value="event">Event Invitations Only</option>
+                        <option value="brand">Brand Invitations Only</option>
                     </select>
                 </div>
 
-                <div class="ew-chip-row">
-                    <button type="button" class="ew-chip active" data-event-inv-filter="All">All</button>
-                    <button type="button" class="ew-chip" data-event-inv-filter="Pending">Pending</button>
-                    <button type="button" class="ew-chip" data-event-inv-filter="Accepted">Accepted</button>
-                    <button type="button" class="ew-chip" data-event-inv-filter="Completed">Completed</button>
-                    <button type="button" class="ew-chip" data-event-inv-filter="Negotiating">Negotiating</button>
-                    <button type="button" class="ew-chip" data-event-inv-filter="Declined">Declined</button>
+                <div class="ew-chip-row" style="margin-bottom:10px;">
+                    <button type="button" class="ew-chip active" data-inv-scope="all">All</button>
+                    <button type="button" class="ew-chip" data-inv-scope="event">Event Invitations</button>
+                    <button type="button" class="ew-chip" data-inv-scope="brand">Brand Invitations</button>
                 </div>
 
-                <div id="event-invitations-list" class="ew-grid-2"></div>
-                <div class="ew-section" style="margin-top:24px;">
+                <div class="ew-chip-row">
+                    <button type="button" class="ew-chip active" data-merged-inv-filter="All">All Statuses</button>
+                    <button type="button" class="ew-chip" data-merged-inv-filter="Pending">Pending</button>
+                    <button type="button" class="ew-chip" data-merged-inv-filter="Negotiating">Negotiating</button>
+                    <button type="button" class="ew-chip" data-merged-inv-filter="Accepted">Accepted</button>
+                    <button type="button" class="ew-chip" data-merged-inv-filter="Completed">Completed</button>
+                    <button type="button" class="ew-chip" data-merged-inv-filter="Declined">Declined</button>
+                </div>
+
+                <div id="merged-invitations-list" class="ew-grid-2"></div>
+
+                <div id="merged-completed-events-block" class="ew-section" style="margin-top:24px;">
                     <div class="ew-section-head">
                         <h2 class="ew-section-title">Completed Events — Ratings &amp; Feedback</h2>
                         <span id="completed-events-count" class="ew-meta-note">0 Completed</span>
@@ -630,52 +620,34 @@
                 </div>
             </section>
 
-            <!-- 3b. Brand Promotion Invitations -->
-            <section class="ew-view" data-view-panel="brand-invitations">
-                <div class="ew-page-header">
-                    <div>
-                        <h1>Brand Promotion Invitations</h1>
-                        <p class="ew-page-subtitle">Manage direct sponsorship, endorsement, and promotional campaign invitations from brands</p>
-                    </div>
-                    <span id="brand-inv-header-meta" class="ew-meta-note">0 Pending Offers</span>
-                </div>
-
-                <div id="brand-inv-summary" class="ew-inv-summary-strip"></div>
-
-                <div class="ew-toolbar">
-                    <input id="brand-inv-search" class="ew-input ew-search-input" type="search" placeholder="Search brand, campaign, industry, or deliverables...">
-                    <select id="brand-inv-format" class="ew-select">
-                        <option value="All">All Formats</option>
-                        <option value="Reels & Stories">Reels &amp; Stories</option>
-                        <option value="Product Launch">Product Launch</option>
-                        <option value="Store Appearance">Store Appearance</option>
-                        <option value="TV / Digital Ad">TV / Digital Ad</option>
-                        <option value="Long-Term Ambassador">Long-Term Ambassador</option>
-                    </select>
-                </div>
-
-                <div class="ew-chip-row">
-                    <button type="button" class="ew-chip active" data-brand-inv-filter="All">All</button>
-                    <button type="button" class="ew-chip" data-brand-inv-filter="Pending">Pending</button>
-                    <button type="button" class="ew-chip" data-brand-inv-filter="Accepted">Accepted</button>
-                    <button type="button" class="ew-chip" data-brand-inv-filter="Negotiating">Negotiating</button>
-                    <button type="button" class="ew-chip" data-brand-inv-filter="Declined">Declined</button>
-                </div>
-
-                <div id="brand-invitations-list" class="ew-grid-2"></div>
-            </section>
-
             <!-- 4. My Applications -->
             <section class="ew-view" data-view-panel="applications">
                 <div class="ew-page-header">
                     <div>
                         <h1>My Applications</h1>
-                        <p class="ew-page-subtitle">Track casting applications, auditions given history, and events attended history</p>
+                        <p class="ew-page-subtitle">Track casting applications, auditions given, and events attended from one unified workspace</p>
                     </div>
                 </div>
                 <div id="applications-history-summary" class="ew-inv-summary-strip" style="margin-bottom:14px;"></div>
 
-                <div class="ew-section">
+                <div class="ew-toolbar">
+                    <input id="apps-unified-search" class="ew-input ew-search-input" type="search" placeholder="Search project, role, studio, event, organizer, or city...">
+                    <select id="apps-scope-select" class="ew-select" aria-label="Application category">
+                        <option value="all">All Categories</option>
+                        <option value="casting">Casting &amp; Role Applications</option>
+                        <option value="auditions">Auditions Given History</option>
+                        <option value="events">Events Attended History</option>
+                    </select>
+                </div>
+
+                <div class="ew-chip-row" style="margin-bottom:16px;">
+                    <button type="button" class="ew-chip active" data-apps-scope="all">All</button>
+                    <button type="button" class="ew-chip" data-apps-scope="casting">Casting Roles</button>
+                    <button type="button" class="ew-chip" data-apps-scope="auditions">Auditions Given</button>
+                    <button type="button" class="ew-chip" data-apps-scope="events">Events Attended</button>
+                </div>
+
+                <div id="apps-casting-section" class="ew-section">
                     <div class="ew-section-head">
                         <h2 class="ew-section-title">Casting &amp; Role Applications</h2>
                         <span id="apps-casting-count" class="ew-meta-note">0 Applications</span>
@@ -687,10 +659,10 @@
                         <button type="button" class="ew-chip" data-app-filter="Selected">Selected</button>
                         <button type="button" class="ew-chip" data-app-filter="Completed">Completed</button>
                     </div>
-                    <div id="all-applications-list" class="ew-card-stack"></div>
+                    <div id="all-applications-list" class="ew-grid-2"></div>
                 </div>
 
-                <div class="ew-section" style="margin-top:24px;">
+                <div id="apps-auditions-section" class="ew-section" style="margin-top:24px;">
                     <div class="ew-section-head">
                         <h2 class="ew-section-title">Auditions Given History</h2>
                         <span id="auditions-history-count" class="ew-meta-note">0 Auditions</span>
@@ -704,7 +676,7 @@
                     <div id="auditions-history-list" class="ew-grid-2"></div>
                 </div>
 
-                <div class="ew-section" style="margin-top:24px;">
+                <div id="apps-events-section" class="ew-section" style="margin-top:24px;">
                     <div class="ew-section-head">
                         <h2 class="ew-section-title">Events Attended History</h2>
                         <span id="events-history-count" class="ew-meta-note">0 Events</span>
@@ -754,7 +726,7 @@
                         <p class="ew-page-subtitle">Saved opportunities you want to apply for later</p>
                     </div>
                 </div>
-                <div id="wishlist-list" class="ew-card-stack"></div>
+                <div id="wishlist-list" class="ew-grid-2"></div>
             </section>
 
             <!-- 6. My Network -->
@@ -762,34 +734,59 @@
                 <div class="ew-page-header">
                     <div>
                         <h1>My Network &amp; Connections</h1>
-                        <p class="ew-page-subtitle">Send connection requests and mutually accept before chatting with members</p>
+                        <p class="ew-page-subtitle">Accept requests to unlock real-time chat and connect with verified industry members</p>
                     </div>
-                    <span id="network-pending-summary" class="ew-meta-note">0 Pending Requests</span>
+                    <span id="network-pending-summary" class="ew-meta-note">0 Pending</span>
                 </div>
 
-                <div class="ew-section">
-                    <div class="ew-section-head">
-                        <h2 class="ew-section-title">Connection Requests (Accept to Unlock Chat)</h2>
-                        <span id="network-requests-summary" class="ew-meta-note">0 Requests</span>
+                <div class="ew-net-topbar">
+                    <div class="ew-segmented-tabs" role="tablist" aria-label="Network sections">
+                        <button type="button" class="ew-seg-tab active" data-net-tab="all">All</button>
+                        <button type="button" class="ew-seg-tab" data-net-tab="requests">Requests <span id="net-tab-req-count" class="ew-seg-count">0</span></button>
+                        <button type="button" class="ew-seg-tab" data-net-tab="connections">Connections <span id="net-tab-conn-count" class="ew-seg-count">0</span></button>
+                        <button type="button" class="ew-seg-tab" data-net-tab="discover">Discover <span id="net-tab-disc-count" class="ew-seg-count">0</span></button>
                     </div>
-                    <div id="network-requests-list" class="ew-grid-2"></div>
+                    <div class="ew-net-filters">
+                        <input id="network-search" class="ew-input ew-search-input" type="search" placeholder="Search name, studio, brand, or city...">
+                        <select id="network-role-filter" class="ew-select" aria-label="Filter by role">
+                            <option value="all">All Roles</option>
+                            <option value="ACTOR">Actors &amp; Talent</option>
+                            <option value="INFLUENCER">Influencers</option>
+                            <option value="CASTING">Casting Studios</option>
+                            <option value="BRAND">Brand Companies</option>
+                            <option value="EVENT_MANAGEMENT">Event Organizers</option>
+                        </select>
+                        <select id="network-sort" class="ew-select" aria-label="Sort members">
+                            <option value="followers_desc">Followers: Highest to Lowest</option>
+                            <option value="followers_asc">Followers: Lowest to Highest</option>
+                            <option value="likes_desc">Most Liked</option>
+                            <option value="name_asc">Name (A–Z)</option>
+                        </select>
+                    </div>
                 </div>
 
-                <div class="ew-section" style="margin-top: 24px;">
+                <div id="net-sec-requests" class="ew-section">
                     <div class="ew-section-head">
-                        <h2 class="ew-section-title">Mutual Connections (Chat Unlocked)</h2>
-                        <span id="network-connections-summary" class="ew-meta-note">0 Connections</span>
+                        <h2 class="ew-section-title">Connection Requests</h2>
+                        <span id="network-requests-summary" class="ew-meta-note">0 Pending</span>
                     </div>
-                    <div id="network-summary-strip" class="ew-inv-summary-strip"></div>
-                    <div id="network-list" class="ew-grid-2"></div>
+                    <div id="network-requests-list" class="ew-net-grid"></div>
                 </div>
 
-                <div class="ew-section" style="margin-top: 24px;">
+                <div id="net-sec-connections" class="ew-section" style="margin-top: 20px;">
                     <div class="ew-section-head">
-                        <h2 class="ew-section-title">Discover &amp; Connect with Members</h2>
+                        <h2 class="ew-section-title">Mutual Connections</h2>
+                        <span id="network-connections-summary" class="ew-meta-note">0 Connected</span>
+                    </div>
+                    <div id="network-list" class="ew-net-grid"></div>
+                </div>
+
+                <div id="net-sec-discover" class="ew-section" style="margin-top: 20px;">
+                    <div class="ew-section-head">
+                        <h2 class="ew-section-title">Discover Members</h2>
                         <span id="network-discover-summary" class="ew-meta-note">0 Members</span>
                     </div>
-                    <div id="network-discover-list" class="ew-grid-2"></div>
+                    <div id="network-discover-list" class="ew-net-grid"></div>
                 </div>
             </section>
 
@@ -817,6 +814,12 @@
                         <option value="pro">Pro Elite (₹399)</option>
                         <option value="premium">Premium (₹199)</option>
                         <option value="free">Basic (Free)</option>
+                    </select>
+                    <select id="actor-dir-sort" class="ew-select" aria-label="Sort professionals">
+                        <option value="followers_desc">Followers: Highest to Lowest</option>
+                        <option value="followers_asc">Followers: Lowest to Highest</option>
+                        <option value="likes_desc">Most Liked</option>
+                        <option value="name_asc">Name (A–Z)</option>
                     </select>
                     <div class="ew-chip-row" style="margin-bottom: 0;">
                         <button type="button" class="ew-chip active" data-cat-filter="all">All</button>
@@ -977,14 +980,20 @@
                             <strong>Email Opportunity Alerts</strong>
                             <div class="ew-app-meta">Receive daily digests of matching casting calls</div>
                         </div>
-                        <input id="setting-email-alerts" type="checkbox">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <button type="button" id="btn-send-digest-now" class="ew-btn ew-btn-outline ew-btn-sm">Send Digest Now</button>
+                            <input id="setting-email-alerts" type="checkbox">
+                        </div>
                     </div>
                     <div class="ew-toggle-row">
                         <div>
                             <strong>Audition Reminders</strong>
                             <div class="ew-app-meta">Get reminders 24 hours before scheduled auditions</div>
                         </div>
-                        <input id="setting-audition-reminders" type="checkbox">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <button type="button" id="btn-check-reminders-now" class="ew-btn ew-btn-outline ew-btn-sm">Check 24h Reminders</button>
+                            <input id="setting-audition-reminders" type="checkbox">
+                        </div>
                     </div>
                     <div class="ew-toggle-row">
                         <div>
@@ -1051,18 +1060,8 @@
                         <line x1="8" y1="2" x2="8" y2="6"></line>
                         <line x1="3" y1="10" x2="21" y2="10"></line>
                     </svg>
-                    <span>Event Invitations</span>
-                    <span id="event-inv-nav-badge" class="ew-nav-badge">3</span>
-                </button>
-
-                <button type="button" class="ew-nav-item" data-view="brand-invitations">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
-                        <path d="M2 17l10 5 10-5"></path>
-                        <path d="M2 12l10 5 10-5"></path>
-                    </svg>
-                    <span>Brand Invitations</span>
-                    <span id="brand-inv-nav-badge" class="ew-nav-badge">3</span>
+                    <span>Event &amp; Brand Invitations</span>
+                    <span id="event-inv-nav-badge" class="ew-nav-badge">0</span>
                 </button>
 
                 <button type="button" class="ew-nav-item" data-view="applications">
@@ -1197,8 +1196,8 @@
                     <input id="ew-inv-counter-fee" class="ew-input" type="text" placeholder="e.g., ₹95,000" required>
                 </div>
                 <div class="ew-field">
-                    <label for="ew-inv-counter-note">Message to Organizer / Brand</label>
-                    <input id="ew-inv-counter-note" class="ew-input" type="text" placeholder="e.g., Includes travel or 1 extra reel" required>
+                    <label for="ew-inv-counter-note">Message to Organizer / Brand (Optional)</label>
+                    <input id="ew-inv-counter-note" class="ew-input" type="text" placeholder="e.g., Includes travel or 1 extra reel">
                 </div>
                 <div class="ew-field full" style="flex-direction: row; justify-content: flex-end; gap: 8px;">
                     <button type="button" id="ew-inv-cancel-negotiate" class="ew-btn ew-btn-outline ew-btn-sm">Cancel</button>
@@ -1225,6 +1224,7 @@
                             <option value="General Networking">Context: General</option>
                         </select>
                         <span id="ew-chat-security-badge" class="ew-badge accepted">Protected • Authorized</span>
+                        <button type="button" id="ew-chat-block-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="padding:3px 10px;font-size:0.76rem;">Block</button>
                     </div>
                 </div>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; padding-right: 28px;">
@@ -1286,7 +1286,7 @@
     <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
-    <script src="/js/professional-dashboard.js?v=15"></script>
+    <script src="/js/professional-dashboard.js?v=31"></script>
     <script src="/js/professional-casting-bridge.js?v=4"></script>
     <script src="/js/professional-events-bridge.js?v=1"></script>
     <script src="/js/professional-brands-bridge.js?v=1"></script>

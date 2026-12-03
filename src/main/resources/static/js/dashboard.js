@@ -56,18 +56,6 @@
         }
     }
 
-    if (sessionKey) {
-        const raw = sessionStorage.getItem(sessionKey);
-        if (raw) {
-            try {
-                const cached = JSON.parse(raw);
-                applySessionToDom(cached);
-            } catch {
-                sessionStorage.removeItem(sessionKey);
-            }
-        }
-    }
-
     const sessionPromise = verifyServerSession();
 
     async function signOut() {

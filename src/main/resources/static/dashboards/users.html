@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>User Dashboard — Entertainment World</title>
-    <link rel="stylesheet" href="/css/professional-dashboard.css">
+    <link rel="stylesheet" href="/css/professional-dashboard.css?v=8">
     <link rel="stylesheet" href="/css/users-dashboard.css?v=1">
 </head>
 <body data-role="USER" data-login="/users-login.html">
@@ -312,6 +312,12 @@
                 </div>
                 <div class="ew-toolbar">
                     <input id="talent-search-input" class="ew-input ew-search-input" type="search" placeholder="Search actors or influencers by name, city, or niche...">
+                    <select id="talent-sort-select" class="ew-select" aria-label="Sort talent">
+                        <option value="followers_desc">Followers: Highest to Lowest</option>
+                        <option value="followers_asc">Followers: Lowest to Highest</option>
+                        <option value="likes_desc">Most Liked</option>
+                        <option value="name_asc">Name (A–Z)</option>
+                    </select>
                 </div>
                 <div id="talent-grid" class="ew-cards-grid"></div>
             </section>
@@ -599,7 +605,7 @@
     <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
-    <script src="/js/users-dashboard.js?v=6"></script>
+    <script src="/js/users-dashboard.js?v=8"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>
 </body>
 </html>

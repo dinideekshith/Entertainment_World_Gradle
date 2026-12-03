@@ -16,6 +16,7 @@ import com.talentplatform.brand.model.*;
 import com.talentplatform.brand.repository.*;
 import com.talentplatform.brand.service.SubscriptionGuardService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -46,6 +47,12 @@ public class BrandPortalController {
     private final PortalBridgeService portalBridgeService;
     private final VendorNotificationRepository vendorNotificationRepository;
     private final RazorpayPaymentTransactionRepository razorpayTransactionRepository;
+
+    @Autowired(required = false)
+    private com.example.demo.repository.ChatMessageRepository platformChatRepo;
+
+    @Autowired(required = false)
+    private com.example.demo.repository.NetworkConnectionRepository networkConnectionRepo;
 
     public BrandPortalController(BrandProfileRepository brands, TalentProfileRepository talents,
             CampaignRepository campaigns, WishlistItemRepository wishlists, HireRequestRepository requests,
@@ -362,6 +369,11 @@ public class BrandPortalController {
         BrandProfile brand = requireOwnedBrand(brandId, httpRequest);
         TalentProfile talent = talents.findById(request.getTalentId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Talent not found."));
+        UserAccount brandUser = resolveBrandUser(brand);
+        UserAccount talentUser = resolveTalentUser(talent.getId());
+        if (isBlockedBetween(brandUser, talentUser)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot send invitation because communication is blocked between these accounts.");
+        }
         request.setBrandId(brandId);
         request.setStatus(HireRequestStatus.PENDING_RESPONSE);
         if ((request.getCampaignTitle() == null || request.getCampaignTitle().isBlank()) && request.getCampaignId() != null) {
@@ -372,14 +384,19 @@ public class BrandPortalController {
         if (talent.getAccountEmail() != null && !talent.getAccountEmail().isBlank()) {
             userAccountRepository.findByEmailAndRole(talent.getAccountEmail().trim().toLowerCase(Locale.ROOT), UserRole.ACTOR)
                     .or(() -> userAccountRepository.findByEmailAndRole(talent.getAccountEmail().trim().toLowerCase(Locale.ROOT), UserRole.INFLUENCER))
-                    .ifPresent(profUser -> vendorNotificationRepository.save(new VendorNotification(
-                            profUser,
-                            "Brand Collaboration Request",
-                            brand.getBrandName() + " invited you to collaborate" +
-                                    (saved.getCampaignTitle() != null ? " on " + saved.getCampaignTitle() : "") + ".",
-                            "BRAND_INVITATION",
-                            saved.getId()
-                    )));
+                    .ifPresent(profUser -> {
+                        if (brandUser != null) {
+                            ensureAcceptedNetworkConnection(brandUser, profUser);
+                        }
+                        vendorNotificationRepository.save(new VendorNotification(
+                                profUser,
+                                "Brand Collaboration Request",
+                                brand.getBrandName() + " invited you to collaborate" +
+                                        (saved.getCampaignTitle() != null ? " on " + saved.getCampaignTitle() : "") + ".",
+                                "BRAND_INVITATION",
+                                saved.getId()
+                        ));
+                    });
         }
         return saved;
     }
@@ -397,7 +414,21 @@ public class BrandPortalController {
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown request action.");
         };
         request.setStatus(status);
-        return requests.save(request);
+        HireRequest saved = requests.save(request);
+        UserAccount talentUser = resolveTalentUser(saved.getTalentId());
+        if (talentUser != null && (status == HireRequestStatus.ACCEPTED || status == HireRequestStatus.DECLINED)) {
+            vendorNotificationRepository.save(new VendorNotification(
+                    talentUser,
+                    "Brand Invitation " + status.name(),
+                    "Brand updated your collaboration request" + (saved.getCampaignTitle() != null ? " (" + saved.getCampaignTitle() + ")" : "")
+                            + " to " + status.name()
+                            + (status == HireRequestStatus.ACCEPTED && saved.getNegotiatedPrice() != null
+                                ? " at ₹" + saved.getNegotiatedPrice().toPlainString() : "") + ".",
+                    "BRAND_INVITATION_" + status.name(),
+                    saved.getId()
+            ));
+        }
+        return saved;
     }
 
     @PutMapping("/{brandId}/requests/{requestId}/draft")
@@ -506,17 +537,173 @@ public class BrandPortalController {
 
     @GetMapping("/{brandId}/chat/{talentId}")
     public List<ChatMessage> chat(@PathVariable Long brandId, @PathVariable Long talentId, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
-        return messages.findByBrandIdAndTalentIdOrderBySentAtAsc(brandId, talentId);
+        BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
+        List<ChatMessage> list = new ArrayList<>(messages.findByBrandIdAndTalentIdOrderBySentAtAsc(brandId, talentId));
+        if (platformChatRepo != null) {
+            UserAccount brandUser = resolveBrandUser(brandProfile);
+            UserAccount talentUser = resolveTalentUser(talentId);
+            if (brandUser != null && talentUser != null) {
+                for (com.example.demo.model.ChatMessage pm : platformChatRepo.findConversation(brandUser, talentUser)) {
+                    if (pm.getSender() != null && pm.getSender().getId().equals(talentUser.getId())) {
+                        ChatMessage reply = new ChatMessage();
+                        reply.setBrandId(brandId);
+                        reply.setTalentId(talentId);
+                        reply.setSenderType("TALENT");
+                        reply.setMessage(pm.getMessageText());
+                        reply.setSentAt(pm.getSentAt());
+                        list.add(reply);
+                    }
+                }
+                list.sort(Comparator.comparing(ChatMessage::getSentAt, Comparator.nullsLast(Comparator.naturalOrder())));
+            }
+        }
+        return list;
     }
 
     @PostMapping("/{brandId}/chat/{talentId}")
     public ChatMessage sendMessage(@PathVariable Long brandId, @PathVariable Long talentId, @RequestBody ChatMessage message, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
+        UserAccount brandUser = resolveBrandUser(brandProfile);
+        UserAccount talentUser = resolveTalentUser(talentId);
+        if (isBlockedBetween(brandUser, talentUser)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Messaging is blocked between these accounts.");
+        }
         message.setBrandId(brandId);
         message.setTalentId(talentId);
         message.setSenderType("BRAND");
-        return messages.save(message);
+        ChatMessage saved = messages.save(message);
+
+        if (brandUser != null && talentUser != null) {
+            ensureAcceptedNetworkConnection(brandUser, talentUser);
+            if (platformChatRepo != null) {
+                com.example.demo.model.ChatMessage pm = new com.example.demo.model.ChatMessage();
+                pm.setSender(brandUser);
+                pm.setRecipient(talentUser);
+                pm.setContextType("BRAND_COLLAB");
+                pm.setMessageText(saved.getMessage());
+                pm.setSentAt(saved.getSentAt() != null ? saved.getSentAt() : java.time.LocalDateTime.now());
+                platformChatRepo.save(pm);
+            }
+            String preview = saved.getMessage() == null ? "" : saved.getMessage();
+            vendorNotificationRepository.save(new VendorNotification(
+                    talentUser,
+                    "New Message from " + (brandProfile.getBrandName() != null ? brandProfile.getBrandName() : brandUser.getFullName()),
+                    preview.length() > 100 ? preview.substring(0, 100) + "..." : preview,
+                    "NEW_MESSAGE",
+                    brandUser.getId()
+            ));
+        }
+        return saved;
+    }
+
+    private UserAccount resolveBrandUser(BrandProfile brand) {
+        if (brand == null || brand.getAccountEmail() == null) return null;
+        String email = brand.getAccountEmail().trim().toLowerCase(Locale.ROOT);
+        return userAccountRepository.findByEmailAndRole(email, UserRole.BRAND)
+                .or(() -> userAccountRepository.findByEmailAndRole(brand.getAccountEmail(), UserRole.BRAND))
+                .orElse(null);
+    }
+
+    private UserAccount resolveTalentUser(Long talentId) {
+        if (talentId == null) return null;
+        return talents.findById(talentId)
+                .map(TalentProfile::getAccountEmail)
+                .filter(e -> e != null && !e.isBlank())
+                .flatMap(email -> {
+                    String norm = email.trim().toLowerCase(Locale.ROOT);
+                    return userAccountRepository.findByEmailAndRole(norm, UserRole.ACTOR)
+                            .or(() -> userAccountRepository.findByEmailAndRole(norm, UserRole.INFLUENCER));
+                })
+                .orElse(null);
+    }
+
+    @GetMapping("/{brandId}/blocked-talents")
+    public Map<Long, Map<String, Boolean>> getBlockedTalents(@PathVariable Long brandId, HttpServletRequest httpRequest) {
+        BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
+        UserAccount brandUser = resolveBrandUser(brandProfile);
+        Map<Long, Map<String, Boolean>> out = new LinkedHashMap<>();
+        if (brandUser == null || networkConnectionRepo == null) return out;
+        for (TalentProfile tp : talents.findAll()) {
+            UserAccount tu = resolveTalentUser(tp.getId());
+            if (tu == null) continue;
+            List<com.example.demo.model.NetworkConnection> between = networkConnectionRepo.findBetweenUsers(brandUser, tu);
+            com.example.demo.model.NetworkConnection blk = between.stream()
+                    .filter(nc -> "BLOCKED".equalsIgnoreCase(nc.getStatus()))
+                    .findFirst().orElse(null);
+            if (blk != null) {
+                boolean byMe = blk.getRequester() != null && blk.getRequester().getId().equals(brandUser.getId());
+                out.put(tp.getId(), Map.of("blocked", true, "blockedByMe", byMe, "blockedByOther", !byMe));
+            }
+        }
+        return out;
+    }
+
+    @PostMapping("/{brandId}/talents/{talentId}/block")
+    public Map<String, Object> blockTalent(@PathVariable Long brandId, @PathVariable Long talentId, HttpServletRequest httpRequest) {
+        BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
+        UserAccount brandUser = resolveBrandUser(brandProfile);
+        UserAccount talentUser = resolveTalentUser(talentId);
+        if (brandUser == null || talentUser == null || networkConnectionRepo == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Creator account not found.");
+        }
+        List<com.example.demo.model.NetworkConnection> between = networkConnectionRepo.findBetweenUsers(brandUser, talentUser);
+        com.example.demo.model.NetworkConnection nc = between.isEmpty() ? new com.example.demo.model.NetworkConnection() : between.get(0);
+        nc.setRequester(brandUser);
+        nc.setRecipient(talentUser);
+        nc.setStatus("BLOCKED");
+        nc.setRespondedAt(java.time.LocalDateTime.now());
+        networkConnectionRepo.save(nc);
+        return Map.of("blocked", true, "blockedByMe", true, "blockedByOther", false, "talentId", talentId);
+    }
+
+    @PostMapping("/{brandId}/talents/{talentId}/unblock")
+    public Map<String, Object> unblockTalent(@PathVariable Long brandId, @PathVariable Long talentId, HttpServletRequest httpRequest) {
+        BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
+        UserAccount brandUser = resolveBrandUser(brandProfile);
+        UserAccount talentUser = resolveTalentUser(talentId);
+        if (brandUser == null || talentUser == null || networkConnectionRepo == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Creator account not found.");
+        }
+        List<com.example.demo.model.NetworkConnection> between = networkConnectionRepo.findBetweenUsers(brandUser, talentUser);
+        com.example.demo.model.NetworkConnection blk = between.stream()
+                .filter(nc -> "BLOCKED".equalsIgnoreCase(nc.getStatus()))
+                .findFirst().orElse(null);
+        if (blk != null) {
+            if (blk.getRequester() == null || !blk.getRequester().getId().equals(brandUser.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the account that blocked can unblock.");
+            }
+            blk.setStatus("ACCEPTED");
+            blk.setRespondedAt(java.time.LocalDateTime.now());
+            networkConnectionRepo.save(blk);
+        }
+        return Map.of("blocked", false, "blockedByMe", false, "blockedByOther", false, "talentId", talentId);
+    }
+
+    private boolean isBlockedBetween(UserAccount a, UserAccount b) {
+        if (networkConnectionRepo == null || a == null || b == null) return false;
+        return networkConnectionRepo.findBetweenUsers(a, b).stream()
+                .anyMatch(nc -> "BLOCKED".equalsIgnoreCase(nc.getStatus()));
+    }
+
+    private void ensureAcceptedNetworkConnection(UserAccount a, UserAccount b) {
+        if (networkConnectionRepo == null || a == null || b == null) return;
+        if (networkConnectionRepo.existsAcceptedBetween(a, b)) return;
+        List<com.example.demo.model.NetworkConnection> existing = networkConnectionRepo.findBetweenUsers(a, b);
+        if (!existing.isEmpty()) {
+            com.example.demo.model.NetworkConnection nc = existing.get(0);
+            if ("BLOCKED".equalsIgnoreCase(nc.getStatus())) return;
+            nc.setStatus("ACCEPTED");
+            nc.setRespondedAt(java.time.LocalDateTime.now());
+            networkConnectionRepo.save(nc);
+            return;
+        }
+        com.example.demo.model.NetworkConnection nc = new com.example.demo.model.NetworkConnection();
+        nc.setRequester(a);
+        nc.setRecipient(b);
+        nc.setStatus("ACCEPTED");
+        nc.setCreatedAt(java.time.LocalDateTime.now());
+        nc.setRespondedAt(java.time.LocalDateTime.now());
+        networkConnectionRepo.save(nc);
     }
 
     @PatchMapping("/{brandId}/invoices/{invoiceId}/paid")

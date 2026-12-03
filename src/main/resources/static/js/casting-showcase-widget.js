@@ -3,8 +3,6 @@ window.EWCastingShowcase = (() => {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
 
-  let cachedStudios = null;
-
   async function api(url, options = {}) {
     const res = await fetch(url, { credentials: 'same-origin', ...options });
     const ct = res.headers.get('content-type') || '';
@@ -13,10 +11,8 @@ window.EWCastingShowcase = (() => {
     return data;
   }
 
-  async function fetchStudios(force = false) {
-    if (!force && Array.isArray(cachedStudios)) return cachedStudios;
-    cachedStudios = await api('/api/workflow/casting-studios');
-    return cachedStudios;
+  async function fetchStudios() {
+    return api('/api/workflow/casting-studios');
   }
 
   function ensureModalRoot() {
