@@ -9,7 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -78,14 +80,76 @@ public class SessionAuthHelper {
         if (!company.isSubscriptionActive()) {
             throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "Active subscription pass required");
         }
+        if (company.getSubscriptionExpiry() != null && company.getSubscriptionExpiry().isBefore(LocalDate.now())) {
+            company.setSubscriptionActive(false);
+            companyRepo.save(company);
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Subscription pass expired on " + company.getSubscriptionExpiry() + ". Please renew on /passes.html.");
+        }
         return company;
+    }
+
+    public int resolveTierLevel(CastingCompany company) {
+        String code = company.getActivePassCode() == null ? "" : company.getActivePassCode().trim().toUpperCase(Locale.ROOT);
+        if ("PASS_1_CONTACT".equals(code)) return 1;
+        if ("PASS_2_PROMOTION".equals(code)) return 2;
+        return 3; // PASS_3_SUBSCRIPTION or legacy full-access active companies
+    }
+
+    public void requireTierAtLeast(CastingCompany company, int minTier, String featureName) {
+        if (resolveTierLevel(company) < minTier) {
+            String requiredPass = minTier >= 3 ? "Subscription Pass" : "Project Promotion Pass or higher";
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    featureName + " requires the " + requiredPass + ". Upgrade your pass on /passes.html.");
+        }
+    }
+
+    public void consumeAuditionInviteQuota(CastingCompany company, int count) {
+        if (company.getAuditionInvitesTotal() <= 0 || count <= 0) {
+            return;
+        }
+        int remaining = Math.max(0, company.getAuditionInvitesTotal() - company.getAuditionInvitesUsed());
+        if (remaining < count) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Audition invite quota exhausted (" + remaining + " remaining of "
+                            + company.getAuditionInvitesTotal() + "). Upgrade your pass on /passes.html.");
+        }
+        company.setAuditionInvitesUsed(company.getAuditionInvitesUsed() + count);
+        companyRepo.save(company);
+    }
+
+    public Map<String, Object> resolvePlanCapabilities(CastingCompany c) {
+        int tier = resolveTierLevel(c);
+        int contactRemaining = Math.max(0, c.getContactViewsTotal() - c.getContactViewsUsed());
+        int portfolioRemaining = c.getPortfolioViewsTotal() < 0
+                ? -1
+                : Math.max(0, c.getPortfolioViewsTotal() - c.getPortfolioViewsUsed());
+        int auditionRemaining = Math.max(0, c.getAuditionInvitesTotal() - c.getAuditionInvitesUsed());
+        boolean canPromoQuota = c.getProjectPromotionsRemaining() > 0;
+
+        Map<String, Object> caps = new LinkedHashMap<>();
+        caps.put("passCode", c.getActivePassCode());
+        caps.put("passName", c.getActivePassName());
+        caps.put("tierLevel", tier);
+        caps.put("canUnlockContacts", contactRemaining > 0);
+        caps.put("canViewPortfolios", portfolioRemaining < 0 || portfolioRemaining > 0);
+        caps.put("unlimitedPortfolios", c.getPortfolioViewsTotal() < 0);
+        caps.put("canInviteAudition", c.getAuditionInvitesTotal() <= 0 || auditionRemaining > 0);
+        caps.put("auditionInvitesRemaining", auditionRemaining);
+        caps.put("canPromoteProject", tier >= 2 && canPromoQuota);
+        caps.put("canExportExcel", tier >= 2);
+        caps.put("canUseRecommended", tier >= 2);
+        caps.put("canUseAiMatch", tier >= 3);
+        caps.put("priorityCallback", tier >= 3);
+        return caps;
     }
 
     public String computeRedirectTarget(CastingCompany c) {
         if ("Suspended".equalsIgnoreCase(c.getAccountSuspension()) || !"Approved".equalsIgnoreCase(c.getAccountStatus())) {
             return "/company-status.html";
         }
-        if (!c.isSubscriptionActive()) {
+        boolean expired = c.getSubscriptionExpiry() != null && c.getSubscriptionExpiry().isBefore(LocalDate.now());
+        if (!c.isSubscriptionActive() || expired) {
             return "/passes.html";
         }
         return "/dashboard.html";
@@ -142,6 +206,7 @@ public class SessionAuthHelper {
         m.put("auditionInvitesTotal", c.getAuditionInvitesTotal());
         m.put("auditionInvitesUsed", c.getAuditionInvitesUsed());
         m.put("projectPromotionsRemaining", c.getProjectPromotionsRemaining());
+        m.put("planCapabilities", resolvePlanCapabilities(c));
         m.put("showreelVideosJson", c.getShowreelVideosJson());
         m.put("portfolioPhotosJson", c.getPortfolioPhotosJson());
         m.put("createdAt", c.getCreatedAt());

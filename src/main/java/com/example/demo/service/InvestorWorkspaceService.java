@@ -4,28 +4,44 @@ import com.example.demo.model.*;
 import com.example.demo.repository.*;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
+import in.sp.main.entity.ProjectApplication;
 import in.sp.main.entity.ProjectBudgetItem;
 import in.sp.main.repository.CastingCompanyRepository;
 import in.sp.main.repository.CastingProjectRepository;
+import in.sp.main.repository.ProjectApplicationRepository;
 import in.sp.main.repository.ProjectBudgetItemRepository;
 import in.sp.main.service.NotificationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
 public class InvestorWorkspaceService {
 
+    public static final int FREE_MONTHLY_REQUEST_LIMIT = 3;
     public static final List<String> VALID_MODELS = List.of("Equity", "Revenue Share", "Co-Production", "Debt");
-    public static final List<String> DEAL_STAGES = List.of("INTEREST_EXPRESSED", "DUE_DILIGENCE", "TERM_SHEET", "COMMITTED");
+    public static final List<String> DEAL_STAGES = List.of(
+            "REQUEST_SENT", "UNDER_REVIEW", "NDA_SIGNED", "INTEREST_EXPRESSED",
+            "DUE_DILIGENCE", "TERM_SHEET", "COMMITTED", "FUNDED"
+    );
+    private static final Set<String> FUNDED_STAGES = Set.of("COMMITTED", "FUNDED");
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
+    private static final TypeReference<List<Map<String, Object>>> LIST_MAP_TYPE = new TypeReference<>() {};
+    private static final TypeReference<List<Long>> LIST_LONG_TYPE = new TypeReference<>() {};
+    private static final Pattern PCT_PATTERN = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*%");
 
     private final InvestorProfileRepository investorProfileRepo;
     private final InvestmentRequestRepository requestRepo;
@@ -39,6 +55,10 @@ public class InvestorWorkspaceService {
     private final PortalBridgeService portalBridgeService;
     private final FundraisingRequestRepository fundraisingRepo;
     private final ProjectBudgetItemRepository budgetItemRepo;
+    private final InvestmentPayoutRepository payoutRepo;
+    private final ProjectApplicationRepository projectAppRepo;
+    private final PromotionCampaignRepository promoCampaignRepo;
+    private final InfluencerPromotionRequestRepository promoReqRepo;
 
     public InvestorWorkspaceService(
             InvestorProfileRepository investorProfileRepo,
@@ -52,7 +72,11 @@ public class InvestorWorkspaceService {
             NotificationService companyNotificationService,
             PortalBridgeService portalBridgeService,
             FundraisingRequestRepository fundraisingRepo,
-            ProjectBudgetItemRepository budgetItemRepo
+            ProjectBudgetItemRepository budgetItemRepo,
+            InvestmentPayoutRepository payoutRepo,
+            ProjectApplicationRepository projectAppRepo,
+            PromotionCampaignRepository promoCampaignRepo,
+            InfluencerPromotionRequestRepository promoReqRepo
     ) {
         this.investorProfileRepo = investorProfileRepo;
         this.requestRepo = requestRepo;
@@ -66,6 +90,10 @@ public class InvestorWorkspaceService {
         this.portalBridgeService = portalBridgeService;
         this.fundraisingRepo = fundraisingRepo;
         this.budgetItemRepo = budgetItemRepo;
+        this.payoutRepo = payoutRepo;
+        this.projectAppRepo = projectAppRepo;
+        this.promoCampaignRepo = promoCampaignRepo;
+        this.promoReqRepo = promoReqRepo;
     }
 
     // ==================== INVESTOR DASHBOARD & PROFILE ====================
@@ -73,30 +101,63 @@ public class InvestorWorkspaceService {
     @Transactional
     public Map<String, Object> getInvestorDashboard(UserAccount investorUser) {
         InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
-        profile.setVerified(investorUser.getVerificationStatus() == VerificationStatus.APPROVED && !investorUser.isSuspended());
+        boolean dirty = resetMonthlyQuotaIfDue(profile);
+        String effectiveTier = refreshAndGetEffectiveTier(profile);
+        boolean verifiedNow = profile.isVerified()
+                || (investorUser.getVerificationStatus() == VerificationStatus.APPROVED && !investorUser.isSuspended())
+                || !"FREE".equals(effectiveTier);
+        if (verifiedNow != profile.isVerified()) {
+            profile.setVerified(verifiedNow);
+            dirty = true;
+        }
+        if (profile.isPromoted() && profile.getPromotionExpiryDate() != null
+                && profile.getPromotionExpiryDate().isBefore(LocalDateTime.now())) {
+            profile.setPromoted(false);
+            dirty = true;
+        }
+        if (dirty) {
+            profile.setUpdatedAt(LocalDateTime.now());
+            profile = investorProfileRepo.save(profile);
+        }
 
         List<Map<String, Object>> requests = listInvestorRequests(investorUser);
-        List<Map<String, Object>> marketplace = listOpenProjects(null, null, null, null, null);
+        List<Map<String, Object>> marketplace = listOpenProjects(investorUser, null, null, null, null, null, null);
         List<Map<String, Object>> deals = listInvestorDeals(investorUser);
         List<VendorNotification> notifs = vendorNotificationRepo.findByRecipientOrderByCreatedAtDesc(investorUser);
 
-        BigDecimal totalCommitted = dealRepo.findByInvestorUserIdOrderByUpdatedAtDescIdDesc(investorUser.getId()).stream()
-                .filter(d -> "COMMITTED".equalsIgnoreCase(d.getDealStage()) && d.getCommittedAmount() != null)
+        List<InvestmentDeal> rawDeals = dealRepo.findByInvestorUserIdOrderByUpdatedAtDescIdDesc(investorUser.getId());
+        BigDecimal totalCommitted = rawDeals.stream()
+                .filter(d -> isFundedStage(d.getDealStage()) && d.getCommittedAmount() != null)
                 .map(InvestmentDeal::getCommittedAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        long incomingCount = requestRepo.findByInvestorUserIdOrderByIdDesc(investorUser.getId()).stream()
+                .filter(r -> !"INVESTOR_TO_COMPANY".equalsIgnoreCase(r.getDirection()))
+                .count();
+        long outgoingCount = requestRepo.findByInvestorUserIdOrderByIdDesc(investorUser.getId()).stream()
+                .filter(r -> "INVESTOR_TO_COMPANY".equalsIgnoreCase(r.getDirection()))
+                .count();
+
         Map<String, Object> kpis = new LinkedHashMap<>();
-        kpis.put("directRequestsReceived", requests.size());
+        kpis.put("directRequestsReceived", incomingCount);
+        kpis.put("outgoingRequestsSent", outgoingCount);
         kpis.put("openProjectsAvailable", marketplace.size());
         kpis.put("activeDeals", deals.size());
         kpis.put("totalCommittedCapital", totalCommitted);
 
+        Map<String, Object> subscriptionSummary = buildSubscriptionSummary(profile);
+        Map<String, Object> analytics = buildPortfolioAnalytics(effectiveTier, rawDeals, marketplace);
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("kpis", kpis);
         out.put("profile", toProfileMap(profile, investorUser));
+        out.put("subscription", subscriptionSummary);
+        out.put("analytics", analytics);
+        out.put("teamMembers", "ENTERPRISE".equals(effectiveTier) ? parseTeamMembers(profile.getTeamMembersJson()) : List.of());
         out.put("requests", requests);
         out.put("marketplace", marketplace);
         out.put("deals", deals);
+        out.put("payouts", listInvestorPayouts(investorUser));
         out.put("notifications", notifs.stream().map(this::toNotifMap).toList());
         out.put("unreadNotifications", notifs.stream().filter(n -> !n.isReadFlag()).count());
         return out;
@@ -161,7 +222,10 @@ public class InvestorWorkspaceService {
         if (body.containsKey("websiteUrl")) {
             profile.setWebsiteUrl(truncate(str(body.get("websiteUrl")), 255));
         }
-        profile.setVerified(investorUser.getVerificationStatus() == VerificationStatus.APPROVED && !investorUser.isSuspended());
+        String effTier = refreshAndGetEffectiveTier(profile);
+        profile.setVerified(profile.isVerified()
+                || (investorUser.getVerificationStatus() == VerificationStatus.APPROVED && !investorUser.isSuspended())
+                || !"FREE".equals(effTier));
         profile.setUpdatedAt(LocalDateTime.now());
 
         userAccountRepo.save(investorUser);
@@ -241,6 +305,25 @@ public class InvestorWorkspaceService {
     // ==================== LIVE PROJECT MARKETPLACE ====================
 
     public List<Map<String, Object>> listOpenProjects(String q, String genre, BigDecimal minTicket, BigDecimal maxTicket, String productionStage) {
+        return listOpenProjects(null, q, genre, minTicket, maxTicket, productionStage, null);
+    }
+
+    public List<Map<String, Object>> listOpenProjects(
+            UserAccount viewerUser,
+            String q,
+            String genre,
+            BigDecimal minTicket,
+            BigDecimal maxTicket,
+            String productionStage,
+            BigDecimal minRoi
+    ) {
+        InvestorProfile viewerProfile = viewerUser != null ? portalBridgeService.ensureInvestorProfileForUser(viewerUser) : null;
+        String viewerTier = viewerProfile != null ? refreshAndGetEffectiveTier(viewerProfile) : "FREE";
+        if (minRoi != null && minRoi.compareTo(BigDecimal.ZERO) > 0 && "FREE".equals(viewerTier)) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Advanced ROI filtering requires PRO or ENTERPRISE subscription. Upgrade via Razorpay.");
+        }
+
         Map<Long, CastingCompany> activeCompanies = companyRepo.findAll().stream()
                 .filter(c -> !"Suspended".equalsIgnoreCase(c.getAccountSuspension()) && "Approved".equalsIgnoreCase(c.getAccountStatus()))
                 .collect(Collectors.toMap(CastingCompany::getId, Function.identity()));
@@ -270,6 +353,7 @@ public class InvestorWorkspaceService {
                     if (!gF.isBlank()) {
                         String genreHay = String.join(" ",
                                 nonBlank(p.getProjectType(), ""),
+                                nonBlank(p.getGenre(), ""),
                                 nonBlank(p.getTags(), ""),
                                 nonBlank(p.getLogline(), ""),
                                 nonBlank(p.getProjectDetails(), "")
@@ -283,9 +367,22 @@ public class InvestorWorkspaceService {
                     BigDecimal goal = p.getFundingGoal() != null ? p.getFundingGoal() : BigDecimal.ZERO;
                     if (minTicket != null && goal.compareTo(BigDecimal.ZERO) > 0 && goal.compareTo(minTicket) < 0) return false;
                     if (maxTicket != null && maxTicket.compareTo(BigDecimal.ZERO) > 0 && goal.compareTo(maxTicket) > 0) return false;
+                    if (minRoi != null && minRoi.compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal roi = extractRoiPercent(nonBlank(p.getExpectedReturns(), p.getEquityOrRevShareTerms()));
+                        if (roi == null || roi.compareTo(minRoi) < 0) return false;
+                    }
                     return true;
                 })
-                .map(p -> toMarketplaceProjectMap(p, activeCompanies.get(p.getCompanyId())))
+                .sorted((a, b) -> {
+                    CastingCompany ca = activeCompanies.get(a.getCompanyId());
+                    CastingCompany cb = activeCompanies.get(b.getCompanyId());
+                    boolean aPromo = isProjectOrCompanyPromoted(a, ca);
+                    boolean bPromo = isProjectOrCompanyPromoted(b, cb);
+                    if (aPromo != bPromo) return aPromo ? -1 : 1;
+                    int dateCmp = compareDesc(a.getPostedDate(), b.getPostedDate());
+                    return dateCmp != 0 ? dateCmp : Long.compare(b.getId(), a.getId());
+                })
+                .map(p -> toMarketplaceProjectMap(p, activeCompanies.get(p.getCompanyId()), viewerProfile))
                 .toList();
     }
 
@@ -299,8 +396,23 @@ public class InvestorWorkspaceService {
         CastingCompany company = companyRepo.findById(project.getCompanyId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Casting studio not found."));
 
-        boolean commitFunds = Boolean.TRUE.equals(body.get("commitFunds")) || "COMMITTED".equalsIgnoreCase(str(body.get("dealStage")));
+        InvestorProfile invProfile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        resetMonthlyQuotaIfDue(invProfile);
+        String tier = refreshAndGetEffectiveTier(invProfile);
+        String priorityLevel = resolvePriorityLevel(tier);
+
+        Optional<InvestmentDeal> existingOpt = dealRepo.findByProjectIdAndInvestorUserId(projectId, investorUser.getId());
+        boolean isNewOutgoing = existingOpt.isEmpty();
+
+        if (isNewOutgoing && "FREE".equals(tier) && invProfile.getMonthlyRequestsUsed() >= FREE_MONTHLY_REQUEST_LIMIT) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Monthly limit of " + FREE_MONTHLY_REQUEST_LIMIT + " outgoing funding requests reached on FREE plan. Upgrade to PRO via Razorpay.");
+        }
+
+        String rawStage = str(body.get("dealStage")).toUpperCase(Locale.ROOT);
+        boolean commitFunds = Boolean.TRUE.equals(body.get("commitFunds")) || isFundedStage(rawStage);
         BigDecimal parsedCommit = parseBigDecimal(body.get("committedAmount"));
+        if (parsedCommit == null) parsedCommit = parseBigDecimal(body.get("askAmount"));
         final BigDecimal commitAmount = (parsedCommit == null || parsedCommit.compareTo(BigDecimal.ZERO) < 0)
                 ? BigDecimal.ZERO : parsedCommit;
         if (commitFunds && commitAmount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -309,22 +421,60 @@ public class InvestorWorkspaceService {
 
         String terms = str(body.get("agreedTerms"));
         String notes = str(body.get("notes"));
-        String targetStage = commitFunds ? "COMMITTED" : "INTEREST_EXPRESSED";
+        String targetStage = commitFunds
+                ? ("FUNDED".equals(rawStage) ? "FUNDED" : "COMMITTED")
+                : (DEAL_STAGES.contains(rawStage) ? rawStage : "REQUEST_SENT");
 
-        InvestmentDeal deal = dealRepo.findByProjectIdAndInvestorUserId(projectId, investorUser.getId())
-                .orElseGet(() -> createNewDeal(project, company.getId(), investorUser.getId(), null,
+        InvestmentRequest outgoingReq = null;
+        if (isNewOutgoing) {
+            invProfile.setMonthlyRequestsUsed(invProfile.getMonthlyRequestsUsed() + 1);
+            invProfile.setUpdatedAt(LocalDateTime.now());
+            investorProfileRepo.save(invProfile);
+
+            BigDecimal askAmt = commitAmount.compareTo(BigDecimal.ZERO) > 0
+                    ? commitAmount
+                    : (project.getFundingGoal() != null ? project.getFundingGoal() : BigDecimal.ONE);
+            InvestmentRequest r = new InvestmentRequest();
+            r.setRequestCode("OUT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
+            r.setProjectId(project.getId());
+            r.setCastingCompanyId(company.getId());
+            r.setInvestorUserId(investorUser.getId());
+            r.setAskAmount(askAmt);
+            r.setProposedTerms(truncate(notBlank(terms) ? terms : nonBlank(project.getEquityOrRevShareTerms(), "Standard Terms"), 1500));
+            r.setPitchMessage(truncate(notBlank(notes) ? notes : "Funding request initiated from Investor Dashboard", 3000));
+            r.setStatus("PENDING");
+            r.setPriorityLevel(priorityLevel);
+            r.setDirection("INVESTOR_TO_COMPANY");
+            r.setCreatedAt(LocalDateTime.now());
+            r.setUpdatedAt(LocalDateTime.now());
+            outgoingReq = requestRepo.save(r);
+        }
+
+        final Long linkedReqId = outgoingReq != null ? outgoingReq.getId() : null;
+        InvestmentDeal deal = existingOpt
+                .orElseGet(() -> createNewDeal(project, company.getId(), investorUser.getId(), linkedReqId,
                         targetStage, commitAmount, terms, notes));
+        deal.setPriorityLevel(priorityLevel);
+        if (linkedReqId != null && deal.getInvestmentRequestId() == null) {
+            deal.setInvestmentRequestId(linkedReqId);
+        }
 
         if (commitFunds) {
-            deal.setDealStage("COMMITTED");
+            deal.setDealStage("FUNDED".equals(rawStage) ? "FUNDED" : "COMMITTED");
             deal.setCommittedAmount(commitAmount);
+            if (deal.getTranchesJson() == null || deal.getTranchesJson().isBlank()) {
+                deal.setTranchesJson(buildDefaultTranchesJson(commitAmount));
+            }
         }
         if (!terms.isBlank()) deal.setAgreedTerms(truncate(terms, 1500));
         if (!notes.isBlank()) deal.setNotes(truncate(notes, 2000));
+        if (hasSignedNda(invProfile, projectId)) {
+            deal.setNdaSigned(true);
+            if (deal.getNdaSignedAt() == null) deal.setNdaSignedAt(LocalDateTime.now());
+        }
         deal.setUpdatedAt(LocalDateTime.now());
         InvestmentDeal saved = dealRepo.save(deal);
 
-        InvestorProfile invProfile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
         String invDisplay = nonBlank(invProfile.getFirmName(), invProfile.getInvestorName());
         if (!notes.isBlank()) {
             saveDealMessageInternal(saved, investorUser.getId(), invDisplay, "Investor", notes);
@@ -332,10 +482,12 @@ public class InvestorWorkspaceService {
 
         recomputeProjectAmountRaised(projectId);
 
-        String title = commitFunds ? "New Capital Commitment Received" : "Investor Interest Expressed";
+        String title = commitFunds
+                ? "New Capital Commitment Received"
+                : ("VIP".equals(priorityLevel) ? "VIP Priority Funding Request" : ("HIGH".equals(priorityLevel) ? "Priority Funding Request" : "Investor Funding Request"));
         String msg = commitFunds
-                ? invDisplay + " committed ₹" + commitAmount.toPlainString() + " to '" + project.getProjectTitle() + "'."
-                : invDisplay + " expressed interest in '" + project.getProjectTitle() + "' and opened a Deal Room.";
+                ? invDisplay + " (" + tier + ") committed ₹" + commitAmount.toPlainString() + " to '" + project.getProjectTitle() + "'."
+                : invDisplay + " (" + tier + " Investor) sent a funding request for '" + project.getProjectTitle() + "'.";
         notifyCompanyParties(company, title, msg, "INVESTMENT_DEAL_UPDATE", saved.getId());
 
         return enrichDeals(List.of(saved)).get(0);
@@ -364,9 +516,24 @@ public class InvestorWorkspaceService {
             }
             deal.setCommittedAmount(amt);
         }
-        if ("COMMITTED".equals(requestedStage)
+        if (isFundedStage(requestedStage)
                 && (deal.getCommittedAmount() == null || deal.getCommittedAmount().compareTo(BigDecimal.ZERO) <= 0)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a positive committed amount before marking deal as Committed.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a positive committed amount before marking deal as Funded / Committed.");
+        }
+
+        InvestorProfile invProfile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        String tier = refreshAndGetEffectiveTier(invProfile);
+        if ("NDA_SIGNED".equals(requestedStage)) {
+            if ("FREE".equals(tier)) {
+                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "PRO or ENTERPRISE subscription is required for NDA signing.");
+            }
+            deal.setNdaSigned(true);
+            if (deal.getNdaSignedAt() == null) deal.setNdaSignedAt(LocalDateTime.now());
+            addSignedNdaProject(invProfile, deal.getProjectId());
+            investorProfileRepo.save(invProfile);
+        }
+        if (isFundedStage(requestedStage) && (deal.getTranchesJson() == null || deal.getTranchesJson().isBlank())) {
+            deal.setTranchesJson(buildDefaultTranchesJson(deal.getCommittedAmount()));
         }
 
         deal.setDealStage(requestedStage);
@@ -379,13 +546,12 @@ public class InvestorWorkspaceService {
 
         CastingProject project = projectRepo.findById(saved.getProjectId()).orElse(null);
         CastingCompany company = companyRepo.findById(saved.getCastingCompanyId()).orElse(null);
-        InvestorProfile invProfile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
         String invDisplay = nonBlank(invProfile.getFirmName(), invProfile.getInvestorName());
         String projName = project != null ? project.getProjectTitle() : "Project #" + saved.getProjectId();
 
         notifyCompanyParties(company, "Deal Stage Updated: " + requestedStage.replace("_", " "),
                 invDisplay + " moved '" + projName + "' to " + requestedStage.replace("_", " ")
-                        + ("COMMITTED".equals(requestedStage) ? " (Committed ₹" + saved.getCommittedAmount().toPlainString() + ")" : ""),
+                        + (isFundedStage(requestedStage) ? " (Committed ₹" + saved.getCommittedAmount().toPlainString() + ")" : ""),
                 "INVESTMENT_DEAL_STAGE", saved.getId());
 
         return enrichDeals(List.of(saved)).get(0);
@@ -399,12 +565,16 @@ public class InvestorWorkspaceService {
 
     @Transactional
     public Map<String, Object> postDealMessageAsInvestor(UserAccount investorUser, Long dealId, String textRaw) {
+        InvestorProfile invProfile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        if ("FREE".equals(refreshAndGetEffectiveTier(invProfile))) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Direct Deal Room messaging is unlocked on PRO and ENTERPRISE plans. Upgrade via Razorpay.");
+        }
         InvestmentDeal deal = dealRepo.findByIdAndInvestorUserId(dealId, investorUser.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found."));
         String text = str(textRaw);
         if (text.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot be empty.");
 
-        InvestorProfile invProfile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
         String senderDisplay = nonBlank(invProfile.getFirmName(), invProfile.getInvestorName());
         InvestmentDealMessage saved = saveDealMessageInternal(deal, investorUser.getId(), senderDisplay, "Investor", text);
 
@@ -448,6 +618,19 @@ public class InvestorWorkspaceService {
                     if (maxTicket != null && maxTicket.compareTo(BigDecimal.ZERO) > 0 && pMin != null && pMin.compareTo(maxTicket) > 0) return false;
                     return true;
                 })
+                .sorted((a, b) -> {
+                    boolean aPromo = Boolean.TRUE.equals(a.get("isPromoted"));
+                    boolean bPromo = Boolean.TRUE.equals(b.get("isPromoted"));
+                    if (aPromo != bPromo) return aPromo ? -1 : 1;
+                    int tierCmp = Integer.compare(
+                            tierWeight(String.valueOf(b.getOrDefault("subscriptionTier", "FREE"))),
+                            tierWeight(String.valueOf(a.getOrDefault("subscriptionTier", "FREE")))
+                    );
+                    if (tierCmp != 0) return tierCmp;
+                    long idA = parseLong(a.get("userId")) != null ? parseLong(a.get("userId")) : 0L;
+                    long idB = parseLong(b.get("userId")) != null ? parseLong(b.get("userId")) : 0L;
+                    return Long.compare(idB, idA);
+                })
                 .toList();
     }
 
@@ -464,6 +647,11 @@ public class InvestorWorkspaceService {
         }
         CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found for your casting company."));
+        if (!"APPROVED".equalsIgnoreCase(project.getFundraisingApprovalStatus()) || !project.isOpenForInvestment()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Fundraising request must be approved by Admin before pitching investors for this project.");
+        }
         UserAccount investor = userAccountRepo.findById(investorUserId)
                 .filter(u -> u.getRole() == UserRole.INVESTOR && !u.isSuspended())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Target investor account not found."));
@@ -501,7 +689,89 @@ public class InvestorWorkspaceService {
     }
 
     public List<Map<String, Object>> listCompanyRequests(CastingCompany company) {
-        return enrichRequests(requestRepo.findByCastingCompanyIdOrderByIdDesc(company.getId()));
+        List<InvestmentRequest> sorted = requestRepo.findByCastingCompanyIdOrderByIdDesc(company.getId()).stream()
+                .sorted((a, b) -> {
+                    int pCmp = Integer.compare(priorityWeight(b.getPriorityLevel()), priorityWeight(a.getPriorityLevel()));
+                    return pCmp != 0 ? pCmp : Long.compare(b.getId(), a.getId());
+                })
+                .toList();
+        return enrichRequests(sorted);
+    }
+
+    @Transactional
+    public Map<String, Object> respondToCompanyIncomingRequest(CastingCompany company, Long requestId, String actionRaw, String note) {
+        InvestmentRequest req = requestRepo.findByIdAndCastingCompanyId(requestId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Investment request not found for your company."));
+        String action = str(actionRaw).toUpperCase(Locale.ROOT);
+        CastingProject project = projectRepo.findById(req.getProjectId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Linked project not found."));
+        UserAccount investorUser = userAccountRepo.findById(req.getInvestorUserId()).orElse(null);
+
+        req.setInvestorResponseNote(truncate(str(note), 1500));
+        req.setUpdatedAt(LocalDateTime.now());
+
+        InvestmentDeal deal = null;
+        switch (action) {
+            case "ACCEPT", "ACCEPT_OPEN_DEAL_ROOM" -> {
+                req.setStatus("ACCEPTED");
+                deal = dealRepo.findByProjectIdAndInvestorUserId(project.getId(), req.getInvestorUserId())
+                        .orElseGet(() -> createNewDeal(project, company.getId(), req.getInvestorUserId(), req.getId(),
+                                "DUE_DILIGENCE", BigDecimal.ZERO, req.getProposedTerms(), note));
+                if (Set.of("REQUEST_SENT", "UNDER_REVIEW", "INTEREST_EXPRESSED").contains(str(deal.getDealStage()).toUpperCase(Locale.ROOT))) {
+                    deal.setDealStage("DUE_DILIGENCE");
+                }
+                if (deal.getInvestmentRequestId() == null) deal.setInvestmentRequestId(req.getId());
+                if (notBlank(note)) deal.setNotes(truncate(note, 2000));
+                deal.setUpdatedAt(LocalDateTime.now());
+                deal = dealRepo.save(deal);
+
+                if (notBlank(note)) {
+                    saveDealMessageInternal(deal, null, company.getCompanyName(), "Casting Company", note);
+                }
+                if (investorUser != null) {
+                    vendorNotificationRepo.save(new VendorNotification(
+                            investorUser,
+                            "Funding Request Accepted: " + project.getProjectTitle(),
+                            company.getCompanyName() + " accepted your funding request and moved '" + project.getProjectTitle() + "' to Due Diligence.",
+                            "COMPANY_REQUEST_ACCEPTED",
+                            deal.getId()
+                    ));
+                }
+            }
+            case "REQUEST_INFO", "MORE_INFO", "MORE_INFO_REQUESTED" -> {
+                req.setStatus("MORE_INFO_REQUESTED");
+                if (investorUser != null) {
+                    vendorNotificationRepo.save(new VendorNotification(
+                            investorUser,
+                            "Studio Requested More Details: " + project.getProjectTitle(),
+                            company.getCompanyName() + " requested additional info on your funding request." + (notBlank(note) ? " Note: " + note : ""),
+                            "COMPANY_REQUEST_INFO",
+                            req.getId()
+                    ));
+                }
+            }
+            case "DECLINE" -> {
+                req.setStatus("DECLINED");
+                if (investorUser != null) {
+                    vendorNotificationRepo.save(new VendorNotification(
+                            investorUser,
+                            "Funding Request Declined: " + project.getProjectTitle(),
+                            company.getCompanyName() + " declined the funding request." + (notBlank(note) ? " Note: " + note : ""),
+                            "COMPANY_REQUEST_DECLINED",
+                            req.getId()
+                    ));
+                }
+            }
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported action: " + actionRaw);
+        }
+
+        requestRepo.save(req);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("request", enrichRequests(List.of(req)).get(0));
+        if (deal != null) {
+            out.put("deal", enrichDeals(List.of(deal)).get(0));
+        }
+        return out;
     }
 
     public List<Map<String, Object>> listCompanyDeals(CastingCompany company) {
@@ -545,13 +815,24 @@ public class InvestorWorkspaceService {
         List<UserAccount> investors = userAccountRepo.findByRoleInOrderByIdDesc(List.of(UserRole.INVESTOR)).stream()
                 .filter(u -> !u.isSuspended() && u.getVerificationStatus() != VerificationStatus.REJECTED)
                 .toList();
+        String goalTxt = project.getFundingGoal() != null ? project.getFundingGoal().toPlainString() : "0";
         for (UserAccount inv : investors) {
+            InvestorProfile prof = investorProfileRepo.findByUserAccountId(inv.getId()).orElse(null);
+            List<String> reasons = evaluateThesisMatch(project, prof);
+            boolean smartMatch = !reasons.isEmpty();
+            String title = smartMatch
+                    ? "★ Smart Match for Your Thesis: " + project.getProjectTitle()
+                    : "New Project Open for Investment: " + project.getProjectTitle();
+            String msg = smartMatch
+                    ? company.getCompanyName() + " opened '" + project.getProjectTitle() + "' (Goal ₹" + goalTxt
+                            + ") — Matches: " + String.join(", ", reasons) + "."
+                    : company.getCompanyName() + " published '" + project.getProjectTitle()
+                            + "' seeking ₹" + goalTxt + ".";
             VendorNotification n = new VendorNotification(
                     inv,
-                    "New Project Open for Investment: " + project.getProjectTitle(),
-                    company.getCompanyName() + " published '" + project.getProjectTitle()
-                            + "' seeking ₹" + (project.getFundingGoal() != null ? project.getFundingGoal().toPlainString() : "0") + ".",
-                    "PROJECT_OPEN_FOR_INVESTMENT",
+                    title,
+                    truncate(msg, 500),
+                    smartMatch ? "SMART_MATCH_PROJECT" : "PROJECT_OPEN_FOR_INVESTMENT",
                     project.getId()
             );
             vendorNotificationRepo.save(n);
@@ -571,7 +852,7 @@ public class InvestorWorkspaceService {
 
         boolean requiresInvestment = body.containsKey("requiresExternalInvestment")
                 ? Boolean.TRUE.equals(body.get("requiresExternalInvestment")) || "true".equalsIgnoreCase(str(body.get("requiresExternalInvestment")))
-                : project.isRequiresExternalInvestment();
+                : true;
         if (!requiresInvestment) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "External investment must be enabled before submitting a fundraising request.");
         }
@@ -612,6 +893,10 @@ public class InvestorWorkspaceService {
         project.setEquityOrRevShareTerms(truncate(proposedTerms, 1000));
         project.setInvestmentVisibility(visibility);
         project.setFundingDeadline(deadline);
+        String pitchDeckUrl = str(body.get("pitchDeckUrl"));
+        if (!pitchDeckUrl.isBlank()) {
+            project.setPitchDeckUrl(truncate(pitchDeckUrl, 500));
+        }
         project.setOpenForInvestment(false);
         project.setFundraisingApprovalStatus("PENDING_APPROVAL");
         project.setFundraisingSubmittedAt(LocalDateTime.now());
@@ -713,9 +998,45 @@ public class InvestorWorkspaceService {
             m.put("lineItemTitle", b.getLineItemTitle());
             m.put("allocatedAmount", b.getAllocatedAmount());
             m.put("spentAmount", b.getSpentAmount());
+            m.put("plannedAmount", b.getAllocatedAmount());
+            m.put("actualSpent", b.getSpentAmount());
             m.put("notes", nonBlank(b.getNotes(), ""));
             return m;
         }).toList();
+    }
+
+    public Map<String, Object> getCompanyProjectBudgetSummary(CastingCompany company, Long projectId) {
+        CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found for your casting company."));
+        List<ProjectBudgetItem> rows = budgetItemRepo.findByProjectIdOrderByIdDesc(projectId);
+        BigDecimal totalPlanned = rows.stream()
+                .map(b -> b.getAllocatedAmount() != null ? b.getAllocatedAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalActualSpent = rows.stream()
+                .map(b -> b.getSpentAmount() != null ? b.getSpentAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<Map<String, Object>> items = rows.stream().map(b -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", b.getId());
+            m.put("category", nonBlank(b.getCategory(), "Production"));
+            m.put("lineItemTitle", nonBlank(b.getLineItemTitle(), ""));
+            BigDecimal alloc = b.getAllocatedAmount() != null ? b.getAllocatedAmount() : BigDecimal.ZERO;
+            BigDecimal spent = b.getSpentAmount() != null ? b.getSpentAmount() : BigDecimal.ZERO;
+            m.put("plannedAmount", alloc);
+            m.put("actualSpent", spent);
+            String derivedStatus = (alloc.compareTo(BigDecimal.ZERO) > 0 && spent.compareTo(alloc) >= 0)
+                    ? "PAID" : (spent.compareTo(BigDecimal.ZERO) > 0 ? "PARTIAL" : "PLANNED");
+            m.put("paymentStatus", derivedStatus);
+            return m;
+        }).toList();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("projectId", project.getId());
+        out.put("projectTitle", project.getProjectTitle());
+        out.put("totalEstimatedBudget", project.getTotalEstimatedBudget() != null ? project.getTotalEstimatedBudget() : BigDecimal.ZERO);
+        out.put("totalPlanned", totalPlanned);
+        out.put("totalActualSpent", totalActualSpent);
+        out.put("items", items);
+        return out;
     }
 
     private Map<String, Object> toFundraisingRequestMap(FundraisingRequest fr) {
@@ -723,11 +1044,13 @@ public class InvestorWorkspaceService {
         CastingCompany c = fr.getCompany();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", fr.getId());
+        m.put("requestCode", fr.getId() != null ? String.format("FR-%05d", fr.getId()) : "FR-NEW");
         m.put("projectId", p != null ? p.getId() : null);
         m.put("projectTitle", p != null ? p.getProjectTitle() : "");
         m.put("genre", p != null ? nonBlank(p.getGenre(), nonBlank(p.getProjectType(), "")) : "");
         m.put("companyId", c != null ? c.getId() : null);
         m.put("companyName", c != null ? c.getCompanyName() : "");
+        m.put("castingCompanyName", c != null ? c.getCompanyName() : "");
         m.put("totalProjectBudget", fr.getTotalProjectBudget() != null ? fr.getTotalProjectBudget() : BigDecimal.ZERO);
         m.put("alreadyRaisedAmount", fr.getAlreadyRaisedAmount() != null ? fr.getAlreadyRaisedAmount() : BigDecimal.ZERO);
         m.put("requiredInvestmentAmount", fr.getRequiredInvestmentAmount() != null ? fr.getRequiredInvestmentAmount() : BigDecimal.ZERO);
@@ -736,12 +1059,29 @@ public class InvestorWorkspaceService {
         m.put("investmentProposal", nonBlank(fr.getInvestmentProposal(), ""));
         m.put("expectedReturns", nonBlank(fr.getExpectedReturns(), ""));
         m.put("proposedTerms", nonBlank(fr.getProposedTerms(), ""));
+        m.put("pitchDeckUrl", p != null ? nonBlank(p.getPitchDeckUrl(), "") : "");
         m.put("investmentVisibility", nonBlank(fr.getInvestmentVisibility(), "PUBLIC"));
         m.put("status", fr.getStatus());
         m.put("adminRemarks", nonBlank(fr.getAdminRemarks(), ""));
         m.put("reviewedBy", nonBlank(fr.getReviewedBy(), ""));
         m.put("submittedAt", fr.getSubmittedAt() != null ? fr.getSubmittedAt().toString() : "");
         m.put("reviewedAt", fr.getReviewedAt() != null ? fr.getReviewedAt().toString() : "");
+        if (p != null) {
+            Map<String, Object> syn = buildSyndicateStats(p);
+            m.put("amountRaised", syn.get("amountRaised"));
+            m.put("fundingProgressPct", syn.get("fundingProgressPct"));
+            m.put("syndicateInvestorsCount", syn.get("coInvestorsCount"));
+            m.put("remainingFundingGoal", syn.get("remainingFundingGoal"));
+            m.put("isFullyFunded", syn.get("isFullyFunded"));
+            m.put("readiness", buildProjectReadiness(p));
+        } else {
+            m.put("amountRaised", BigDecimal.ZERO);
+            m.put("fundingProgressPct", 0);
+            m.put("syndicateInvestorsCount", 0L);
+            m.put("remainingFundingGoal", BigDecimal.ZERO);
+            m.put("isFullyFunded", false);
+            m.put("readiness", Map.of());
+        }
         return m;
     }
 
@@ -776,7 +1116,7 @@ public class InvestorWorkspaceService {
         CastingProject project = projectRepo.findById(projectId).orElse(null);
         if (project == null) return;
         BigDecimal committedSum = dealRepo.findByProjectId(projectId).stream()
-                .filter(d -> "COMMITTED".equalsIgnoreCase(d.getDealStage()) && d.getCommittedAmount() != null)
+                .filter(d -> isFundedStage(d.getDealStage()) && d.getCommittedAmount() != null)
                 .map(InvestmentDeal::getCommittedAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         project.setAmountRaised(committedSum);
@@ -830,6 +1170,9 @@ public class InvestorWorkspaceService {
             m.put("proposedTerms", nonBlank(r.getProposedTerms(), ""));
             m.put("pitchMessage", nonBlank(r.getPitchMessage(), ""));
             m.put("status", r.getStatus());
+            m.put("priorityLevel", nonBlank(r.getPriorityLevel(), "NORMAL"));
+            m.put("direction", nonBlank(r.getDirection(), "COMPANY_TO_INVESTOR"));
+            m.put("investorTier", invProf != null ? refreshAndGetEffectiveTier(invProf) : "FREE");
             m.put("investorResponseNote", nonBlank(r.getInvestorResponseNote(), ""));
             m.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : "");
 
@@ -841,7 +1184,14 @@ public class InvestorWorkspaceService {
             m.put("amountRaised", p != null && p.getAmountRaised() != null ? p.getAmountRaised() : BigDecimal.ZERO);
             m.put("productionStage", p != null ? nonBlank(p.getProductionStage(), nonBlank(p.getProjectStage(), "")) : "");
             m.put("expectedTimeline", p != null ? nonBlank(p.getExpectedTimeline(), "") : "");
-            m.put("pitchDeckUrl", p != null ? nonBlank(p.getPitchDeckUrl(), "") : "");
+            boolean invCanViewNda = invProf != null && !"FREE".equals(refreshAndGetEffectiveTier(invProf))
+                    && hasSignedNda(invProf, r.getProjectId());
+            m.put("ndaSigned", invCanViewNda);
+            m.put("hasPitchDeck", p != null && notBlank(p.getPitchDeckUrl()));
+            m.put("pitchDeckUrl", (p != null && invCanViewNda) ? nonBlank(p.getPitchDeckUrl(), "") : "");
+            m.put("expectedReturns", p != null ? nonBlank(p.getExpectedReturns(), nonBlank(p.getEquityOrRevShareTerms(), "")) : "");
+            m.put("totalEstimatedBudget", (p != null && invCanViewNda && p.getTotalEstimatedBudget() != null) ? p.getTotalEstimatedBudget() : BigDecimal.ZERO);
+            m.put("budgetBreakdown", (p != null && invCanViewNda) ? getProjectBudgetBreakdown(p.getId()) : List.of());
 
             m.put("companyName", c != null ? c.getCompanyName() : "Casting Studio");
             m.put("companyCity", c != null ? nonBlank(c.getCity(), "") : "");
@@ -875,16 +1225,64 @@ public class InvestorWorkspaceService {
             m.put("investorId", d.getInvestorUserId());
             m.put("investmentRequestId", d.getInvestmentRequestId());
             m.put("dealStage", d.getDealStage());
+            m.put("pipelineStageLabel", toPipelineLabel(d.getDealStage()));
+            m.put("priorityLevel", nonBlank(d.getPriorityLevel(), invProf != null ? resolvePriorityLevel(refreshAndGetEffectiveTier(invProf)) : "NORMAL"));
+            boolean ndaSigned = d.isNdaSigned() || (invProf != null && hasSignedNda(invProf, d.getProjectId()));
+            m.put("ndaSigned", ndaSigned);
+            m.put("ndaSignedAt", d.getNdaSignedAt() != null ? d.getNdaSignedAt().toString() : "");
+            m.put("tranches", parseTranches(d.getTranchesJson(), d.getCommittedAmount()));
+            BigDecimal roiPct = d.getProjectedRoiPercent() != null
+                    ? d.getProjectedRoiPercent()
+                    : (p != null ? extractRoiPercent(nonBlank(p.getExpectedReturns(), p.getEquityOrRevShareTerms())) : null);
+            m.put("projectedRoiPercent", roiPct != null ? roiPct : BigDecimal.ZERO);
             m.put("committedAmount", d.getCommittedAmount());
+            BigDecimal actualReturned = d.getActualReturnedAmount() != null ? d.getActualReturnedAmount() : BigDecimal.ZERO;
+            BigDecimal committedVal = d.getCommittedAmount() != null ? d.getCommittedAmount() : BigDecimal.ZERO;
+            BigDecimal realizedRoiPct = committedVal.compareTo(BigDecimal.ZERO) > 0
+                    ? actualReturned.multiply(BigDecimal.valueOf(100)).divide(committedVal, 1, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            m.put("actualReturnedAmount", actualReturned);
+            m.put("realizedRoiPercent", realizedRoiPct);
             m.put("agreedTerms", nonBlank(d.getAgreedTerms(), ""));
+            m.put("termSheetTitle", nonBlank(d.getTermSheetTitle(), ""));
+            m.put("equityOrSharePercent", d.getEquityOrSharePercent());
+            m.put("recoupmentPriority", nonBlank(d.getRecoupmentPriority(), ""));
+            m.put("termSheetNotes", nonBlank(d.getTermSheetNotes(), ""));
+            m.put("termSheetStatus", nonBlank(d.getTermSheetStatus(), "NONE"));
+            m.put("termSheetSentAt", d.getTermSheetSentAt() != null ? d.getTermSheetSentAt().toString() : "");
+            m.put("termSheetSignedBy", nonBlank(d.getTermSheetSignedBy(), ""));
+            m.put("termSheetSignedAt", d.getTermSheetSignedAt() != null ? d.getTermSheetSignedAt().toString() : "");
             m.put("notes", nonBlank(d.getNotes(), ""));
             m.put("updatedAt", d.getUpdatedAt() != null ? d.getUpdatedAt().toString() : "");
 
             m.put("projectTitle", p != null ? p.getProjectTitle() : "Project #" + d.getProjectId());
             m.put("projectType", p != null ? nonBlank(p.getProjectType(), "") : "");
+            m.put("genre", p != null ? nonBlank(p.getGenre(), nonBlank(p.getProjectType(), "")) : "");
             m.put("fundingGoal", p != null && p.getFundingGoal() != null ? p.getFundingGoal() : BigDecimal.ZERO);
-            m.put("amountRaised", p != null && p.getAmountRaised() != null ? p.getAmountRaised() : BigDecimal.ZERO);
+            if (p != null) {
+                Map<String, Object> syn = buildSyndicateStats(p);
+                m.put("amountRaised", syn.get("amountRaised"));
+                m.put("fundingProgressPct", syn.get("fundingProgressPct"));
+                m.put("coInvestorsCount", syn.get("coInvestorsCount"));
+                m.put("remainingFundingGoal", syn.get("remainingFundingGoal"));
+                m.put("isFullyFunded", syn.get("isFullyFunded"));
+                m.put("readiness", buildProjectReadiness(p));
+            } else {
+                m.put("amountRaised", BigDecimal.ZERO);
+                m.put("fundingProgressPct", 0);
+                m.put("coInvestorsCount", 0L);
+                m.put("remainingFundingGoal", BigDecimal.ZERO);
+                m.put("isFullyFunded", false);
+                m.put("readiness", Map.of());
+            }
+            m.put("payouts", payoutRepo.findByDealIdOrderByPayoutDateDescIdDesc(d.getId()).stream().map(this::toPayoutMap).toList());
             m.put("productionStage", p != null ? nonBlank(p.getProductionStage(), nonBlank(p.getProjectStage(), "")) : "");
+            boolean unlockedNda = invProf != null && !"FREE".equals(refreshAndGetEffectiveTier(invProf)) && ndaSigned;
+            m.put("hasPitchDeck", p != null && notBlank(p.getPitchDeckUrl()));
+            m.put("pitchDeckUrl", (p != null && unlockedNda) ? nonBlank(p.getPitchDeckUrl(), "") : "");
+            m.put("expectedReturns", p != null ? nonBlank(p.getExpectedReturns(), nonBlank(p.getEquityOrRevShareTerms(), "")) : "");
+            m.put("totalEstimatedBudget", (p != null && unlockedNda && p.getTotalEstimatedBudget() != null) ? p.getTotalEstimatedBudget() : BigDecimal.ZERO);
+            m.put("budgetBreakdown", (p != null && unlockedNda) ? getProjectBudgetBreakdown(p.getId()) : List.of());
 
             m.put("companyName", c != null ? c.getCompanyName() : "Casting Studio");
             m.put("companyCity", c != null ? nonBlank(c.getCity(), "") : "");
@@ -896,15 +1294,22 @@ public class InvestorWorkspaceService {
         }).toList();
     }
 
-    private Map<String, Object> toMarketplaceProjectMap(CastingProject p, CastingCompany c) {
+    private Map<String, Object> toMarketplaceProjectMap(CastingProject p, CastingCompany c, InvestorProfile viewerProfile) {
         BigDecimal goal = p.getFundingGoal() != null ? p.getFundingGoal()
                 : (p.getRequiredInvestmentAmount() != null ? p.getRequiredInvestmentAmount() : BigDecimal.ZERO);
-        BigDecimal dealRaised = p.getAmountRaised() != null ? p.getAmountRaised() : BigDecimal.ZERO;
+        Map<String, Object> syn = buildSyndicateStats(p);
+        BigDecimal raised = (BigDecimal) syn.get("amountRaised");
+        int pct = (Integer) syn.get("fundingProgressPct");
         BigDecimal initialRaised = p.getAlreadyRaisedAmount() != null ? p.getAlreadyRaisedAmount() : BigDecimal.ZERO;
-        BigDecimal raised = dealRaised.compareTo(BigDecimal.ZERO) > 0 ? dealRaised : initialRaised;
-        int pct = goal.compareTo(BigDecimal.ZERO) > 0
-                ? raised.multiply(BigDecimal.valueOf(100)).divide(goal, 0, RoundingMode.HALF_UP).min(BigDecimal.valueOf(100)).intValue()
-                : 0;
+        List<String> smartReasons = evaluateThesisMatch(p, viewerProfile);
+        String viewerTier = viewerProfile != null ? refreshAndGetEffectiveTier(viewerProfile) : "FREE";
+        boolean hasPaidNdaTier = "PRO".equals(viewerTier) || "ENTERPRISE".equals(viewerTier);
+        boolean ndaSigned = hasPaidNdaTier && hasSignedNda(viewerProfile, p.getId());
+        boolean unlocked = hasPaidNdaTier && ndaSigned;
+        boolean projPromo = isActivePromotion(p.isPromoted(), p.getPromotionExpiryDate());
+        boolean compPromo = c != null && isActivePromotion(c.isPromoted(), c.getPromotionExpiryDate());
+        BigDecimal projectedRoi = extractRoiPercent(nonBlank(p.getExpectedReturns(), p.getEquityOrRevShareTerms()));
+
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("projectId", p.getId());
         m.put("companyId", p.getCompanyId());
@@ -917,32 +1322,59 @@ public class InvestorWorkspaceService {
         m.put("directorName", nonBlank(p.getDirectorName(), ""));
         m.put("producerName", nonBlank(p.getProducerName(), ""));
         m.put("projectLanguage", nonBlank(p.getProjectLanguage(), ""));
-        m.put("storyline", nonBlank(p.getStoryline(), nonBlank(p.getProjectDetails(), "")));
+        m.put("storyline", unlocked ? nonBlank(p.getStoryline(), nonBlank(p.getProjectDetails(), "")) : "");
         m.put("logline", nonBlank(p.getLogline(), nonBlank(p.getProjectDetails(), "")));
         m.put("productionStage", nonBlank(p.getProductionStage(), nonBlank(p.getProjectStage(), "")));
         m.put("expectedTimeline", nonBlank(p.getExpectedTimeline(), ""));
-        m.put("totalEstimatedBudget", p.getTotalEstimatedBudget() != null ? p.getTotalEstimatedBudget() : BigDecimal.ZERO);
+        m.put("totalEstimatedBudget", unlocked && p.getTotalEstimatedBudget() != null ? p.getTotalEstimatedBudget() : BigDecimal.ZERO);
         m.put("alreadyRaisedAmount", initialRaised);
         m.put("requiredInvestmentAmount", p.getRequiredInvestmentAmount() != null ? p.getRequiredInvestmentAmount() : goal);
         m.put("investmentPurpose", nonBlank(p.getInvestmentPurpose(), ""));
         m.put("fundingDeadline", p.getFundingDeadline() != null ? p.getFundingDeadline().toString() : "");
-        m.put("investmentProposal", nonBlank(p.getInvestmentProposal(), ""));
-        m.put("expectedReturns", nonBlank(p.getExpectedReturns(), nonBlank(p.getEquityOrRevShareTerms(), "")));
+        m.put("investmentProposal", unlocked ? nonBlank(p.getInvestmentProposal(), "") : "");
+        m.put("expectedReturns", unlocked
+                ? nonBlank(p.getExpectedReturns(), nonBlank(p.getEquityOrRevShareTerms(), ""))
+                : (hasPaidNdaTier ? "Sign NDA to reveal financial returns & projections" : "PRO / ENTERPRISE Required (NDA-Gated)"));
+        m.put("projectedRoiPercent", projectedRoi != null ? projectedRoi : BigDecimal.ZERO);
         m.put("investmentVisibility", nonBlank(p.getInvestmentVisibility(), "PUBLIC"));
         m.put("fundraisingApprovalStatus", nonBlank(p.getFundraisingApprovalStatus(), "NOT_REQUIRED"));
         m.put("fundingGoal", goal);
         m.put("amountRaised", raised);
         m.put("fundingProgressPct", pct);
-        m.put("equityOrRevShareTerms", nonBlank(p.getEquityOrRevShareTerms(), ""));
-        m.put("pitchDeckUrl", nonBlank(p.getPitchDeckUrl(), ""));
+        m.put("coInvestorsCount", syn.get("coInvestorsCount"));
+        m.put("remainingFundingGoal", syn.get("remainingFundingGoal"));
+        m.put("isFullyFunded", syn.get("isFullyFunded"));
+        m.put("readiness", buildProjectReadiness(p));
+        m.put("isSmartMatch", !smartReasons.isEmpty());
+        m.put("smartMatchReasons", smartReasons);
+        m.put("equityOrRevShareTerms", unlocked ? nonBlank(p.getEquityOrRevShareTerms(), "") : "Confidential — NDA Protected");
+        m.put("hasPitchDeck", notBlank(p.getPitchDeckUrl()));
+        m.put("pitchDeckUrl", unlocked ? nonBlank(p.getPitchDeckUrl(), "") : "");
         m.put("projectPosterPath", nonBlank(p.getProjectPosterPath(), ""));
         m.put("tags", nonBlank(p.getTags(), ""));
         m.put("postedDate", p.getPostedDate() != null ? p.getPostedDate().toString() : "");
-        m.put("budgetBreakdown", getProjectBudgetBreakdown(p.getId()));
+        m.put("budgetBreakdown", unlocked ? getProjectBudgetBreakdown(p.getId()) : List.of());
+        m.put("ndaRequired", true);
+        m.put("requiresUpgradeForNda", !hasPaidNdaTier);
+        m.put("ndaSigned", ndaSigned);
+        m.put("financialsUnlocked", unlocked);
+        m.put("isPromoted", projPromo || compPromo);
+        m.put("promoted", projPromo || compPromo);
+        m.put("companyPromoted", compPromo);
+        m.put("promotionExpiryDate", p.getPromotionExpiryDate() != null
+                ? p.getPromotionExpiryDate().toString()
+                : (c != null && c.getPromotionExpiryDate() != null ? c.getPromotionExpiryDate().toString() : ""));
+        m.put("promotionPackageCode", nonBlank(p.getPromotionPackageCode(), c != null ? nonBlank(c.getPromotionPackageCode(), "") : ""));
         return m;
     }
 
     private Map<String, Object> toProfileMap(InvestorProfile p, UserAccount u) {
+        String effectiveTier = refreshAndGetEffectiveTier(p);
+        boolean verified = p.isVerified()
+                || (u.getVerificationStatus() == VerificationStatus.APPROVED && !u.isSuspended())
+                || !"FREE".equals(effectiveTier);
+        boolean promoActive = isActivePromotion(p.isPromoted(), p.getPromotionExpiryDate());
+
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", p.getId());
         m.put("userId", u.getId());
@@ -957,8 +1389,22 @@ public class InvestorWorkspaceService {
         m.put("bio", nonBlank(p.getBio(), ""));
         m.put("city", nonBlank(p.getCity(), ""));
         m.put("websiteUrl", nonBlank(p.getWebsiteUrl(), ""));
-        m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED && !u.isSuspended());
+        m.put("verified", verified);
+        m.put("isVerified", verified);
         m.put("verificationStatus", u.getVerificationStatus() != null ? u.getVerificationStatus().name() : VerificationStatus.PENDING.name());
+        m.put("subscriptionTier", effectiveTier);
+        m.put("subscriptionStatus", nonBlank(p.getSubscriptionStatus(), "ACTIVE"));
+        m.put("razorpayOrderId", nonBlank(p.getRazorpayOrderId(), ""));
+        m.put("razorpayPaymentId", nonBlank(p.getRazorpayPaymentId(), ""));
+        m.put("planExpiryDate", p.getPlanExpiryDate() != null ? p.getPlanExpiryDate().toString() : "");
+        m.put("monthlyRequestsUsed", p.getMonthlyRequestsUsed());
+        m.put("monthlyRequestLimit", "FREE".equals(effectiveTier) ? FREE_MONTHLY_REQUEST_LIMIT : -1);
+        m.put("priorityLevel", resolvePriorityLevel(effectiveTier));
+        m.put("isPromoted", promoActive);
+        m.put("promoted", promoActive);
+        m.put("promotionExpiryDate", p.getPromotionExpiryDate() != null ? p.getPromotionExpiryDate().toString() : "");
+        m.put("promotionPackageCode", nonBlank(p.getPromotionPackageCode(), ""));
+        m.put("ndaSignedProjects", parseSignedNdaList(p.getNdaSignedProjects()));
         PortalBridgeService.populateReferralFields(u, userAccountRepo, m);
         return m;
     }
@@ -985,6 +1431,1054 @@ public class InvestorWorkspaceService {
         m.put("referenceId", n.getReferenceId());
         m.put("readFlag", n.isReadFlag());
         m.put("createdAt", n.getCreatedAt() != null ? n.getCreatedAt().toString() : "");
+        return m;
+    }
+
+    // ==================== SUBSCRIPTIONS, PROMOTIONS, NDA, TRANCHES & TEAM ====================
+
+    @Transactional
+    public Map<String, Object> activateVerifiedInvestorSubscription(
+            UserAccount investorUser,
+            String tierRaw,
+            String razorpayOrderId,
+            String razorpayPaymentId,
+            BigDecimal amountInr,
+            int durationDays
+    ) {
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        String tier = "ENTERPRISE".equalsIgnoreCase(tierRaw) ? "ENTERPRISE" : "PRO";
+        LocalDateTime now = LocalDateTime.now();
+        profile.setSubscriptionTier(tier);
+        profile.setSubscriptionStatus("ACTIVE");
+        profile.setRazorpayOrderId(truncate(str(razorpayOrderId), 120));
+        profile.setRazorpayPaymentId(truncate(str(razorpayPaymentId), 120));
+        profile.setPlanExpiryDate(now.plusDays(Math.max(1, durationDays)));
+        profile.setVerified(true);
+        profile.setUpdatedAt(now);
+        InvestorProfile saved = investorProfileRepo.save(profile);
+
+        if (investorUser.getVerificationStatus() == VerificationStatus.PENDING) {
+            investorUser.setVerificationStatus(VerificationStatus.APPROVED);
+            userAccountRepo.save(investorUser);
+        }
+
+        vendorNotificationRepo.save(new VendorNotification(
+                investorUser,
+                "Investor " + tier + " Activated",
+                "Payment " + razorpayPaymentId + " (₹" + (amountInr != null ? amountInr.toPlainString() : "0") + ") verified. Verified Investor badge & " + tier + " features unlocked.",
+                "SUBSCRIPTION_UPGRADE",
+                saved.getId()
+        ));
+
+        Map<String, Object> out = toProfileMap(saved, investorUser);
+        out.put("subscription", buildSubscriptionSummary(saved));
+        return out;
+    }
+
+    @Transactional
+    public Map<String, Object> activateVerifiedPromotion(
+            UserAccount user,
+            CastingCompany company,
+            String targetTypeRaw,
+            Long projectId,
+            String packageCode,
+            int durationDays,
+            String razorpayOrderId,
+            String razorpayPaymentId,
+            BigDecimal amountInr
+    ) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiry = now.plusDays(Math.max(1, durationDays));
+        String targetType = nonBlank(targetTypeRaw, "").toUpperCase(Locale.ROOT);
+        if (targetType.isBlank()) {
+            if (projectId != null && company != null) targetType = "CASTING_PROJECT";
+            else if (company != null) targetType = "CASTING_COMPANY";
+            else targetType = "INVESTOR";
+        }
+
+        if ("INVESTOR".equals(targetType) || (user != null && user.getRole() == UserRole.INVESTOR && company == null)) {
+            if (user == null) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Investor session required for profile promotion.");
+            }
+            InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(user);
+            profile.setPromoted(true);
+            profile.setPromotionExpiryDate(expiry);
+            profile.setPromotionPackageCode(packageCode);
+            profile.setPromotionRazorpayOrderId(truncate(razorpayOrderId, 120));
+            profile.setPromotionRazorpayPaymentId(truncate(razorpayPaymentId, 120));
+            profile.setUpdatedAt(now);
+            InvestorProfile saved = investorProfileRepo.save(profile);
+
+            vendorNotificationRepo.save(new VendorNotification(
+                    user,
+                    "Featured Spotlight Activated (" + packageCode + ")",
+                    "Your Investor profile is now Featured/Sponsored until " + expiry.toLocalDate() + " (Ref: " + razorpayPaymentId + ").",
+                    "BRAND_PROMOTION",
+                    saved.getId()
+            ));
+
+            Map<String, Object> res = new LinkedHashMap<>();
+            res.put("targetType", "INVESTOR");
+            res.put("isPromoted", true);
+            res.put("promotionExpiryDate", expiry.toString());
+            res.put("promotionPackageCode", packageCode);
+            res.put("razorpayOrderId", razorpayOrderId);
+            res.put("razorpayPaymentId", razorpayPaymentId);
+            return res;
+        }
+
+        if (company == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Casting studio session required for brand/project promotion.");
+        }
+
+        boolean promotedProject = false;
+        if (projectId != null) {
+            CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found for your casting company."));
+            project.setPromoted(true);
+            project.setPromotionExpiryDate(expiry);
+            project.setPromotionPackageCode(packageCode);
+            project.setPromotionRazorpayOrderId(truncate(razorpayOrderId, 120));
+            project.setPromotionRazorpayPaymentId(truncate(razorpayPaymentId, 120));
+            projectRepo.save(project);
+            promotedProject = true;
+        }
+
+        if ("CASTING_COMPANY".equals(targetType) || !promotedProject) {
+            company.setPromoted(true);
+            company.setPromotionExpiryDate(expiry);
+            company.setPromotionPackageCode(packageCode);
+            company.setPromotionRazorpayOrderId(truncate(razorpayOrderId, 120));
+            company.setPromotionRazorpayPaymentId(truncate(razorpayPaymentId, 120));
+            companyRepo.save(company);
+        }
+
+        notifyCompanyParties(
+                company,
+                "Featured Spotlight Activated (" + packageCode + ")",
+                "Your studio/project spotlight boost (₹" + (amountInr != null ? amountInr.toPlainString() : "0") + ") is live until " + expiry.toLocalDate() + ".",
+                "BRAND_PROMOTION",
+                projectId != null ? projectId : company.getId()
+        );
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("targetType", promotedProject ? "CASTING_PROJECT" : "CASTING_COMPANY");
+        res.put("projectId", projectId);
+        res.put("companyId", company.getId());
+        res.put("isPromoted", true);
+        res.put("promotionExpiryDate", expiry.toString());
+        res.put("promotionPackageCode", packageCode);
+        res.put("razorpayOrderId", razorpayOrderId);
+        res.put("razorpayPaymentId", razorpayPaymentId);
+        return res;
+    }
+
+    public Map<String, Object> getCompanyPromotionStatus(CastingCompany company) {
+        boolean active = isActivePromotion(company.isPromoted(), company.getPromotionExpiryDate());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("companyId", company.getId());
+        out.put("companyName", company.getCompanyName());
+        out.put("isPromoted", active);
+        out.put("promotionExpiryDate", company.getPromotionExpiryDate() != null ? company.getPromotionExpiryDate().toString() : "");
+        out.put("promotionPackageCode", nonBlank(company.getPromotionPackageCode(), ""));
+        return out;
+    }
+
+    @Transactional
+    public Map<String, Object> signProjectNda(UserAccount investorUser, Long projectId, boolean accepted) {
+        if (!accepted) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You must accept the Digital NDA terms before proceeding.");
+        }
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        String tier = refreshAndGetEffectiveTier(profile);
+        if ("FREE".equals(tier)) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "NDA-gated Pitch Decks & Financial Breakdowns require PRO or ENTERPRISE subscription. Upgrade via Razorpay.");
+        }
+        CastingProject project = projectRepo.findById(projectId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found."));
+        CastingCompany company = companyRepo.findById(project.getCompanyId()).orElse(null);
+
+        addSignedNdaProject(profile, projectId);
+        profile.setUpdatedAt(LocalDateTime.now());
+        investorProfileRepo.save(profile);
+
+        dealRepo.findByProjectIdAndInvestorUserId(projectId, investorUser.getId()).ifPresent(deal -> {
+            deal.setNdaSigned(true);
+            deal.setNdaSignedAt(LocalDateTime.now());
+            if (Set.of("REQUEST_SENT", "UNDER_REVIEW", "INTEREST_EXPRESSED").contains(str(deal.getDealStage()).toUpperCase(Locale.ROOT))) {
+                deal.setDealStage("NDA_SIGNED");
+            }
+            deal.setUpdatedAt(LocalDateTime.now());
+            dealRepo.save(deal);
+        });
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("projectId", projectId);
+        out.put("ndaSigned", true);
+        out.put("ndaSignedProjects", parseSignedNdaList(profile.getNdaSignedProjects()));
+        out.put("project", toMarketplaceProjectMap(project, company, profile));
+        return out;
+    }
+
+    public Map<String, Object> getProjectPitchAndFinancials(UserAccount investorUser, Long projectId) {
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        CastingProject project = projectRepo.findById(projectId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found."));
+        CastingCompany company = companyRepo.findById(project.getCompanyId()).orElse(null);
+        return toMarketplaceProjectMap(project, company, profile);
+    }
+
+    public List<Map<String, Object>> getDealTranches(UserAccount investorUser, Long dealId) {
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        if (!"ENTERPRISE".equals(refreshAndGetEffectiveTier(profile))) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Milestone & Tranche Funding Tracker is an ENTERPRISE feature. Upgrade via Razorpay.");
+        }
+        InvestmentDeal deal = dealRepo.findByIdAndInvestorUserId(dealId, investorUser.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found."));
+        return parseTranches(deal.getTranchesJson(), deal.getCommittedAmount());
+    }
+
+    @Transactional
+    public Map<String, Object> updateDealTranches(UserAccount investorUser, Long dealId, Map<String, Object> body) {
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        if (!"ENTERPRISE".equals(refreshAndGetEffectiveTier(profile))) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Milestone & Tranche Funding Tracker is an ENTERPRISE feature. Upgrade via Razorpay.");
+        }
+        InvestmentDeal deal = dealRepo.findByIdAndInvestorUserId(dealId, investorUser.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found."));
+
+        List<Map<String, Object>> tranches = parseTranches(deal.getTranchesJson(), deal.getCommittedAmount());
+        Object rawList = body.get("tranches");
+        if (rawList instanceof List<?> incoming) {
+            List<Map<String, Object>> normalized = new ArrayList<>();
+            int idx = 1;
+            for (Object item : incoming) {
+                if (item instanceof Map<?, ?> map) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("trancheId", nonBlank(str(map.get("trancheId")), "TR-" + idx));
+                    row.put("stage", nonBlank(str(map.get("stage")), "Pre-Production"));
+                    row.put("title", nonBlank(str(map.get("title")), "Milestone " + idx));
+                    BigDecimal amt = parseBigDecimal(map.get("amount"));
+                    row.put("amount", amt != null ? amt : BigDecimal.ZERO);
+                    String status = nonBlank(str(map.get("status")), "PENDING").toUpperCase(Locale.ROOT);
+                    if (!Set.of("PENDING", "IN_PROGRESS", "PROOF_SUBMITTED", "RELEASE_APPROVED", "RELEASED").contains(status)) {
+                        status = "PENDING";
+                    }
+                    row.put("status", status);
+                    row.put("releaseDate", str(map.get("releaseDate")));
+                    row.put("notes", truncate(str(map.get("notes")), 400));
+                    if (map.containsKey("proofTitle")) row.put("proofTitle", str(map.get("proofTitle")));
+                    if (map.containsKey("proofUrl")) row.put("proofUrl", str(map.get("proofUrl")));
+                    if (map.containsKey("proofSubmittedAt")) row.put("proofSubmittedAt", str(map.get("proofSubmittedAt")));
+                    if (map.containsKey("razorpayOrderId")) row.put("razorpayOrderId", str(map.get("razorpayOrderId")));
+                    if (map.containsKey("razorpayPaymentId")) row.put("razorpayPaymentId", str(map.get("razorpayPaymentId")));
+                    normalized.add(row);
+                    idx++;
+                }
+            }
+            tranches = normalized;
+        } else {
+            String trancheId = str(body.get("trancheId"));
+            String stage = str(body.get("stage"));
+            String nextStatus = nonBlank(str(body.get("status")), "RELEASED").toUpperCase(Locale.ROOT);
+            if (!Set.of("PENDING", "IN_PROGRESS", "PROOF_SUBMITTED", "RELEASE_APPROVED", "RELEASED").contains(nextStatus)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported tranche status: " + nextStatus);
+            }
+            boolean updated = false;
+            for (Map<String, Object> tr : tranches) {
+                if ((!trancheId.isBlank() && trancheId.equalsIgnoreCase(str(tr.get("trancheId"))))
+                        || (!stage.isBlank() && stage.equalsIgnoreCase(str(tr.get("stage"))))) {
+                    tr.put("status", nextStatus);
+                    if ("RELEASED".equals(nextStatus) && str(tr.get("releaseDate")).isBlank()) {
+                        tr.put("releaseDate", java.time.LocalDate.now().toString());
+                    } else if (body.containsKey("releaseDate")) {
+                        tr.put("releaseDate", str(body.get("releaseDate")));
+                    }
+                    if (body.containsKey("notes")) tr.put("notes", truncate(str(body.get("notes")), 400));
+                    BigDecimal newAmt = parseBigDecimal(body.get("amount"));
+                    if (newAmt != null) tr.put("amount", newAmt);
+                    updated = true;
+                }
+            }
+            if (!updated && !stage.isBlank()) {
+                Map<String, Object> extra = new LinkedHashMap<>();
+                extra.put("trancheId", "TR-" + (tranches.size() + 1));
+                extra.put("stage", stage);
+                extra.put("title", nonBlank(str(body.get("title")), stage + " Tranche"));
+                BigDecimal newAmt = parseBigDecimal(body.get("amount"));
+                extra.put("amount", newAmt != null ? newAmt : BigDecimal.ZERO);
+                extra.put("status", nextStatus);
+                extra.put("releaseDate", "RELEASED".equals(nextStatus) ? java.time.LocalDate.now().toString() : str(body.get("releaseDate")));
+                extra.put("notes", truncate(str(body.get("notes")), 400));
+                tranches.add(extra);
+            }
+        }
+
+        deal.setTranchesJson(writeJson(tranches));
+        deal.setUpdatedAt(LocalDateTime.now());
+        InvestmentDeal saved = dealRepo.save(deal);
+
+        CastingCompany company = companyRepo.findById(saved.getCastingCompanyId()).orElse(null);
+        notifyCompanyParties(company, "Milestone Tranche Updated",
+                nonBlank(profile.getFirmName(), profile.getInvestorName()) + " updated funding tranches for Deal " + saved.getDealCode(),
+                "TRANCHE_UPDATE", saved.getId());
+
+        return enrichDeals(List.of(saved)).get(0);
+    }
+
+    // ==================== TERM SHEET, MILESTONE PROOFS, SYNDICATE, READINESS & PAYOUT LEDGER ====================
+
+    @Transactional
+    public Map<String, Object> sendTermSheetAsCompany(CastingCompany company, Long dealId, Map<String, Object> body) {
+        InvestmentDeal deal = dealRepo.findByIdAndCastingCompanyId(dealId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found for your casting studio."));
+
+        String title = nonBlank(str(body.get("termSheetTitle")), "Co-Production & Equity Term Sheet");
+        BigDecimal equityPct = parseBigDecimal(body.get("equityOrSharePercent"));
+        String recoupment = nonBlank(str(body.get("recoupmentPriority")), "1st Priority Streaming & Theatrical Recoupment");
+        String tsNotes = truncate(str(body.get("termSheetNotes")), 2000);
+        BigDecimal proposedAmt = parseBigDecimal(body.get("committedAmount"));
+
+        deal.setTermSheetTitle(truncate(title, 200));
+        if (equityPct != null) deal.setEquityOrSharePercent(equityPct);
+        deal.setRecoupmentPriority(truncate(recoupment, 120));
+        if (!tsNotes.isBlank()) deal.setTermSheetNotes(tsNotes);
+        if (proposedAmt != null && proposedAmt.compareTo(BigDecimal.ZERO) > 0 && deal.getCommittedAmount().compareTo(BigDecimal.ZERO) == 0) {
+            deal.setCommittedAmount(proposedAmt);
+        }
+        String summaryTerms = title
+                + (equityPct != null ? " (" + equityPct.stripTrailingZeros().toPlainString() + "% Share)" : "")
+                + " • " + recoupment;
+        deal.setAgreedTerms(truncate(summaryTerms, 1500));
+        deal.setTermSheetStatus("SENT");
+        deal.setTermSheetSentAt(LocalDateTime.now());
+        if (!isFundedStage(deal.getDealStage())) {
+            deal.setDealStage("TERM_SHEET");
+        }
+        deal.setUpdatedAt(LocalDateTime.now());
+        InvestmentDeal saved = dealRepo.save(deal);
+
+        saveDealMessageInternal(saved, company.getId(), company.getCompanyName(), "Casting Studio",
+                "Sent Digital Term Sheet: " + summaryTerms + (tsNotes.isBlank() ? "" : " — " + tsNotes));
+
+        CastingProject proj = projectRepo.findById(saved.getProjectId()).orElse(null);
+        userAccountRepo.findById(saved.getInvestorUserId()).ifPresent(inv -> vendorNotificationRepo.save(new VendorNotification(
+                inv,
+                "Digital Term Sheet Received: " + (proj != null ? proj.getProjectTitle() : saved.getDealCode()),
+                company.getCompanyName() + " sent Term Sheet (" + summaryTerms + ") for review & e-signature.",
+                "TERM_SHEET_SENT",
+                saved.getId()
+        )));
+
+        return enrichDeals(List.of(saved)).get(0);
+    }
+
+    @Transactional
+    public Map<String, Object> signTermSheetAsInvestor(UserAccount investorUser, Long dealId, Map<String, Object> body) {
+        InvestmentDeal deal = dealRepo.findByIdAndInvestorUserId(dealId, investorUser.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found."));
+        boolean accepted = !body.containsKey("accepted")
+                || Boolean.TRUE.equals(body.get("accepted"))
+                || "true".equalsIgnoreCase(str(body.get("accepted")));
+        if (!accepted) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You must accept the Term Sheet terms before e-signing.");
+        }
+        String sigName = nonBlank(str(body.get("signatureName")), investorUser.getFullName());
+
+        deal.setTermSheetStatus("SIGNED");
+        deal.setTermSheetSignedBy(truncate(sigName, 150));
+        deal.setTermSheetSignedAt(LocalDateTime.now());
+        if (deal.getTermSheetSentAt() == null) deal.setTermSheetSentAt(LocalDateTime.now());
+        if (str(deal.getTermSheetTitle()).isBlank()) deal.setTermSheetTitle("Investment Term Sheet");
+        if (!isFundedStage(deal.getDealStage())) {
+            deal.setDealStage("TERM_SHEET");
+        }
+        deal.setUpdatedAt(LocalDateTime.now());
+        InvestmentDeal saved = dealRepo.save(deal);
+
+        saveDealMessageInternal(saved, investorUser.getId(), sigName, "Investor",
+                "Digitally e-signed Term Sheet (" + nonBlank(saved.getTermSheetTitle(), "Investment Terms") + ") as '" + sigName + "'.");
+
+        CastingCompany company = companyRepo.findById(saved.getCastingCompanyId()).orElse(null);
+        CastingProject proj = projectRepo.findById(saved.getProjectId()).orElse(null);
+        notifyCompanyParties(company,
+                "Term Sheet E-Signed: " + (proj != null ? proj.getProjectTitle() : saved.getDealCode()),
+                sigName + " digitally signed the Term Sheet for Deal " + saved.getDealCode() + ".",
+                "TERM_SHEET_SIGNED",
+                saved.getId());
+
+        return enrichDeals(List.of(saved)).get(0);
+    }
+
+    @Transactional
+    public Map<String, Object> submitTrancheProofAsCompany(CastingCompany company, Long dealId, String trancheId, Map<String, Object> body) {
+        InvestmentDeal deal = dealRepo.findByIdAndCastingCompanyId(dealId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found for your casting studio."));
+
+        String proofTitle = nonBlank(str(body.get("proofTitle")), "Production Milestone Proof");
+        String proofUrl = truncate(str(body.get("proofUrl")), 500);
+        String notes = truncate(str(body.get("notes")), 400);
+        if (proofTitle.isBlank() && proofUrl.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide milestone proof title or document URL.");
+        }
+
+        List<Map<String, Object>> tranches = parseTranches(deal.getTranchesJson(), deal.getCommittedAmount());
+        Map<String, Object> target = null;
+        for (Map<String, Object> tr : tranches) {
+            if (trancheId.equalsIgnoreCase(str(tr.get("trancheId"))) || trancheId.equalsIgnoreCase(str(tr.get("stage")))) {
+                target = tr;
+                break;
+            }
+        }
+        if (target == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Milestone tranche not found: " + trancheId);
+        }
+        if (!"RELEASED".equalsIgnoreCase(str(target.get("status")))) {
+            target.put("status", "PROOF_SUBMITTED");
+        }
+        target.put("proofTitle", truncate(proofTitle, 200));
+        target.put("proofUrl", proofUrl);
+        target.put("proofSubmittedBy", company.getCompanyName());
+        target.put("proofSubmittedAt", java.time.LocalDate.now().toString());
+        if (!notes.isBlank()) target.put("notes", notes);
+
+        deal.setTranchesJson(writeJson(tranches));
+        deal.setUpdatedAt(LocalDateTime.now());
+        InvestmentDeal saved = dealRepo.save(deal);
+
+        final String trancheStage = str(target.get("stage"));
+        saveDealMessageInternal(saved, company.getId(), company.getCompanyName(), "Casting Studio",
+                "Submitted Milestone Proof for " + trancheStage + ": " + proofTitle + (proofUrl.isBlank() ? "" : " (" + proofUrl + ")"));
+
+        userAccountRepo.findById(saved.getInvestorUserId()).ifPresent(inv -> vendorNotificationRepo.save(new VendorNotification(
+                inv,
+                "Milestone Proof Ready for Release (" + trancheStage + ")",
+                company.getCompanyName() + " uploaded milestone proof '" + proofTitle + "' on Deal " + saved.getDealCode() + " for Razorpay tranche release.",
+                "TRANCHE_PROOF_SUBMITTED",
+                saved.getId()
+        )));
+
+        return enrichDeals(List.of(saved)).get(0);
+    }
+
+    public BigDecimal resolveTrancheAmountForRazorpay(UserAccount investorUser, Long dealId, String trancheId) {
+        if (investorUser == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Investor session required.");
+        }
+        InvestmentDeal deal = dealRepo.findByIdAndInvestorUserId(dealId, investorUser.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found."));
+        List<Map<String, Object>> tranches = parseTranches(deal.getTranchesJson(), deal.getCommittedAmount());
+        for (Map<String, Object> tr : tranches) {
+            if (trancheId.equalsIgnoreCase(str(tr.get("trancheId"))) || trancheId.equalsIgnoreCase(str(tr.get("stage")))) {
+                BigDecimal amt = parseBigDecimal(tr.get("amount"));
+                if (amt == null || amt.compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected tranche amount must be greater than zero INR.");
+                }
+                return amt.setScale(2, RoundingMode.HALF_UP);
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tranche not found: " + trancheId);
+    }
+
+    @Transactional
+    public Map<String, Object> releaseTrancheViaRazorpay(
+            UserAccount investorUser,
+            Long dealId,
+            String trancheId,
+            String razorpayOrderId,
+            String razorpayPaymentId,
+            BigDecimal paidInr
+    ) {
+        InvestmentDeal deal = dealRepo.findByIdAndInvestorUserId(dealId, investorUser.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found."));
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        List<Map<String, Object>> tranches = parseTranches(deal.getTranchesJson(), deal.getCommittedAmount());
+        Map<String, Object> target = null;
+        for (Map<String, Object> tr : tranches) {
+            if (trancheId.equalsIgnoreCase(str(tr.get("trancheId"))) || trancheId.equalsIgnoreCase(str(tr.get("stage")))) {
+                target = tr;
+                break;
+            }
+        }
+        if (target == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tranche not found: " + trancheId);
+        }
+        target.put("status", "RELEASED");
+        target.put("releaseDate", java.time.LocalDate.now().toString());
+        target.put("razorpayOrderId", razorpayOrderId);
+        target.put("razorpayPaymentId", razorpayPaymentId);
+        target.put("notes", truncate("Released via Razorpay Ref " + razorpayPaymentId, 400));
+
+        deal.setTranchesJson(writeJson(tranches));
+        if (!isFundedStage(deal.getDealStage())) {
+            deal.setDealStage("FUNDED");
+        }
+        if (deal.getCommittedAmount() == null || deal.getCommittedAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            BigDecimal sumTranches = tranches.stream()
+                    .map(t -> parseBigDecimal(t.get("amount")))
+                    .filter(Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            deal.setCommittedAmount(sumTranches.compareTo(BigDecimal.ZERO) > 0 ? sumTranches : paidInr);
+        }
+        deal.setUpdatedAt(LocalDateTime.now());
+        InvestmentDeal saved = dealRepo.save(deal);
+        recomputeProjectAmountRaised(saved.getProjectId());
+
+        String invDisplay = nonBlank(profile.getFirmName(), profile.getInvestorName());
+        saveDealMessageInternal(saved, investorUser.getId(), invDisplay, "Investor",
+                "Released Milestone Tranche " + target.get("trancheId") + " (" + target.get("stage") + ") — ₹" + paidInr.toPlainString() + " verified via Razorpay (" + razorpayPaymentId + ").");
+
+        CastingCompany company = companyRepo.findById(saved.getCastingCompanyId()).orElse(null);
+        notifyCompanyParties(company,
+                "Tranche Released via Razorpay (" + target.get("stage") + ")",
+                invDisplay + " released ₹" + paidInr.toPlainString() + " for Deal " + saved.getDealCode() + " (Ref: " + razorpayPaymentId + ").",
+                "TRANCHE_RELEASED",
+                saved.getId());
+
+        return enrichDeals(List.of(saved)).get(0);
+    }
+
+    @Transactional
+    public Map<String, Object> recordPayoutDistributionAsCompany(CastingCompany company, Long dealId, Map<String, Object> body) {
+        InvestmentDeal deal = dealRepo.findByIdAndCastingCompanyId(dealId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found for your casting studio."));
+        BigDecimal investorPayout = parseBigDecimal(body.get("investorPayoutInr"));
+        if (investorPayout == null || investorPayout.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Investor payout amount must be greater than zero INR.");
+        }
+        BigDecimal gross = parseBigDecimal(body.get("grossCollectionInr"));
+        if (gross == null || gross.compareTo(BigDecimal.ZERO) < 0) gross = investorPayout;
+        String source = nonBlank(str(body.get("revenueSource")), "OTT_STREAMING").toUpperCase(Locale.ROOT);
+        if (!Set.of("THEATRICAL", "OTT_STREAMING", "SATELLITE", "MUSIC_RIGHTS", "OTHER").contains(source)) {
+            source = "OTHER";
+        }
+        java.time.LocalDate pDate = java.time.LocalDate.now();
+        String dStr = str(body.get("payoutDate"));
+        if (!dStr.isBlank()) {
+            try { pDate = java.time.LocalDate.parse(dStr); } catch (Exception ignored) {}
+        }
+
+        InvestmentPayoutEntry entry = new InvestmentPayoutEntry();
+        entry.setPayoutCode("PAY-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
+        entry.setDealId(deal.getId());
+        entry.setProjectId(deal.getProjectId());
+        entry.setCastingCompanyId(company.getId());
+        entry.setInvestorUserId(deal.getInvestorUserId());
+        entry.setRevenueSource(source);
+        entry.setGrossCollectionInr(gross.setScale(2, RoundingMode.HALF_UP));
+        entry.setInvestorPayoutInr(investorPayout.setScale(2, RoundingMode.HALF_UP));
+        entry.setPayoutDate(pDate);
+        entry.setStatus("PAID_OUT");
+        entry.setReferenceNote(truncate(nonBlank(str(body.get("referenceNote")), source + " revenue recoupment distribution"), 120));
+        entry.setCreatedAt(LocalDateTime.now());
+        InvestmentPayoutEntry savedEntry = payoutRepo.save(entry);
+
+        BigDecimal totalReturned = payoutRepo.findByDealIdOrderByPayoutDateDescIdDesc(deal.getId()).stream()
+                .map(InvestmentPayoutEntry::getInvestorPayoutInr)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        deal.setActualReturnedAmount(totalReturned);
+        deal.setUpdatedAt(LocalDateTime.now());
+        dealRepo.save(deal);
+
+        final String sourceLabel = source.replace("_", " ");
+        saveDealMessageInternal(deal, company.getId(), company.getCompanyName(), "Casting Studio",
+                "Recorded ROI Payout Distribution (" + source + "): ₹" + investorPayout.toPlainString() + " from gross collection ₹" + gross.toPlainString() + ".");
+
+        CastingProject proj = projectRepo.findById(deal.getProjectId()).orElse(null);
+        userAccountRepo.findById(deal.getInvestorUserId()).ifPresent(inv -> vendorNotificationRepo.save(new VendorNotification(
+                inv,
+                "ROI Payout Distributed: ₹" + investorPayout.toPlainString(),
+                company.getCompanyName() + " logged a " + sourceLabel + " ROI payout for '" + (proj != null ? proj.getProjectTitle() : deal.getDealCode()) + "'.",
+                "ROI_PAYOUT",
+                savedEntry.getId()
+        )));
+
+        Map<String, Object> res = toPayoutMap(savedEntry);
+        res.put("dealActualReturnedAmount", totalReturned);
+        return res;
+    }
+
+    public List<Map<String, Object>> listCompanyPayouts(CastingCompany company) {
+        return payoutRepo.findByCastingCompanyIdOrderByPayoutDateDescIdDesc(company.getId()).stream()
+                .map(this::toPayoutMap)
+                .toList();
+    }
+
+    public List<Map<String, Object>> listInvestorPayouts(UserAccount investorUser) {
+        return payoutRepo.findByInvestorUserIdOrderByPayoutDateDescIdDesc(investorUser.getId()).stream()
+                .map(this::toPayoutMap)
+                .toList();
+    }
+
+    public List<Map<String, Object>> getTeamMembers(UserAccount investorUser) {
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        if (!"ENTERPRISE".equals(refreshAndGetEffectiveTier(profile))) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Multi-member Team Access requires ENTERPRISE subscription. Upgrade via Razorpay.");
+        }
+        return parseTeamMembers(profile.getTeamMembersJson());
+    }
+
+    @Transactional
+    public List<Map<String, Object>> addTeamMember(UserAccount investorUser, Map<String, Object> body) {
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        if (!"ENTERPRISE".equals(refreshAndGetEffectiveTier(profile))) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Multi-member Team Access requires ENTERPRISE subscription. Upgrade via Razorpay.");
+        }
+        String name = str(body.get("name"));
+        String email = str(body.get("email")).toLowerCase(Locale.ROOT);
+        String role = nonBlank(str(body.get("role")), "Investment Analyst");
+        if (name.isBlank() || email.isBlank() || !email.contains("@")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valid member name and email are required.");
+        }
+        List<Map<String, Object>> members = new ArrayList<>(parseTeamMembers(profile.getTeamMembersJson()));
+        if (members.size() >= 10) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Maximum 10 team seats allowed on ENTERPRISE plan.");
+        }
+        boolean duplicate = members.stream().anyMatch(m -> email.equalsIgnoreCase(str(m.get("email"))));
+        if (duplicate) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Team member email already added.");
+        }
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("memberId", "TM-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        entry.put("name", truncate(name, 100));
+        entry.put("email", truncate(email, 150));
+        entry.put("role", truncate(role, 60));
+        entry.put("status", "ACTIVE");
+        entry.put("addedAt", java.time.LocalDate.now().toString());
+        members.add(entry);
+        profile.setTeamMembersJson(writeJson(members));
+        profile.setUpdatedAt(LocalDateTime.now());
+        investorProfileRepo.save(profile);
+        return members;
+    }
+
+    @Transactional
+    public List<Map<String, Object>> removeTeamMember(UserAccount investorUser, String memberId) {
+        InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
+        if (!"ENTERPRISE".equals(refreshAndGetEffectiveTier(profile))) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Multi-member Team Access requires ENTERPRISE subscription.");
+        }
+        List<Map<String, Object>> members = new ArrayList<>(parseTeamMembers(profile.getTeamMembersJson()));
+        members.removeIf(m -> memberId.equalsIgnoreCase(str(m.get("memberId"))));
+        profile.setTeamMembersJson(writeJson(members));
+        profile.setUpdatedAt(LocalDateTime.now());
+        investorProfileRepo.save(profile);
+        return members;
+    }
+
+    private Map<String, Object> buildSubscriptionSummary(InvestorProfile profile) {
+        String tier = refreshAndGetEffectiveTier(profile);
+        int limit = "FREE".equals(tier) ? FREE_MONTHLY_REQUEST_LIMIT : -1;
+        int used = profile.getMonthlyRequestsUsed();
+        int remaining = limit < 0 ? -1 : Math.max(0, limit - used);
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("subscriptionTier", tier);
+        m.put("subscriptionStatus", nonBlank(profile.getSubscriptionStatus(), "ACTIVE"));
+        m.put("planExpiryDate", profile.getPlanExpiryDate() != null ? profile.getPlanExpiryDate().toString() : "");
+        m.put("razorpayOrderId", nonBlank(profile.getRazorpayOrderId(), ""));
+        m.put("razorpayPaymentId", nonBlank(profile.getRazorpayPaymentId(), ""));
+        m.put("monthlyRequestsUsed", used);
+        m.put("monthlyRequestLimit", limit);
+        m.put("monthlyRequestsRemaining", remaining);
+        m.put("quotaReached", limit > 0 && used >= limit);
+        m.put("isVerified", profile.isVerified());
+        m.put("priorityLevel", resolvePriorityLevel(tier));
+        m.put("canViewNdaPitchDecks", !"FREE".equals(tier));
+        m.put("canUseAdvancedFilters", !"FREE".equals(tier));
+        m.put("canDirectMessage", !"FREE".equals(tier));
+        m.put("canTrackTranches", "ENTERPRISE".equals(tier));
+        m.put("canViewPortfolioAnalytics", "ENTERPRISE".equals(tier));
+        m.put("canManageTeam", "ENTERPRISE".equals(tier));
+        m.put("isPromoted", isActivePromotion(profile.isPromoted(), profile.getPromotionExpiryDate()));
+        m.put("promotionExpiryDate", profile.getPromotionExpiryDate() != null ? profile.getPromotionExpiryDate().toString() : "");
+        m.put("promotionPackageCode", nonBlank(profile.getPromotionPackageCode(), ""));
+        return m;
+    }
+
+    private Map<String, Object> buildPortfolioAnalytics(
+            String effectiveTier,
+            List<InvestmentDeal> deals,
+            List<Map<String, Object>> marketplace
+    ) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        boolean unlocked = "ENTERPRISE".equals(effectiveTier);
+        out.put("unlocked", unlocked);
+        if (!unlocked) {
+            out.put("requiresTier", "ENTERPRISE");
+            return out;
+        }
+        Map<String, Integer> stageDist = new LinkedHashMap<>();
+        stageDist.put("Request Sent", 0);
+        stageDist.put("Under Review", 0);
+        stageDist.put("NDA Signed", 0);
+        stageDist.put("Due Diligence", 0);
+        stageDist.put("Funded", 0);
+
+        Map<String, BigDecimal> genreCapital = new LinkedHashMap<>();
+        Map<Long, String> genreByProjId = new HashMap<>();
+        for (Map<String, Object> mp : marketplace) {
+            Long pid = parseLong(mp.get("projectId"));
+            if (pid != null) genreByProjId.put(pid, nonBlank(str(mp.get("genre")), "Feature Film"));
+        }
+
+        BigDecimal totalReleased = BigDecimal.ZERO;
+        BigDecimal totalPendingTranche = BigDecimal.ZERO;
+        BigDecimal weightedRoiSum = BigDecimal.ZERO;
+        BigDecimal totalCommittedForRoi = BigDecimal.ZERO;
+
+        for (InvestmentDeal d : deals) {
+            String label = toPipelineLabel(d.getDealStage());
+            stageDist.put(label, stageDist.getOrDefault(label, 0) + 1);
+
+            BigDecimal amt = d.getCommittedAmount() != null ? d.getCommittedAmount() : BigDecimal.ZERO;
+            if (amt.compareTo(BigDecimal.ZERO) > 0) {
+                String g = genreByProjId.getOrDefault(d.getProjectId(), "Entertainment");
+                genreCapital.put(g, genreCapital.getOrDefault(g, BigDecimal.ZERO).add(amt));
+            }
+            for (Map<String, Object> tr : parseTranches(d.getTranchesJson(), amt)) {
+                BigDecimal tAmt = parseBigDecimal(tr.get("amount"));
+                if (tAmt == null) tAmt = BigDecimal.ZERO;
+                if ("RELEASED".equalsIgnoreCase(str(tr.get("status")))) {
+                    totalReleased = totalReleased.add(tAmt);
+                } else {
+                    totalPendingTranche = totalPendingTranche.add(tAmt);
+                }
+            }
+            CastingProject p = projectRepo.findById(d.getProjectId()).orElse(null);
+            BigDecimal roi = d.getProjectedRoiPercent() != null
+                    ? d.getProjectedRoiPercent()
+                    : (p != null ? extractRoiPercent(nonBlank(p.getExpectedReturns(), p.getEquityOrRevShareTerms())) : null);
+            if (roi != null && amt.compareTo(BigDecimal.ZERO) > 0) {
+                weightedRoiSum = weightedRoiSum.add(amt.multiply(roi).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
+                totalCommittedForRoi = totalCommittedForRoi.add(amt);
+            }
+        }
+        BigDecimal avgRoiPct = totalCommittedForRoi.compareTo(BigDecimal.ZERO) > 0
+                ? weightedRoiSum.multiply(BigDecimal.valueOf(100)).divide(totalCommittedForRoi, 1, RoundingMode.HALF_UP)
+                : new BigDecimal("18.5");
+        BigDecimal totalRealized = deals.stream()
+                .map(d -> d.getActualReturnedAmount() != null ? d.getActualReturnedAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalCommittedAll = deals.stream()
+                .filter(d -> isFundedStage(d.getDealStage()) && d.getCommittedAmount() != null)
+                .map(InvestmentDeal::getCommittedAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal realizedRoiPct = totalCommittedAll.compareTo(BigDecimal.ZERO) > 0
+                ? totalRealized.multiply(BigDecimal.valueOf(100)).divide(totalCommittedAll, 1, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        out.put("stageDistribution", stageDist);
+        out.put("genreAllocation", genreCapital);
+        out.put("tranchesReleasedAmount", totalReleased);
+        out.put("tranchesPendingAmount", totalPendingTranche);
+        out.put("projectedRoiPercent", avgRoiPct);
+        out.put("projectedReturnAmount", weightedRoiSum);
+        out.put("totalRealizedPayouts", totalRealized);
+        out.put("realizedRoiPercent", realizedRoiPct);
+        return out;
+    }
+
+    private String refreshAndGetEffectiveTier(InvestorProfile p) {
+        String tier = nonBlank(p.getSubscriptionTier(), "FREE").toUpperCase(Locale.ROOT);
+        if (("PRO".equals(tier) || "ENTERPRISE".equals(tier))
+                && p.getPlanExpiryDate() != null
+                && p.getPlanExpiryDate().isBefore(LocalDateTime.now())) {
+            p.setSubscriptionTier("FREE");
+            p.setSubscriptionStatus("EXPIRED");
+            return "FREE";
+        }
+        if ("ENTERPRISE".equals(tier) || "PRO".equals(tier)) return tier;
+        return "FREE";
+    }
+
+    private boolean resetMonthlyQuotaIfDue(InvestorProfile p) {
+        LocalDateTime now = LocalDateTime.now();
+        if (p.getMonthlyQuotaResetAt() == null) {
+            p.setMonthlyQuotaResetAt(now.plusMonths(1));
+            return true;
+        }
+        if (p.getMonthlyQuotaResetAt().isBefore(now)) {
+            p.setMonthlyRequestsUsed(0);
+            p.setMonthlyQuotaResetAt(now.plusMonths(1));
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isFundedStage(String stage) {
+        return stage != null && FUNDED_STAGES.contains(stage.trim().toUpperCase(Locale.ROOT));
+    }
+
+    private static String toPipelineLabel(String stage) {
+        String s = str(stage).toUpperCase(Locale.ROOT);
+        return switch (s) {
+            case "REQUEST_SENT", "INTEREST_EXPRESSED" -> "Request Sent";
+            case "UNDER_REVIEW" -> "Under Review";
+            case "NDA_SIGNED" -> "NDA Signed";
+            case "DUE_DILIGENCE", "TERM_SHEET" -> "Due Diligence";
+            case "COMMITTED", "FUNDED" -> "Funded";
+            default -> "Request Sent";
+        };
+    }
+
+    private static String resolvePriorityLevel(String tier) {
+        if ("ENTERPRISE".equalsIgnoreCase(tier)) return "VIP";
+        if ("PRO".equalsIgnoreCase(tier)) return "HIGH";
+        return "NORMAL";
+    }
+
+    private static int priorityWeight(String level) {
+        String l = str(level).toUpperCase(Locale.ROOT);
+        if ("VIP".equals(l) || "ENTERPRISE".equals(l)) return 3;
+        if ("HIGH".equals(l) || "PRO".equals(l)) return 2;
+        return 1;
+    }
+
+    private static int tierWeight(String tier) {
+        String t = str(tier).toUpperCase(Locale.ROOT);
+        if ("ENTERPRISE".equals(t)) return 3;
+        if ("PRO".equals(t)) return 2;
+        return 1;
+    }
+
+    private static boolean isActivePromotion(boolean flag, LocalDateTime expiry) {
+        return flag && (expiry == null || expiry.isAfter(LocalDateTime.now()));
+    }
+
+    private static boolean isProjectOrCompanyPromoted(CastingProject p, CastingCompany c) {
+        boolean proj = p != null && isActivePromotion(p.isPromoted(), p.getPromotionExpiryDate());
+        boolean comp = c != null && isActivePromotion(c.isPromoted(), c.getPromotionExpiryDate());
+        return proj || comp;
+    }
+
+    private static int compareDesc(java.time.LocalDate a, java.time.LocalDate b) {
+        if (a == null && b == null) return 0;
+        if (a == null) return 1;
+        if (b == null) return -1;
+        return b.compareTo(a);
+    }
+
+    private static BigDecimal extractRoiPercent(String text) {
+        if (text == null || text.isBlank()) return null;
+        Matcher matcher = PCT_PATTERN.matcher(text);
+        if (matcher.find()) {
+            try {
+                return new BigDecimal(matcher.group(1));
+            } catch (NumberFormatException ignored) {}
+        }
+        return null;
+    }
+
+    private List<Long> parseSignedNdaList(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        try {
+            return JSON.readValue(raw, LIST_LONG_TYPE);
+        } catch (Exception ignored) {
+            return Arrays.stream(raw.split(","))
+                    .map(String::trim)
+                    .map(InvestorWorkspaceService::parseLong)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
+        }
+    }
+
+    private boolean hasSignedNda(InvestorProfile profile, Long projectId) {
+        if (profile == null || projectId == null) return false;
+        return parseSignedNdaList(profile.getNdaSignedProjects()).contains(projectId);
+    }
+
+    private void addSignedNdaProject(InvestorProfile profile, Long projectId) {
+        if (profile == null || projectId == null) return;
+        LinkedHashSet<Long> set = new LinkedHashSet<>(parseSignedNdaList(profile.getNdaSignedProjects()));
+        set.add(projectId);
+        profile.setNdaSignedProjects(writeJson(new ArrayList<>(set)));
+    }
+
+    private String buildDefaultTranchesJson(BigDecimal committedAmount) {
+        BigDecimal total = committedAmount != null && committedAmount.compareTo(BigDecimal.ZERO) > 0
+                ? committedAmount : new BigDecimal("1000000");
+        BigDecimal t1 = total.multiply(new BigDecimal("0.40")).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal t2 = total.multiply(new BigDecimal("0.35")).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal t3 = total.subtract(t1).subtract(t2);
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        list.add(trancheRow("TR-1", "Pre-Production", "Script Lock, Casting & Prep", t1, "RELEASED",
+                java.time.LocalDate.now().toString(), "Initial tranche on deal commitment"));
+        list.add(trancheRow("TR-2", "Filming", "Principal Photography Schedule", t2, "PENDING",
+                "", "Releases on shooting commencement"));
+        list.add(trancheRow("TR-3", "Post-Production", "Edit, VFX, DI & Master Delivery", t3, "PENDING",
+                "", "Final completion tranche"));
+        return writeJson(list);
+    }
+
+    private static Map<String, Object> trancheRow(
+            String id, String stage, String title, BigDecimal amount, String status, String date, String notes
+    ) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("trancheId", id);
+        m.put("stage", stage);
+        m.put("title", title);
+        m.put("amount", amount);
+        m.put("status", status);
+        m.put("releaseDate", date);
+        m.put("notes", notes);
+        return m;
+    }
+
+    private List<Map<String, Object>> parseTranches(String rawJson, BigDecimal committedAmount) {
+        if (rawJson != null && !rawJson.isBlank()) {
+            try {
+                return JSON.readValue(rawJson, LIST_MAP_TYPE);
+            } catch (Exception ignored) {}
+        }
+        try {
+            return JSON.readValue(buildDefaultTranchesJson(committedAmount), LIST_MAP_TYPE);
+        } catch (Exception ignored) {
+            return List.of();
+        }
+    }
+
+    private List<Map<String, Object>> parseTeamMembers(String rawJson) {
+        if (rawJson == null || rawJson.isBlank()) return List.of();
+        try {
+            return JSON.readValue(rawJson, LIST_MAP_TYPE);
+        } catch (Exception ignored) {
+            return List.of();
+        }
+    }
+
+    private static String writeJson(Object obj) {
+        try {
+            return JSON.writeValueAsString(obj);
+        } catch (Exception ex) {
+            return "[]";
+        }
+    }
+
+    private Map<String, Object> buildSyndicateStats(CastingProject p) {
+        BigDecimal goal = p.getFundingGoal() != null ? p.getFundingGoal()
+                : (p.getRequiredInvestmentAmount() != null ? p.getRequiredInvestmentAmount() : BigDecimal.ZERO);
+        List<InvestmentDeal> deals = dealRepo.findByProjectId(p.getId());
+        BigDecimal dealRaised = deals.stream()
+                .filter(d -> isFundedStage(d.getDealStage()) && d.getCommittedAmount() != null)
+                .map(InvestmentDeal::getCommittedAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        long coInvestorsCount = deals.stream()
+                .filter(d -> isFundedStage(d.getDealStage()) && d.getCommittedAmount() != null && d.getCommittedAmount().compareTo(BigDecimal.ZERO) > 0)
+                .map(InvestmentDeal::getInvestorUserId)
+                .distinct()
+                .count();
+        BigDecimal initialRaised = p.getAlreadyRaisedAmount() != null ? p.getAlreadyRaisedAmount() : BigDecimal.ZERO;
+        BigDecimal raised = dealRaised.compareTo(BigDecimal.ZERO) > 0 ? dealRaised : initialRaised;
+        int pct = goal.compareTo(BigDecimal.ZERO) > 0
+                ? raised.multiply(BigDecimal.valueOf(100)).divide(goal, 0, RoundingMode.HALF_UP).min(BigDecimal.valueOf(100)).intValue()
+                : 0;
+        BigDecimal remaining = goal.compareTo(BigDecimal.ZERO) > 0 ? goal.subtract(raised).max(BigDecimal.ZERO) : BigDecimal.ZERO;
+        boolean fullyFunded = goal.compareTo(BigDecimal.ZERO) > 0 && raised.compareTo(goal) >= 0;
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("amountRaised", raised);
+        out.put("fundingProgressPct", pct);
+        out.put("coInvestorsCount", coInvestorsCount);
+        out.put("remainingFundingGoal", remaining);
+        out.put("isFullyFunded", fullyFunded);
+        return out;
+    }
+
+    private Map<String, Object> buildProjectReadiness(CastingProject p) {
+        List<ProjectApplication> apps = projectAppRepo.findByProjectIdOrderByAppliedAtDesc(p.getId());
+        long confirmedCast = apps.stream()
+                .filter(a -> Set.of("CONFIRMED", "SELECTED", "OFFER_ACCEPTED", "CONTRACT_SIGNED")
+                        .contains(str(a.getStatus()).toUpperCase(Locale.ROOT)))
+                .count();
+        long shortlisted = apps.stream()
+                .filter(a -> Set.of("SHORTLISTED", "AUDITION_COMPLETED").contains(str(a.getStatus()).toUpperCase(Locale.ROOT)))
+                .count();
+        List<PromotionCampaign> camps = promoCampaignRepo.findByCastingCompanyIdOrderByIdDesc(p.getCompanyId()).stream()
+                .filter(c -> Objects.equals(c.getProjectId(), p.getId())
+                        || (notBlank(p.getProjectTitle()) && p.getProjectTitle().equalsIgnoreCase(str(c.getMovieTitle()))))
+                .toList();
+        Set<Long> campIds = camps.stream().map(PromotionCampaign::getId).collect(Collectors.toSet());
+        List<InfluencerPromotionRequest> promoReqs = promoReqRepo.findByCastingCompanyIdOrderByIsBoostedDescIdDesc(p.getCompanyId()).stream()
+                .filter(r -> !"DECLINED".equalsIgnoreCase(r.getStatus()))
+                .filter(r -> (r.getCampaignId() != null && campIds.contains(r.getCampaignId()))
+                        || (notBlank(p.getProjectTitle()) && p.getProjectTitle().equalsIgnoreCase(str(r.getMovieTitle()))))
+                .toList();
+        long totalReach = promoReqs.stream().mapToLong(r -> r.getPostReachViews() != null ? r.getPostReachViews() : 0L).sum();
+
+        String label = (confirmedCast > 0 || !promoReqs.isEmpty())
+                ? "Greenlit Traction"
+                : (!apps.isEmpty() || !camps.isEmpty() ? "Casting & Promo Active" : "Freshly Approved");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("confirmedCastCount", confirmedCast);
+        out.put("shortlistedCount", shortlisted);
+        out.put("applicantsCount", apps.size());
+        out.put("promoCampaignsCount", camps.size());
+        out.put("activePromoRequestsCount", promoReqs.size());
+        out.put("totalPromoReach", totalReach);
+        out.put("directorAttached", notBlank(p.getDirectorName()));
+        out.put("readinessLabel", label);
+        return out;
+    }
+
+    private List<String> evaluateThesisMatch(CastingProject project, InvestorProfile prof) {
+        if (project == null || prof == null) return List.of();
+        List<String> reasons = new ArrayList<>();
+        List<String> invGenres = prof.getPreferredGenresList();
+        if (!invGenres.isEmpty()) {
+            String pHay = (nonBlank(project.getGenre(), "") + " " + nonBlank(project.getProjectType(), "") + " " + nonBlank(project.getTags(), "")).toLowerCase(Locale.ROOT);
+            for (String g : invGenres) {
+                if (!g.isBlank() && pHay.contains(g.toLowerCase(Locale.ROOT))) {
+                    reasons.add("Genre: " + g);
+                    break;
+                }
+            }
+        }
+        BigDecimal goal = project.getFundingGoal() != null ? project.getFundingGoal() : project.getRequiredInvestmentAmount();
+        BigDecimal minT = prof.getMinTicketSize() != null ? prof.getMinTicketSize() : BigDecimal.ZERO;
+        BigDecimal maxT = prof.getMaxTicketSize() != null ? prof.getMaxTicketSize() : BigDecimal.ZERO;
+        if (goal != null && goal.compareTo(BigDecimal.ZERO) > 0) {
+            boolean minOk = minT.compareTo(BigDecimal.ZERO) <= 0 || goal.compareTo(minT) >= 0;
+            boolean maxOk = maxT.compareTo(BigDecimal.ZERO) <= 0 || minT.compareTo(maxT) <= 0;
+            if (minOk && maxOk && (minT.compareTo(BigDecimal.ZERO) > 0 || maxT.compareTo(BigDecimal.ZERO) > 0)) {
+                reasons.add("Ticket Fit");
+            }
+        }
+        String model = nonBlank(prof.getInvestmentModel(), "");
+        String termsHay = (nonBlank(project.getEquityOrRevShareTerms(), "") + " " + nonBlank(project.getExpectedReturns(), "")).toLowerCase(Locale.ROOT);
+        if (!model.isBlank() && termsHay.contains(model.toLowerCase(Locale.ROOT))) {
+            reasons.add("Model: " + model);
+        }
+        return reasons;
+    }
+
+    private Map<String, Object> toPayoutMap(InvestmentPayoutEntry pe) {
+        CastingProject p = projectRepo.findById(pe.getProjectId()).orElse(null);
+        CastingCompany c = companyRepo.findById(pe.getCastingCompanyId()).orElse(null);
+        UserAccount inv = userAccountRepo.findById(pe.getInvestorUserId()).orElse(null);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", pe.getId());
+        m.put("payoutCode", pe.getPayoutCode());
+        m.put("dealId", pe.getDealId());
+        m.put("projectId", pe.getProjectId());
+        m.put("projectTitle", p != null ? p.getProjectTitle() : "Project #" + pe.getProjectId());
+        m.put("companyName", c != null ? c.getCompanyName() : "Casting Studio");
+        m.put("investorName", inv != null ? inv.getFullName() : "Investor");
+        m.put("revenueSource", pe.getRevenueSource());
+        m.put("grossCollectionInr", pe.getGrossCollectionInr());
+        m.put("investorPayoutInr", pe.getInvestorPayoutInr());
+        m.put("payoutDate", pe.getPayoutDate() != null ? pe.getPayoutDate().toString() : "");
+        m.put("status", pe.getStatus());
+        m.put("referenceNote", nonBlank(pe.getReferenceNote(), ""));
         return m;
     }
 

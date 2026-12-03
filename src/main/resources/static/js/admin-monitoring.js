@@ -317,10 +317,124 @@
             ${notifs.map((n) => `<div class="ew-panel" style="padding:10px;margin-bottom:6px;"><strong>${esc(n.title)}</strong><div class="ew-app-meta">${esc(n.message)}</div></div>`).join('') || '<p class="ew-app-meta">No notifications.</p>'}`;
     }
 
-    document.querySelectorAll('.ew-nav-item[data-view]').forEach((btn) => {
+    let currentFrStatus = 'ALL';
+
+    async function loadFundraisingSubdashboard(statusFilter = currentFrStatus) {
+        currentFrStatus = statusFilter || 'ALL';
+        const box = document.getElementById('adm-fundraising-box');
+        const badge = document.getElementById('admin-fundraising-badge');
+        try {
+            const allRows = await api('/api/admin/fundraising-requests');
+            const pendingCount = (allRows || []).filter((r) => r.status === 'PENDING_APPROVAL').length;
+            const approvedCount = (allRows || []).filter((r) => r.status === 'APPROVED').length;
+            const rejectedCount = (allRows || []).filter((r) => r.status === 'REJECTED').length;
+            const totalSought = (allRows || []).reduce((sum, r) => sum + Number(r.requiredInvestmentAmount || 0), 0);
+            if (badge) badge.textContent = pendingCount;
+
+            if (!box) return;
+            const rows = currentFrStatus === 'ALL'
+                ? (allRows || [])
+                : (allRows || []).filter((r) => String(r.status || '').toUpperCase() === currentFrStatus);
+
+            box.innerHTML = `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px;">
+                    <div class="ew-panel" style="padding:12px;"><small>Total Requests</small><div style="font-size:1.3rem;font-weight:700;">${(allRows || []).length}</div></div>
+                    <div class="ew-panel" style="padding:12px;"><small>Pending Admin Approval</small><div style="font-size:1.3rem;font-weight:700;color:#b45309;">${pendingCount}</div></div>
+                    <div class="ew-panel" style="padding:12px;"><small>Approved &amp; Live</small><div style="font-size:1.3rem;font-weight:700;color:#047857;">${approvedCount}</div></div>
+                    <div class="ew-panel" style="padding:12px;"><small>Rejected</small><div style="font-size:1.3rem;font-weight:700;color:#b91c1c;">${rejectedCount}</div></div>
+                    <div class="ew-panel" style="padding:12px;"><small>Total Capital Requested</small><div style="font-size:1.15rem;font-weight:700;">₹${totalSought.toLocaleString('en-IN')}</div></div>
+                </div>
+                <div class="ew-panel">
+                    <div class="ew-table-wrap">
+                        <table class="ew-table">
+                            <thead>
+                                <tr>
+                                    <th>Code &amp; Date</th>
+                                    <th>Movie Project</th>
+                                    <th>Casting Studio</th>
+                                    <th>Budget &amp; Ask (INR)</th>
+                                    <th>Purpose, Returns &amp; Proposal</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rows.length ? rows.map((r) => `
+                                    <tr>
+                                        <td><strong>${esc(r.requestCode || ('FR-' + r.id))}</strong><br><small>${esc(String(r.submittedAt || '').replace('T', ' ').slice(0, 16))}</small></td>
+                                        <td><strong>${esc(r.projectTitle)}</strong>${r.genre ? `<br><small>${esc(r.genre)}</small>` : ''}${r.fundingDeadline ? `<br><small>Deadline: ${esc(r.fundingDeadline)}</small>` : ''}</td>
+                                        <td>${esc(r.castingCompanyName || r.companyName || 'Studio')}</td>
+                                        <td>
+                                            <strong>Ask: ₹${Number(r.requiredInvestmentAmount || 0).toLocaleString('en-IN')}</strong><br>
+                                            <small>Budget: ₹${Number(r.totalProjectBudget || 0).toLocaleString('en-IN')}</small><br>
+                                            <small>Raised: ₹${Number(r.alreadyRaisedAmount || 0).toLocaleString('en-IN')}</small>
+                                        </td>
+                                        <td style="max-width:280px;">
+                                            <div><strong>Purpose:</strong> ${esc(r.investmentPurpose || '—')}</div>
+                                            <div><strong>Returns:</strong> ${esc(r.expectedReturns || r.proposedTerms || '—')}</div>
+                                            ${r.investmentProposal ? `<div style="font-size:0.8rem;color:#475569;margin-top:3px;">${esc(r.investmentProposal.length > 120 ? r.investmentProposal.slice(0, 120) + '…' : r.investmentProposal)}</div>` : ''}
+                                        </td>
+                                        <td>
+                                            <strong>${esc(r.status)}</strong>
+                                            ${r.adminRemarks ? `<br><small>${esc(r.adminRemarks)}</small>` : ''}
+                                            ${r.reviewedBy ? `<br><small style="color:#64748b;">By ${esc(r.reviewedBy)}</small>` : ''}
+                                        </td>
+                                        <td>
+                                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                                ${r.status !== 'APPROVED' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm adm-fr-sub-approve" data-id="${r.id}">Approve &amp; Publish</button>` : ''}
+                                                ${r.status !== 'REJECTED' ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm adm-fr-sub-reject" data-id="${r.id}">Reject</button>` : ''}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                `).join('') : '<tr><td colspan="7">No fundraising requests in this filter.</td></tr>'}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            box.querySelectorAll('.adm-fr-sub-approve').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const remarks = prompt('Optional finance approval remarks:', 'Approved for Investor Marketplace listing');
+                    if (remarks === null) return;
+                    await api(`/api/admin/fundraising-requests/${btn.dataset.id}/approve`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ remarks })
+                    });
+                    showToast('Fundraising request approved & published to Investor Dashboard!');
+                    await loadFundraisingSubdashboard(currentFrStatus);
+                });
+            });
+            box.querySelectorAll('.adm-fr-sub-reject').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const remarks = prompt('Reason for rejecting fundraising request:', 'Insufficient budget breakdown');
+                    if (remarks === null) return;
+                    await api(`/api/admin/fundraising-requests/${btn.dataset.id}/reject`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ remarks })
+                    });
+                    showToast('Fundraising request rejected.');
+                    await loadFundraisingSubdashboard(currentFrStatus);
+                });
+            });
+        } catch (err) {
+            if (box) box.innerHTML = `<div class="ew-panel"><p class="ew-app-meta">${esc(err.message)}</p></div>`;
+        }
+    }
+
+    document.querySelectorAll('#adm-fr-status-chips [data-fr-status]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            document.querySelectorAll('#adm-fr-status-chips [data-fr-status]').forEach((c) => c.classList.toggle('active', c === chip));
+            loadFundraisingSubdashboard(chip.dataset.frStatus);
+        });
+    });
+    document.getElementById('adm-fr-refresh-btn')?.addEventListener('click', () => loadFundraisingSubdashboard(currentFrStatus));
+
+    document.querySelectorAll('.ew-nav-item[data-view], [data-goto-view]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const view = btn.dataset.view;
+            const view = btn.dataset.view || btn.dataset.gotoView;
             if (view === 'overview') loadLiveOverview();
+            if (view === 'fundraising-requests') loadFundraisingSubdashboard(currentFrStatus);
             if (view === 'users') loadLiveUsers();
             if (view === 'complaints') loadLiveSupportTickets();
             if (view === 'events-monitor') loadEventsMonitor();
@@ -337,4 +451,5 @@
     document.getElementById('adm-audit-btn')?.addEventListener('click', loadAuditLogs);
 
     loadLiveOverview();
+    loadFundraisingSubdashboard('ALL');
 })();

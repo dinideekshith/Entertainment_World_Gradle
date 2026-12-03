@@ -39,8 +39,8 @@ window.EW_OPS = (() => {
       </div>`;
   }
 
-  let audState = { projectId: '', status: 'ALL', mode: 'ALL', data: null };
-  let selState = { projectId: '', compareIds: [] };
+  let audState = { projectId: '', status: 'ALL', mode: 'ALL', professionalType: 'ALL', data: null };
+  let selState = { projectId: '', professionalType: 'ALL', compareIds: [] };
   let msgState = { channel: 'ALL', artistId: '' };
   let teamState = { members: [], projects: [] };
   let finState = { subTab: 'CONTRACTS' };
@@ -53,6 +53,7 @@ window.EW_OPS = (() => {
       if (audState.projectId) qs.set('projectId', audState.projectId);
       qs.set('status', audState.status);
       qs.set('mode', audState.mode);
+      qs.set('professionalType', audState.professionalType || 'ALL');
 
       const data = await EW.api(`/api/dashboard/ops/auditions?${qs}`);
       audState.data = data;
@@ -87,6 +88,11 @@ window.EW_OPS = (() => {
           <select class="form-select" style="width:150px;" onchange="EW_OPS.filterAuditions('mode', this.value)">
             ${['ALL', 'Online', 'Offline'].map(m => `<option value="${m}" ${audState.mode === m ? 'selected' : ''}>Mode: ${m}</option>`).join('')}
           </select>
+          <select class="form-select" style="width:185px;" onchange="EW_OPS.filterAuditions('professionalType', this.value)">
+            <option value="ALL" ${audState.professionalType === 'ALL' ? 'selected' : ''}>All (Actor &amp; Influencer)</option>
+            <option value="ACTOR" ${audState.professionalType === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+            <option value="INFLUENCER" ${audState.professionalType === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
+          </select>
         </div>
 
         ${list.length ? `
@@ -98,6 +104,7 @@ window.EW_OPS = (() => {
                   <div>
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
                       <strong style="font-size:1rem;">${EW.esc(a.artistName)}</strong>
+                      <span class="badge badge-neutral" style="background:${a.professionalType === 'INFLUENCER' ? '#EDE9FE' : '#F1F5F9'}; color:${a.professionalType === 'INFLUENCER' ? '#6D28D9' : '#334155'};">${a.professionalType === 'INFLUENCER' ? 'Influencer' : 'Actor'}</span>
                       <span class="badge badge-neutral">${EW.esc(a.artistCategory)}</span>
                       <span class="badge ${opBadge(a.status)}">${EW.esc(a.status)}</span>
                       <span class="badge badge-neutral">${EW.esc(a.auditionMode)}</span>
@@ -390,7 +397,11 @@ window.EW_OPS = (() => {
     try {
       const qs = new URLSearchParams();
       if (selState.projectId) qs.set('projectId', selState.projectId);
-      const compareQs = selState.compareIds.length ? `?artistIds=${selState.compareIds.join(',')}` : '';
+      qs.set('professionalType', selState.professionalType || 'ALL');
+      const cQs = new URLSearchParams();
+      if (selState.compareIds.length) cQs.set('artistIds', selState.compareIds.join(','));
+      cQs.set('professionalType', selState.professionalType || 'ALL');
+      const compareQs = `?${cQs.toString()}`;
 
       const [summary, compareData] = await Promise.all([
         EW.api(`/api/dashboard/ops/selection/summary?${qs}`),
@@ -409,6 +420,7 @@ window.EW_OPS = (() => {
             <div>
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                 <strong style="cursor:pointer; color:var(--crimson-dark);" onclick="viewArtistPortfolio(${it.artistId})">${EW.esc(it.artistName)}</strong>
+                <span class="badge badge-neutral" style="font-size:0.65rem; background:${it.professionalType === 'INFLUENCER' ? '#EDE9FE' : '#F1F5F9'}; color:${it.professionalType === 'INFLUENCER' ? '#6D28D9' : '#334155'};">${it.professionalType === 'INFLUENCER' ? 'Influencer' : 'Actor'}</span>
                 ${it.profileVerified ? '<span class="badge badge-approved" style="font-size:0.65rem;">✓ Verified</span>' : ''}
                 ${it.backupCandidate ? '<span class="badge badge-pending" style="font-size:0.65rem;">BACKUP</span>' : ''}
                 ${it.offerStatus ? `<span class="badge ${opBadge(it.offerStatus)}" style="font-size:0.65rem;">${EW.esc(it.offerStatus)}</span>` : ''}
@@ -433,10 +445,17 @@ window.EW_OPS = (() => {
             <h2>Actor Shortlisting, Compare &amp; Selection</h2>
             <p class="dash-sub">Compare artist profiles side by side, lock final selected roles, and maintain backup talent rosters.</p>
           </div>
-          <select class="form-select" style="width:240px;" onchange="EW_OPS.setSelectionProject(this.value)">
-            <option value="">All Casting Projects</option>
-            ${(summary.projects || []).map(p => `<option value="${p.id}" ${String(selState.projectId) === String(p.id) ? 'selected' : ''}>${EW.esc(p.projectTitle)}</option>`).join('')}
-          </select>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select class="form-select" style="width:190px;" onchange="EW_OPS.setSelectionProfType(this.value)">
+              <option value="ALL" ${selState.professionalType === 'ALL' ? 'selected' : ''}>All (Actor &amp; Influencer)</option>
+              <option value="ACTOR" ${selState.professionalType === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+              <option value="INFLUENCER" ${selState.professionalType === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
+            </select>
+            <select class="form-select" style="width:240px;" onchange="EW_OPS.setSelectionProject(this.value)">
+              <option value="">All Casting Projects</option>
+              ${(summary.projects || []).map(p => `<option value="${p.id}" ${String(selState.projectId) === String(p.id) ? 'selected' : ''}>${EW.esc(p.projectTitle)}</option>`).join('')}
+            </select>
+          </div>
         </div>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(5, 1fr); margin-bottom:20px;">
@@ -506,6 +525,7 @@ window.EW_OPS = (() => {
   }
 
   function setSelectionProject(val) { selState.projectId = val; renderSelectionPipeline(); }
+  function setSelectionProfType(val) { selState.professionalType = val || 'ALL'; selState.compareIds = []; renderSelectionPipeline(); }
   function addCompareId(id) {
     if (!selState.compareIds.includes(id)) {
       if (selState.compareIds.length >= 4) selState.compareIds.shift();
@@ -1424,12 +1444,12 @@ window.EW_OPS = (() => {
     } catch (err) { EW.toast(err.message, 'error'); }
   }
 
-  let castHubState = { projectId: '', stage: 'ALL', q: '' };
+  let castHubState = { projectId: '', stage: 'ALL', professionalType: 'ALL', q: '' };
 
   async function renderMyCastActorsHub() {
     showLoading('Loading your actors dossier, contracts & payment ledger...');
     try {
-      const qs = new URLSearchParams({ stage: castHubState.stage, q: castHubState.q });
+      const qs = new URLSearchParams({ stage: castHubState.stage, professionalType: castHubState.professionalType || 'ALL', q: castHubState.q });
       if (castHubState.projectId) qs.set('projectId', castHubState.projectId);
       const data = await EW.api(`/api/dashboard/ops/cast-actors-hub?${qs}`);
       const actors = data.actors || [];
@@ -1456,7 +1476,12 @@ window.EW_OPS = (() => {
         </div>
 
         <div class="card" style="padding:14px 18px; margin-bottom:18px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <input class="form-control" style="max-width:240px;" placeholder="Search actor, role, city, skills..." value="${EW.esc(castHubState.q)}" onchange="EW_OPS.setCastHubFilter('q', this.value)">
+          <input class="form-control" style="max-width:240px;" placeholder="Search actor, influencer, role..." value="${EW.esc(castHubState.q)}" onchange="EW_OPS.setCastHubFilter('q', this.value)">
+          <select class="form-select" style="width:190px;" onchange="EW_OPS.setCastHubFilter('professionalType', this.value)">
+            <option value="ALL" ${castHubState.professionalType === 'ALL' ? 'selected' : ''}>All (Actor &amp; Influencer)</option>
+            <option value="ACTOR" ${castHubState.professionalType === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+            <option value="INFLUENCER" ${castHubState.professionalType === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
+          </select>
           <select class="form-select" style="width:220px;" onchange="EW_OPS.setCastHubFilter('projectId', this.value)">
             <option value="">All Movie Projects</option>
             ${(data.projects || []).map(p => `<option value="${p.id}" ${String(castHubState.projectId) === String(p.id) ? 'selected' : ''}>${EW.esc(p.projectTitle)}</option>`).join('')}
@@ -1477,6 +1502,7 @@ window.EW_OPS = (() => {
                   <div style="min-width:0;">
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
                       <strong style="font-size:1.08rem; color:var(--crimson-dark); cursor:pointer;" onclick="viewArtistPortfolio(${a.artistId})">${EW.esc(a.fullName)}</strong>
+                      <span class="badge badge-neutral" style="background:${a.professionalType === 'INFLUENCER' ? '#EDE9FE' : '#F1F5F9'}; color:${a.professionalType === 'INFLUENCER' ? '#6D28D9' : '#334155'};">${a.professionalType === 'INFLUENCER' ? 'Influencer' : 'Actor'}</span>
                       ${a.profileVerified ? '<span class="badge badge-approved">✓ Verified</span>' : ''}
                       <span class="badge ${opBadge(a.pipelineStage)}">${EW.esc(a.pipelineStage)}</span>
                       ${a.backupCandidate ? '<span class="badge badge-pending">BACKUP</span>' : ''}
@@ -1545,7 +1571,7 @@ window.EW_OPS = (() => {
 
   function setCastHubFilter(key, val) {
     if (key === 'reset') {
-      castHubState = { projectId: '', stage: 'ALL', q: '' };
+      castHubState = { projectId: '', stage: 'ALL', professionalType: 'ALL', q: '' };
     } else {
       castHubState[key] = val;
     }
@@ -1638,6 +1664,7 @@ window.EW_OPS = (() => {
     openActorPaymentModal,
     renderSelectionPipeline,
     setSelectionProject,
+    setSelectionProfType,
     addCompareId,
     removeCompareId,
     addCompareFromDropdown,

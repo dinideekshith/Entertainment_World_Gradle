@@ -12,6 +12,7 @@
     appProjectId: null,
     appTab: 'ALL',
     appRole: 'ALL',
+    appProfType: 'ALL',
     appQuery: '',
     appSort: 'RELEVANCE',
     appAgeMin: '',
@@ -20,12 +21,16 @@
     appLocation: '',
     appExperience: '',
     myFolderId: 0,
+    myProfType: 'ALL',
     recTier: 'PLATINUM',
     recProjectId: '',
-    txViewType: 'CONTACT_VIEW',
-    txTier: 'PAID',
+    recProfType: 'ALL',
+    txTab: 'PAYMENTS',
+    txViewType: 'ALL',
+    txTier: 'ALL',
     txSort: 'RECENT',
-    showPurchaseHistory: false,
+    txProfType: 'ALL',
+    txPayStatus: 'ALL',
     cachedSearchArtists: [],
     cachedApplications: []
   };
@@ -78,6 +83,18 @@
         try { reelsCount = (JSON.parse(c.showreelVideosJson || '[]') || []).length; } catch (_) {}
         br.textContent = reelsCount;
       }
+      const pkgLabel = document.getElementById('side-package-label');
+      const pkgBadge = document.getElementById('side-package-badge');
+      if (pkgLabel && pkgBadge) {
+        if (c.subscriptionActive) {
+          pkgLabel.textContent = c.activePassName || 'Manage Active Pass';
+          pkgBadge.textContent = `TIER ${c.planCapabilities?.tierLevel || 3}`;
+          pkgBadge.style.display = 'inline-block';
+        } else {
+          pkgLabel.textContent = 'Get Package (-10%)';
+          pkgBadge.style.display = 'none';
+        }
+      }
       renderNotificationsDropdown();
       return ov;
     } catch (err) {
@@ -122,14 +139,24 @@
       </div>`;
   }
 
+  function getPlanCaps() {
+    const c = (state.overview && state.overview.company) || {};
+    return c.planCapabilities || {};
+  }
+
   function showDashError(title, err) {
     const msg = (err && err.message) ? err.message : 'Something went wrong while loading this section.';
     EW.toast(msg, 'error');
+    const isUpgrade = err && err.status === 402;
     document.getElementById('dash-view').innerHTML = `
       <div class="card" style="padding:36px; text-align:center;">
-        <h3 style="margin-bottom:6px;">${EW.esc(title)}</h3>
-        <p style="margin:0 auto 14px; max-width:460px; color:var(--text-muted); font-size:0.88rem;">${EW.esc(msg)}</p>
-        <button type="button" class="btn btn-primary btn-sm" onclick="switchSection('${EW.esc(state.activeSection || 'dashboard')}')">Retry</button>
+        <div style="font-size:2rem; margin-bottom:8px;">${isUpgrade ? '🔒' : '⚠️'}</div>
+        <h3 style="margin-bottom:6px;">${EW.esc(isUpgrade ? 'Subscription Pass Upgrade Required' : title)}</h3>
+        <p style="margin:0 auto 16px; max-width:500px; color:var(--text-muted); font-size:0.9rem;">${EW.esc(msg)}</p>
+        <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+          ${isUpgrade ? `<a href="/passes.html" class="btn btn-primary btn-sm">Upgrade Subscription Pass (-10% vs Market) →</a>` : ''}
+          <button type="button" class="btn ${isUpgrade ? 'btn-outline-dark' : 'btn-primary'} btn-sm" onclick="switchSection('${isUpgrade ? 'dashboard' : EW.esc(state.activeSection || 'dashboard')}')">${isUpgrade ? 'Back to Overview' : 'Retry'}</button>
+        </div>
       </div>`;
   }
 
@@ -141,7 +168,6 @@
       if (sec === 'dashboard') await renderDashboardHome();
       else if (sec === 'post-project') renderPostProject();
       else if (sec === 'projects') await renderProjects();
-      else if (sec === 'acting-requirements') await window.EW_CASTING_MODULES.renderActingRequirements();
       else if (sec === 'applications') await renderApplications();
       else if (sec === 'movies-reels') await renderMoviesReels();
       else if (sec === 'auditions') await EW_OPS.renderAuditions();
@@ -156,13 +182,13 @@
       else if (sec === 'messages') await EW_OPS.renderMessages();
       else if (sec === 'comms') await window.EW_CASTING_MODULES.renderCommunicationCenter();
       else if (sec === 'investors') await renderInvestorsSection();
+      else if (sec === 'movie-promotions') await window.EW_MOVIE_PROMOS.render();
       else if (sec === 'reports') await EW_OPS.renderReports();
       else if (sec === 'notifications') await window.EW_CASTING_MODULES.renderNotificationsCenter();
       else if (sec === 'team') await EW_OPS.renderTeam();
       else if (sec === 'settings') await window.EW_CASTING_MODULES.renderSettingsSection();
       else if (sec === 'contracts') await EW_OPS.renderContractsAndExpenses();
       else if (sec === 'my-cast-actors') await EW_OPS.renderMyCastActorsHub();
-      else if (sec === 'package') await renderPackagesSection();
       else if (sec === 'transactions') await renderTransactions();
     } catch (err) {
       showDashError('Unable to Load Section', err);
@@ -192,14 +218,58 @@
       ['Authorization Letter', c.authorizationLetterPath, null]
     ];
 
+    const caps = c.planCapabilities || {};
+    const contactLeft = Number(c.contactViewsRemaining ?? Math.max(0, (c.contactViewsTotal || 0) - (c.contactViewsUsed || 0)));
+    const portUnlimited = Number(c.portfolioViewsTotal ?? 0) < 0;
+    const portLeftLabel = portUnlimited ? 'Unlimited' : `${Math.max(0, (c.portfolioViewsTotal || 0) - (c.portfolioViewsUsed || 0))} / ${c.portfolioViewsTotal || 0}`;
+    const audLeft = Number(caps.auditionInvitesRemaining ?? Math.max(0, (c.auditionInvitesTotal || 0) - (c.auditionInvitesUsed || 0)));
+
     const root = document.getElementById('dash-view');
     root.innerHTML = `
-      <div class="card" style="padding:12px 18px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:var(--gold-soft);">
+      <div class="card" style="padding:12px 18px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:var(--gold-soft);">
         <div>
           <strong>🔔 Latest Update:</strong>
           ${ov.notifications.length ? EW.esc(ov.notifications[0].title + ' — ' + ov.notifications[0].message) : 'Welcome to your Entertainment World Casting Dashboard!'}
         </div>
-        <span class="badge badge-paid">${EW.esc(c.activePassName)} · Expires ${EW.esc(c.subscriptionExpiry)}</span>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="badge badge-paid">${EW.esc(c.activePassName || 'Active Pass')} · Expires ${EW.esc(c.subscriptionExpiry || '—')}</span>
+          <a href="/passes.html" class="btn btn-outline-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Change / Upgrade Pass →</a>
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px 18px; margin-bottom:18px; border-left:4px solid var(--crimson);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.95rem;">Active Plan Entitlements: ${EW.esc(c.activePassName || 'Subscription Pass')}</strong>
+            <span class="badge badge-approved">Tier ${caps.tierLevel || 3} Active</span>
+            ${caps.priorityCallback ? '<span class="badge badge-showcase">✓ Priority Callback Desk</span>' : ''}
+          </div>
+          <span style="font-size:0.78rem; color:var(--text-muted);">Dashboard features &amp; monthly quotas scale automatically with your active pass</span>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px;">
+          <div style="padding:9px 11px; border-radius:10px; background:var(--bg-ivory); border:1px solid var(--border-light);">
+            <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">CONTACT VIEWS</div>
+            <div class="mono" style="font-size:1rem; font-weight:800; color:var(--crimson);">${contactLeft} / ${c.contactViewsTotal || 0}</div>
+          </div>
+          <div style="padding:9px 11px; border-radius:10px; background:var(--bg-ivory); border:1px solid var(--border-light);">
+            <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">PORTFOLIO VIEWS</div>
+            <div class="mono" style="font-size:1rem; font-weight:800;">${EW.esc(portLeftLabel)}</div>
+          </div>
+          <div style="padding:9px 11px; border-radius:10px; background:var(--bg-ivory); border:1px solid var(--border-light);">
+            <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">AUDITION INVITES</div>
+            <div class="mono" style="font-size:1rem; font-weight:800;">${c.auditionInvitesTotal > 0 ? audLeft + ' / ' + c.auditionInvitesTotal : 'Active'}</div>
+          </div>
+          <div style="padding:9px 11px; border-radius:10px; background:var(--bg-ivory); border:1px solid var(--border-light);">
+            <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">PROJECT PROMOTIONS</div>
+            <div class="mono" style="font-size:1rem; font-weight:800; color:${caps.canPromoteProject ? '#0D7F44' : 'var(--text-muted)'};">${c.projectPromotionsRemaining ?? 0} left ${(caps.tierLevel || 3) < 2 ? '· 🔒 Pass 2+' : ''}</div>
+          </div>
+          <div style="padding:9px 11px; border-radius:10px; background:var(--bg-ivory); border:1px solid var(--border-light);">
+            <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">AI MATCH &amp; EXCEL</div>
+            <div style="font-size:0.84rem; font-weight:800; color:${caps.canUseAiMatch ? '#0D7F44' : '#B45309'};">
+              ${caps.canUseAiMatch ? '✓ Full AI + Excel' : caps.canUseRecommended ? '✓ Excel · AI Pass 3' : '🔒 Upgrade Pass 2+'}
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="profile-hero">
@@ -240,11 +310,6 @@
           <div class="kpi-label">Active Projects</div>
           <div class="kpi-val mono" style="color:var(--crimson);">${ov.activeProjectsCount ?? 0}</div>
           <div class="kpi-sub">In casting &amp; production</div>
-        </div>
-        <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('acting-requirements')">
-          <div class="kpi-label">Published Requirements</div>
-          <div class="kpi-val mono">${ov.publishedRequirementsCount ?? 0}</div>
-          <div class="kpi-sub">Synced with Artist portal</div>
         </div>
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('applications')">
           <div class="kpi-label">Total Applications</div>
@@ -488,12 +553,14 @@
   };
 
   async function renderMoviesReels() {
-    const [ov, reviewData] = await Promise.all([
+    const [ov, reviewData, viewData] = await Promise.all([
       refreshOverview(),
-      EW.api('/api/dashboard/movies-reels/reviews').catch(() => ({ byMovieId: {} }))
+      EW.api('/api/dashboard/movies-reels/reviews').catch(() => ({ byMovieId: {} })),
+      EW.api('/api/dashboard/movies-reels/views').catch(() => ({ byMovieId: {}, totalViews: 0 }))
     ]);
     const c = ov.company;
     const reviewsByMovie = reviewData?.byMovieId || {};
+    const viewsByMovie = viewData?.byMovieId || {};
     let items = [];
     try { items = JSON.parse(c.showreelVideosJson || '[]') || []; } catch (_) {}
 
@@ -543,6 +610,7 @@
     const renderReelCards = (list) => list.length ? list.map((v, idx) => {
       const itemId = v.id || `idx-${idx}`;
       const st = reviewsByMovie[itemId] || { avgRating: 0, ratingCount: 0, commentCount: 0 };
+      const vw = viewsByMovie[itemId] || { views: 0, uniqueViewers: 0 };
       return `
         <div style="border:1px solid var(--border-light); border-radius:14px; overflow:hidden; display:flex; flex-direction:column;">
           <div style="position:relative; height:148px; background:#14131B; cursor:pointer;" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')">
@@ -556,6 +624,7 @@
           <div style="padding:12px; display:flex; flex-direction:column; gap:4px; flex:1;">
             <div style="font-weight:800; font-size:0.92rem;">${EW.esc(v.title)}${v.releaseYear ? ` <span style="font-weight:500; color:var(--text-muted);">(${EW.esc(v.releaseYear)})</span>` : ''}</div>
             <div style="font-size:0.78rem; color:#B45309; font-weight:700;">★ ${Number(st.avgRating || 0).toFixed(1)} (${st.ratingCount || 0} ratings) · <span style="color:var(--text-muted);">💬 ${st.commentCount || 0} comments</span></div>
+            <div style="font-size:0.78rem; color:#0f766e; font-weight:700;">👁 ${Number(vw.views || 0)} views (${Number(vw.uniqueViewers || 0)} unique viewers)</div>
             ${v.description ? `<p style="margin:0; font-size:0.8rem; color:var(--text-body);">${EW.esc(v.description)}</p>` : ''}
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:8px;">
               <button type="button" onclick="playVideoModal('${EW.esc(v.url || '')}', '${EW.esc(v.title || '')}', '${EW.esc(v.thumb || '')}', '${EW.esc(v.description || '')}')" class="btn btn-dark btn-sm" style="padding:4px 10px; font-size:0.74rem;">Preview</button>
@@ -588,6 +657,8 @@
                 <label class="form-label">Format <span class="req">*</span></label>
                 <select name="category" class="form-select" required>
                   <option value="Movie">Movie</option>
+                  <option value="Trailer">Movie Trailer / Teaser</option>
+                  <option value="Promotional Video">Promotional Video</option>
                   <option value="Reel">Reel / Short Video</option>
                   <option value="Web Series">Web Series</option>
                   <option value="Ad Film">Ad Film / Commercial</option>
@@ -640,6 +711,8 @@
             <select id="mr-filter-cat" class="form-select" style="max-width:165px;">
               <option value="">All Formats</option>
               <option value="Movie">Movie</option>
+              <option value="Trailer">Movie Trailer / Teaser</option>
+              <option value="Promotional Video">Promotional Video</option>
               <option value="Reel">Reel / Short Video</option>
               <option value="Web Series">Web Series</option>
               <option value="Ad Film">Ad Film / Commercial</option>
@@ -1323,7 +1396,6 @@
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-light);">
             <button type="button" onclick="openProjectApplications(${p.id})" class="btn btn-primary btn-sm">Applications (${p.applicationsCount})</button>
-            <button type="button" onclick="switchSection('acting-requirements')" class="btn btn-dark btn-sm">+ Acting Requirements</button>
             <button type="button" onclick="openProjectBriefModal(${p.id})" class="btn btn-dark btn-sm">Full Brief &amp; Media</button>
             <button type="button" onclick="openEditProjectModal(${p.id})" class="btn btn-outline-dark btn-sm">✏️ Edit</button>
             ${p.status === 'ACTIVE'
@@ -1333,7 +1405,7 @@
               ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'CLOSED')" class="btn btn-outline-dark btn-sm">Close Call</button>` : ''}
             ${p.status !== 'COMPLETED'
               ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'COMPLETED')" class="btn btn-outline-dark btn-sm">✓ Mark Completed</button>` : ''}
-            <button type="button" onclick="promoteProject(${p.id})" class="btn btn-outline-dark btn-sm">${p.promoted ? '✓ Promoted' : '★ Promote'}</button>
+            <button type="button" onclick="promoteProject(${p.id})" class="btn btn-outline-dark btn-sm">${p.promoted ? '✓ Promoted' : ((getPlanCaps().tierLevel || 3) < 2 ? '🔒 Promote (Pass 2+)' : (Number(state.overview?.company?.projectPromotionsRemaining || 0) <= 0 ? '★ Promote (0 left)' : '★ Promote'))}</button>
             <button type="button" onclick="openShareModal(${p.id}, '${EW.esc(p.projectTitle)}')" class="btn btn-outline-dark btn-sm">Share</button>
             <button type="button" onclick="openInvestorPitchFromProject(${p.id})" class="btn btn-outline-dark btn-sm">💰 Fundraising &amp; Investors</button>
             <button type="button" onclick="deleteProjectById(${p.id})" class="btn btn-outline-dark btn-sm" style="color:#9B1C1C; margin-left:auto;">🗑 Delete</button>
@@ -1568,6 +1640,9 @@
       await renderProjects();
     } catch (err) {
       EW.toast(err.message, 'error');
+      if (err.status === 402 && confirm(`${err.message}\n\nOpen Subscription Passes page to upgrade now?`)) {
+        window.location.href = '/passes.html';
+      }
     }
   };
 
@@ -1595,6 +1670,7 @@
       const qs = new URLSearchParams({
         tab: state.appTab,
         role: state.appRole,
+        professionalType: state.appProfType,
         q: state.appQuery,
         sort: state.appSort
       });
@@ -1641,7 +1717,12 @@
           </div>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center;">
-            <input class="form-control" style="max-width:200px;" placeholder="Search actor name/skills..." value="${EW.esc(state.appQuery)}" onchange="setAppQuery(this.value)">
+            <input class="form-control" style="max-width:200px;" placeholder="Search actor/influencer..." value="${EW.esc(state.appQuery)}" onchange="setAppQuery(this.value)">
+            <select class="form-select" style="width:165px;" onchange="setAppFilter('appProfType', this.value)">
+              <option value="ALL" ${state.appProfType === 'ALL' ? 'selected' : ''}>All (Actor &amp; Influencer)</option>
+              <option value="ACTOR" ${state.appProfType === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+              <option value="INFLUENCER" ${state.appProfType === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
+            </select>
             <select class="form-select" style="width:165px;" onchange="setAppRole(this.value)">
               <option value="ALL">All Roles</option>
               ${(data.roles || []).map(r => `<option value="${EW.esc(r)}" ${state.appRole === r ? 'selected' : ''}>${EW.esc(r)}</option>`).join('')}
@@ -1669,7 +1750,7 @@
           </div>
 
           <div class="artists-grid">
-            ${apps.map(item => renderArtistCard(item.artist, item)).join('') || '<div class="card" style="grid-column:span 4; padding:28px; text-align:center;">No applications matched in this tab.</div>'}
+            ${apps.map(item => renderArtistCard(item.artist, item)).join('') || '<div class="card" style="grid-column:1 / -1; padding:28px; text-align:center;">No applications matched in this tab.</div>'}
           </div>
         </div>
       </div>`;
@@ -1687,6 +1768,7 @@
   window.clearAppFilters = () => {
     state.appQuery = '';
     state.appRole = 'ALL';
+    state.appProfType = 'ALL';
     state.appTab = 'ALL';
     state.appAgeMin = '';
     state.appAgeMax = '';
@@ -1790,7 +1872,7 @@
   // ================= 5. SEARCH ARTISTS + ACTOR MANAGEMENT =================
   async function renderSearchArtists(customFilters = null) {
     const filters = customFilters || {
-      sortBy: 'Relevant', category: 'All', gender: 'All', agency: 'All',
+      sortBy: 'Relevant', professionalType: 'ALL', category: 'All', gender: 'All', agency: 'All',
       ageMin: 0, ageMax: 75, city: '', expertise: 'All', language: '', skills: '', keyword: '', videoOnly: false, verifiedOnly: false
     };
     const res = await EW.api('/api/dashboard/artists/search', {
@@ -1814,9 +1896,17 @@
               </select>
             </div>
             <div>
+              <label class="form-label">Professional Type</label>
+              <select name="professionalType" class="form-select">
+                <option value="ALL" ${(filters.professionalType || 'ALL') === 'ALL' ? 'selected' : ''}>All (Actor &amp; Influencer)</option>
+                <option value="ACTOR" ${filters.professionalType === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+                <option value="INFLUENCER" ${filters.professionalType === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
+              </select>
+            </div>
+            <div>
               <label class="form-label">Category</label>
               <select name="category" class="form-select">
-                ${['All', 'Actor', 'Model', 'Singer', 'Dancer', 'Voice-over Artist', 'Photographer', 'Musician', 'Writer', 'Stand-up Comedian', 'Filmmaker'].map(c =>
+                ${['All', 'Actor', 'Influencer', 'Model', 'Singer', 'Dancer', 'Voice-over Artist', 'Photographer', 'Musician', 'Writer', 'Stand-up Comedian', 'Filmmaker'].map(c =>
                   `<option ${filters.category === c ? 'selected' : ''}>${c}</option>`).join('')}
               </select>
             </div>
@@ -1884,7 +1974,7 @@
         <div>
           ${renderBulkActionBar(res.total)}
           <div class="artists-grid">
-            ${state.cachedSearchArtists.map(a => renderArtistCard(a)).join('') || '<div class="card" style="grid-column:span 4; padding:28px; text-align:center;">No artists matched your filters.</div>'}
+            ${state.cachedSearchArtists.map(a => renderArtistCard(a)).join('') || '<div class="card" style="grid-column:1 / -1; padding:28px; text-align:center;">No artists matched your filters.</div>'}
           </div>
         </div>
       </div>`;
@@ -1894,6 +1984,7 @@
       const fd = new FormData(ev.target);
       renderSearchArtists({
         sortBy: fd.get('sortBy'),
+        professionalType: fd.get('professionalType') || 'ALL',
         category: fd.get('category'),
         gender: fd.get('gender'),
         agency: fd.get('agency'),
@@ -1917,10 +2008,10 @@
       <div class="card" style="padding:12px 16px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <button type="button" onclick="toggleSelectAllVisible()" class="btn btn-outline-dark btn-sm">SELECT ALL</button>
-          <select id="bulk-action-select" class="form-select" style="width:190px; padding:7px 12px;" onchange="handleBulkSelect(this)">
+          <select id="bulk-action-select" class="form-select" style="width:210px; padding:7px 12px;" onchange="handleBulkSelect(this)">
             <option value="">Bulk Actions...</option>
             <option value="INVITE_AUDITION">Invite to Audition</option>
-            <option value="DOWNLOAD_EXCEL">Download Excel</option>
+            <option value="DOWNLOAD_EXCEL">Download Excel${getPlanCaps().canExportExcel === false ? ' (Pass 2+)' : ''}</option>
             <option value="TAG_FOLDER">Tag Artists to Folder</option>
             <option value="COMPARE_ACTORS">Compare Selected</option>
           </select>
@@ -1965,6 +2056,11 @@
   };
 
   window.downloadSelectedExcel = () => {
+    if (getPlanCaps().canExportExcel === false) {
+      EW.toast('Bulk Excel export requires Project Promotion Pass or Subscription Pass. Opening passes...', 'error');
+      setTimeout(() => { window.location.href = '/passes.html'; }, 800);
+      return;
+    }
     const ids = Array.from(state.selectedArtistIds).join(',');
     window.location.href = `/api/dashboard/artists/export-excel${ids ? '?ids=' + encodeURIComponent(ids) : ''}`;
     EW.toast('Downloading Excel roster...');
@@ -2010,10 +2106,11 @@
   };
 
   // ================= 6. MY ARTISTS (FOLDERS) =================
-  async function renderMyArtists(category = 'All', city = '') {
+  async function renderMyArtists(category = 'All', city = '', professionalType = state.myProfType || 'ALL') {
     showDashLoading('Loading saved artist folders...');
     try {
-      const qs = new URLSearchParams({ folderId: state.myFolderId || 0, category, city });
+      state.myProfType = professionalType;
+      const qs = new URLSearchParams({ folderId: state.myFolderId || 0, category, city, professionalType });
       const data = await EW.api(`/api/dashboard/folders?${qs}`);
 
     document.getElementById('dash-view').innerHTML = `
@@ -2038,8 +2135,13 @@
 
         <div>
           <div class="card" style="padding:14px 18px; margin-bottom:16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+            <select id="my-prof-filter" class="form-select" style="width:190px;">
+              <option value="ALL" ${professionalType === 'ALL' ? 'selected' : ''}>All (Actor &amp; Influencer)</option>
+              <option value="ACTOR" ${professionalType === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+              <option value="INFLUENCER" ${professionalType === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
+            </select>
             <select id="my-cat-filter" class="form-select" style="width:180px;">
-              ${['All', 'Actor', 'Model', 'Singer', 'Dancer', 'Voice-over Artist', 'Photographer'].map(c =>
+              ${['All', 'Actor', 'Influencer', 'Model', 'Singer', 'Dancer', 'Voice-over Artist', 'Photographer'].map(c =>
                 `<option ${category === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
             <input id="my-city-filter" class="form-control" style="width:180px;" value="${EW.esc(city)}" placeholder="Filter by location">
@@ -2047,7 +2149,7 @@
             <button type="button" onclick="downloadSelectedExcel()" class="btn btn-outline-dark btn-sm">Download Excel</button>
           </div>
           <div class="artists-grid">
-            ${data.artists.map(a => renderArtistCard(a)).join('') || '<div class="card" style="grid-column:span 4; padding:28px; text-align:center;">No shortlisted artists in this folder yet.</div>'}
+            ${data.artists.map(a => renderArtistCard(a)).join('') || '<div class="card" style="grid-column:1 / -1; padding:28px; text-align:center;">No shortlisted artists in this folder yet.</div>'}
           </div>
         </div>
       </div>`;
@@ -2057,7 +2159,11 @@
   }
 
   window.selectMyFolder = (fid) => { state.myFolderId = fid; renderMyArtists(); };
-  window.applyMyArtistsFilter = () => renderMyArtists(document.getElementById('my-cat-filter').value, document.getElementById('my-city-filter').value);
+  window.applyMyArtistsFilter = () => renderMyArtists(
+    document.getElementById('my-cat-filter').value,
+    document.getElementById('my-city-filter').value,
+    document.getElementById('my-prof-filter')?.value || 'ALL'
+  );
   window.promptNewFolder = async () => {
     const name = prompt('Enter new folder name (e.g. Lead Villains):');
     if (!name || !name.trim()) return;
@@ -2084,7 +2190,7 @@
   async function renderRecommended() {
     showDashLoading('Finding AI & recommended talent matches...');
     try {
-      const qs = new URLSearchParams({ tier: state.recTier });
+      const qs = new URLSearchParams({ tier: state.recTier, professionalType: state.recProfType });
       if (state.recProjectId) qs.set('projectId', state.recProjectId);
       const data = await EW.api(`/api/dashboard/artists/recommended?${qs}`);
       const r = data.risingStar || {};
@@ -2095,13 +2201,18 @@
           <p class="dash-sub">Smart casting recommendations ranked by project criteria, skills, verification &amp; search history.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select class="form-select" style="width:185px;" onchange="setRecProfType(this.value)">
+            <option value="ALL" ${state.recProfType === 'ALL' ? 'selected' : ''}>All (Actor &amp; Influencer)</option>
+            <option value="ACTOR" ${state.recProfType === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+            <option value="INFLUENCER" ${state.recProfType === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
+          </select>
           <select class="form-select" style="width:200px;" onchange="setRecProject(this.value)">
             <option value="">Match against Latest Project</option>
             ${(data.projects || []).map(p => `<option value="${p.id}" ${String(state.recProjectId || data.activeProjectId || '') === String(p.id) ? 'selected' : ''}>${EW.esc(p.projectTitle)}</option>`).join('')}
           </select>
           <button type="button" onclick="setRecTier('PLATINUM')" class="btn btn-sm ${state.recTier === 'PLATINUM' ? 'btn-dark' : 'btn-outline-dark'}">PLATINUM</button>
           <button type="button" onclick="setRecTier('FEATURED')" class="btn btn-sm ${state.recTier === 'FEATURED' ? 'btn-dark' : 'btn-outline-dark'}">FEATURED</button>
-          <button type="button" onclick="setRecTier('AI_MATCH')" class="btn btn-sm ${state.recTier === 'AI_MATCH' ? 'btn-primary' : 'btn-outline-dark'}">✨ AI BEST MATCH</button>
+          <button type="button" onclick="setRecTier('AI_MATCH')" class="btn btn-sm ${state.recTier === 'AI_MATCH' ? 'btn-primary' : 'btn-outline-dark'}">✨ AI BEST MATCH${getPlanCaps().canUseAiMatch === false ? ' (Pass 3)' : ''}</button>
         </div>
       </div>
 
@@ -2118,8 +2229,8 @@
           </div>
         </div>` : '<div class="card" style="padding:20px;"><p class="text-muted">Recommended talent appears here once professionals register.</p></div>'}
 
-        <div class="artists-grid" style="grid-template-columns:repeat(3, 1fr);">
-          ${data.artists.length ? data.artists.map(a => renderArtistCard(a)).join('') : '<div class="card" style="padding:20px; grid-column:span 3;"><p class="text-muted">No registered professionals available yet.</p></div>'}
+        <div class="artists-grid">
+          ${data.artists.length ? data.artists.map(a => renderArtistCard(a)).join('') : '<div class="card" style="padding:20px; grid-column:1 / -1;"><p class="text-muted">No registered professionals available yet.</p></div>'}
         </div>
       </div>`;
     } catch (err) {
@@ -2128,187 +2239,358 @@
   }
   window.setRecTier = (t) => { state.recTier = t; renderRecommended(); };
   window.setRecProject = (pid) => { state.recProjectId = pid; renderRecommended(); };
-
-  // ================= 8. GET PACKAGE =================
-  async function renderPackagesSection() {
-    const res = await EW.api('/api/subscription/passes');
-    const c = res.company;
-    document.getElementById('dash-view').innerHTML = `
-      <div class="card" style="padding:26px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
-        <div>
-          <span class="badge badge-paid">ACTIVE PASS</span>
-          <h2 style="margin-top:6px;">${EW.esc(c.activePassName)}</h2>
-          <div style="color:var(--text-muted); font-size:0.9rem;">Valid until <strong class="mono">${EW.esc(c.subscriptionExpiry)}</strong> · ${c.contactViewsRemaining} Contact Views Remaining</div>
-        </div>
-        <a href="/passes.html" class="btn btn-primary">Upgrade or Renew Pass →</a>
-      </div>
-      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:18px;">
-        ${res.passes.map(p => `
-          <div class="card" style="padding:24px; ${p.passCode === c.activePassCode ? 'border:2px solid var(--crimson);' : ''}">
-            <h3 style="margin-bottom:6px;">${EW.esc(p.passName)}</h3>
-            <div style="font-size:1.7rem; font-weight:900; color:var(--crimson); margin-bottom:10px;">${EW.formatInr(p.basePriceInr)} <span style="font-size:0.82rem; color:var(--text-muted);">/ ${p.defaultMonths} mo</span></div>
-            <div style="font-size:0.86rem; color:var(--text-body); display:flex; flex-direction:column; gap:6px; margin-bottom:16px;">
-              <div>• Contact Views: <strong>${EW.esc(p.contactViewsLabel)}</strong></div>
-              <div>• Portfolio Views: <strong>${EW.esc(p.portfolioViewsLabel)}</strong></div>
-              <div>• Audition Invites: <strong>${p.inviteAuditionLimit}</strong></div>
-              <div>• Project Promotions: <strong>${EW.esc(p.projectPromotionLabel)}</strong></div>
-            </div>
-            <a href="/passes.html" class="btn btn-dark btn-sm" style="width:100%;">Select / Upgrade</a>
-          </div>`).join('')}
-      </div>`;
-  }
+  window.setRecProfType = (pt) => { state.recProfType = pt; renderRecommended(); };
 
   // ================= 9. TRANSACTION HISTORY =================
   async function renderTransactions() {
-    showDashLoading('Loading transaction & unlock history...');
+    showDashLoading('Loading transaction & activity history...');
     try {
-      const qs = new URLSearchParams({ viewType: state.txViewType, tier: state.txTier, sort: state.txSort });
+      const qs = new URLSearchParams({
+        viewType: state.txViewType || 'ALL',
+        tier: state.txTier || 'ALL',
+        sort: state.txSort || 'RECENT',
+        professionalType: state.txProfType || 'ALL'
+      });
       const [data, rzpRows] = await Promise.all([
         EW.api(`/api/dashboard/transactions?${qs}`),
         EW.api('/api/payments/my').catch(() => [])
       ]);
-    const c = data.company;
-    const total = Math.max(1, c.contactViewsTotal);
-    const rem = c.contactViewsRemaining;
-    const pct = Math.min(100, Math.round((rem / total) * 100));
+      const c = data.company || {};
+      const total = Math.max(1, Number(c.contactViewsTotal || 0));
+      const rem = Number(c.contactViewsRemaining ?? 0);
+      const pct = Math.min(100, Math.round((rem / total) * 100));
+      const portTotal = Number(c.portfolioViewsTotal ?? -1);
+      const portUsed = Number(c.portfolioViewsUsed ?? 0);
+      const portQuotaLabel = c.portfolioViewsUnlimited || portTotal < 0
+        ? `${portUsed} used (Unlimited)`
+        : `${Math.max(0, portTotal - portUsed)} / ${portTotal} remaining`;
 
-    document.getElementById('dash-view').innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
-        <h2>Transaction History</h2>
-        <label style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:0.88rem; cursor:pointer; background:#FFF; padding:8px 14px; border-radius:999px; border:1px solid var(--border-light);">
-          <input type="checkbox" ${state.showPurchaseHistory ? 'checked' : ''} onchange="togglePurchaseHistory(this.checked)">
-          SHOW PURCHASE HISTORY
-        </label>
-      </div>
+      const purchases = data.purchaseHistory || [];
+      const allRzp = rzpRows || [];
+      const rzpFiltered = state.txPayStatus === 'ALL'
+        ? allRzp
+        : allRzp.filter(r => String(r.status || '').toUpperCase() === state.txPayStatus);
+      const totalVerifiedSpend = allRzp
+        .filter(r => String(r.status || '').toUpperCase() === 'PAID')
+        .reduce((s, r) => s + Number(r.amountInr || 0), 0)
+        + purchases.reduce((s, p) => s + Number(p.totalPaidInr || 0), 0);
 
-      ${state.showPurchaseHistory ? `
-        <div class="card" style="padding:20px; margin-bottom:20px; overflow-x:auto;">
-          <h3 style="margin-bottom:12px;">Pass Purchase History &amp; Invoices</h3>
-          <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
-            <thead>
-              <tr style="text-align:left; border-bottom:1px solid var(--border-light);">
-                <th style="padding:8px;">Transaction Ref</th><th>Pass</th><th>Duration</th><th>Total Paid</th><th>Method</th><th>Validity</th><th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${data.purchaseHistory.map(p => `
-                <tr style="border-bottom:1px solid var(--border-light);">
-                  <td style="padding:10px 8px;" class="mono">${EW.esc(p.transactionRef)}</td>
-                  <td><strong>${EW.esc(p.passName)}</strong></td>
-                  <td>${p.durationMonths} mo</td>
-                  <td><strong>${EW.formatInr(p.totalPaidInr)}</strong></td>
-                  <td>${EW.esc(p.paymentMethod)}</td>
-                  <td class="mono">${EW.esc(p.validFrom)} → ${EW.esc(p.validUntil)}</td>
-                  <td><span class="badge badge-paid">${EW.esc(p.paymentStatus)}</span></td>
-                </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-        <div class="card" style="padding:20px; margin-bottom:20px; overflow-x:auto;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-            <h3 style="margin:0;">Razorpay Verified Gateway Transactions (${(rzpRows || []).length})</h3>
-            <span class="badge badge-approved">HMAC-SHA256 Verified</span>
+      const viewedItems = data.viewedItems || [];
+      const vc = data.viewCounts || { total: viewedItems.length, contactViews: 0, portfolioViews: 0 };
+      const searches = data.searchHistory || [];
+      const expenses = data.expensePayments || [];
+
+      const fmtDate = (iso) => {
+        if (!iso) return '—';
+        return String(iso).replace('T', ' ').slice(0, 16);
+      };
+
+      document.getElementById('dash-view').innerHTML = `
+        <div class="dash-page-head">
+          <div>
+            <h2>Transaction &amp; Activity History</h2>
+            <p class="dash-sub">Review Razorpay gateway payments, subscription pass invoices, artist contact unlocks, portfolio views, and studio expenses.</p>
           </div>
-          <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
-            <thead>
-              <tr style="text-align:left; border-bottom:1px solid var(--border-light);">
-                <th style="padding:8px;">Ref</th><th>Module</th><th>Order ID</th><th>Razorpay Payment ID</th><th>Amount</th><th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${(rzpRows || []).length ? rzpRows.map(r => `
-                <tr style="border-bottom:1px solid var(--border-light);">
-                  <td style="padding:8px;" class="mono"><strong>${EW.esc(r.internalTxnRef)}</strong></td>
-                  <td>${EW.esc(r.moduleType)}</td>
-                  <td class="mono">${EW.esc(r.razorpayOrderId)}</td>
-                  <td class="mono">${EW.esc(r.razorpayPaymentId || '—')}</td>
-                  <td><strong>${EW.formatInr(r.amountInr)}</strong></td>
-                  <td><span class="badge ${r.status === 'PAID' ? 'badge-approved' : 'badge-rejected'}">${EW.esc(r.status)}</span></td>
-                </tr>`).join('') : '<tr><td colspan="6" style="padding:12px; text-align:center; color:var(--text-muted);">No Razorpay transactions yet.</td></tr>'}
-            </tbody>
-          </table>
-        </div>` : ''}
-
-      <div class="card" style="padding:24px; margin-bottom:20px;">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px;">
-          <button class="btn ${state.txViewType === 'PORTFOLIO_VIEW' ? 'btn-primary' : 'btn-outline-dark'}" onclick="setTxViewType('PORTFOLIO_VIEW')">Portfolio Views</button>
-          <button class="btn ${state.txViewType === 'CONTACT_VIEW' ? 'btn-primary' : 'btn-outline-dark'}" onclick="setTxViewType('CONTACT_VIEW')">Contact Views</button>
+          <a href="/passes.html" class="btn btn-primary btn-sm">Upgrade / Renew Pass →</a>
         </div>
 
-        <div style="display:flex; gap:8px; margin-bottom:16px;">
-          <button class="btn btn-sm ${state.txTier === 'FREE' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTier('FREE')">Free</button>
-          <button class="btn btn-sm ${state.txTier === 'PAID' ? 'btn-primary' : 'btn-outline-dark'}" onclick="setTxTier('PAID')">Paid</button>
-          <button class="btn btn-sm ${state.txTier === 'ALL' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTier('ALL')">All</button>
-        </div>
-
-        <div style="text-align:center;">
-          <div style="font-weight:800; font-size:1.05rem;">
-            ${rem} contact views remaining of ${c.contactViewsTotal}
+        <div class="kpi-grid" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:18px;">
+          <div class="kpi-card">
+            <div class="kpi-label">Active Pass</div>
+            <div class="kpi-val" style="font-size:1.05rem;">${EW.esc(c.activePassName || 'No Active Pass')}</div>
+            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:4px;">${c.subscriptionExpiry ? 'Valid until ' + EW.esc(c.subscriptionExpiry) : 'Inactive'}</div>
           </div>
-          <div class="quota-track"><div class="quota-fill" style="width:${pct}%;"></div></div>
-          <a href="/passes.html" class="btn btn-primary btn-sm">UPGRADE PACKAGE</a>
+          <div class="kpi-card">
+            <div class="kpi-label">Contact Views Left</div>
+            <div class="kpi-val mono">${rem} / ${c.contactViewsTotal || 0}</div>
+            <div class="quota-track" style="height:7px; margin:6px 0 0;"><div class="quota-fill" style="width:${pct}%;"></div></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Portfolio Views</div>
+            <div class="kpi-val" style="font-size:1.05rem;">${EW.esc(portQuotaLabel)}</div>
+            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:4px;">Logged: ${vc.portfolioViews || 0} views · ${vc.contactViews || 0} unlocks</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Studio Spend</div>
+            <div class="kpi-val mono" style="color:var(--crimson);">${EW.formatInr(totalVerifiedSpend)}</div>
+            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:4px;">${allRzp.filter(r => r.status === 'PAID').length} Razorpay + ${purchases.length} pass txns</div>
+          </div>
         </div>
-      </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h3>${state.txViewType === 'CONTACT_VIEW' ? 'Viewed Contact' : 'Viewed Portfolios'}</h3>
-        <select class="form-select" style="width:190px;" onchange="setTxSort(this.value)">
-          <option value="RECENT" ${state.txSort === 'RECENT' ? 'selected' : ''}>Sort By: Recently viewed</option>
-          <option value="OLDEST" ${state.txSort === 'OLDEST' ? 'selected' : ''}>Sort By: Oldest first</option>
-        </select>
-      </div>
-      <div class="artists-grid">
-        ${data.viewedItems.map(item => renderArtistCard(item.artist)).join('') || '<div class="card" style="grid-column:span 4; padding:26px; text-align:center;">No view history in this filter yet.</div>'}
-      </div>`;
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+          <button type="button" class="btn btn-sm ${state.txTab === 'PAYMENTS' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTab('PAYMENTS')">1. Payments &amp; Invoices (${allRzp.length + purchases.length})</button>
+          <button type="button" class="btn btn-sm ${state.txTab === 'VIEWS' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTab('VIEWS')">2. Portfolio &amp; Contact History (${vc.total ?? viewedItems.length})</button>
+          <button type="button" class="btn btn-sm ${state.txTab === 'ACTIVITY' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTab('ACTIVITY')">3. Expenses &amp; Search History (${expenses.length + searches.length})</button>
+        </div>
+
+        ${state.txTab === 'PAYMENTS' ? `
+          <div class="card" style="padding:20px; margin-bottom:18px; overflow-x:auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;">Razorpay Verified Transactions (${rzpFiltered.length})</h3>
+                <div style="font-size:0.8rem; color:var(--text-muted);">Subscription passes, movie promo escrows &amp; boosts, spotlight promotions, and studio settlements.</div>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <span class="badge badge-approved">HMAC-SHA256 Verified</span>
+                <select class="form-select" style="width:165px;" onchange="setTxPayStatus(this.value)">
+                  <option value="ALL" ${state.txPayStatus === 'ALL' ? 'selected' : ''}>All Statuses</option>
+                  <option value="PAID" ${state.txPayStatus === 'PAID' ? 'selected' : ''}>Paid Only</option>
+                  <option value="CREATED" ${state.txPayStatus === 'CREATED' ? 'selected' : ''}>Pending / Created</option>
+                  <option value="FAILED" ${state.txPayStatus === 'FAILED' ? 'selected' : ''}>Failed</option>
+                  <option value="SIGNATURE_MISMATCH" ${state.txPayStatus === 'SIGNATURE_MISMATCH' ? 'selected' : ''}>Signature Mismatch</option>
+                </select>
+              </div>
+            </div>
+            <table class="ew-table">
+              <thead>
+                <tr><th>Ref</th><th>Date</th><th>Module</th><th>Order ID</th><th>Payment ID</th><th>Amount</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                ${rzpFiltered.length ? rzpFiltered.map(r => `
+                  <tr>
+                    <td class="mono"><strong>${EW.esc(r.internalTxnRef)}</strong></td>
+                    <td class="mono" style="font-size:0.78rem;">${EW.esc(fmtDate(r.verifiedAt || r.createdAt))}</td>
+                    <td><span class="badge badge-neutral">${EW.esc(String(r.moduleType || '').replace(/_/g, ' '))}</span></td>
+                    <td class="mono" style="font-size:0.78rem;">${EW.esc(r.razorpayOrderId || '—')}</td>
+                    <td class="mono" style="font-size:0.78rem;">${EW.esc(r.razorpayPaymentId || '—')}</td>
+                    <td><strong>${EW.formatInr(r.amountInr)}</strong></td>
+                    <td>
+                      <span class="badge ${r.status === 'PAID' ? 'badge-approved' : (r.status === 'CREATED' ? 'badge-pending' : 'badge-rejected')}">${EW.esc(r.status)}</span>
+                      ${r.failureReason ? `<div style="font-size:0.72rem; color:#991b1b; margin-top:2px;">${EW.esc(r.failureReason)}</div>` : ''}
+                    </td>
+                  </tr>`).join('') : '<tr><td colspan="7" style="padding:18px; text-align:center; color:var(--text-muted);">No Razorpay transactions matched this filter.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card" style="padding:20px; overflow-x:auto;">
+            <h3 style="margin-bottom:12px;">Pass Purchase History &amp; Invoices (${purchases.length})</h3>
+            <table class="ew-table">
+              <thead>
+                <tr><th>Transaction Ref</th><th>Pass Name</th><th>Duration</th><th>Total Paid</th><th>Method</th><th>Validity</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                ${purchases.length ? purchases.map(p => `
+                  <tr>
+                    <td class="mono">${EW.esc(p.transactionRef)}</td>
+                    <td><strong>${EW.esc(p.passName)}</strong></td>
+                    <td>${p.durationMonths} mo</td>
+                    <td><strong>${EW.formatInr(p.totalPaidInr)}</strong></td>
+                    <td>${EW.esc(p.paymentMethod)}</td>
+                    <td class="mono" style="font-size:0.8rem;">${EW.esc(p.validFrom)} → ${EW.esc(p.validUntil)}</td>
+                    <td><span class="badge badge-paid">${EW.esc(p.paymentStatus)}</span></td>
+                  </tr>`).join('') : '<tr><td colspan="7" style="padding:18px; text-align:center; color:var(--text-muted);">No subscription pass purchase invoices recorded yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+
+        ${state.txTab === 'VIEWS' ? `
+          <div class="card" style="padding:18px; margin-bottom:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm ${state.txViewType === 'ALL' ? 'btn-primary' : 'btn-outline-dark'}" onclick="setTxViewType('ALL')">All Views (${vc.total ?? 0})</button>
+                <button type="button" class="btn btn-sm ${state.txViewType === 'CONTACT_VIEW' ? 'btn-primary' : 'btn-outline-dark'}" onclick="setTxViewType('CONTACT_VIEW')">Contact Unlocks (${vc.contactViews ?? 0})</button>
+                <button type="button" class="btn btn-sm ${state.txViewType === 'PORTFOLIO_VIEW' ? 'btn-primary' : 'btn-outline-dark'}" onclick="setTxViewType('PORTFOLIO_VIEW')">Portfolio Views (${vc.portfolioViews ?? 0})</button>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select class="form-select" style="width:130px;" onchange="setTxTier(this.value)">
+                  <option value="ALL" ${state.txTier === 'ALL' ? 'selected' : ''}>All Tiers</option>
+                  <option value="PAID" ${state.txTier === 'PAID' ? 'selected' : ''}>Paid Quota</option>
+                  <option value="FREE" ${state.txTier === 'FREE' ? 'selected' : ''}>Free</option>
+                </select>
+                <select class="form-select" style="width:185px;" onchange="setTxProfType(this.value)">
+                  <option value="ALL" ${state.txProfType === 'ALL' ? 'selected' : ''}>All (Actor &amp; Influencer)</option>
+                  <option value="ACTOR" ${state.txProfType === 'ACTOR' ? 'selected' : ''}>Actors Only</option>
+                  <option value="INFLUENCER" ${state.txProfType === 'INFLUENCER' ? 'selected' : ''}>Influencers Only</option>
+                </select>
+                <select class="form-select" style="width:175px;" onchange="setTxSort(this.value)">
+                  <option value="RECENT" ${state.txSort === 'RECENT' ? 'selected' : ''}>Sort: Recently viewed</option>
+                  <option value="OLDEST" ${state.txSort === 'OLDEST' ? 'selected' : ''}>Sort: Oldest first</option>
+                </select>
+              </div>
+            </div>
+
+            ${viewedItems.length ? `
+              <div style="overflow-x:auto;">
+                <table class="ew-table">
+                  <thead><tr><th>Viewed At</th><th>Action</th><th>Tier</th><th>Professional</th><th>Type</th><th>City</th><th>Quick Actions</th></tr></thead>
+                  <tbody>
+                    ${viewedItems.map(item => {
+                      const a = item.artist || {};
+                      const isUnlock = item.viewType === 'CONTACT_VIEW';
+                      return `
+                        <tr>
+                          <td class="mono" style="font-size:0.78rem;">${EW.esc(fmtDate(item.viewedAt))}</td>
+                          <td><span class="badge ${isUnlock ? 'badge-approved' : 'badge-neutral'}">${isUnlock ? 'Contact Unlocked' : 'Portfolio Viewed'}</span></td>
+                          <td><span class="badge badge-neutral">${EW.esc(item.tierType || 'PAID')}</span></td>
+                          <td><strong style="cursor:pointer; color:var(--crimson-dark);" onclick="viewArtistPortfolio(${a.id})">${EW.esc(a.fullName || 'Professional')}</strong></td>
+                          <td>${a.professionalType === 'INFLUENCER' ? 'Influencer' : 'Actor'} · ${EW.esc(a.category || '')}</td>
+                          <td>${EW.esc(a.city || '—')}</td>
+                          <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline-dark btn-sm" onclick="viewArtistPortfolio(${a.id})">Portfolio</button>
+                            <button type="button" class="btn btn-outline-dark btn-sm" onclick="unlockArtistContact(${a.id})">${a.contactUnlocked ? '✓ Contact' : 'Unlock'}</button>
+                          </td>
+                        </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>` : '<div style="padding:22px; text-align:center; color:var(--text-muted);">No portfolio views or contact unlocks matched this filter yet.</div>'}
+          </div>
+
+          ${viewedItems.length ? `
+            <div class="artists-grid">
+              ${viewedItems.map(item => renderArtistCard(item.artist)).join('')}
+            </div>` : ''}
+        ` : ''}
+
+        ${state.txTab === 'ACTIVITY' ? `
+          <div style="display:grid; gap:18px;">
+            <div class="card" style="padding:20px; overflow-x:auto;">
+              <h3 style="margin-bottom:12px;">Production Expenses &amp; Artist Payout History (${expenses.length})</h3>
+              <table class="ew-table">
+                <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead>
+                <tbody>
+                  ${expenses.length ? expenses.map(ex => `
+                    <tr>
+                      <td class="mono" style="font-size:0.8rem;">${EW.esc(ex.expenseDate || '—')}</td>
+                      <td><strong>${EW.esc(ex.title)}</strong></td>
+                      <td>${EW.esc(ex.category || 'Production')}</td>
+                      <td><strong>${EW.formatInr(ex.amountInr)}</strong></td>
+                      <td>${EW.esc(ex.paymentMethod || '—')}</td>
+                      <td><span class="badge ${EW_OPS.opBadge(ex.paymentStatus)}">${EW.esc(ex.paymentStatus)}</span></td>
+                    </tr>`).join('') : '<tr><td colspan="6" style="padding:18px; text-align:center; color:var(--text-muted);">No production expenses or artist payouts recorded yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card" style="padding:20px; overflow-x:auto;">
+              <h3 style="margin-bottom:12px;">Recent Talent Search History (${searches.length})</h3>
+              <table class="ew-table">
+                <thead><tr><th>Searched At</th><th>Category</th><th>City</th><th>Keyword</th><th>Action</th></tr></thead>
+                <tbody>
+                  ${searches.length ? searches.map(s => `
+                    <tr>
+                      <td class="mono" style="font-size:0.78rem;">${EW.esc(fmtDate(s.searchedAt))}</td>
+                      <td>${EW.esc(s.category || 'All')}</td>
+                      <td>${EW.esc(s.city || 'Any')}</td>
+                      <td>${EW.esc(s.keyword || '—')}</td>
+                      <td><button type="button" class="btn btn-outline-dark btn-sm" onclick="reRunSearchHistory('${EW.esc(s.category || 'All')}', '${EW.esc(s.city || '')}', '${EW.esc(s.keyword || '')}')">Search Again →</button></td>
+                    </tr>`).join('') : '<tr><td colspan="5" style="padding:18px; text-align:center; color:var(--text-muted);">No recent talent searches logged yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ''}
+      `;
     } catch (err) {
       showDashError('Unable to Load Transaction History', err);
     }
   }
 
-  window.togglePurchaseHistory = (v) => { state.showPurchaseHistory = v; renderTransactions(); };
+  window.setTxTab = (t) => { state.txTab = t; renderTransactions(); };
+  window.setTxPayStatus = (st) => { state.txPayStatus = st; renderTransactions(); };
   window.setTxViewType = (v) => { state.txViewType = v; renderTransactions(); };
   window.setTxTier = (v) => { state.txTier = v; renderTransactions(); };
   window.setTxSort = (v) => { state.txSort = v; renderTransactions(); };
+  window.setTxProfType = (v) => { state.txProfType = v; renderTransactions(); };
+  window.reRunSearchHistory = (category, city, keyword) => {
+    state.activeSection = 'search';
+    document.querySelectorAll('.side-link').forEach(b => b.classList.toggle('active', b.dataset.sec === 'search'));
+    renderSearchArtists({
+      sortBy: 'Relevant',
+      professionalType: 'ALL',
+      category: category || 'All',
+      gender: 'All',
+      agency: 'All',
+      ageMin: 0,
+      ageMax: 75,
+      city: city || '',
+      expertise: 'All',
+      language: '',
+      skills: '',
+      keyword: keyword || '',
+      videoOnly: false,
+      verifiedOnly: false,
+      recordHistory: false
+    });
+  };
 
   // ================= SHARED ARTIST CARD & MODALS =================
   function renderArtistCard(a, appMeta = null) {
     const checked = state.selectedArtistIds.has(a.id) ? 'checked' : '';
+    const skillChips = String(a.skills || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const shownSkills = skillChips.slice(0, 4);
+    const extraSkillCount = Math.max(0, skillChips.length - shownSkills.length);
+
     return `
       <div class="artist-card">
-        <div class="artist-img-wrap">
-          <input type="checkbox" class="artist-check" data-id="${a.id}" ${checked} onchange="onArtistCheck(this)">
-          <img src="${EW.safeImg(a.avatarUrl, a.fullName)}" alt="${EW.esc(a.fullName)}">
-          ${a.profileVerified ? '<span class="verified-corner">✓ Verified</span>' : ''}
-          ${a.matchScore ? `<span class="showcase-ribbon" style="bottom:auto; top:10px; right:${a.profileVerified ? '74px' : '8px'};">${a.matchScore}% MATCH</span>` : (a.showcaseBadge ? '<span class="showcase-ribbon">SHOWCASE</span>' : '')}
-          ${a.hasVideo ? `<button type="button" class="video-pill" onclick="playVideoModal('${EW.esc(a.videoUrl)}', '${EW.esc(a.fullName)} — ${EW.esc(a.videoTitle || 'Audition')}')">▶ Video</button>` : ''}
+        <div class="artist-cover-strip">
+          <label class="artist-check-wrap" title="Select candidate">
+            <input type="checkbox" class="artist-check" data-id="${a.id}" ${checked} onchange="onArtistCheck(this)">
+          </label>
+          <div class="artist-cover-badges">
+            <span class="verified-corner" style="background:${a.professionalType === 'INFLUENCER' ? '#7C3AED' : '#1E293B'};">${a.professionalType === 'INFLUENCER' ? 'Influencer' : 'Actor'}</span>
+            ${a.hasVideo ? `<button type="button" class="video-pill" onclick="playVideoModal('${EW.esc(a.videoUrl)}', '${EW.esc(a.fullName)} — ${EW.esc(a.videoTitle || 'Audition')}')">▶ Showreel</button>` : ''}
+            ${a.matchScore ? `<span class="showcase-ribbon">${a.matchScore}% MATCH</span>` : (a.showcaseBadge ? '<span class="showcase-ribbon">★ SHOWCASE</span>' : '')}
+            ${a.profileVerified ? '<span class="verified-corner">✓ Verified</span>' : ''}
+          </div>
         </div>
+
+        <div class="artist-identity-row">
+          <div class="artist-avatar-frame" onclick="viewArtistPortfolio(${a.id})" title="View full portfolio">
+            <img src="${EW.safeImg(a.avatarUrl, a.fullName)}" alt="${EW.esc(a.fullName)}">
+          </div>
+          <div class="artist-identity-meta">
+            <div class="artist-name-link" onclick="viewArtistPortfolio(${a.id})">${EW.esc(a.fullName)}</div>
+            <div class="artist-role-sub">${EW.esc(a.secondaryRoles || a.category || 'Performing Artist')}</div>
+          </div>
+        </div>
+
         <div class="artist-body">
-          <div style="font-weight:800; font-size:0.98rem; color:var(--crimson-dark); cursor:pointer;" onclick="viewArtistPortfolio(${a.id})">${EW.esc(a.fullName)}</div>
-          <div style="font-size:0.78rem; color:var(--text-muted);">${EW.esc(a.secondaryRoles || a.category)}</div>
-          <div style="font-size:0.78rem; font-weight:600;">${EW.esc(a.city)} · ${a.age} yrs · ${EW.esc(a.expertise)}</div>
-          ${a.skills ? `<div style="font-size:0.72rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${EW.esc(a.skills)}</div>` : ''}
-          ${a.matchReasons && a.matchReasons.length ? `<div style="font-size:0.7rem; color:#0D7F44; font-weight:700;">${EW.esc(a.matchReasons.slice(0, 2).join(' · '))}</div>` : ''}
+          <div class="artist-facts-row">
+            ${a.city ? `<span class="artist-fact-pill">📍 ${EW.esc(a.city)}</span>` : ''}
+            ${a.age ? `<span class="artist-fact-pill">${EW.esc(a.age)} yrs</span>` : ''}
+            ${a.expertise ? `<span class="artist-fact-pill">${EW.esc(a.expertise)}</span>` : ''}
+          </div>
+
+          ${shownSkills.length ? `
+            <div class="artist-skills-row">
+              ${shownSkills.map(sk => `<span class="artist-skill-chip">${EW.esc(sk)}</span>`).join('')}
+              ${extraSkillCount > 0 ? `<span class="artist-skill-chip">+${extraSkillCount} more</span>` : ''}
+            </div>` : ''}
+
+          ${a.matchReasons && a.matchReasons.length ? `<div style="font-size:0.74rem; color:#0D7F44; font-weight:700;">✓ ${EW.esc(a.matchReasons.slice(0, 2).join(' · '))}</div>` : ''}
+
           ${appMeta ? `
-            <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center; margin-top:2px;">
-              <span class="badge ${EW_OPS.opBadge(appMeta.applicationStatus)}">${EW.esc(appMeta.applicationStatus)}</span>
-              ${appMeta.backupCandidate ? '<span class="badge badge-pending">BACKUP</span>' : ''}
-              ${appMeta.rating ? `<span style="color:#D97706; font-size:0.76rem; font-weight:800;">★ ${appMeta.rating}/5</span>` : ''}
+            <div class="artist-app-box">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+                <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+                  <span class="badge ${EW_OPS.opBadge(appMeta.applicationStatus)}">${EW.esc(String(appMeta.applicationStatus || '').replace(/_/g, ' '))}</span>
+                  ${appMeta.backupCandidate ? '<span class="badge badge-pending">BACKUP</span>' : ''}
+                </div>
+                ${appMeta.rating ? `<span style="color:#D97706; font-size:0.78rem; font-weight:800;">★ ${appMeta.rating}/5</span>` : ''}
+              </div>
+              ${appMeta.roleName ? `<div style="font-size:0.76rem; color:var(--crimson-dark); font-weight:700;">Applied Role: ${EW.esc(appMeta.assignedRole || appMeta.roleName)}</div>` : ''}
+              ${appMeta.coverMessage ? `<div style="font-size:0.74rem; color:var(--text-body); line-height:1.35;" title="${EW.esc(appMeta.coverMessage)}">"${EW.esc(appMeta.coverMessage.length > 90 ? appMeta.coverMessage.slice(0, 90) + '…' : appMeta.coverMessage)}"</div>` : ''}
+              ${appMeta.portfolioUrl ? `<div style="font-size:0.74rem;"><a href="${EW.esc(appMeta.portfolioUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--crimson); font-weight:700;">External Portfolio ↗</a></div>` : ''}
+              ${appMeta.internalComment ? `<div style="font-size:0.74rem; color:var(--text-muted); font-style:italic;">Panel Note: "${EW.esc(appMeta.internalComment)}"</div>` : ''}
             </div>
-            ${appMeta.roleName ? `<div style="font-size:0.72rem; color:var(--crimson-dark); font-weight:700;">Role: ${EW.esc(appMeta.assignedRole || appMeta.roleName)}</div>` : ''}
-            ${appMeta.coverMessage ? `<div style="font-size:0.71rem; color:var(--text-body); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${EW.esc(appMeta.coverMessage)}">Note: "${EW.esc(appMeta.coverMessage)}"</div>` : ''}
-            ${appMeta.portfolioUrl ? `<div style="font-size:0.7rem;"><a href="${EW.esc(appMeta.portfolioUrl)}" target="_blank" style="color:var(--crimson); font-weight:700;">Portfolio Link ↗</a></div>` : ''}
-            ${appMeta.internalComment ? `<div style="font-size:0.72rem; color:var(--text-muted);">"${EW.esc(appMeta.internalComment)}"</div>` : ''}
-            <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px;">
-              <button type="button" class="icon-btn" onclick="openAppReviewModal(${appMeta.applicationId})">Review/Rate</button>
+            <div class="artist-app-actions">
+              <button type="button" class="icon-btn" onclick="openAppReviewModal(${appMeta.applicationId})">Review / Rate</button>
               <button type="button" class="icon-btn" onclick="quickAppStatus(${appMeta.applicationId}, 'SHORTLISTED')">Shortlist</button>
               <button type="button" class="icon-btn" style="color:#0D7F44;" onclick="quickAppStatus(${appMeta.applicationId}, 'SELECTED')">Select</button>
               <button type="button" class="icon-btn" onclick="EW_OPS.openSendOfferModal({applicationId:${appMeta.applicationId}, artistName:'${EW.esc(a.fullName)}', assignedRole:'${EW.esc(appMeta.assignedRole || appMeta.roleName || '')}'})">Offer</button>
               <button type="button" class="icon-btn" style="color:#9B1C1C;" onclick="quickAppStatus(${appMeta.applicationId}, 'REJECTED')">Reject</button>
             </div>` : ''}
+
           <div class="artist-actions">
-            <button type="button" class="icon-btn ${a.saved ? 'active' : ''}" onclick="toggleSaveArtist(${a.id}, this)" title="Favorite">♥</button>
-            <button type="button" class="icon-btn" onclick="viewArtistPortfolio(${a.id})">Portfolio</button>
-            <button type="button" class="icon-btn ${a.contactUnlocked ? 'active' : ''}" onclick="unlockArtistContact(${a.id})">${a.contactUnlocked ? 'Unlocked' : '📞 Contact'}</button>
+            <button type="button" class="icon-btn ${a.saved ? 'active' : ''}" onclick="toggleSaveArtist(${a.id}, this)" title="Save to Favorites">♥</button>
+            <button type="button" class="icon-btn" onclick="viewArtistPortfolio(${a.id})">View Portfolio</button>
+            <button type="button" class="icon-btn ${a.contactUnlocked ? 'active' : ''}" onclick="unlockArtistContact(${a.id})">${a.contactUnlocked ? '✓ Unlocked' : '📞 Contact'}</button>
           </div>
         </div>
       </div>`;
@@ -2411,9 +2693,12 @@
   }
 
   window.openPitchInvestorModal = async (investorUserId, investorLabel) => {
-    const projects = await EW.api('/api/dashboard/projects?filter=ALL');
+    const allProjects = await EW.api('/api/dashboard/projects?filter=ALL');
+    const projects = (allProjects || []).filter(p =>
+      String(p.fundraisingApprovalStatus || '').toUpperCase() === 'APPROVED' && p.openForInvestment === true
+    );
     if (!projects.length) {
-      EW.toast('Post at least one project before pitching an investor.', 'error');
+      EW.toast('No Admin-approved fundraising projects yet. Submit a Fundraising Request and get Admin approval before pitching investors.', 'error');
       return;
     }
     const defProj = projects.find(p => Number(p.id) === Number(preselectedPitchProjectId)) || projects[0];
@@ -2421,18 +2706,18 @@
     document.getElementById('am-body').innerHTML = `
       <form id="studio-pitch-form" style="display:grid; gap:12px;">
         <div>
-          <label class="form-label">Select Studio Project *</label>
+          <label class="form-label">Select Admin-Approved Project *</label>
           <select id="sp-project" class="form-select" required>
-            ${projects.map(p => `<option value="${p.id}" ${Number(p.id) === Number(defProj.id) ? 'selected' : ''}>${EW.esc(p.projectTitle)} (${EW.esc(p.projectType)} · Goal: ${EW.formatInr(p.fundingGoal || 0)})</option>`).join('')}
+            ${projects.map(p => `<option value="${p.id}" ${Number(p.id) === Number(defProj.id) ? 'selected' : ''}>${EW.esc(p.projectTitle)} (${EW.esc(p.projectType)} · Goal: ${EW.formatInr(p.fundingGoal || p.requiredInvestmentAmount || 0)})</option>`).join('')}
           </select>
         </div>
         <div>
           <label class="form-label">Investment Ask Amount (INR) *</label>
-          <input id="sp-ask" type="number" min="1" required class="form-control" value="${Number(defProj.fundingGoal || 500000)}">
+          <input id="sp-ask" type="number" min="1" required class="form-control" value="${Number(defProj.fundingGoal || defProj.requiredInvestmentAmount || 500000)}">
         </div>
         <div>
           <label class="form-label">Proposed Equity / Rev-Share Terms *</label>
-          <input id="sp-terms" required class="form-control" value="${EW.esc(defProj.equityOrRevShareTerms || 'Equity / Revenue Share')}" placeholder="e.g. 12% Equity with streaming recoupment priority">
+          <input id="sp-terms" required class="form-control" value="${EW.esc(defProj.expectedReturns || defProj.equityOrRevShareTerms || 'Equity / Revenue Share')}" placeholder="e.g. 12% Equity with streaming recoupment priority">
         </div>
         <div>
           <label class="form-label">Pitch Message *</label>
@@ -2444,6 +2729,12 @@
         </div>
       </form>`;
     document.getElementById('artist-modal').classList.add('open');
+    document.getElementById('sp-project').addEventListener('change', (ev) => {
+      const chosen = projects.find(p => Number(p.id) === Number(ev.target.value));
+      if (!chosen) return;
+      document.getElementById('sp-ask').value = Number(chosen.fundingGoal || chosen.requiredInvestmentAmount || 500000);
+      document.getElementById('sp-terms').value = chosen.expectedReturns || chosen.equityOrRevShareTerms || 'Equity / Revenue Share';
+    });
     document.getElementById('studio-pitch-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {
@@ -2466,21 +2757,109 @@
   };
 
   window.openStudioDealRoom = async (dealId, dealLabel) => {
-    const msgs = await EW.api(`/api/dashboard/investments/deals/${dealId}/messages`);
+    const [msgs, deals] = await Promise.all([
+      EW.api(`/api/dashboard/investments/deals/${dealId}/messages`),
+      EW.api('/api/dashboard/investments/deals').catch(() => [])
+    ]);
+    const deal = (deals || []).find(x => Number(x.dealId) === Number(dealId)) || {};
+    const tranches = Array.isArray(deal.tranches) ? deal.tranches : [];
+    const payouts = Array.isArray(deal.payouts) ? deal.payouts : [];
+    const tsStatus = String(deal.termSheetStatus || 'NONE').toUpperCase();
+
     document.getElementById('am-title').textContent = `Deal Room — ${dealLabel}`;
     document.getElementById('am-body').innerHTML = `
-      <div id="studio-deal-thread" style="max-height:280px; overflow-y:auto; padding:12px; background:#FAF7F2; border:1px solid var(--border-light); border-radius:12px; margin-bottom:12px;">
-        ${msgs.length ? msgs.map(m => `
-          <div style="padding:8px 10px; background:#fff; border:1px solid var(--border-light); border-radius:8px; margin-bottom:8px; font-size:0.86rem;">
-            <strong>${EW.esc(m.senderName)} <span class="badge badge-neutral">${EW.esc(m.senderRoleLabel)}</span></strong>
-            <div style="margin-top:4px;">${EW.esc(m.messageText)}</div>
-          </div>`).join('') : '<div style="color:var(--text-muted); font-size:0.86rem;">No notes yet. Send the first message below.</div>'}
-      </div>
-      <form id="studio-deal-msg-form" style="display:flex; gap:8px;">
-        <input id="studio-deal-msg-inp" class="form-control" required placeholder="Reply to investor in Deal Room...">
-        <button type="submit" class="btn btn-primary btn-sm">Send</button>
-      </form>`;
+      <div style="display:grid; gap:14px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:10px 12px; background:var(--bg-ivory); border-radius:10px; font-size:0.82rem;">
+          <span><strong>Stage:</strong> ${EW.esc(String(deal.dealStage || 'DUE_DILIGENCE').replace(/_/g, ' '))}</span>
+          <span>· <strong>Syndicate Funded:</strong> ${EW.formatInr(deal.amountRaised || 0)} / ${EW.formatInr(deal.fundingGoal || 0)} (${Number(deal.coInvestorsCount || 0)} co-investor${Number(deal.coInvestorsCount || 0) === 1 ? '' : 's'})</span>
+          <span>· <strong>Realized Payouts:</strong> ${EW.formatInr(deal.actualReturnedAmount || 0)}</span>
+        </div>
+
+        <div style="border:1px solid var(--border-light); border-radius:12px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong>1. Deal Room Messages (${msgs.length})</strong>
+          </div>
+          <div id="studio-deal-thread" style="max-height:200px; overflow-y:auto; padding:10px; background:#FAF7F2; border:1px solid var(--border-light); border-radius:10px; margin-bottom:10px;">
+            ${msgs.length ? msgs.map(m => `
+              <div style="padding:7px 9px; background:#fff; border:1px solid var(--border-light); border-radius:8px; margin-bottom:6px; font-size:0.84rem;">
+                <strong>${EW.esc(m.senderName)} <span class="badge badge-neutral">${EW.esc(m.senderRoleLabel)}</span></strong>
+                <div style="margin-top:3px;">${EW.esc(m.messageText)}</div>
+              </div>`).join('') : '<div style="color:var(--text-muted); font-size:0.84rem;">No notes yet. Send the first message below.</div>'}
+          </div>
+          <form id="studio-deal-msg-form" style="display:flex; gap:8px;">
+            <input id="studio-deal-msg-inp" class="form-control" required placeholder="Reply to investor in Deal Room...">
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+          </form>
+        </div>
+
+        <div style="border:1px solid var(--border-light); border-radius:12px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <strong>2. Digital Term Sheet &amp; E-Signature</strong>
+            <span class="badge ${tsStatus === 'SIGNED' ? 'badge-approved' : (tsStatus === 'SENT' ? 'badge-pending' : 'badge-neutral')}">${EW.esc(tsStatus)}</span>
+          </div>
+          ${tsStatus === 'SIGNED' ? `
+            <div style="padding:10px; background:#ecfdf5; border-radius:8px; font-size:0.84rem; color:#065f46;">
+              ✓ <strong>${EW.esc(deal.termSheetTitle || 'Term Sheet')}</strong> signed by <strong>${EW.esc(deal.termSheetSignedBy)}</strong> on ${EW.esc(String(deal.termSheetSignedAt || '').slice(0, 10))}
+              <div style="margin-top:4px;">${EW.esc(deal.agreedTerms || '')}</div>
+            </div>` : `
+            <form id="studio-termsheet-form" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <input id="sts-title" class="form-control" required value="${EW.esc(deal.termSheetTitle || 'Co-Production & Equity Term Sheet')}" placeholder="Term Sheet Title">
+              <input id="sts-equity" type="number" step="0.5" min="0" max="100" class="form-control" value="${EW.esc(deal.equityOrSharePercent ?? 12)}" placeholder="Equity / Share %">
+              <input id="sts-recoup" class="form-control" style="grid-column:span 2;" value="${EW.esc(deal.recoupmentPriority || '1st Priority OTT & Theatrical Recoupment')}" placeholder="Recoupment Priority">
+              <input id="sts-notes" class="form-control" style="grid-column:span 2;" value="${EW.esc(deal.termSheetNotes || '')}" placeholder="Lock-in period, credits, board/audit rights...">
+              <div style="grid-column:span 2; display:flex; justify-content:flex-end;">
+                <button type="submit" class="btn btn-dark btn-sm">${tsStatus === 'SENT' ? 'Update &amp; Resend Term Sheet →' : 'Send Digital Term Sheet for E-Sign →'}</button>
+              </div>
+            </form>`}
+        </div>
+
+        <div style="border:1px solid var(--border-light); border-radius:12px; padding:12px;">
+          <strong style="display:block; margin-bottom:8px;">3. Production Milestone Proofs (Razorpay Tranche Releases)</strong>
+          ${tranches.length ? `
+            <div style="display:grid; gap:6px; margin-bottom:10px; font-size:0.82rem;">
+              ${tranches.map(t => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:#FAF7F2; border-radius:8px; flex-wrap:wrap;">
+                  <span><strong>${EW.esc(t.trancheId)} (${EW.esc(t.stage)})</strong> · ${EW.formatInr(t.amount)}</span>
+                  <span class="badge ${t.status === 'RELEASED' ? 'badge-approved' : (t.status === 'PROOF_SUBMITTED' ? 'badge-pending' : 'badge-neutral')}">${EW.esc(t.status)}</span>
+                  ${t.proofUrl ? `<a href="${EW.esc(t.proofUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--crimson); font-weight:700;">Proof ↗</a>` : ''}
+                </div>`).join('')}
+            </div>
+            <form id="studio-tranche-proof-form" style="display:grid; grid-template-columns:140px 1fr 1fr auto; gap:8px; align-items:center;">
+              <select id="stp-id" class="form-select">
+                ${tranches.map(t => `<option value="${EW.esc(t.trancheId)}">${EW.esc(t.trancheId)} (${EW.esc(t.stage)})</option>`).join('')}
+              </select>
+              <input id="stp-title" class="form-control" required placeholder="Proof title (e.g. Rough Cut Screener)">
+              <input id="stp-url" type="url" class="form-control" placeholder="https://drive.google.com/...">
+              <button type="submit" class="btn btn-outline-dark btn-sm">Submit Proof</button>
+            </form>` : '<div style="font-size:0.82rem; color:var(--text-muted);">Tranches initialize once the investor commits funds.</div>'}
+        </div>
+
+        <div style="border:1px solid var(--border-light); border-radius:12px; padding:12px;">
+          <strong style="display:block; margin-bottom:8px;">4. ROI &amp; Recoupment Payout Distribution Ledger (${payouts.length})</strong>
+          ${payouts.length ? `
+            <div style="display:grid; gap:6px; margin-bottom:10px; font-size:0.8rem;">
+              ${payouts.map(po => `
+                <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#ecfdf5; border-radius:8px;">
+                  <span><strong>${EW.esc(po.payoutCode)}</strong> · ${EW.esc(po.revenueSource)} (${EW.esc(po.payoutDate)})</span>
+                  <span>Gross ${EW.formatInr(po.grossCollectionInr)} → <strong>Investor Payout ${EW.formatInr(po.investorPayoutInr)}</strong></span>
+                </div>`).join('')}
+            </div>` : ''}
+          <form id="studio-payout-form" style="display:grid; grid-template-columns:150px 1fr 1fr auto; gap:8px; align-items:center;">
+            <select id="spo-source" class="form-select">
+              <option value="OTT_STREAMING">OTT Streaming</option>
+              <option value="THEATRICAL">Theatrical Box Office</option>
+              <option value="SATELLITE">Satellite Rights</option>
+              <option value="MUSIC_RIGHTS">Music Rights</option>
+              <option value="OTHER">Other Revenue</option>
+            </select>
+            <input id="spo-gross" type="number" min="1" class="form-control" required placeholder="Gross Collection (INR)">
+            <input id="spo-payout" type="number" min="1" class="form-control" required placeholder="Investor Payout (INR)">
+            <button type="submit" class="btn btn-primary btn-sm">Log ROI Payout</button>
+          </form>
+        </div>
+      </div>`;
     document.getElementById('artist-modal').classList.add('open');
+
     document.getElementById('studio-deal-msg-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const inp = document.getElementById('studio-deal-msg-inp');
@@ -2491,6 +2870,55 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messageText: txt })
       });
+      await openStudioDealRoom(dealId, dealLabel);
+    });
+
+    document.getElementById('studio-termsheet-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      await EW.api(`/api/dashboard/investments/deals/${dealId}/term-sheet`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          termSheetTitle: document.getElementById('sts-title').value.trim(),
+          equityOrSharePercent: Number(document.getElementById('sts-equity').value || 0),
+          recoupmentPriority: document.getElementById('sts-recoup').value.trim(),
+          termSheetNotes: document.getElementById('sts-notes').value.trim()
+        })
+      });
+      EW.toast('Digital Term Sheet sent to investor for e-signature!');
+      await renderInvestorsSection();
+      await openStudioDealRoom(dealId, dealLabel);
+    });
+
+    document.getElementById('studio-tranche-proof-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const trancheId = document.getElementById('stp-id').value;
+      await EW.api(`/api/dashboard/investments/deals/${dealId}/tranches/${encodeURIComponent(trancheId)}/submit-proof`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          proofTitle: document.getElementById('stp-title').value.trim(),
+          proofUrl: document.getElementById('stp-url').value.trim()
+        })
+      });
+      EW.toast(`Milestone proof submitted for ${trancheId}! Investor notified.`);
+      await renderInvestorsSection();
+      await openStudioDealRoom(dealId, dealLabel);
+    });
+
+    document.getElementById('studio-payout-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      await EW.api(`/api/dashboard/investments/deals/${dealId}/payouts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          revenueSource: document.getElementById('spo-source').value,
+          grossCollectionInr: Number(document.getElementById('spo-gross').value || 0),
+          investorPayoutInr: Number(document.getElementById('spo-payout').value || 0)
+        })
+      });
+      EW.toast('ROI payout recorded & Investor Analytics updated!');
+      await renderInvestorsSection();
       await openStudioDealRoom(dealId, dealLabel);
     });
   };
@@ -2508,13 +2936,17 @@
     const invProjectOpts = externalProjects.length ? externalProjects : (allProjects || []);
 
     const renderDirectoryCards = (list) => list.length ? list.map(inv => `
-      <div class="card" style="padding:18px; display:flex; flex-direction:column; gap:8px;">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+      <div class="card" style="padding:18px; display:flex; flex-direction:column; gap:8px; ${inv.isPromoted ? 'border:2px solid #f59e0b; background:#fffdf7;' : ''}">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
           <div>
             <strong>${EW.esc(inv.investorName)}</strong>
             ${inv.firmName ? `<div style="font-size:0.82rem; color:var(--text-muted);">${EW.esc(inv.firmName)}</div>` : ''}
           </div>
-          ${inv.verified ? '<span class="badge badge-approved">✓ Verified</span>' : '<span class="badge badge-neutral">Registered</span>'}
+          <div style="display:flex; gap:4px; flex-wrap:wrap;">
+            ${inv.isPromoted ? '<span class="badge" style="background:#f59e0b;color:#fff;">★ Promoted</span>' : ''}
+            ${inv.subscriptionTier && inv.subscriptionTier !== 'FREE' ? `<span class="badge" style="background:#7c3aed;color:#fff;">${EW.esc(inv.subscriptionTier)}</span>` : ''}
+            ${(inv.isVerified || inv.verified) ? '<span class="badge badge-approved">✓ Verified</span>' : '<span class="badge badge-neutral">Registered</span>'}
+          </div>
         </div>
         <div style="font-size:0.82rem;"><strong>Model:</strong> ${EW.esc(inv.investmentModel)} · <strong>City:</strong> ${EW.esc(inv.city || 'India')}</div>
         <div style="font-size:0.82rem;"><strong>Ticket Range:</strong> ${EW.formatInr(inv.minTicketSize)} – ${inv.maxTicketSize > 0 ? EW.formatInr(inv.maxTicketSize) : 'Flexible'}</div>
@@ -2527,7 +2959,7 @@
       <div class="dash-page-head">
         <div>
           <h2>Fundraising &amp; Investment Management</h2>
-          <p class="dash-sub">Submit movie fundraising requests for mandatory Admin approval, inspect project budgets, pitch verified investors, and manage Deal Rooms.</p>
+          <p class="dash-sub">Submit movie fundraising requests for mandatory Admin approval, pitch verified investors, and manage Deal Rooms.</p>
         </div>
       </div>
 
@@ -2567,11 +2999,18 @@
               <input id="fr-terms" class="form-control" required placeholder="e.g. 15% Equity + Streaming recoupment priority" value="${EW.esc(invProjectOpts[0].expectedReturns || invProjectOpts[0].equityOrRevShareTerms || '')}">
             </div>
             <div style="grid-column:span 2;">
+              <label class="form-label">NDA-Protected Pitch Deck URL (PDF / Drive / DocSend)</label>
+              <input id="fr-pitch-deck" type="url" class="form-control" placeholder="https://..." value="${EW.esc(invProjectOpts[0].pitchDeckUrl || '')}">
+            </div>
+            <div style="grid-column:span 2;">
               <label class="form-label">Investment Proposal *</label>
               <textarea id="fr-proposal" class="form-textarea" required placeholder="Detailed commercial breakdown, distribution plan &amp; investor security...">${EW.esc(invProjectOpts[0].investmentProposal || invProjectOpts[0].logline || '')}</textarea>
             </div>
             <div style="grid-column:span 2; display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap;">
-              <button type="button" id="fr-view-budget-btn" class="btn btn-outline-dark btn-sm">View Selected Project Budget Breakdown</button>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="fr-view-budget-btn" class="btn btn-outline-dark btn-sm">View Selected Project Budget Breakdown</button>
+                <button type="button" onclick="switchSection('budget')" class="btn btn-outline-dark btn-sm">+ Manage Line-Item Budget</button>
+              </div>
               <button type="submit" class="btn btn-primary btn-sm">Submit Fundraising Request for Admin Approval →</button>
             </div>
           </form>
@@ -2581,17 +3020,25 @@
         ${(fundraisingRequests || []).length ? `
           <div style="overflow-x:auto;">
             <table class="ew-table">
-              <thead><tr><th>Code</th><th>Movie Project</th><th>Requested</th><th>Total Budget</th><th>Admin Status</th><th>Admin Remarks</th></tr></thead>
+              <thead><tr><th>Code</th><th>Movie Project</th><th>Requested</th><th>Syndicate Progress</th><th>Studio Traction</th><th>Admin Status</th><th>Admin Remarks</th></tr></thead>
               <tbody>
-                ${fundraisingRequests.map(r => `
+                ${fundraisingRequests.map(r => {
+                  const pct = Number(r.fundingProgressPct || 0);
+                  const rd = r.readiness || {};
+                  return `
                   <tr>
-                    <td class="mono">${EW.esc(r.requestCode)}</td>
+                    <td class="mono">${EW.esc(r.requestCode || ('FR-' + String(r.id).padStart(5, '0')))}</td>
                     <td><strong>${EW.esc(r.projectTitle)}</strong></td>
                     <td>${EW.formatInr(r.requiredInvestmentAmount)}</td>
-                    <td>${EW.formatInr(r.totalProjectBudget)}</td>
+                    <td>
+                      <div style="font-size:0.78rem; font-weight:700;">${pct}% · ${EW.formatInr(r.amountRaised || 0)} (${Number(r.syndicateInvestorsCount || 0)} co-investor${Number(r.syndicateInvestorsCount || 0) === 1 ? '' : 's'})</div>
+                      <div style="height:6px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-top:3px;"><div style="width:${pct}%; height:100%; background:${r.isFullyFunded ? '#047857' : 'var(--crimson)'};"></div></div>
+                    </td>
+                    <td style="font-size:0.78rem;">${Number(rd.confirmedCastCount || 0)} Cast · ${Number(rd.activePromoRequestsCount || 0)} Promos</td>
                     <td><span class="badge ${EW_OPS.opBadge(r.status)}">${EW.esc(r.status)}</span></td>
                     <td>${EW.esc(r.adminRemarks || 'Awaiting finance team review')}</td>
-                  </tr>`).join('')}
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>` : '<p style="color:var(--text-muted);">No fundraising requests submitted yet.</p>'}
@@ -2619,24 +3066,38 @@
       </div>
 
       <div class="card" style="padding:18px; margin-bottom:18px;">
-        <h3 style="margin-bottom:12px;">3. Outgoing Direct Investor Pitches (${outgoingRequests.length})</h3>
+        <h3 style="margin-bottom:12px;">3. Investor Funding Requests &amp; Direct Pitches (${outgoingRequests.length})</h3>
         ${outgoingRequests.length ? `
           <div style="overflow-x:auto;">
             <table class="ew-table">
-              <thead><tr><th>Code</th><th>Project</th><th>Investor</th><th>Ask Amount</th><th>Status</th><th>Response Note</th></tr></thead>
+              <thead><tr><th>Code</th><th>Direction &amp; Priority</th><th>Project</th><th>Investor</th><th>Ask Amount</th><th>Status</th><th>Response / Actions</th></tr></thead>
               <tbody>
                 ${outgoingRequests.map(r => `
-                  <tr>
+                  <tr style="${r.priorityLevel === 'VIP' ? 'background:#faf5ff;' : (r.priorityLevel === 'HIGH' ? 'background:#fff5f7;' : '')}">
                     <td class="mono">${EW.esc(r.requestCode)}</td>
+                    <td>
+                      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                        <span class="badge ${r.direction === 'INVESTOR_TO_COMPANY' ? 'badge-approved' : 'badge-neutral'}">${r.direction === 'INVESTOR_TO_COMPANY' ? 'Investor Request' : 'Studio Pitch'}</span>
+                        ${r.priorityLevel === 'VIP' ? '<span class="badge" style="background:#7c3aed;color:#fff;">★ VIP PRIORITY</span>' : (r.priorityLevel === 'HIGH' ? '<span class="badge" style="background:#be123c;color:#fff;">★ PRO PRIORITY</span>' : '')}
+                      </div>
+                    </td>
                     <td><strong>${EW.esc(r.projectTitle)}</strong></td>
-                    <td>${EW.esc(r.investorName)} ${r.investorFirm ? `<small>(${EW.esc(r.investorFirm)})</small>` : ''}</td>
+                    <td>${EW.esc(r.investorName)} ${r.investorFirm ? `<small>(${EW.esc(r.investorFirm)})</small>` : ''} ${r.investorTier && r.investorTier !== 'FREE' ? `<small style="color:#7c3aed;font-weight:700;">[${EW.esc(r.investorTier)}]</small>` : ''}</td>
                     <td>${EW.formatInr(r.askAmount)}</td>
                     <td><span class="badge ${EW_OPS.opBadge(r.status)}">${EW.esc(r.status)}</span></td>
-                    <td>${EW.esc(r.investorResponseNote || r.proposedTerms || '—')}</td>
+                    <td>
+                      <div style="font-size:0.8rem; margin-bottom:4px;">${EW.esc(r.investorResponseNote || r.proposedTerms || '—')}</div>
+                      ${r.direction === 'INVESTOR_TO_COMPANY' && (r.status === 'PENDING' || r.status === 'MORE_INFO_REQUESTED') ? `
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                          <button type="button" class="btn btn-primary btn-sm" data-cast-req-act="ACCEPT" data-id="${r.requestId}">Accept &amp; Deal Room</button>
+                          <button type="button" class="btn btn-outline-dark btn-sm" data-cast-req-act="REQUEST_INFO" data-id="${r.requestId}">Ask Info</button>
+                          <button type="button" class="btn btn-outline-dark btn-sm" data-cast-req-act="DECLINE" data-id="${r.requestId}">Decline</button>
+                        </div>` : ''}
+                    </td>
                   </tr>`).join('')}
               </tbody>
             </table>
-          </div>` : '<p style="color:var(--text-muted);">No outgoing investment requests sent yet.</p>'}
+          </div>` : '<p style="color:var(--text-muted);">No investment requests yet.</p>'}
       </div>
 
       <div class="card" style="padding:18px;">
@@ -2647,32 +3108,83 @@
               <div style="padding:12px; border:1px solid var(--border-light); border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div>
                   <strong>${EW.esc(d.projectTitle)}</strong> — ${EW.esc(d.investorName)} ${d.investorFirm ? `(${EW.esc(d.investorFirm)})` : ''}
-                  <div style="font-size:0.82rem; color:var(--text-muted);">Stage: <strong>${EW.esc(d.dealStage.replace('_', ' '))}</strong> · Committed: <strong>${EW.formatInr(d.committedAmount)}</strong> / Goal: ${EW.formatInr(d.fundingGoal)}</div>
+                  <div style="font-size:0.82rem; color:var(--text-muted);">Stage: <strong>${EW.esc(String(d.dealStage || '').replace(/_/g, ' '))}</strong> · Committed: <strong>${EW.formatInr(d.committedAmount)}</strong> · Syndicate: <strong>${EW.formatInr(d.amountRaised || 0)}</strong> / ${EW.formatInr(d.fundingGoal)} (${Number(d.coInvestorsCount || 0)} co-investor${Number(d.coInvestorsCount || 0) === 1 ? '' : 's'}) ${d.ndaSigned ? '· <span style="color:#047857;font-weight:700;">✓ NDA Signed</span>' : ''} ${d.termSheetStatus === 'SIGNED' ? '· <span style="color:#6D28D9;font-weight:700;">✍ Term Sheet Signed</span>' : (d.termSheetStatus === 'SENT' ? '· <span style="color:#b45309;font-weight:700;">Term Sheet Sent</span>' : '')} ${Number(d.actualReturnedAmount || 0) > 0 ? `· <span style="color:#047857;font-weight:700;">ROI Paid: ${EW.formatInr(d.actualReturnedAmount)}</span>` : ''}</div>
+                  ${Array.isArray(d.tranches) && d.tranches.length ? `
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                      ${d.tranches.map(t => `<span class="badge ${t.status === 'RELEASED' ? 'badge-approved' : (t.status === 'PROOF_SUBMITTED' ? 'badge-pending' : 'badge-neutral')}" style="font-size:0.7rem;">${EW.esc(t.stage)}: ${EW.esc(t.status)}</span>`).join('')}
+                    </div>` : ''}
                 </div>
                 <button type="button" onclick="openStudioDealRoom(${d.dealId}, '${EW.esc(d.projectTitle)} · ${EW.esc(d.investorName)}')" class="btn btn-dark btn-sm">Open Deal Room (${d.messagesCount})</button>
               </div>`).join('')}
           </div>` : '<p style="color:var(--text-muted);">No active investor deals yet.</p>'}
       </div>`;
 
+    document.getElementById('fr-project-id')?.addEventListener('change', (ev) => {
+      const selProj = (invProjectOpts || []).find(x => String(x.id) === String(ev.target.value));
+      if (!selProj) return;
+      document.getElementById('fr-req-amt').value = Number(selProj.requiredInvestmentAmount || selProj.fundingGoal || 1000000);
+      document.getElementById('fr-total-budget').value = Number(selProj.totalEstimatedBudget || 0);
+      document.getElementById('fr-raised').value = Number(selProj.alreadyRaisedAmount || selProj.amountRaised || 0);
+      document.getElementById('fr-purpose').value = selProj.investmentPurpose || '';
+      document.getElementById('fr-deadline').value = selProj.fundingDeadline || '';
+      document.getElementById('fr-terms').value = selProj.expectedReturns || selProj.equityOrRevShareTerms || '';
+      const deckInp = document.getElementById('fr-pitch-deck');
+      if (deckInp) deckInp.value = selProj.pitchDeckUrl || '';
+      document.getElementById('fr-proposal').value = selProj.investmentProposal || selProj.logline || '';
+    });
+
     document.getElementById('submit-fundraising-req-form')?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      await EW.api('/api/dashboard/investments/fundraising-requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projectId: Number(document.getElementById('fr-project-id').value),
-          requiredInvestmentAmount: Number(document.getElementById('fr-req-amt').value),
-          totalProjectBudget: Number(document.getElementById('fr-total-budget').value || 0),
-          alreadyRaisedAmount: Number(document.getElementById('fr-raised').value || 0),
-          investmentPurpose: document.getElementById('fr-purpose').value.trim(),
-          fundingDeadline: document.getElementById('fr-deadline').value,
-          expectedReturns: document.getElementById('fr-terms').value.trim(),
-          investmentProposal: document.getElementById('fr-proposal').value.trim(),
-          investmentVisibility: 'ADMIN_APPROVED_ONLY'
-        })
+      const btn = ev.target.querySelector('button[type="submit"]');
+      const origTxt = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+      try {
+        await EW.api('/api/dashboard/investments/fundraising-requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId: Number(document.getElementById('fr-project-id').value),
+            requiresExternalInvestment: true,
+            requiredInvestmentAmount: Number(document.getElementById('fr-req-amt').value),
+            totalProjectBudget: Number(document.getElementById('fr-total-budget').value || 0),
+            alreadyRaisedAmount: Number(document.getElementById('fr-raised').value || 0),
+            investmentPurpose: document.getElementById('fr-purpose').value.trim(),
+            fundingDeadline: document.getElementById('fr-deadline').value,
+            expectedReturns: document.getElementById('fr-terms').value.trim(),
+            pitchDeckUrl: (document.getElementById('fr-pitch-deck')?.value || '').trim(),
+            investmentProposal: document.getElementById('fr-proposal').value.trim(),
+            investmentVisibility: 'PUBLIC'
+          })
+        });
+        EW.toast('Fundraising request submitted to Admin Finance Queue!');
+        await renderInvestorsSection();
+      } catch (err) {
+        EW.toast(err.message || 'Unable to submit fundraising request.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+      }
+    });
+
+    document.querySelectorAll('[data-cast-req-act]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const action = btn.dataset.castReqAct;
+        const id = btn.dataset.id;
+        const note = action === 'ACCEPT'
+          ? (prompt('Optional welcome note for Investor Deal Room:', 'Welcome! Sharing updated budget & NDA deck in Deal Room.') ?? '')
+          : prompt(`Add a note for ${action === 'REQUEST_INFO' ? 'requesting clarification' : 'declining'}:`, '');
+        if (note === null && action !== 'ACCEPT') return;
+        try {
+          await EW.api(`/api/dashboard/investments/requests/${id}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, note: note || '' })
+          });
+          EW.toast(action === 'ACCEPT' ? 'Investor request accepted & Deal Room opened!' : 'Response sent to Investor.');
+          await renderInvestorsSection();
+        } catch (err) {
+          EW.toast(err.message || 'Unable to respond to investor request.', 'error');
+        }
       });
-      EW.toast('Fundraising request submitted for Admin approval!');
-      await renderInvestorsSection();
     });
 
     document.getElementById('fr-view-budget-btn')?.addEventListener('click', async () => {

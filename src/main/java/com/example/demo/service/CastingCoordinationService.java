@@ -762,7 +762,9 @@ public class CastingCoordinationService {
         String qNorm = str(q).toLowerCase(Locale.ROOT);
 
         List<UserRole> allowed = switch (rNorm) {
-            case "ARTIST", "ACTOR", "INFLUENCER" -> List.of(UserRole.ACTOR, UserRole.INFLUENCER);
+            case "ACTOR" -> List.of(UserRole.ACTOR);
+            case "INFLUENCER" -> List.of(UserRole.INFLUENCER);
+            case "ARTIST", "PROFESSIONALS" -> List.of(UserRole.ACTOR, UserRole.INFLUENCER);
             case "EVENT_MANAGEMENT", "EVENT_MANAGER" -> List.of(UserRole.EVENT_MANAGEMENT);
             case "VENDOR" -> List.of(UserRole.VENDOR);
             case "INVESTOR" -> List.of(UserRole.INVESTOR);

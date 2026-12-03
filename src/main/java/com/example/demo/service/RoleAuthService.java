@@ -14,6 +14,7 @@ import com.example.demo.repository.PlatformSettingRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.VendorProfileRepository;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -67,6 +68,9 @@ public class RoleAuthService {
     private final PortalBridgeService portalBridgeService;
     private final EmailOtpService emailOtpService;
     private final ObjectProvider<MultiCategoryVendorService> multiCategoryVendorServiceProvider;
+
+    @Autowired(required = false)
+    private SmsWhatsAppNotificationService smsWhatsAppNotificationService;
 
     public RoleAuthService(
             UserAccountRepository userAccountRepository,
@@ -185,6 +189,7 @@ public class RoleAuthService {
         portalBridgeService.applyValidatedReferral(saved, referrer);
         portalBridgeService.syncProfessionalProfiles(saved);
         emailOtpService.notifyAdminsOfNewRegistration(saved);
+        sendSignupWelcomeAlert(saved, UserRole.ACTOR);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
                 category + " registration submitted! Your email is verified and your account is waiting for Admin approval.",
@@ -236,16 +241,22 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
+        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.INFLUENCER);
+        String phone = trimOrNull(phoneRaw);
+
         UserAccount account = new UserAccount(fullName, email, password, UserRole.INFLUENCER);
         account.setProfessionalCategory("Influencer");
-        account.setPhone(trimOrNull(phoneRaw));
+        account.setPhone(phone);
         account.setCity(trimOrNull(cityRaw));
         account.setPortfolioOrBio(trimOrNull(bioRaw));
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(java.time.LocalDateTime.now());
         account.setVerificationStatus(VerificationStatus.APPROVED);
 
         UserAccount saved = userAccountRepository.save(account);
         portalBridgeService.applyValidatedReferral(saved, referrer);
         portalBridgeService.syncProfessionalProfiles(saved);
+        sendSignupWelcomeAlert(saved, UserRole.INFLUENCER);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
                 "Influencer profile created successfully!",
@@ -297,15 +308,21 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
+        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.USER);
+        String phone = trimOrNull(phoneRaw);
+
         UserAccount account = new UserAccount(fullName, email, password, UserRole.USER);
         account.setProfessionalCategory("Audience Member");
-        account.setPhone(trimOrNull(phoneRaw));
+        account.setPhone(phone);
         account.setCity(trimOrNull(cityRaw));
         account.setPortfolioOrBio(trimOrNull(preferredLanguagesRaw));
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(java.time.LocalDateTime.now());
         account.setVerificationStatus(VerificationStatus.APPROVED);
 
         UserAccount saved = userAccountRepository.save(account);
         portalBridgeService.applyValidatedReferral(saved, referrer);
+        sendSignupWelcomeAlert(saved, UserRole.USER);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
                 "User account created successfully!",
@@ -360,6 +377,30 @@ public class RoleAuthService {
             MultipartFile documentFile,
             String referralCodeRaw
     ) {
+        return registerInvestor(
+                fullNameRaw, emailRaw, passwordRaw, firmNameRaw, minTicketRaw, maxTicketRaw,
+                preferredGenresRaw, investmentModelRaw, bioRaw, cityRaw, documentTypeRaw, documentNumberRaw,
+                documentFile, referralCodeRaw, null);
+    }
+
+    @Transactional
+    public ResponseEntity<AuthResponse> registerInvestor(
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String firmNameRaw,
+            String minTicketRaw,
+            String maxTicketRaw,
+            String preferredGenresRaw,
+            String investmentModelRaw,
+            String bioRaw,
+            String cityRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            String referralCodeRaw,
+            String phoneRaw
+    ) {
         String fullName = trimOrEmpty(fullNameRaw);
         String email = trimOrEmpty(emailRaw).toLowerCase();
         String password = passwordRaw == null ? "" : passwordRaw;
@@ -378,6 +419,9 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
+        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.INVESTOR);
+        String phone = trimOrNull(phoneRaw);
+
         String storedDoc = null;
         if (documentFile != null && !documentFile.isEmpty()) {
             try {
@@ -388,6 +432,9 @@ public class RoleAuthService {
         }
 
         UserAccount account = new UserAccount(fullName, email, password, UserRole.INVESTOR);
+        account.setPhone(phone);
+        account.setEmailVerified(true);
+        account.setEmailVerifiedAt(java.time.LocalDateTime.now());
         account.setOrganizationName(firmName.isEmpty() ? fullName : firmName);
         account.setProfessionalCategory(investmentModel);
         account.setCity(trimOrNull(cityRaw));
@@ -465,6 +512,23 @@ public class RoleAuthService {
             MultipartFile documentFile,
             String referralCodeRaw
     ) {
+        return registerWithDocuments(
+                role, fullNameRaw, emailRaw, passwordRaw, organizationNameRaw, documentTypeRaw, documentNumberRaw,
+                documentFile, referralCodeRaw, null);
+    }
+
+    public ResponseEntity<AuthResponse> registerWithDocuments(
+            UserRole role,
+            String fullNameRaw,
+            String emailRaw,
+            String passwordRaw,
+            String organizationNameRaw,
+            String documentTypeRaw,
+            String documentNumberRaw,
+            MultipartFile documentFile,
+            String referralCodeRaw,
+            String phoneRaw
+    ) {
         String fullName = trimOrEmpty(fullNameRaw);
         String email = trimOrEmpty(emailRaw).toLowerCase();
         String password = passwordRaw == null ? "" : passwordRaw;
@@ -490,6 +554,7 @@ public class RoleAuthService {
         }
 
         emailOtpService.consumeVerifiedEmailOtp(email, role);
+        String phone = trimOrNull(phoneRaw);
 
         String storedFileName;
         try {
@@ -499,6 +564,7 @@ public class RoleAuthService {
         }
 
         UserAccount account = new UserAccount(fullName, email, password, role);
+        account.setPhone(phone);
         account.setOrganizationName(organizationName);
         account.setDocumentType(documentType);
         account.setDocumentNumber(documentNumber);
@@ -514,6 +580,7 @@ public class RoleAuthService {
             portalBridgeService.ensureCastingCompanyForUser(saved, password);
         }
         emailOtpService.notifyAdminsOfNewRegistration(saved);
+        sendSignupWelcomeAlert(saved, role);
         String msg = "Registration submitted! Your email is verified and your account is waiting for Admin approval.";
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
                 true,
@@ -693,7 +760,7 @@ public class RoleAuthService {
 
         ResponseEntity<AuthResponse> baseRes = registerWithDocuments(
                 UserRole.VENDOR, fullNameRaw, emailRaw, passwordRaw,
-                organizationNameRaw, documentTypeRaw, documentNumberRaw, documentFile, referralCodeRaw);
+                organizationNameRaw, documentTypeRaw, documentNumberRaw, documentFile, referralCodeRaw, phone);
         if (!baseRes.getStatusCode().is2xxSuccessful() || baseRes.getBody() == null) {
             return baseRes;
         }
@@ -834,6 +901,10 @@ public class RoleAuthService {
             redirectUrl = UserRole.VENDOR.getDashboardUrl();
         }
 
+        if (smsWhatsAppNotificationService != null) {
+            smsWhatsAppNotificationService.sendLoginAlert(user);
+        }
+
         return ResponseEntity.ok(new AuthResponse(
                 true,
                 "Welcome to " + role.getDisplayName() + ", " + user.getFullName() + "!",
@@ -848,6 +919,17 @@ public class RoleAuthService {
                 buildPhotoUrl(user.getProfilePhotoFileName()),
                 redirectUrl
         ));
+    }
+
+    private void sendSignupWelcomeAlert(UserAccount saved, UserRole role) {
+        if (smsWhatsAppNotificationService == null || saved == null || saved.getPhone() == null || saved.getPhone().isBlank()) {
+            return;
+        }
+        String roleLabel = role != null ? role.getDisplayName() : "Account";
+        smsWhatsAppNotificationService.dispatchAsync(
+                saved.getPhone(),
+                "Welcome to Entertainment World, " + saved.getFullName() + "! Your " + roleLabel + " registration (" + saved.getEmail() + ") is submitted."
+        );
     }
 
     private ResponseEntity<AuthResponse> validateBaseCredentials(

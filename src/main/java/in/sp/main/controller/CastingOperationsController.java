@@ -1,9 +1,11 @@
 package in.sp.main.controller;
 
+import com.example.demo.model.UserRole;
 import in.sp.main.entity.*;
 import in.sp.main.repository.*;
 import in.sp.main.service.FileStorageService;
 import in.sp.main.service.NotificationService;
+import in.sp.main.service.ProfessionalTypeHelper;
 import in.sp.main.service.SessionAuthHelper;
 import in.sp.main.service.SimplePdfExportService;
 import jakarta.servlet.http.HttpSession;
@@ -51,6 +53,7 @@ public class CastingOperationsController {
     private final NotificationService notificationService;
     private final SimplePdfExportService pdfExportService;
     private final SessionAuthHelper authHelper;
+    private final ProfessionalTypeHelper profTypeHelper;
 
     public CastingOperationsController(CastingProjectRepository projectRepo,
                                        ProjectApplicationRepository appRepo,
@@ -69,7 +72,8 @@ public class CastingOperationsController {
                                        FileStorageService fileStorage,
                                        NotificationService notificationService,
                                        SimplePdfExportService pdfExportService,
-                                       SessionAuthHelper authHelper) {
+                                       SessionAuthHelper authHelper,
+                                       ProfessionalTypeHelper profTypeHelper) {
         this.projectRepo = projectRepo;
         this.appRepo = appRepo;
         this.artistRepo = artistRepo;
@@ -88,6 +92,7 @@ public class CastingOperationsController {
         this.notificationService = notificationService;
         this.pdfExportService = pdfExportService;
         this.authHelper = authHelper;
+        this.profTypeHelper = profTypeHelper;
     }
 
     // ==================== 1. AUDITION MANAGEMENT ====================
@@ -97,6 +102,7 @@ public class CastingOperationsController {
             @RequestParam(value = "projectId", required = false) Long projectId,
             @RequestParam(value = "status", required = false, defaultValue = "ALL") String status,
             @RequestParam(value = "mode", required = false, defaultValue = "ALL") String mode,
+            @RequestParam(value = "professionalType", required = false, defaultValue = "ALL") String professionalType,
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
@@ -105,13 +111,15 @@ public class CastingOperationsController {
                 .collect(Collectors.toMap(CastingProject::getId, p -> p));
         Map<Long, ArtistProfile> artistById = artistRepo.findAll().stream()
                 .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
 
         List<AuditionSchedule> all = auditionRepo.findByCompanyIdOrderByAuditionDateAscIdDesc(company.getId());
         List<Map<String, Object>> filtered = all.stream()
                 .filter(au -> projectId == null || projectId.equals(au.getProjectId()))
                 .filter(au -> "ALL".equalsIgnoreCase(status) || status.equalsIgnoreCase(au.getStatus()))
                 .filter(au -> "ALL".equalsIgnoreCase(mode) || mode.equalsIgnoreCase(au.getAuditionMode()))
-                .map(au -> toAuditionMap(au, projectById.get(au.getProjectId()), artistById.get(au.getArtistId())))
+                .filter(au -> profTypeHelper.matchesFilter(artistById.get(au.getArtistId()), roleByEmail, professionalType))
+                .map(au -> toAuditionMap(au, projectById.get(au.getProjectId()), artistById.get(au.getArtistId()), roleByEmail))
                 .toList();
 
         long scheduledCount = all.stream().filter(a -> "SCHEDULED".equalsIgnoreCase(a.getStatus()) || "RESCHEDULED".equalsIgnoreCase(a.getStatus())).count();
@@ -147,6 +155,7 @@ public class CastingOperationsController {
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));
         ArtistProfile artist = artistRepo.findById(artistId)
                 .orElseThrow(() -> new IllegalArgumentException("Artist not found"));
+        authHelper.consumeAuditionInviteQuota(company, 1);
 
         AuditionSchedule au = new AuditionSchedule();
         au.setCompanyId(company.getId());
@@ -345,10 +354,15 @@ public class CastingOperationsController {
     // ==================== 2. COMPARE & SELECTION PIPELINE ====================
 
     @GetMapping("/compare")
-    public ResponseEntity<?> compareArtists(@RequestParam(value = "artistIds", required = false) String artistIds, HttpSession session) {
+    public ResponseEntity<?> compareArtists(
+            @RequestParam(value = "artistIds", required = false) String artistIds,
+            @RequestParam(value = "professionalType", required = false, defaultValue = "ALL") String professionalType,
+            HttpSession session
+    ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         Set<Long> unlockedIds = getUnlockedContactIds(company.getId());
         Set<Long> savedIds = getSavedArtistIds(company.getId());
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
         List<CastingProject> projects = projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId());
         List<Long> projectIds = projects.stream().map(CastingProject::getId).toList();
         List<ProjectApplication> companyApps = projectIds.isEmpty() ? List.of() : appRepo.findByProjectIdInOrderByAppliedAtDesc(projectIds);
@@ -368,9 +382,13 @@ public class CastingOperationsController {
                     .map(artistRepo::findById)
                     .filter(Optional::isPresent)
                     .map(Optional::get)
+                    .filter(a -> profTypeHelper.matchesFilter(a, roleByEmail, professionalType))
                     .toList();
         } else {
-            selectedArtists = artistRepo.findAll().stream().limit(3).toList();
+            selectedArtists = artistRepo.findAll().stream()
+                    .filter(a -> profTypeHelper.matchesFilter(a, roleByEmail, professionalType))
+                    .limit(3)
+                    .toList();
         }
 
         List<Map<String, Object>> comparisonCards = selectedArtists.stream().map(a -> {
@@ -387,6 +405,7 @@ public class CastingOperationsController {
             m.put("id", a.getId());
             m.put("fullName", a.getFullName());
             m.put("category", a.getCategory());
+            m.put("professionalType", profTypeHelper.resolveType(a, roleByEmail));
             m.put("secondaryRoles", a.getSecondaryRoles());
             m.put("gender", a.getGender());
             m.put("age", a.getAge());
@@ -420,18 +439,26 @@ public class CastingOperationsController {
 
         return ResponseEntity.ok(Map.of(
                 "compared", comparisonCards,
-                "availableArtists", artistRepo.findAll().stream().map(this::toCompactArtist).toList()
+                "availableArtists", artistRepo.findAll().stream()
+                        .filter(a -> profTypeHelper.matchesFilter(a, roleByEmail, professionalType))
+                        .map(a -> toCompactArtist(a, roleByEmail))
+                        .toList()
         ));
     }
 
     @GetMapping("/selection/summary")
-    public ResponseEntity<?> getSelectionSummary(@RequestParam(value = "projectId", required = false) Long projectId, HttpSession session) {
+    public ResponseEntity<?> getSelectionSummary(
+            @RequestParam(value = "projectId", required = false) Long projectId,
+            @RequestParam(value = "professionalType", required = false, defaultValue = "ALL") String professionalType,
+            HttpSession session
+    ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         List<CastingProject> projects = projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId());
         Map<Long, CastingProject> projectById = projects.stream()
                 .collect(Collectors.toMap(CastingProject::getId, p -> p));
         Map<Long, ArtistProfile> artistById = artistRepo.findAll().stream()
                 .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
         Set<Long> unlockedIds = getUnlockedContactIds(company.getId());
         Set<Long> savedIds = getSavedArtistIds(company.getId());
 
@@ -456,7 +483,7 @@ public class CastingOperationsController {
         for (ProjectApplication pa : apps) {
             ArtistProfile a = artistById.get(pa.getArtistId());
             CastingProject p = projectById.get(pa.getProjectId());
-            if (a == null || p == null) continue;
+            if (a == null || p == null || !profTypeHelper.matchesFilter(a, roleByEmail, professionalType)) continue;
 
             AuditionSchedule latestAud = auds.stream()
                     .filter(au -> p.getId().equals(au.getProjectId()) && a.getId().equals(au.getArtistId()))
@@ -482,6 +509,7 @@ public class CastingOperationsController {
             item.put("artistId", a.getId());
             item.put("artistName", a.getFullName());
             item.put("artistCategory", a.getCategory());
+            item.put("professionalType", profTypeHelper.resolveType(a, roleByEmail));
             item.put("artistCity", a.getCity());
             item.put("artistAge", a.getAge());
             item.put("artistGender", a.getGender());
@@ -974,6 +1002,7 @@ public class CastingOperationsController {
     public ResponseEntity<?> getCastActorsHub(
             @RequestParam(value = "projectId", required = false) Long projectId,
             @RequestParam(value = "stage", required = false, defaultValue = "ALL") String stage,
+            @RequestParam(value = "professionalType", required = false, defaultValue = "ALL") String professionalType,
             @RequestParam(value = "q", required = false, defaultValue = "") String q,
             HttpSession session
     ) {
@@ -987,6 +1016,7 @@ public class CastingOperationsController {
 
         Map<Long, ArtistProfile> artistMap = artistRepo.findAll().stream()
                 .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
         List<ProjectApplication> apps = targetProjIds.isEmpty() ? List.of() : appRepo.findByProjectIdInOrderByAppliedAtDesc(targetProjIds);
         List<AuditionSchedule> auditions = auditionRepo.findByCompanyIdOrderByAuditionDateAscIdDesc(company.getId());
         List<ActorOffer> offers = offerRepo.findByCompanyIdOrderByIdDesc(company.getId());
@@ -1012,7 +1042,7 @@ public class CastingOperationsController {
 
         for (Long artistId : actorIds) {
             ArtistProfile a = artistMap.get(artistId);
-            if (a == null) continue;
+            if (a == null || !profTypeHelper.matchesFilter(a, roleByEmail, professionalType)) continue;
 
             List<ProjectApplication> actorApps = apps.stream().filter(pa -> artistId.equals(pa.getArtistId())).toList();
             List<AuditionSchedule> actorAuds = auditions.stream().filter(au -> artistId.equals(au.getArtistId()) && (projectId == null || projectId.equals(au.getProjectId()))).toList();
@@ -1097,6 +1127,7 @@ public class CastingOperationsController {
             row.put("fullName", a.getFullName());
             row.put("avatarUrl", a.getAvatarUrl());
             row.put("category", a.getCategory());
+            row.put("professionalType", profTypeHelper.resolveType(a, roleByEmail));
             row.put("secondaryRoles", a.getSecondaryRoles());
             row.put("city", a.getCity());
             row.put("age", a.getAge());
@@ -1567,6 +1598,10 @@ public class CastingOperationsController {
     }
 
     private Map<String, Object> toAuditionMap(AuditionSchedule au, CastingProject p, ArtistProfile a) {
+        return toAuditionMap(au, p, a, profTypeHelper.loadRoleByEmail());
+    }
+
+    private Map<String, Object> toAuditionMap(AuditionSchedule au, CastingProject p, ArtistProfile a, Map<String, UserRole> roleByEmail) {
         ProjectApplication linkedApp = (au.getApplicationId() != null
                 ? appRepo.findById(au.getApplicationId())
                 : appRepo.findByProjectIdAndArtistId(au.getProjectId(), au.getArtistId())).orElse(null);
@@ -1580,6 +1615,7 @@ public class CastingOperationsController {
         m.put("artistId", au.getArtistId());
         m.put("artistName", a != null ? a.getFullName() : "Artist #" + au.getArtistId());
         m.put("artistCategory", a != null ? a.getCategory() : "");
+        m.put("professionalType", profTypeHelper.resolveType(a, roleByEmail));
         m.put("artistCity", a != null ? a.getCity() : "");
         m.put("artistAvatar", a != null ? a.getAvatarUrl() : "/assets/images/cat-actor.jpg");
         m.put("applicationId", linkedApp != null ? linkedApp.getId() : au.getApplicationId());
@@ -1690,10 +1726,15 @@ public class CastingOperationsController {
     }
 
     private Map<String, Object> toCompactArtist(ArtistProfile a) {
+        return toCompactArtist(a, profTypeHelper.loadRoleByEmail());
+    }
+
+    private Map<String, Object> toCompactArtist(ArtistProfile a, Map<String, UserRole> roleByEmail) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", a.getId());
         m.put("fullName", a.getFullName());
         m.put("category", a.getCategory());
+        m.put("professionalType", profTypeHelper.resolveType(a, roleByEmail));
         m.put("city", a.getCity());
         m.put("avatarUrl", a.getAvatarUrl());
         m.put("profileVerified", a.isProfileVerified());

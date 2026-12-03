@@ -248,10 +248,54 @@
         </section>
     </main>
 
+<<<<<<< HEAD
     <script src="https://unpkg.com/three@0.160.0/build/three.min.js" defer></script>
     <script src="/js/vendor-auth-3d.js?v=2" defer></script>
     <script src="/js/email-otp-verification.js?v=2"></script>
     <script src="/js/module-auth.js?v=6"></script>
+=======
+    <!-- Vendor Dashboard Video Tour Modal -->
+    <div id="tour-modal" class="terms-modal" role="dialog" aria-modal="true" aria-labelledby="tour-modal-title" hidden>
+        <div class="terms-modal-card tour-modal-card">
+            <div class="terms-modal-header">
+                <div>
+                    <span class="tour-eyebrow">INTERACTIVE WALKTHROUGH</span>
+                    <h2 id="tour-modal-title">Vendor Dashboard Video Tour</h2>
+                </div>
+                <button type="button" id="tour-modal-close" class="terms-modal-close" aria-label="Close Video Tour">&times;</button>
+            </div>
+
+            <div class="tour-player-stage">
+                <div class="tour-stage-top">
+                    <span id="tour-chapter-pill" class="tour-chapter-pill">Chapter 1 of 4</span>
+                    <span id="tour-time-label" class="tour-time-label">00:00 / 00:28</span>
+                </div>
+                <div class="tour-video-wrap">
+                    <canvas id="tour-canvas" width="1280" height="720" hidden></canvas>
+                    <video id="tour-video" class="tour-video" autoplay muted playsinline></video>
+                </div>
+                <div id="tour-progress-track" class="tour-progress-track" title="Click to seek">
+                    <div id="tour-progress-bar" class="tour-progress-bar" style="width: 0%;"></div>
+                </div>
+                <div class="tour-controls">
+                    <div class="tour-controls-left">
+                        <button type="button" id="tour-prev-btn" class="tour-ctrl-btn" aria-label="Previous chapter">&larr; Prev</button>
+                        <button type="button" id="tour-play-btn" class="tour-ctrl-btn primary">Pause</button>
+                        <button type="button" id="tour-next-btn" class="tour-ctrl-btn" aria-label="Next chapter">Next &rarr;</button>
+                        <button type="button" id="tour-sound-btn" class="tour-ctrl-btn" aria-label="Toggle voiceover sound" aria-pressed="true">Sound: On</button>
+                        <button type="button" id="tour-fullscreen-btn" class="tour-ctrl-btn" aria-label="Fullscreen video">Fullscreen</button>
+                    </div>
+                    <button type="button" id="tour-try-demo" class="tour-demo-btn">Go to Sign In</button>
+                </div>
+            </div>
+
+            <div id="tour-chapters" class="tour-chapters"></div>
+        </div>
+    </div>
+
+    <script src="/js/email-otp-verification.js?v=3"></script>
+    <script src="/js/module-auth.js?v=7"></script>
+>>>>>>> ff87936bf4a12601ae52ae72735e060377f0f84a
     <script src="/js/forgot-password.js?v=1"></script>
     <script src="/js/ew-terms.js?v=1"></script>
     <script>

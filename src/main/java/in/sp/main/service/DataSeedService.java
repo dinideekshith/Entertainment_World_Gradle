@@ -32,67 +32,99 @@ public class DataSeedService implements CommandLineRunner {
     }
 
     private void seedPasses() {
-        if (passRepo.count() > 0) return;
+        SubscriptionPass p1 = upsertPass(
+                "PASS_1_CONTACT",
+                "Contact View Pass",
+                "10% below market • Ideal for one-time projects",
+                null,
+                3150,
+                1,
+                65,
+                "65 / month",
+                200,
+                "200 / month",
+                75,
+                0,
+                "—",
+                "—",
+                1
+        );
 
-        SubscriptionPass p1 = new SubscriptionPass();
-        p1.setPassCode("PASS_1_CONTACT");
-        p1.setPassName("Contact View Pass");
-        p1.setSubtitle("Ideal for one-time projects");
-        p1.setBasePriceInr(3999);
-        p1.setDefaultMonths(1);
-        p1.setContactViewsLimit(50);
-        p1.setContactViewsLabel("50");
-        p1.setPortfolioViewsLimit(150);
-        p1.setPortfolioViewsLabel("150");
-        p1.setInviteAuditionLimit(50);
-        p1.setZeroCommission(true);
-        p1.setOrganiseFolders(true);
-        p1.setSocialShare(true);
-        p1.setProjectPromotionQuota(0);
-        p1.setProjectPromotionLabel("—");
-        p1.setCallbackSupport("—");
-        p1.setDisplayOrder(1);
+        SubscriptionPass p2 = upsertPass(
+                "PASS_2_PROMOTION",
+                "Project Promotion Pass",
+                "10% below market • Get up to 10x more artist applications",
+                null,
+                4050,
+                1,
+                250,
+                "All applications of Promoted Project",
+                1000,
+                "All applications of Promoted Project",
+                150,
+                1,
+                "1",
+                "—",
+                2
+        );
 
-        SubscriptionPass p2 = new SubscriptionPass();
-        p2.setPassCode("PASS_2_PROMOTION");
-        p2.setPassName("Project Promotion Pass");
-        p2.setSubtitle("Get up to 10x more artist applications");
-        p2.setBasePriceInr(4999);
-        p2.setDefaultMonths(1);
-        p2.setContactViewsLimit(250);
-        p2.setContactViewsLabel("All applications of Promoted Project");
-        p2.setPortfolioViewsLimit(1000);
-        p2.setPortfolioViewsLabel("All applications of Promoted Project");
-        p2.setInviteAuditionLimit(100);
-        p2.setZeroCommission(true);
-        p2.setOrganiseFolders(true);
-        p2.setSocialShare(true);
-        p2.setProjectPromotionQuota(1);
-        p2.setProjectPromotionLabel("1");
-        p2.setCallbackSupport("—");
-        p2.setDisplayOrder(2);
-
-        SubscriptionPass p3 = new SubscriptionPass();
-        p3.setPassCode("PASS_3_SUBSCRIPTION");
-        p3.setPassName("Subscription Pass");
-        p3.setSubtitle("For Contact View, Project Promotion & Unlimited Benefits");
-        p3.setBadgeText("Recommended for regular requirements");
-        p3.setBasePriceInr(15000);
-        p3.setDefaultMonths(3);
-        p3.setContactViewsLimit(1500);
-        p3.setContactViewsLabel("500 / month");
-        p3.setPortfolioViewsLimit(-1);
-        p3.setPortfolioViewsLabel("Unlimited");
-        p3.setInviteAuditionLimit(2000);
-        p3.setZeroCommission(true);
-        p3.setOrganiseFolders(true);
-        p3.setSocialShare(true);
-        p3.setProjectPromotionQuota(1);
-        p3.setProjectPromotionLabel("1 / quarter");
-        p3.setCallbackSupport("Supported");
-        p3.setDisplayOrder(3);
+        SubscriptionPass p3 = upsertPass(
+                "PASS_3_SUBSCRIPTION",
+                "Subscription Pass",
+                "10% below market • Contact View, Project Promotion & Unlimited Benefits",
+                "Recommended • 10% Below Market",
+                13500,
+                3,
+                1800,
+                "600 / month",
+                -1,
+                "Unlimited",
+                2500,
+                2,
+                "2 / quarter",
+                "Priority Supported",
+                3
+        );
 
         passRepo.saveAll(List.of(p1, p2, p3));
+    }
+
+    private SubscriptionPass upsertPass(
+            String passCode,
+            String passName,
+            String subtitle,
+            String badgeText,
+            int basePriceInr,
+            int defaultMonths,
+            int contactViewsLimit,
+            String contactViewsLabel,
+            int portfolioViewsLimit,
+            String portfolioViewsLabel,
+            int inviteAuditionLimit,
+            int projectPromotionQuota,
+            String projectPromotionLabel,
+            String callbackSupport,
+            int displayOrder) {
+        SubscriptionPass pass = passRepo.findByPassCode(passCode).orElseGet(SubscriptionPass::new);
+        pass.setPassCode(passCode);
+        pass.setPassName(passName);
+        pass.setSubtitle(subtitle);
+        pass.setBadgeText(badgeText);
+        pass.setBasePriceInr(basePriceInr);
+        pass.setDefaultMonths(defaultMonths);
+        pass.setContactViewsLimit(contactViewsLimit);
+        pass.setContactViewsLabel(contactViewsLabel);
+        pass.setPortfolioViewsLimit(portfolioViewsLimit);
+        pass.setPortfolioViewsLabel(portfolioViewsLabel);
+        pass.setInviteAuditionLimit(inviteAuditionLimit);
+        pass.setZeroCommission(true);
+        pass.setOrganiseFolders(true);
+        pass.setSocialShare(true);
+        pass.setProjectPromotionQuota(projectPromotionQuota);
+        pass.setProjectPromotionLabel(projectPromotionLabel);
+        pass.setCallbackSupport(callbackSupport);
+        pass.setDisplayOrder(displayOrder);
+        return pass;
     }
 
     public List<ArtistFolder> createDefaultFolders(Long companyId) {

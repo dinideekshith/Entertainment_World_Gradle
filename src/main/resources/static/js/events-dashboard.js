@@ -45,6 +45,7 @@
         if (view === 'profile') loadProfile();
         if (view === 'posts') loadPosts();
         if (view === 'manage-events') loadEvents();
+        if (view === 'organizer-passes') loadOrganizerPasses();
         if (view === 'professionals') loadProfessionals();
         if (view === 'casting-studios') loadCastingStudios(true);
         if (view === 'prof-bookings') loadProfBookings();
@@ -185,6 +186,8 @@
         document.getElementById('op-address').value = p.address || '';
         document.getElementById('op-web').value = p.website || '';
         document.getElementById('op-social').value = p.socialLinks || '';
+        document.getElementById('op-budget-min').value = p.budgetMin ?? '';
+        document.getElementById('op-budget-max').value = p.budgetMax ?? '';
         document.getElementById('op-bio').value = p.bio || '';
         document.getElementById('op-about').value = p.aboutUs || '';
         document.getElementById('op-ver-badge').textContent = p.verificationStatus || 'APPROVED';
@@ -192,6 +195,14 @@
     }
     document.getElementById('org-profile-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const minVal = document.getElementById('op-budget-min').value;
+        const maxVal = document.getElementById('op-budget-max').value;
+        const budgetMin = minVal !== '' ? Number(minVal) : null;
+        const budgetMax = maxVal !== '' ? Number(maxVal) : null;
+        if (budgetMin !== null && budgetMax !== null && budgetMax < budgetMin) {
+            notify('Maximum event budget must be greater than or equal to minimum budget.', 'error');
+            return;
+        }
         try {
             await api('/api/organizer/profile', {
                 method: 'PUT',
@@ -208,6 +219,8 @@
                     address: document.getElementById('op-address').value,
                     website: document.getElementById('op-web').value,
                     socialLinks: document.getElementById('op-social').value,
+                    budgetMin,
+                    budgetMax,
                     bio: document.getElementById('op-bio').value,
                     aboutUs: document.getElementById('op-about').value
                 })
@@ -258,6 +271,12 @@
     // 4 & 5. CREATE & MANAGE EVENTS
     async function saveEventWithStatus(status) {
         const id = document.getElementById('ev-id').value;
+        const budgetMin = Number(document.getElementById('ev-budget-min').value);
+        const budgetMax = Number(document.getElementById('ev-budget-max').value);
+        if (budgetMax < budgetMin) {
+            showToast('Maximum budget must be greater than or equal to minimum budget', true);
+            return;
+        }
         try {
             await api(id ? `/api/events/${id}` : '/api/events', {
                 method: id ? 'PUT' : 'POST',
@@ -269,7 +288,9 @@
                     startTime: document.getElementById('ev-start').value,
                     endTime: document.getElementById('ev-end').value,
                     expectedGuests: Number(document.getElementById('ev-guests').value),
-                    budget: Number(document.getElementById('ev-budget').value),
+                    budgetMin,
+                    budgetMax,
+                    budget: budgetMax,
                     country: document.getElementById('ev-country').value,
                     state: document.getElementById('ev-state').value,
                     city: document.getElementById('ev-city').value,
@@ -303,7 +324,7 @@
                 <span class="module-tag">${esc(ev.eventType)} • ${esc(ev.status)}</span>
                 <h3>${esc(ev.eventName)}</h3>
                 <p>${esc(ev.city)} • ${esc(ev.eventDate)} • Guests: ${ev.expectedGuests}</p>
-                <p><strong>Budget: ₹${Number(ev.budget || 0).toLocaleString('en-IN')}</strong></p>
+                <p><strong>Budget Range: ₹${Number(ev.budgetMin || ev.budget || 0).toLocaleString('en-IN')} – ₹${Number(ev.budgetMax || ev.budget || 0).toLocaleString('en-IN')}</strong></p>
                 <div class="btn-row">
                     <button type="button" class="btn-sm btn-primary ev-det">Details</button>
                     ${ev.status === 'DRAFT' ? '<button type="button" class="btn-sm btn-secondary ev-pub">Publish</button>' : ''}
@@ -320,7 +341,7 @@
                 const pbHtml = (det.professionalBookings || []).map((b) => `<li>${esc(b.bookingCode)} — ${esc(b.professionalName)} (${esc(b.requiredCategory)}) <strong>${esc(b.status)}</strong></li>`).join('') || '<li>No professional bookings yet.</li>';
                 const sumHtml = vs ? `<div style="background:#faf8f5;border:1px solid #e7e2d9;border-radius:10px;padding:0.75rem;margin:0.75rem 0;"><strong>Event Vendor Summary:</strong> Enquiries: ${vs.totalVendorEnquiries} | Pending Quotes: ${vs.pendingQuotations} | Accepted: ${vs.acceptedQuotations} | Confirmed: ${vs.confirmedVendorBookings} | Completed: ${vs.completedVendorServices} | Pending Pay: ₹${Number(vs.pendingPayments || 0).toLocaleString('en-IN')}</div>` : '';
                 openModal(det.eventName, `
-                    <p><strong>Date:</strong> ${esc(det.eventDate)} | <strong>City:</strong> ${esc(det.city)} | <strong>Budget:</strong> ₹${det.budget}</p>
+                    <p><strong>Date:</strong> ${esc(det.eventDate)} | <strong>City:</strong> ${esc(det.city)} | <strong>Budget Range:</strong> ₹${Number(det.budgetMin || det.budget || 0).toLocaleString('en-IN')} – ₹${Number(det.budgetMax || det.budget || 0).toLocaleString('en-IN')}</p>
                     ${sumHtml}
                     <h4>Venue Bookings</h4><ul>${vbHtml}</ul>
                     <h4>Service Vendor Bookings</h4><ul>${svbHtml}</ul>
@@ -334,6 +355,70 @@
                 if (!confirm('Delete draft event?')) return;
                 await api(`/api/events/${ev.id}`, { method: 'DELETE' });
                 loadEvents();
+            });
+            grid.appendChild(c);
+        });
+    }
+
+    async function loadOrganizerPasses() {
+        const list = await refreshEventsCache();
+        const grid = document.getElementById('organizer-passes-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        if (!list.length) {
+            grid.innerHTML = '<p class="brand-subtitle">No saved events yet. Create an event first, then publish passes for it here.</p>';
+            return;
+        }
+        list.forEach((ev) => {
+            const published = Boolean(ev.passesPublished);
+            const c = document.createElement('article');
+            c.className = 'studio-work-card';
+            c.innerHTML = `
+                <span class="module-tag">${esc(ev.eventType)} • ${published ? 'Passes Published ✓' : 'Not Published'}</span>
+                <h3>${esc(ev.eventName)}</h3>
+                <p>${esc(ev.city)} • ${esc(ev.eventDate)} • Status: <strong>${esc(ev.status)}</strong></p>
+                <div class="form-grid" style="margin:10px 0;">
+                    <div class="field-group">
+                        <label>Pass Price (₹)</label>
+                        <input type="number" min="0" step="1" class="op-price" value="${Number(ev.passPrice || 0)}">
+                    </div>
+                    <div class="field-group">
+                        <label>Total Passes</label>
+                        <input type="number" min="1" step="1" class="op-qty" value="${Number(ev.passTotalQuantity || ev.expectedGuests || 100)}">
+                    </div>
+                </div>
+                <div class="btn-row">
+                    <button type="button" class="btn-sm btn-primary op-pub">${published ? 'Update &amp; Republish Passes' : 'Publish Passes to Users'}</button>
+                    ${published ? '<button type="button" class="btn-sm btn-secondary op-unpub">Unpublish Passes</button>' : ''}
+                </div>
+            `;
+            c.querySelector('.op-pub')?.addEventListener('click', async () => {
+                const passPrice = Number(c.querySelector('.op-price')?.value || 0);
+                const totalQuantity = Number(c.querySelector('.op-qty')?.value || 100);
+                try {
+                    await api(`/api/events/${ev.id}/passes/publish`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ passPrice, totalQuantity, published: true })
+                    });
+                    notify(`Passes published for "${ev.eventName}" — now bookable in User Dashboard!`);
+                    await loadOrganizerPasses();
+                } catch (err) {
+                    notify(err.message, 'error');
+                }
+            });
+            c.querySelector('.op-unpub')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/events/${ev.id}/passes/publish`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ published: false })
+                    });
+                    notify(`Passes unpublished for "${ev.eventName}".`);
+                    await loadOrganizerPasses();
+                } catch (err) {
+                    notify(err.message, 'error');
+                }
             });
             grid.appendChild(c);
         });
@@ -443,6 +528,70 @@
                     await api('/api/organizer/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemType: 'PROFESSIONAL', targetId: p.id, title: p.fullName, subtitle: p.category }) });
                     notify('Added to wishlist.');
                 } catch (err) { notify(err.message, 'error'); }
+            });
+            grid.appendChild(c);
+        });
+    }
+
+    async function loadOrganizerPasses() {
+        const list = await refreshEventsCache();
+        const grid = document.getElementById('organizer-passes-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        if (!list.length) {
+            grid.innerHTML = '<p class="brand-subtitle">No saved events yet. Create an event first, then publish passes for it here.</p>';
+            return;
+        }
+        list.forEach((ev) => {
+            const published = Boolean(ev.passesPublished);
+            const c = document.createElement('article');
+            c.className = 'studio-work-card';
+            c.innerHTML = `
+                <span class="module-tag">${esc(ev.eventType)} • ${published ? 'Passes Published ✓' : 'Not Published'}</span>
+                <h3>${esc(ev.eventName)}</h3>
+                <p>${esc(ev.city)} • ${esc(ev.eventDate)} • Status: <strong>${esc(ev.status)}</strong></p>
+                <div class="form-grid" style="margin:10px 0;">
+                    <div class="field-group">
+                        <label>Pass Price (₹)</label>
+                        <input type="number" min="0" step="1" class="op-price" value="${Number(ev.passPrice || 0)}">
+                    </div>
+                    <div class="field-group">
+                        <label>Total Passes</label>
+                        <input type="number" min="1" step="1" class="op-qty" value="${Number(ev.passTotalQuantity || ev.expectedGuests || 100)}">
+                    </div>
+                </div>
+                <div class="btn-row">
+                    <button type="button" class="btn-sm btn-primary op-pub">${published ? 'Update &amp; Republish Passes' : 'Publish Passes to Users'}</button>
+                    ${published ? '<button type="button" class="btn-sm btn-secondary op-unpub">Unpublish Passes</button>' : ''}
+                </div>
+            `;
+            c.querySelector('.op-pub')?.addEventListener('click', async () => {
+                const passPrice = Number(c.querySelector('.op-price')?.value || 0);
+                const totalQuantity = Number(c.querySelector('.op-qty')?.value || 100);
+                try {
+                    await api(`/api/events/${ev.id}/passes/publish`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ passPrice, totalQuantity, published: true })
+                    });
+                    notify(`Passes published for "${ev.eventName}" — now bookable in User Dashboard!`);
+                    await loadOrganizerPasses();
+                } catch (err) {
+                    notify(err.message, 'error');
+                }
+            });
+            c.querySelector('.op-unpub')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/events/${ev.id}/passes/publish`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ published: false })
+                    });
+                    notify(`Passes unpublished for "${ev.eventName}".`);
+                    await loadOrganizerPasses();
+                } catch (err) {
+                    notify(err.message, 'error');
+                }
             });
             grid.appendChild(c);
         });

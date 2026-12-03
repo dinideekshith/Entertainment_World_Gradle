@@ -153,6 +153,20 @@ public class CastingCompany {
     @Column(nullable = false)
     private int projectPromotionsRemaining = 0;
 
+    @Column(nullable = false)
+    private boolean isPromoted = false;
+
+    private LocalDateTime promotionExpiryDate;
+
+    @Column(length = 64)
+    private String promotionPackageCode;
+
+    @Column(length = 120)
+    private String promotionRazorpayOrderId;
+
+    @Column(length = 120)
+    private String promotionRazorpayPaymentId;
+
     @Column(columnDefinition = "TEXT")
     private String showreelVideosJson;
 
@@ -310,6 +324,23 @@ public class CastingCompany {
 
     public int getProjectPromotionsRemaining() { return projectPromotionsRemaining; }
     public void setProjectPromotionsRemaining(int projectPromotionsRemaining) { this.projectPromotionsRemaining = projectPromotionsRemaining; }
+
+    public boolean isPromoted() { return isPromoted; }
+    public void setPromoted(boolean promoted) { isPromoted = promoted; }
+    public boolean isIsPromoted() { return isPromoted; }
+    public void setIsPromoted(boolean isPromoted) { this.isPromoted = isPromoted; }
+
+    public LocalDateTime getPromotionExpiryDate() { return promotionExpiryDate; }
+    public void setPromotionExpiryDate(LocalDateTime promotionExpiryDate) { this.promotionExpiryDate = promotionExpiryDate; }
+
+    public String getPromotionPackageCode() { return promotionPackageCode; }
+    public void setPromotionPackageCode(String promotionPackageCode) { this.promotionPackageCode = promotionPackageCode; }
+
+    public String getPromotionRazorpayOrderId() { return promotionRazorpayOrderId; }
+    public void setPromotionRazorpayOrderId(String promotionRazorpayOrderId) { this.promotionRazorpayOrderId = promotionRazorpayOrderId; }
+
+    public String getPromotionRazorpayPaymentId() { return promotionRazorpayPaymentId; }
+    public void setPromotionRazorpayPaymentId(String promotionRazorpayPaymentId) { this.promotionRazorpayPaymentId = promotionRazorpayPaymentId; }
 
     public String getShowreelVideosJson() { return showreelVideosJson; }
     public void setShowreelVideosJson(String showreelVideosJson) { this.showreelVideosJson = showreelVideosJson; }

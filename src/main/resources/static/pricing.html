@@ -35,15 +35,17 @@
             </div>
             <div class="btn-row">
                 <select id="pricing-role-select" class="filter-bar" style="margin:0;">
-                    <option value="ACTOR">2. Professional (₹0 / ₹199 / ₹399)</option>
-                    <option value="VENDOR">3. Vendors (₹0 / ₹999 / ₹2,499)</option>
-                    <option value="CASTING">4. Casting Agency &amp; Production House (₹0 / ₹999 / ₹2,499)</option>
-                    <option value="BRAND">5. Brands &amp; Advertisement Agencies (₹0 / ₹1,499 / ₹3,999)</option>
-                    <option value="EVENT_MANAGEMENT">6. Event Management (₹0 / ₹799 / ₹1,999)</option>
-                    <option value="INVESTOR">7. Investors (₹0 / ₹2,999)</option>
+                    <option value="USER">1. Users (₹116.82 / ₹234.82 / ₹470.82 incl. GST)</option>
+                    <option value="ACTOR">2. Professional (₹0 / ₹199 / ₹399 + GST)</option>
+                    <option value="VENDOR">3. Vendors (₹799 / ₹999 / ₹2,499 + GST)</option>
+                    <option value="BRAND">4. Brands &amp; Companies (₹999 / ₹1,499 / ₹3,999)</option>
+                    <option value="EVENT_MANAGEMENT">5. Event Management (₹599 / ₹799 / ₹1,999 + GST)</option>
+                    <option value="INVESTOR">6. Investors (₹0 / ₹234.82 / ₹470.82 incl. GST)</option>
                 </select>
                 <button type="button" id="cycle-monthly" class="btn-sm btn-primary">Monthly</button>
-                <button type="button" id="cycle-annual" class="btn-sm btn-secondary">Yearly (20% off)</button>
+                <button type="button" id="cycle-quarterly" class="btn-sm btn-secondary">3 Months (5% OFF)</button>
+                <button type="button" id="cycle-halfyearly" class="btn-sm btn-secondary">6 Months (10% OFF)</button>
+                <button type="button" id="cycle-annual" class="btn-sm btn-secondary">Yearly (20% OFF)</button>
             </div>
         </header>
 
@@ -56,11 +58,23 @@
             const roleSelect = document.getElementById('pricing-role-select');
             const cardsEl = document.getElementById('pricing-cards');
             const btnM = document.getElementById('cycle-monthly');
+            const btnQ = document.getElementById('cycle-quarterly');
+            const btnH = document.getElementById('cycle-halfyearly');
             const btnA = document.getElementById('cycle-annual');
             let cycle = 'MONTHLY';
             let currentUser = null;
 
+            const cycleBasePrice = (p) => {
+                const m = Number(p.monthlyPrice || 0);
+                if (cycle === 'QUARTERLY') return Number(p.quarterlyPrice ?? (m * 3 * 0.95).toFixed(2));
+                if (cycle === 'HALF_YEARLY') return Number(p.halfYearlyPrice ?? (m * 6 * 0.90).toFixed(2));
+                if (cycle === 'ANNUAL') return Number(p.annualPrice ?? (m * 12 * 0.80).toFixed(2));
+                return m;
+            };
+            const cycleSuffix = () => ({ MONTHLY: '/month', QUARTERLY: '/3 months', HALF_YEARLY: '/6 months', ANNUAL: '/year' }[cycle] || '/month');
+
             const loginLinks = {
+                USER: '/users-login.html',
                 ACTOR: '/actors-login.html',
                 CASTING: '/login.html',
                 BRAND: '/brands-login.html',
@@ -82,21 +96,24 @@
                 const plans = await res.json();
                 cardsEl.innerHTML = '';
                 plans.forEach((p) => {
-                    const price = Number(cycle === 'ANNUAL' ? p.annualPrice : p.monthlyPrice || 0);
-                    const totalInclGst = Number((price * (1 + Number(p.taxPercent != null ? p.taxPercent : 18) / 100)).toFixed(2));
-                    const suffix = cycle === 'ANNUAL' ? '/year' : '/month';
+                    const price = cycleBasePrice(p);
+                    const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
+                    const totalInclGst = Number((price * (1 + taxPct / 100)).toFixed(2));
+                    const suffix = cycleSuffix();
+                    const showInclGst = role === 'USER' || role === 'INVESTOR';
+                    const displayPrice = showInclGst ? totalInclGst : price;
                     const card = document.createElement('article');
                     card.className = 'studio-work-card';
                     if (p.tier === 'PREMIUM') card.style.borderColor = '#e11d48';
                     const feats = (p.features || []).map((f) => `<li>${f}</li>`).join('');
                     const signedInSameRole = currentUser && currentUser.role === role;
                     const actionHtml = signedInSameRole
-                        ? `<button type="button" class="btn-sm btn-primary pricing-pay-btn" style="margin-top:auto; justify-content:center;">${price > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} via Razorpay` : `Activate ${p.tier}`}</button>`
+                        ? `<button type="button" class="btn-sm btn-primary pricing-pay-btn" style="margin-top:auto; justify-content:center;">${totalInclGst > 0 ? `Pay ₹${totalInclGst.toLocaleString('en-IN')} via Razorpay` : `Activate ${p.tier}`}</button>`
                         : `<a class="btn-sm btn-primary" style="margin-top:auto; justify-content:center;" href="${loginLinks[role] || '/index.html'}">Sign In to Subscribe</a>`;
                     card.innerHTML = `
                         <span class="module-tag">${p.tier}${p.tier === 'PREMIUM' ? ' &bull; Suggested' : ''}</span>
                         <h3 style="font-size:1.2rem;">${p.planName}</h3>
-                        <p style="font-size:1.8rem; font-weight:800; color:#141219; margin:0.4rem 0;">INR ${price} <small style="font-size:0.85rem; color:#5c5966;">${suffix}${price > 0 ? ' + GST' : ''}</small></p>
+                        <p style="font-size:1.8rem; font-weight:800; color:#141219; margin:0.4rem 0;">₹${displayPrice.toLocaleString('en-IN', { minimumFractionDigits: displayPrice % 1 ? 2 : 0, maximumFractionDigits: 2 })} <small style="font-size:0.85rem; color:#5c5966;">${suffix}${displayPrice > 0 ? (showInclGst ? ' (incl. 18% GST)' : (taxPct > 0 ? ' + GST' : '')) : ''}</small></p>
                         <p><small>Limit: ${p.usageLimit} | Team Accounts: ${p.teamAccountsLimit}</small></p>
                         <ul style="margin:0.65rem 0; padding-left:1.1rem; color:#5c5966; font-size:0.86rem; line-height:1.55;">${feats}</ul>
                         ${actionHtml}
@@ -134,17 +151,18 @@
                 });
             }
 
-            btnM.addEventListener('click', () => {
-                cycle = 'MONTHLY';
-                btnM.className = 'btn-sm btn-primary';
-                btnA.className = 'btn-sm btn-secondary';
-                loadPlans();
-            });
-            btnA.addEventListener('click', () => {
-                cycle = 'ANNUAL';
-                btnA.className = 'btn-sm btn-primary';
-                btnM.className = 'btn-sm btn-secondary';
-                loadPlans();
+            [
+                [btnM, 'MONTHLY'],
+                [btnQ, 'QUARTERLY'],
+                [btnH, 'HALF_YEARLY'],
+                [btnA, 'ANNUAL']
+            ].forEach(([btn, key]) => {
+                if (!btn) return;
+                btn.addEventListener('click', () => {
+                    cycle = key;
+                    [btnM, btnQ, btnH, btnA].forEach((b) => { if (b) b.className = b === btn ? 'btn-sm btn-primary' : 'btn-sm btn-secondary'; });
+                    loadPlans();
+                });
             });
             roleSelect.addEventListener('change', loadPlans);
             detectSession().then(loadPlans);

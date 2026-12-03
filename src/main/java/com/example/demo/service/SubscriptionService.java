@@ -62,11 +62,44 @@ public class SubscriptionService {
         return res;
     }
 
+    public static String normalizeBillingCycle(String raw) {
+        if (raw == null) return "MONTHLY";
+        String c = raw.trim().toUpperCase(Locale.ROOT);
+        if ("QUARTERLY".equals(c) || "3_MONTHS".equals(c) || "3MONTHS".equals(c)) return "QUARTERLY";
+        if ("HALF_YEARLY".equals(c) || "6_MONTHS".equals(c) || "6MONTHS".equals(c)) return "HALF_YEARLY";
+        if ("ANNUAL".equals(c) || "YEARLY".equals(c) || "12_MONTHS".equals(c) || "12MONTHS".equals(c)) return "ANNUAL";
+        return "MONTHLY";
+    }
+
+    public static BigDecimal computeCyclePrice(BigDecimal monthlyPrice, String cycle) {
+        BigDecimal monthly = monthlyPrice == null ? BigDecimal.ZERO : monthlyPrice;
+        return switch (normalizeBillingCycle(cycle)) {
+            case "QUARTERLY" -> monthly.multiply(BigDecimal.valueOf(3))
+                    .multiply(new BigDecimal("0.95")).setScale(2, RoundingMode.HALF_UP);
+            case "HALF_YEARLY" -> monthly.multiply(BigDecimal.valueOf(6))
+                    .multiply(new BigDecimal("0.90")).setScale(2, RoundingMode.HALF_UP);
+            case "ANNUAL" -> monthly.multiply(BigDecimal.valueOf(12))
+                    .multiply(new BigDecimal("0.80")).setScale(2, RoundingMode.HALF_UP);
+            default -> monthly.setScale(2, RoundingMode.HALF_UP);
+        };
+    }
+
+    public static int cycleDurationDays(String cycle, int defaultDays) {
+        return switch (normalizeBillingCycle(cycle)) {
+            case "QUARTERLY" -> 90;
+            case "HALF_YEARLY" -> 180;
+            case "ANNUAL" -> 365;
+            default -> defaultDays;
+        };
+    }
+
     @Transactional
     public Map<String, Object> subscribe(UserAccount user, Long planId, String billingCycleRaw, String paymentRefRaw) {
         SubscriptionPlan plan = resolveAndValidatePlan(user, planId);
-        String cycle = "ANNUAL".equalsIgnoreCase(billingCycleRaw) ? "ANNUAL" : "MONTHLY";
-        BigDecimal baseAmount = "ANNUAL".equals(cycle) ? plan.getAnnualPrice() : plan.getMonthlyPrice();
+        String cycle = normalizeBillingCycle(billingCycleRaw);
+        BigDecimal baseAmount = "ANNUAL".equals(cycle) && plan.getAnnualPrice() != null
+                ? plan.getAnnualPrice()
+                : computeCyclePrice(plan.getMonthlyPrice(), cycle);
         BigDecimal taxPct = plan.getTaxPercent() == null ? new BigDecimal("18.00") : plan.getTaxPercent();
         BigDecimal tax = baseAmount.multiply(taxPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         BigDecimal total = baseAmount.add(tax);
@@ -94,8 +127,10 @@ public class SubscriptionService {
     @Transactional
     public Map<String, Object> activateVerifiedSubscription(UserAccount user, Long planId, String billingCycleRaw, String razorpayPaymentId) {
         SubscriptionPlan plan = resolveAndValidatePlan(user, planId);
-        String cycle = "ANNUAL".equalsIgnoreCase(billingCycleRaw) ? "ANNUAL" : "MONTHLY";
-        BigDecimal baseAmount = "ANNUAL".equals(cycle) ? plan.getAnnualPrice() : plan.getMonthlyPrice();
+        String cycle = normalizeBillingCycle(billingCycleRaw);
+        BigDecimal baseAmount = "ANNUAL".equals(cycle) && plan.getAnnualPrice() != null
+                ? plan.getAnnualPrice()
+                : computeCyclePrice(plan.getMonthlyPrice(), cycle);
         BigDecimal taxPct = plan.getTaxPercent() == null ? new BigDecimal("18.00") : plan.getTaxPercent();
         BigDecimal tax = baseAmount.multiply(taxPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         BigDecimal total = baseAmount.add(tax);
@@ -111,6 +146,21 @@ public class SubscriptionService {
         if (!plan.isActive()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected plan is currently inactive.");
         }
+        UserRole effectiveRole = effectivePlanRole(user.getRole());
+        if (effectiveRole == UserRole.ACTOR || effectiveRole == UserRole.USER) {
+            UserSubscription currentActive = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, "ACTIVE").orElse(null);
+            if (currentActive != null
+                    && (currentActive.getEndDate() == null || !currentActive.getEndDate().isBefore(LocalDate.now()))
+                    && currentActive.getPlan() != null
+                    && currentActive.getPlan().getMonthlyPrice() != null
+                    && plan.getMonthlyPrice() != null
+                    && plan.getMonthlyPrice().compareTo(currentActive.getPlan().getMonthlyPrice()) < 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Cannot downgrade to a lower plan until your current subscription expires on " + currentActive.getEndDate() + "."
+                );
+            }
+        }
         return plan;
     }
 
@@ -123,7 +173,7 @@ public class SubscriptionService {
             BigDecimal total,
             String paymentReference
     ) {
-        int days = "ANNUAL".equals(cycle) ? 365 : plan.getDurationDays();
+        int days = cycleDurationDays(cycle, plan.getDurationDays());
 
         subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, "ACTIVE")
                 .ifPresent(prev -> {
@@ -270,10 +320,57 @@ public class SubscriptionService {
 
     // ==================== HELPERS ====================
 
+    public int maxEventPassesForUser(UserAccount user) {
+        if (user == null) return 5;
+        UserSubscription active = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, "ACTIVE")
+                .orElse(null);
+        if (active == null || (active.getEndDate() != null && active.getEndDate().isBefore(LocalDate.now()))) {
+            return 5;
+        }
+        String tier = active.getPlan() != null && active.getPlan().getTier() != null
+                ? active.getPlan().getTier().trim().toUpperCase(Locale.ROOT)
+                : "STANDARD";
+        return switch (tier) {
+            case "PRO", "VIP_PRO" -> 15;
+            case "PREMIUM" -> 10;
+            default -> 5;
+        };
+    }
+
+    @Transactional
+    public boolean hasActiveSubscription(UserAccount user) {
+        if (user == null) return false;
+        UserSubscription active = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, "ACTIVE")
+                .orElse(null);
+        if (active == null) return false;
+        if (active.getEndDate() != null && active.getEndDate().isBefore(LocalDate.now())) {
+            active.setStatus("EXPIRED");
+            subscriptionRepository.save(active);
+            return false;
+        }
+        return true;
+    }
+
+    @Transactional
+    public void requireActiveSubscription(UserAccount user) {
+        if (!hasActiveSubscription(user)) {
+            throw new ResponseStatusException(
+                    HttpStatus.PAYMENT_REQUIRED,
+                    "Active user subscription required to enter the User Dashboard."
+            );
+        }
+    }
+
     public UserSubscription ensureActiveOrDefaultFree(UserAccount user) {
         Optional<UserSubscription> existing = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, "ACTIVE");
         if (existing.isPresent()) {
-            return existing.get();
+            UserSubscription active = existing.get();
+            if (active.getEndDate() != null && active.getEndDate().isBefore(LocalDate.now())) {
+                active.setStatus("EXPIRED");
+                subscriptionRepository.save(active);
+            } else {
+                return active;
+            }
         }
         return planRepository.findByDashboardRoleAndTier(effectivePlanRole(user.getRole()), "FREE")
                 .map(freePlan -> {
@@ -307,7 +404,9 @@ public class SubscriptionService {
         m.put("tier", p.getTier());
         m.put("planName", p.getPlanName());
         m.put("monthlyPrice", p.getMonthlyPrice());
-        m.put("annualPrice", p.getAnnualPrice());
+        m.put("quarterlyPrice", computeCyclePrice(p.getMonthlyPrice(), "QUARTERLY"));
+        m.put("halfYearlyPrice", computeCyclePrice(p.getMonthlyPrice(), "HALF_YEARLY"));
+        m.put("annualPrice", p.getAnnualPrice() != null ? p.getAnnualPrice() : computeCyclePrice(p.getMonthlyPrice(), "ANNUAL"));
         m.put("durationDays", p.getDurationDays());
         m.put("usageLimit", p.getUsageLimit());
         m.put("teamAccountsLimit", p.getTeamAccountsLimit());

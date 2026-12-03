@@ -11,6 +11,7 @@ import in.sp.main.repository.*;
 import in.sp.main.service.CastingMediaJsonHelper;
 import in.sp.main.service.FileStorageService;
 import in.sp.main.service.NotificationService;
+import in.sp.main.service.ProfessionalTypeHelper;
 import in.sp.main.service.SessionAuthHelper;
 import in.sp.main.service.SimplePdfExportService;
 import jakarta.servlet.http.HttpSession;
@@ -68,6 +69,7 @@ public class RecruiterDashboardController {
     private final UserAccountRepository userAccountRepo;
     private final com.example.demo.repository.FundraisingRequestRepository fundraisingRepo;
     private final SimplePdfExportService pdfExportService;
+    private final ProfessionalTypeHelper profTypeHelper;
 
     public RecruiterDashboardController(CastingCompanyRepository companyRepo,
                                       CastingProjectRepository projectRepo,
@@ -94,7 +96,8 @@ public class RecruiterDashboardController {
                                       CategoryVendorBookingRepository vendorBookingRepo,
                                       UserAccountRepository userAccountRepo,
                                       com.example.demo.repository.FundraisingRequestRepository fundraisingRepo,
-                                      SimplePdfExportService pdfExportService) {
+                                      SimplePdfExportService pdfExportService,
+                                      ProfessionalTypeHelper profTypeHelper) {
         this.companyRepo = companyRepo;
         this.projectRepo = projectRepo;
         this.appRepo = appRepo;
@@ -121,6 +124,7 @@ public class RecruiterDashboardController {
         this.userAccountRepo = userAccountRepo;
         this.fundraisingRepo = fundraisingRepo;
         this.pdfExportService = pdfExportService;
+        this.profTypeHelper = profTypeHelper;
     }
 
     @GetMapping("/overview")
@@ -642,6 +646,7 @@ public class RecruiterDashboardController {
     @PostMapping("/projects/{id}/promote")
     public ResponseEntity<?> promoteProject(@PathVariable("id") Long id, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTierAtLeast(company, 2, "Project Promotion");
         CastingProject project = projectRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));
         if (project.isPromoted()) {
@@ -806,6 +811,7 @@ public class RecruiterDashboardController {
             @RequestParam(value = "actingRequirementId", required = false) Long actingRequirementId,
             @RequestParam(value = "tab", required = false, defaultValue = "ALL") String tab,
             @RequestParam(value = "role", required = false, defaultValue = "ALL") String role,
+            @RequestParam(value = "professionalType", required = false, defaultValue = "ALL") String professionalType,
             @RequestParam(value = "q", required = false, defaultValue = "") String q,
             @RequestParam(value = "ageMin", required = false) Integer ageMin,
             @RequestParam(value = "ageMax", required = false) Integer ageMax,
@@ -828,6 +834,7 @@ public class RecruiterDashboardController {
 
         Map<Long, ArtistProfile> artistById = artistRepo.findAll().stream()
                 .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
         Set<Long> unlockedIds = getUnlockedContactIds(company.getId());
         Set<Long> savedIds = getSavedArtistIds(company.getId());
 
@@ -864,6 +871,7 @@ public class RecruiterDashboardController {
                 .map(pa -> {
                     ArtistProfile a = artistById.get(pa.getArtistId());
                     if (a == null) return null;
+                    if (!profTypeHelper.matchesFilter(a, roleByEmail, professionalType)) return null;
                     if (!query.isEmpty()
                             && !(a.getFullName() != null && a.getFullName().toLowerCase(Locale.ROOT).contains(query))
                             && !(a.getCity() != null && a.getCity().toLowerCase(Locale.ROOT).contains(query))
@@ -897,7 +905,7 @@ public class RecruiterDashboardController {
                     m.put("auditionSubmissionTitle", pa.getAuditionSubmissionTitle());
                     m.put("auditionVideoUrl", pa.getAuditionVideoUrl());
                     m.put("appliedAt", pa.getAppliedAt());
-                    m.put("artist", toArtistView(a, unlockedIds.contains(a.getId()), savedIds.contains(a.getId())));
+                    m.put("artist", toArtistView(a, unlockedIds.contains(a.getId()), savedIds.contains(a.getId()), roleByEmail));
                     return m;
                 })
                 .filter(Objects::nonNull)
@@ -1004,6 +1012,7 @@ public class RecruiterDashboardController {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
 
         String sortBy = String.valueOf(filters.getOrDefault("sortBy", "Relevant"));
+        String professionalType = String.valueOf(filters.getOrDefault("professionalType", "All")).trim();
         String category = String.valueOf(filters.getOrDefault("category", "All"));
         String gender = String.valueOf(filters.getOrDefault("gender", "All"));
         String agency = String.valueOf(filters.getOrDefault("agency", "All"));
@@ -1029,12 +1038,14 @@ public class RecruiterDashboardController {
 
         Set<Long> unlockedIds = getUnlockedContactIds(company.getId());
         Set<Long> savedIds = getSavedArtistIds(company.getId());
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
         String cityLc = city.toLowerCase(Locale.ROOT);
         String langLc = language.toLowerCase(Locale.ROOT);
         String skillsLc = skills.toLowerCase(Locale.ROOT);
         String kwLc = keyword.toLowerCase(Locale.ROOT);
 
         List<ArtistProfile> matched = artistRepo.findAll().stream()
+                .filter(a -> profTypeHelper.matchesFilter(a, roleByEmail, professionalType))
                 .filter(a -> "All".equalsIgnoreCase(category)
                         || (a.getCategory() != null && a.getCategory().equalsIgnoreCase(category))
                         || (a.getSecondaryRoles() != null && a.getSecondaryRoles().toLowerCase(Locale.ROOT).contains(category.toLowerCase(Locale.ROOT))))
@@ -1068,7 +1079,7 @@ public class RecruiterDashboardController {
         return ResponseEntity.ok(Map.of(
                 "total", matched.size(),
                 "artists", matched.stream()
-                        .map(a -> toArtistView(a, unlockedIds.contains(a.getId()), savedIds.contains(a.getId())))
+                        .map(a -> toArtistView(a, unlockedIds.contains(a.getId()), savedIds.contains(a.getId()), roleByEmail))
                         .toList()
         ));
     }
@@ -1149,10 +1160,17 @@ public class RecruiterDashboardController {
     @GetMapping("/artists/recommended")
     public ResponseEntity<?> getRecommendedArtists(@RequestParam(value = "tier", defaultValue = "PLATINUM") String tier,
                                                    @RequestParam(value = "projectId", required = false) Long projectId,
+                                                   @RequestParam(value = "professionalType", defaultValue = "ALL") String professionalType,
                                                    HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        if ("AI_MATCH".equalsIgnoreCase(tier)) {
+            authHelper.requireTierAtLeast(company, 3, "AI Best Match Scoring");
+        } else {
+            authHelper.requireTierAtLeast(company, 2, "Recommended Talent Directory");
+        }
         Set<Long> unlockedIds = getUnlockedContactIds(company.getId());
         Set<Long> savedIds = getSavedArtistIds(company.getId());
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
 
         List<SearchHistoryEntry> history = searchHistoryRepo.findTop10ByCompanyIdOrderBySearchedAtDesc(company.getId());
         Set<String> preferredCats = history.stream()
@@ -1165,7 +1183,9 @@ public class RecruiterDashboardController {
                 ? projectRepo.findByIdAndCompanyId(projectId, company.getId()).orElse(projects.isEmpty() ? null : projects.get(0))
                 : (projects.isEmpty() ? null : projects.get(0));
 
-        List<ArtistProfile> all = artistRepo.findAll();
+        List<ArtistProfile> all = artistRepo.findAll().stream()
+                .filter(a -> profTypeHelper.matchesFilter(a, roleByEmail, professionalType))
+                .toList();
         List<ArtistProfile> candidates;
         if ("AI_MATCH".equalsIgnoreCase(tier)) {
             candidates = all;
@@ -1223,7 +1243,7 @@ public class RecruiterDashboardController {
         ArtistProfile rising = all.stream().filter(ArtistProfile::isRisingStar).findFirst()
                 .orElse(all.isEmpty() ? null : all.get(0));
         List<Map<String, Object>> artistViews = scored.stream().map(sa -> {
-            Map<String, Object> v = toArtistView(sa.artist(), unlockedIds.contains(sa.artist().getId()), savedIds.contains(sa.artist().getId()));
+            Map<String, Object> v = toArtistView(sa.artist(), unlockedIds.contains(sa.artist().getId()), savedIds.contains(sa.artist().getId()), roleByEmail);
             v.put("matchScore", sa.score());
             v.put("matchReasons", sa.reasons());
             return v;
@@ -1231,7 +1251,7 @@ public class RecruiterDashboardController {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tier", tier);
-        result.put("risingStar", rising != null ? toArtistView(rising, unlockedIds.contains(rising.getId()), savedIds.contains(rising.getId())) : null);
+        result.put("risingStar", rising != null ? toArtistView(rising, unlockedIds.contains(rising.getId()), savedIds.contains(rising.getId()), roleByEmail) : null);
         result.put("searchSignals", history);
         result.put("projects", projects.stream().map(p -> Map.of("id", p.getId(), "projectTitle", p.getProjectTitle())).toList());
         result.put("activeProjectId", refProject != null ? refProject.getId() : null);
@@ -1304,6 +1324,7 @@ public class RecruiterDashboardController {
     @GetMapping("/artists/export-excel")
     public ResponseEntity<byte[]> exportExcel(@RequestParam(value = "ids", required = false) String ids, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTierAtLeast(company, 2, "Bulk Excel Artist Export");
         Set<Long> unlockedIds = getUnlockedContactIds(company.getId());
         Set<Long> filterIds = (ids == null || ids.isBlank()) ? Set.of() :
                 Arrays.stream(ids.split(","))
@@ -1406,6 +1427,7 @@ public class RecruiterDashboardController {
             @RequestParam(value = "folderId", required = false) Long folderId,
             @RequestParam(value = "category", required = false, defaultValue = "All") String category,
             @RequestParam(value = "city", required = false, defaultValue = "") String city,
+            @RequestParam(value = "professionalType", required = false, defaultValue = "ALL") String professionalType,
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
@@ -1416,6 +1438,7 @@ public class RecruiterDashboardController {
 
         Map<Long, ArtistProfile> artistById = artistRepo.findAll().stream()
                 .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
         Set<Long> unlockedIds = getUnlockedContactIds(company.getId());
         String cityLc = city.trim().toLowerCase(Locale.ROOT);
 
@@ -1427,9 +1450,10 @@ public class RecruiterDashboardController {
         }
 
         List<Map<String, Object>> artists = orderedUnique.values().stream()
+                .filter(a -> profTypeHelper.matchesFilter(a, roleByEmail, professionalType))
                 .filter(a -> "All".equalsIgnoreCase(category) || (a.getCategory() != null && a.getCategory().equalsIgnoreCase(category)))
                 .filter(a -> cityLc.isEmpty() || (a.getCity() != null && a.getCity().toLowerCase(Locale.ROOT).contains(cityLc)))
-                .map(a -> toArtistView(a, unlockedIds.contains(a.getId()), true))
+                .map(a -> toArtistView(a, unlockedIds.contains(a.getId()), true, roleByEmail))
                 .toList();
 
         List<Map<String, Object>> folderViews = folders.stream().map(f -> Map.<String, Object>of(
@@ -1500,29 +1524,34 @@ public class RecruiterDashboardController {
 
     @GetMapping("/transactions")
     public ResponseEntity<?> getTransactions(
-            @RequestParam(value = "viewType", defaultValue = "CONTACT_VIEW") String viewType,
-            @RequestParam(value = "tier", defaultValue = "PAID") String tier,
+            @RequestParam(value = "viewType", defaultValue = "ALL") String viewType,
+            @RequestParam(value = "tier", defaultValue = "ALL") String tier,
             @RequestParam(value = "sort", defaultValue = "RECENT") String sort,
+            @RequestParam(value = "professionalType", defaultValue = "ALL") String professionalType,
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
-        List<ContactPortfolioHistory> logs = historyRepo.findByCompanyIdAndViewTypeOrderByViewedAtDesc(company.getId(), viewType);
+        List<ContactPortfolioHistory> allLogs = historyRepo.findByCompanyIdOrderByViewedAtDesc(company.getId());
+        List<ContactPortfolioHistory> logs = ("ALL".equalsIgnoreCase(viewType) || viewType.isBlank())
+                ? allLogs
+                : allLogs.stream().filter(h -> viewType.equalsIgnoreCase(h.getViewType())).toList();
         Map<Long, ArtistProfile> artistById = artistRepo.findAll().stream()
                 .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        Map<String, UserRole> roleByEmail = profTypeHelper.loadRoleByEmail();
         Set<Long> unlockedIds = getUnlockedContactIds(company.getId());
         Set<Long> savedIds = getSavedArtistIds(company.getId());
 
         List<Map<String, Object>> viewedItems = logs.stream()
-                .filter(h -> "ALL".equalsIgnoreCase(tier) || h.getTierType().equalsIgnoreCase(tier))
+                .filter(h -> "ALL".equalsIgnoreCase(tier) || (h.getTierType() != null && h.getTierType().equalsIgnoreCase(tier)))
                 .map(h -> {
                     ArtistProfile a = artistById.get(h.getArtistId());
-                    if (a == null) return null;
+                    if (a == null || !profTypeHelper.matchesFilter(a, roleByEmail, professionalType)) return null;
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("historyId", h.getId());
                     m.put("viewType", h.getViewType());
                     m.put("tierType", h.getTierType());
-                    m.put("viewedAt", h.getViewedAt());
-                    m.put("artist", toArtistView(a, unlockedIds.contains(a.getId()), savedIds.contains(a.getId())));
+                    m.put("viewedAt", h.getViewedAt() != null ? h.getViewedAt().toString() : "");
+                    m.put("artist", toArtistView(a, unlockedIds.contains(a.getId()), savedIds.contains(a.getId()), roleByEmail));
                     return m;
                 })
                 .filter(Objects::nonNull)
@@ -1532,12 +1561,49 @@ public class RecruiterDashboardController {
             Collections.reverse(viewedItems);
         }
 
-        return ResponseEntity.ok(Map.of(
-                "company", authHelper.toSafeCompanyMap(company),
-                "passes", passRepo.findAllByOrderByDisplayOrderAsc(),
-                "viewedItems", viewedItems,
-                "purchaseHistory", paymentRepo.findByCompanyIdOrderByPaidAtDesc(company.getId())
-        ));
+        long contactViewsLogged = allLogs.stream().filter(h -> "CONTACT_VIEW".equalsIgnoreCase(h.getViewType())).count();
+        long portfolioViewsLogged = allLogs.stream().filter(h -> "PORTFOLIO_VIEW".equalsIgnoreCase(h.getViewType())).count();
+        Map<String, Long> viewCounts = Map.of(
+                "total", (long) allLogs.size(),
+                "contactViews", contactViewsLogged,
+                "portfolioViews", portfolioViewsLogged
+        );
+
+        List<Map<String, Object>> searchHistory = searchHistoryRepo.findTop10ByCompanyIdOrderBySearchedAtDesc(company.getId()).stream()
+                .map(s -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", s.getId());
+                    m.put("category", s.getCategory() != null ? s.getCategory() : "All");
+                    m.put("city", s.getCity() != null ? s.getCity() : "");
+                    m.put("keyword", s.getKeyword() != null ? s.getKeyword() : "");
+                    m.put("searchedAt", s.getSearchedAt() != null ? s.getSearchedAt().toString() : "");
+                    return m;
+                })
+                .toList();
+
+        List<Map<String, Object>> expensePayments = expenseRepo.findByCompanyIdOrderByExpenseDateDescIdDesc(company.getId()).stream()
+                .map(ex -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", ex.getId());
+                    m.put("title", ex.getTitle());
+                    m.put("category", ex.getCategory());
+                    m.put("amountInr", ex.getAmountInr());
+                    m.put("paymentStatus", ex.getPaymentStatus());
+                    m.put("paymentMethod", ex.getPaymentMethod());
+                    m.put("expenseDate", ex.getExpenseDate() != null ? ex.getExpenseDate().toString() : "");
+                    return m;
+                })
+                .toList();
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("company", authHelper.toSafeCompanyMap(company));
+        result.put("passes", passRepo.findAllByOrderByDisplayOrderAsc());
+        result.put("viewedItems", viewedItems);
+        result.put("viewCounts", viewCounts);
+        result.put("purchaseHistory", paymentRepo.findByCompanyIdOrderByPaidAtDesc(company.getId()));
+        result.put("searchHistory", searchHistory);
+        result.put("expensePayments", expensePayments);
+        return ResponseEntity.ok(result);
     }
 
     @PostMapping("/notifications/read-all")
@@ -1697,10 +1763,15 @@ public class RecruiterDashboardController {
     }
 
     private Map<String, Object> toArtistView(ArtistProfile a, boolean contactUnlocked, boolean saved) {
+        return toArtistView(a, contactUnlocked, saved, profTypeHelper.loadRoleByEmail());
+    }
+
+    private Map<String, Object> toArtistView(ArtistProfile a, boolean contactUnlocked, boolean saved, Map<String, UserRole> roleByEmail) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", a.getId());
         m.put("fullName", a.getFullName());
         m.put("category", a.getCategory());
+        m.put("professionalType", profTypeHelper.resolveType(a, roleByEmail));
         m.put("secondaryRoles", a.getSecondaryRoles());
         m.put("gender", a.getGender());
         m.put("age", a.getAge());

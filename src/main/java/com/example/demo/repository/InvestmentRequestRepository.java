@@ -10,6 +10,7 @@ public interface InvestmentRequestRepository extends JpaRepository<InvestmentReq
     List<InvestmentRequest> findByInvestorUserIdOrderByIdDesc(Long investorUserId);
     List<InvestmentRequest> findByCastingCompanyIdOrderByIdDesc(Long castingCompanyId);
     Optional<InvestmentRequest> findByIdAndInvestorUserId(Long id, Long investorUserId);
+    Optional<InvestmentRequest> findByIdAndCastingCompanyId(Long id, Long castingCompanyId);
     boolean existsByProjectIdAndCastingCompanyIdAndInvestorUserIdAndStatusIn(
             Long projectId, Long castingCompanyId, Long investorUserId, List<String> statuses);
 }

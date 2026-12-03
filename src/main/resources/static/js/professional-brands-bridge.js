@@ -61,6 +61,10 @@
                 <h3 style="margin:0 0 0.5rem;">4. Campaign Contracts &amp; Payments</h3>
                 <div id="pro-br-contracts-list"></div>
             </div>
+            <div style="margin-top:1.25rem;">
+                <h3 style="margin:0 0 0.5rem;">5. Brand Promotional Videos</h3>
+                <div id="pro-br-videos-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.75rem;"></div>
+            </div>
         `;
         document.getElementById('pro-br-refresh-btn').addEventListener('click', loadAll);
     }
@@ -198,10 +202,41 @@
         box.innerHTML = `<div>Contracts: <b>${contracts.length}</b> &bull; Payment Records: <b>${payments.length}</b></div>`;
     }
 
+    function renderVideoEmbed(rawUrl) {
+        const url = String(rawUrl || '').trim();
+        if (!url) return '';
+        const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+        if (yt) return `<iframe src="https://www.youtube.com/embed/${yt[1]}" title="Brand Promotional Video" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px;background:#000;margin-top:0.5rem;"></iframe>`;
+        const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+        if (vm) return `<iframe src="https://player.vimeo.com/video/${vm[1]}" title="Brand Promotional Video" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px;background:#000;margin-top:0.5rem;"></iframe>`;
+        return `<video controls preload="metadata" style="width:100%;max-height:220px;border-radius:8px;background:#000;margin-top:0.5rem;" src="${esc(url)}"></video>`;
+    }
+
+    async function loadBrandVideos() {
+        const box = document.getElementById('pro-br-videos-list');
+        if (!box) return;
+        const rows = await api('/api/public/brand-videos').catch(() => []);
+        if (!rows.length) {
+            box.innerHTML = '<p style="color:#64748b;">No brand promotional videos published yet.</p>';
+            return;
+        }
+        box.innerHTML = rows.map(v => `
+            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:0.85rem;background:#fff;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <strong>${esc(v.title)}</strong>
+                    <span style="font-size:0.75rem;color:#be123c;font-weight:700;">${esc(v.brandName || 'Brand')}</span>
+                </div>
+                <div style="font-size:0.78rem;color:#64748b;margin-top:2px;">${esc(v.category || 'Brand Promo')}</div>
+                ${v.description ? `<p style="font-size:0.83rem;color:#475569;margin:0.4rem 0 0;">${esc(v.description)}</p>` : ''}
+                ${renderVideoEmbed(v.videoUrl)}
+            </div>
+        `).join('');
+    }
+
     async function loadAll() {
         try {
             renderShell();
-            await Promise.all([loadSummary(), loadCampaigns(), loadInvitations(), loadDeliverables(), loadContractsAndPayments()]);
+            await Promise.all([loadSummary(), loadCampaigns(), loadInvitations(), loadDeliverables(), loadContractsAndPayments(), loadBrandVideos()]);
         } catch (err) {
             console.warn('Phase 7 pro brands bridge:', err.message);
         }
