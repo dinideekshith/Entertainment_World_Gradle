@@ -108,10 +108,16 @@
         const rows = await api('/api/admin/monitoring/events');
         tbody.innerHTML = rows.length ? '' : '<tr><td colspan="7">No events recorded yet.</td></tr>';
         rows.forEach((e) => {
+            const photos = Array.isArray(e.photos) && e.photos.length ? e.photos : (e.imageUrl ? [e.imageUrl] : []);
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>#${e.id}</td>
-                <td><strong>${esc(e.eventName)}</strong><br><small>${esc(e.eventType)}</small></td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        ${photos[0] ? `<a href="${esc(photos[0])}" target="_blank" rel="noopener"><img src="${esc(photos[0])}" alt="${esc(e.eventName)}" style="width:42px;height:42px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;"></a>` : ''}
+                        <div><strong>${esc(e.eventName)}</strong><br><small>${esc(e.eventType)}${photos.length ? ` · 📷 ${photos.length}` : ''}</small></div>
+                    </div>
+                </td>
                 <td>${esc(e.organizerName)}<br><small>${esc(e.organizerEmail)}</small></td>
                 <td>${esc(e.city)} • ${esc(e.eventDate)}</td>
                 <td>₹${Number(e.budget || 0).toLocaleString('en-IN')}</td>

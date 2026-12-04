@@ -8,4 +8,6 @@ import java.util.Optional;
 public interface CastingTeamMemberRepository extends JpaRepository<CastingTeamMember, Long> {
     List<CastingTeamMember> findByCompanyIdOrderByIdDesc(Long companyId);
     Optional<CastingTeamMember> findByIdAndCompanyId(Long id, Long companyId);
+    List<CastingTeamMember> findAllByLoginIdIgnoreCase(String loginId);
+    List<CastingTeamMember> findAllByEmailIgnoreCase(String email);
 }

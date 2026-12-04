@@ -6,5 +6,6 @@ import java.util.List;
 @Repository("brandChatMessageRepository")
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
     List<ChatMessage> findByBrandIdAndTalentIdOrderBySentAtAsc(Long brandId, Long talentId);
+    List<ChatMessage> findByTalentIdOrderBySentAtDesc(Long talentId);
     long countByBrandId(Long brandId);
 }

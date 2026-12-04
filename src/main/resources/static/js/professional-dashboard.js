@@ -1236,8 +1236,11 @@
         });
         if (evCount) evCount.textContent = `${evFiltered.length} Event${evFiltered.length === 1 ? '' : 's'}`;
         if (evBox) {
-            evBox.innerHTML = evFiltered.length ? evFiltered.map((ev) => `
+            evBox.innerHTML = evFiltered.length ? evFiltered.map((ev) => {
+                const photos = Array.isArray(ev.photos) && ev.photos.length ? ev.photos : (ev.imageUrl ? [ev.imageUrl] : []);
+                return `
                 <article class="ew-opp-card">
+                    ${photos[0] ? `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;">${photos.slice(0, 4).map((u) => `<img src="${escapeHtml(u)}" alt="${escapeHtml(ev.eventName)}" style="width:72px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">`).join('')}</div>` : ''}
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                         <span class="module-tag">${escapeHtml(ev.eventType)}${ev.bookingCode ? ' • ' + escapeHtml(ev.bookingCode) : ''}</span>
                         <span class="ew-badge ${ev._isCompletedAttended ? 'accepted' : 'shortlisted'}">${ev._isCompletedAttended ? 'Attended ✓' : escapeHtml(ev.status)}</span>
@@ -1246,8 +1249,7 @@
                     <div class="ew-app-meta">${escapeHtml(ev.organizerName)}${ev.eventDate ? ' • ' + escapeHtml(ev.eventDate) : ''}${ev.location ? ' • ' + escapeHtml(ev.location) : ''}</div>
                     ${ev.fee != null ? `<div class="ew-app-meta">Fee: <strong>₹${Number(ev.fee || 0).toLocaleString('en-IN')}</strong></div>` : ''}
                     ${ev._source === 'BOOKING' ? renderReviewBadgeOrAction('EVENT', ev.id, Boolean(ev.reviewEligible), ev.eventName, `${ev.organizerName} • ${ev.eventDate}`) : ''}
-                </article>
-            `).join('') : '<div class="ew-panel"><p>No attended or confirmed events match this filter yet.</p></div>';
+                </article>`; }).join('') : '<div class="ew-panel"><p>No attended or confirmed events match this filter yet.</p></div>';
             bindReviewButtons(evBox);
         }
     }

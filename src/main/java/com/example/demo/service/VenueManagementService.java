@@ -233,6 +233,14 @@ public class VenueManagementService {
     }
 
     @Transactional
+    public Map<String, Object> saveVenueCustomerInfo(UserAccount vendor, Long id, Map<String, Object> body) {
+        Venue v = requireOwnedVenue(vendor, id);
+        v.setCustomerUpdateInfoJson(VendorClientInfoHelper.serializeCustomerInfo(body));
+        v.setUpdatedAt(LocalDateTime.now());
+        return toVenueMap(venueRepository.save(v), true);
+    }
+
+    @Transactional
     public Map<String, Object> toggleVenueStatus(UserAccount vendor, Long id, boolean active) {
         Venue v = requireOwnedVenue(vendor, id);
         v.setActive(active);
@@ -463,7 +471,10 @@ public class VenueManagementService {
         enq.setCustomerMobile(trimOrNull(str(body.get("customerMobile"))));
         enq.setEventType(strOrDefault(body.get("eventType"), "Event"));
         enq.setEventDate(eventDate);
+        enq.setEventEndDate(parseDate(body.get("eventEndDate")));
         enq.setEventTime(trimOrNull(str(body.get("eventTime"))));
+        enq.setMeetingScheduledAt(parseDateTime(body.get("meetingScheduledAt")));
+        enq.setMeetingLinkOrPlace(trimOrNull(str(body.get("meetingLinkOrPlace"))));
         enq.setGuestCount(toInt(body.get("guestCount"), 100));
         enq.setBudget(toDecimal(body.get("budget"), venue.getPricePerDay()));
         enq.setMessage(trimOrNull(str(body.get("message"))));
@@ -535,6 +546,19 @@ public class VenueManagementService {
 
     @Transactional
     public Map<String, Object> respondToVenueQuotation(UserAccount organizer, Long quotationId, String actionRaw, BigDecimal counterOffer, String note) {
+        return respondToVenueQuotation(organizer, quotationId, actionRaw, counterOffer, note, null, null);
+    }
+
+    @Transactional
+    public Map<String, Object> respondToVenueQuotation(
+            UserAccount organizer,
+            Long quotationId,
+            String actionRaw,
+            BigDecimal counterOffer,
+            String note,
+            BigDecimal advancePaidAmount,
+            String paymentMethod
+    ) {
         VenueQuotation q = quotationRepository.findById(quotationId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found."));
         if (q.getEnquiry() == null || q.getEnquiry().getRequester() == null
@@ -542,42 +566,102 @@ public class VenueManagementService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this quotation.");
         }
         String action = actionRaw == null ? "" : actionRaw.trim().toUpperCase();
-        if ("ACCEPT".equals(action) || "ACCEPTED".equals(action)) {
+        if ("HOLD".equals(action) || "ON_HOLD".equals(action)) {
+            q.setStatus("ON_HOLD");
+            q.setOrganizerNote(isNotBlank(note) ? note.trim() : "Placed on Hold by Client");
+            q.setUpdatedAt(LocalDateTime.now());
+            VenueQuotation saved = quotationRepository.save(q);
+            bookingRepository.findByVendorOrderByIdDesc(q.getVendor()).stream()
+                    .filter(b -> b.getQuotation() != null && Objects.equals(b.getQuotation().getId(), q.getId()))
+                    .findFirst()
+                    .ifPresent(b -> {
+                        b.setStatus("ON_HOLD");
+                        b.setUpdatedAt(LocalDateTime.now());
+                        bookingRepository.save(b);
+                    });
+            notificationRepository.save(new VendorNotification(
+                    saved.getVendor(),
+                    "Venue Quotation Placed on Hold (" + saved.getQuotationCode() + ")",
+                    organizer.getFullName() + " placed quotation " + saved.getQuotationCode() + " for " + saved.getVenue().getVenueName() + " on HOLD."
+                            + (isNotBlank(note) ? " Note: " + note.trim() : ""),
+                    "QUOTATION_ON_HOLD",
+                    saved.getId()
+            ));
+            return Map.of("quotation", toQuotationMap(saved));
+        } else if ("ACCEPT".equals(action) || "ACCEPTED".equals(action) || "CONFIRM".equals(action) || "CONFIRM_AND_PAY".equals(action) || "PAY_ADVANCE".equals(action)) {
+            BigDecimal payNow = advancePaidAmount != null ? advancePaidAmount.max(BigDecimal.ZERO) : BigDecimal.ZERO;
+            String method = isNotBlank(paymentMethod) ? paymentMethod.trim().toUpperCase() : (payNow.compareTo(BigDecimal.ZERO) > 0 ? "UPI" : "MANUAL_RECORD");
+
             q.setStatus("ACCEPTED");
             q.setOrganizerNote(trimOrNull(note));
             q.setUpdatedAt(LocalDateTime.now());
             VenueQuotation saved = quotationRepository.save(q);
-            VenueBooking pending = createPendingBookingFromQuotation(saved);
 
-            // Also create a payment record for the organizer
-            EventPaymentRecord pr = new EventPaymentRecord();
-            pr.setOrganizer(organizer);
-            if (saved.getEnquiry().getEventId() != null) {
-                eventRepository.findById(saved.getEnquiry().getEventId()).ifPresent(pr::setEvent);
+            VenueBooking existingBooking = bookingRepository.findByVendorOrderByIdDesc(q.getVendor()).stream()
+                    .filter(b -> b.getQuotation() != null && Objects.equals(b.getQuotation().getId(), q.getId()))
+                    .findFirst().orElse(null);
+            VenueBooking booking = existingBooking != null ? existingBooking : createPendingBookingFromQuotation(saved);
+
+            BigDecimal existingPaid = booking.getAdvancePaid() != null && existingBooking != null && !"PENDING".equalsIgnoreCase(booking.getPaymentStatus())
+                    ? booking.getAdvancePaid()
+                    : BigDecimal.ZERO;
+            BigDecimal totalAmt = saved.getTotalAmount() != null ? saved.getTotalAmount() : BigDecimal.ZERO;
+            BigDecimal cumulativePaid = payNow.compareTo(BigDecimal.ZERO) > 0
+                    ? existingPaid.add(payNow)
+                    : (existingBooking != null ? existingPaid : BigDecimal.ZERO);
+            if (cumulativePaid.compareTo(totalAmt) > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment cannot exceed total amount (₹" + totalAmt + ").");
             }
-            pr.setBookingReference(pending.getBookingCode());
-            pr.setPayeeName(saved.getVenue().getVenueName());
-            pr.setPayeeType("VENUE");
-            pr.setBookingAmount(saved.getTotalAmount());
-            pr.setAdvanceAmount(saved.getAdvanceAmount());
-            pr.setPaidAmount(BigDecimal.ZERO);
-            pr.setRemainingBalance(saved.getTotalAmount());
-            pr.setPaymentStatus("PENDING");
-            pr.setContractStatus("SIGNED");
-            pr.setPaymentMode("MANUAL_RECORD");
-            pr.setCreatedAt(LocalDateTime.now());
+            String payStatus = totalAmt.compareTo(BigDecimal.ZERO) > 0 && cumulativePaid.compareTo(totalAmt) >= 0
+                    ? "PAID"
+                    : (cumulativePaid.compareTo(BigDecimal.ZERO) > 0 ? "PARTIALLY_PAID" : "PENDING");
+            booking.setAdvancePaid(cumulativePaid);
+            booking.setPaymentStatus(payStatus);
+            booking.setStatus(payNow.compareTo(BigDecimal.ZERO) > 0 || "CONFIRM_AND_PAY".equals(action) || "CONFIRMED".equalsIgnoreCase(booking.getStatus()) ? "CONFIRMED" : "PENDING");
+            booking.setUpdatedAt(LocalDateTime.now());
+            booking = bookingRepository.save(booking);
+            syncAvailabilityWithBooking(booking);
+
+            final String bCode = booking.getBookingCode();
+            EventPaymentRecord pr = paymentRecordRepository.findByOrganizerOrderByIdDesc(organizer).stream()
+                    .filter(rec -> bCode.equalsIgnoreCase(rec.getBookingReference()))
+                    .findFirst().orElse(null);
+            if (pr == null) {
+                pr = new EventPaymentRecord();
+                pr.setOrganizer(organizer);
+                if (saved.getEnquiry().getEventId() != null) {
+                    eventRepository.findById(saved.getEnquiry().getEventId()).ifPresent(pr::setEvent);
+                }
+                pr.setBookingReference(bCode);
+                pr.setPayeeName(saved.getVenue().getVenueName());
+                pr.setPayeeType("VENUE");
+                pr.setBookingAmount(totalAmt);
+                pr.setAdvanceAmount(saved.getAdvanceAmount());
+                pr.setContractStatus("SIGNED");
+                pr.setCreatedAt(LocalDateTime.now());
+            }
+            pr.setPaidAmount(cumulativePaid);
+            pr.setRemainingBalance(totalAmt.subtract(cumulativePaid).max(BigDecimal.ZERO));
+            pr.setPaymentStatus(payStatus);
+            pr.setPaymentMode(method);
             pr.setUpdatedAt(LocalDateTime.now());
             paymentRecordRepository.save(pr);
 
+            String nTitle = payNow.compareTo(BigDecimal.ZERO) > 0
+                    ? "Venue Booking Confirmed & Payment Received (" + saved.getQuotationCode() + ")"
+                    : "Quotation Accepted (" + saved.getQuotationCode() + ")";
+            String nMsg = payNow.compareTo(BigDecimal.ZERO) > 0
+                    ? organizer.getFullName() + " confirmed " + saved.getVenue().getVenueName() + " & paid ₹" + payNow + " via " + method + "."
+                    : organizer.getFullName() + " accepted your quotation for " + saved.getVenue().getVenueName() + ". Booking " + booking.getBookingCode() + " is ready.";
             notificationRepository.save(new VendorNotification(
                     saved.getVendor(),
-                    "Quotation Accepted (" + saved.getQuotationCode() + ")",
-                    organizer.getFullName() + " accepted your quotation for " + saved.getVenue().getVenueName() + ". Booking " + pending.getBookingCode() + " is ready for confirmation.",
+                    nTitle,
+                    nMsg,
                     "QUOTATION_ACCEPTED",
                     saved.getId()
             ));
-            return Map.of("quotation", toQuotationMap(saved), "booking", toBookingMap(pending));
-        } else if ("REJECT".equals(action) || "REJECTED".equals(action)) {
+            return Map.of("quotation", toQuotationMap(saved), "booking", toBookingMap(booking));
+        } else if ("REJECT".equals(action) || "REJECTED".equals(action) || "DECLINE".equals(action)) {
             q.setStatus("REJECTED");
             q.setOrganizerNote(trimOrNull(note));
             q.setUpdatedAt(LocalDateTime.now());
@@ -595,7 +679,7 @@ public class VenueManagementService {
             ));
             return Map.of("quotation", toQuotationMap(quotationRepository.save(q)));
         }
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Action must be ACCEPT, REJECT, or COUNTEROFFER.");
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Action must be ACCEPT, CONFIRM_AND_PAY, HOLD, REJECT, or COUNTEROFFER.");
     }
 
     @Transactional
@@ -1280,6 +1364,12 @@ public class VenueManagementService {
         v.setWeekdayPrice(toDecimal(body.get("weekdayPrice"), v.getPricePerDay()));
         v.setWeekendPrice(toDecimal(body.get("weekendPrice"), v.getPricePerDay()));
         v.setAdvanceAmount(toDecimal(body.get("advanceAmount"), BigDecimal.ZERO));
+        Object rawInfo = body.get("customerUpdateInfo");
+        if (rawInfo instanceof Map<?, ?> infoMap) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> castMap = (Map<String, Object>) infoMap;
+            v.setCustomerUpdateInfoJson(VendorClientInfoHelper.serializeCustomerInfo(castMap));
+        }
     }
 
     private static boolean isValidMapsUrl(String url) {
@@ -1340,6 +1430,26 @@ public class VenueManagementService {
         return list;
     }
 
+    public List<String> getVenuePhotoUrls(Venue v) {
+        if (v == null) return List.of();
+        List<String> urls = mediaRepository.findByVenueOrderByIdDesc(v).stream()
+                .filter(vm -> "PHOTO".equalsIgnoreCase(vm.getMediaType()))
+                .map(vm -> "/api/public/venues/media/" + vm.getFileName())
+                .toList();
+        if (urls.isEmpty() && isNotBlank(v.getCoverImageFileName())) {
+            return List.of("/api/public/venues/media/" + v.getCoverImageFileName());
+        }
+        return urls;
+    }
+
+    public List<String> getVenueVideoUrls(Venue v) {
+        if (v == null) return List.of();
+        return mediaRepository.findByVenueOrderByIdDesc(v).stream()
+                .filter(vm -> "VIDEO".equalsIgnoreCase(vm.getMediaType()))
+                .map(vm -> "/api/public/venues/media/" + vm.getFileName())
+                .toList();
+    }
+
     private Map<String, Object> toVenueMap(Venue v, boolean includeMedia) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", v.getId());
@@ -1388,8 +1498,27 @@ public class VenueManagementService {
         m.put("coverImageUrl", isNotBlank(v.getCoverImageFileName()) ? "/api/public/venues/media/" + v.getCoverImageFileName() : null);
         m.put("active", v.isActive());
         m.put("flagged", v.isFlagged());
+        m.put("customerUpdateInfo", VendorClientInfoHelper.extractVenueInfo(v));
         if (includeMedia) {
-            m.put("media", mediaRepository.findByVenueOrderByIdDesc(v).stream().map(this::toMediaMap).toList());
+            List<VenueMedia> mediaRows = mediaRepository.findByVenueOrderByIdDesc(v);
+            List<Map<String, Object>> mediaMaps = mediaRows.stream().map(this::toMediaMap).toList();
+            m.put("media", mediaMaps);
+            List<String> photoUrls = mediaRows.stream()
+                    .filter(vm -> "PHOTO".equalsIgnoreCase(vm.getMediaType()))
+                    .map(vm -> "/api/public/venues/media/" + vm.getFileName())
+                    .toList();
+            if (photoUrls.isEmpty() && isNotBlank(v.getCoverImageFileName())) {
+                photoUrls = List.of("/api/public/venues/media/" + v.getCoverImageFileName());
+            }
+            List<String> videoUrls = mediaRows.stream()
+                    .filter(vm -> "VIDEO".equalsIgnoreCase(vm.getMediaType()))
+                    .map(vm -> "/api/public/venues/media/" + vm.getFileName())
+                    .toList();
+            m.put("photos", photoUrls);
+            m.put("videos", videoUrls);
+        } else {
+            m.put("photos", isNotBlank(v.getCoverImageFileName()) ? List.of("/api/public/venues/media/" + v.getCoverImageFileName()) : List.of());
+            m.put("videos", List.of());
         }
         return m;
     }
@@ -1446,7 +1575,10 @@ public class VenueManagementService {
         m.put("customerMobile", e.getCustomerMobile());
         m.put("eventType", e.getEventType());
         m.put("eventDate", e.getEventDate().toString());
+        m.put("eventEndDate", e.getEventEndDate() != null ? e.getEventEndDate().toString() : null);
         m.put("eventTime", e.getEventTime());
+        m.put("meetingScheduledAt", e.getMeetingScheduledAt() != null ? e.getMeetingScheduledAt().toString() : null);
+        m.put("meetingLinkOrPlace", e.getMeetingLinkOrPlace());
         m.put("guestCount", e.getGuestCount());
         m.put("budget", e.getBudget());
         m.put("message", e.getMessage());
@@ -1478,6 +1610,16 @@ public class VenueManagementService {
         m.put("validUntil", q.getValidUntil() != null ? q.getValidUntil().toString() : null);
         m.put("termsAndConditions", q.getTermsAndConditions());
         m.put("status", q.getStatus());
+        VenueBooking linkedVb = q.getVendor() != null ? bookingRepository.findByVendorOrderByIdDesc(q.getVendor()).stream()
+                .filter(b -> b.getQuotation() != null && Objects.equals(b.getQuotation().getId(), q.getId()))
+                .findFirst().orElse(null) : null;
+        BigDecimal totalAmt = q.getTotalAmount() != null ? q.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal paidAmt = linkedVb != null && linkedVb.getAdvancePaid() != null ? linkedVb.getAdvancePaid() : BigDecimal.ZERO;
+        String payStatus = linkedVb != null && isNotBlank(linkedVb.getPaymentStatus()) ? linkedVb.getPaymentStatus() : "PENDING";
+        m.put("paidAmount", paidAmt);
+        m.put("pendingAmount", totalAmt.subtract(paidAmt).max(BigDecimal.ZERO));
+        m.put("paymentStatus", payStatus);
+        m.put("bookingId", linkedVb != null ? linkedVb.getId() : null);
         m.put("pdfUrl", "/api/vendor/quotations/" + q.getId() + "/pdf");
         return m;
     }
@@ -1585,5 +1727,11 @@ public class VenueManagementService {
     private static LocalDate parseDate(Object o) {
         if (o == null || String.valueOf(o).isBlank()) return null;
         return LocalDate.parse(String.valueOf(o).trim());
+    }
+    private static LocalDateTime parseDateTime(Object o) {
+        if (o == null || String.valueOf(o).isBlank()) return null;
+        String s = String.valueOf(o).trim();
+        if (s.length() == 16) s += ":00";
+        return LocalDateTime.parse(s);
     }
 }

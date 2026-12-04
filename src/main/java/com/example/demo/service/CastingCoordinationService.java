@@ -42,6 +42,7 @@ public class CastingCoordinationService {
     private final CategoryVendorProfileRepository categoryVendorProfileRepo;
     private final CategoryVendorServiceItemRepository categoryVendorServiceRepo;
     private final CategoryVendorProjectRepository categoryVendorProjectRepo;
+    private final VendorListingItemRepository vendorListingRepo;
     private final PartnerWorkReviewRepository partnerReviewRepo;
     private final VendorNotificationRepository vendorNotificationRepo;
     private final NotificationService companyNotificationService;
@@ -67,6 +68,7 @@ public class CastingCoordinationService {
             CategoryVendorProfileRepository categoryVendorProfileRepo,
             CategoryVendorServiceItemRepository categoryVendorServiceRepo,
             CategoryVendorProjectRepository categoryVendorProjectRepo,
+            VendorListingItemRepository vendorListingRepo,
             PartnerWorkReviewRepository partnerReviewRepo,
             VendorNotificationRepository vendorNotificationRepo,
             NotificationService companyNotificationService,
@@ -91,6 +93,7 @@ public class CastingCoordinationService {
         this.categoryVendorProfileRepo = categoryVendorProfileRepo;
         this.categoryVendorServiceRepo = categoryVendorServiceRepo;
         this.categoryVendorProjectRepo = categoryVendorProjectRepo;
+        this.vendorListingRepo = vendorListingRepo;
         this.partnerReviewRepo = partnerReviewRepo;
         this.vendorNotificationRepo = vendorNotificationRepo;
         this.companyNotificationService = companyNotificationService;
@@ -123,7 +126,24 @@ public class CastingCoordinationService {
                     OrganizerProfile prof = orgByUserId.get(u.getId());
                     List<PartnerWorkReview> revs = reviewsByPartner.getOrDefault(u.getId(), List.of());
                     Map<String, Object> stats = computePartnerRatingStats(revs);
-                    int eventsCount = eventRepo.findByOrganizerOrderByIdDesc(u).size();
+                    List<Event> orgEvents = eventRepo.findByOrganizerOrderByIdDesc(u);
+                    List<Map<String, Object>> hostedEvents = orgEvents.stream()
+                            .filter(e -> !"CANCELLED".equalsIgnoreCase(e.getStatus()) && !"DRAFT".equalsIgnoreCase(e.getStatus()))
+                            .map(e -> {
+                                Map<String, Object> em = new LinkedHashMap<>();
+                                em.put("eventId", e.getId());
+                                em.put("eventName", e.getEventName());
+                                em.put("eventType", e.getEventType());
+                                em.put("city", e.getCity());
+                                em.put("eventDate", e.getEventDate() != null ? e.getEventDate().toString() : "");
+                                em.put("status", e.getStatus());
+                                em.put("imageUrl", EventManagementService.resolveCoverUrl(e));
+                                em.put("photos", EventManagementService.toPhotoUrls(e));
+                                em.put("videos", EventManagementService.toVideoUrls(e));
+                                em.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
+                                return em;
+                            }).toList();
+                    int eventsCount = orgEvents.size();
                     int postsCount = eventPostRepo.findByOrganizerOrderByIdDesc(u).size();
                     String logoUrl = prof != null && notBlank(prof.getLogoFileName())
                             ? "/api/organizer/media/" + prof.getLogoFileName()
@@ -147,6 +167,8 @@ public class CastingCoordinationService {
                     m.put("logoUrl", logoUrl);
                     m.put("coverImageUrl", coverUrl);
                     m.put("eventsCount", eventsCount);
+                    m.put("hostedEventsCount", hostedEvents.size());
+                    m.put("hostedEvents", hostedEvents);
                     m.put("postsCount", postsCount);
                     m.put("worksCount", eventsCount + postsCount);
                     m.put("avgRating", stats.get("avgRating"));
@@ -155,41 +177,148 @@ public class CastingCoordinationService {
                     m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
                     return m;
                 })
-                .filter(m -> qF.isBlank() || (m.get("fullName") + " " + m.get("companyName") + " " + m.get("specialization") + " " + m.get("bio"))
-                        .toLowerCase(Locale.ROOT).contains(qF))
+                .filter(m -> {
+                    if (qF.isBlank()) return true;
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> hList = (List<Map<String, Object>>) m.get("hostedEvents");
+                    String evNames = hList == null ? "" : hList.stream()
+                            .map(x -> str(x.get("eventName")) + " " + str(x.get("eventType")))
+                            .collect(Collectors.joining(" "));
+                    return (m.get("fullName") + " " + m.get("companyName") + " " + m.get("specialization") + " " + m.get("bio") + " " + evNames)
+                            .toLowerCase(Locale.ROOT).contains(qF);
+                })
                 .filter(m -> cF.isBlank() || String.valueOf(m.get("city")).toLowerCase(Locale.ROOT).contains(cF))
                 .toList();
+    }
+
+    public List<Map<String, Object>> listHostedEvents(String q, String city, String eventType, Long companyUserId) {
+        String qF = str(q).toLowerCase(Locale.ROOT);
+        String cF = str(city).toLowerCase(Locale.ROOT);
+        String tF = str(eventType).toLowerCase(Locale.ROOT);
+
+        Map<Long, OrganizerProfile> orgByUserId = organizerProfileRepo.findAll().stream()
+                .filter(p -> p.getUserAccount() != null)
+                .collect(Collectors.toMap(p -> p.getUserAccount().getId(), p -> p, (a, b) -> a));
+
+        List<UserAccount> managers = userRepo.findByRoleInOrderByIdDesc(List.of(UserRole.EVENT_MANAGEMENT)).stream()
+                .filter(u -> !u.isSuspended() && u.getVerificationStatus() != VerificationStatus.REJECTED)
+                .filter(u -> companyUserId == null || companyUserId.equals(u.getId()))
+                .toList();
+
+        Map<Long, List<PartnerWorkReview>> reviewsByPartner = partnerReviewRepo
+                .findByPartnerUserIdIn(managers.stream().map(UserAccount::getId).toList()).stream()
+                .collect(Collectors.groupingBy(PartnerWorkReview::getPartnerUserId));
+
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (UserAccount u : managers) {
+            OrganizerProfile prof = orgByUserId.get(u.getId());
+            Map<String, Object> stats = computePartnerRatingStats(reviewsByPartner.getOrDefault(u.getId(), List.of()));
+            String companyName = prof != null && notBlank(prof.getCompanyName()) ? prof.getCompanyName()
+                    : nonBlank(u.getOrganizationName(), u.getFullName());
+            String logoUrl = prof != null && notBlank(prof.getLogoFileName())
+                    ? "/api/organizer/media/" + prof.getLogoFileName()
+                    : (prof != null && notBlank(prof.getCoverImageFileName())
+                        ? "/api/organizer/media/" + prof.getCoverImageFileName() : null);
+
+            for (Event e : eventRepo.findByOrganizerOrderByIdDesc(u)) {
+                if ("CANCELLED".equalsIgnoreCase(e.getStatus()) || "DRAFT".equalsIgnoreCase(e.getStatus())) continue;
+                String evCity = nonBlank(e.getCity(), prof != null ? nonBlank(prof.getCity(), u.getCity()) : "");
+                if (!cF.isBlank() && !evCity.toLowerCase(Locale.ROOT).contains(cF)) continue;
+                if (!tF.isBlank() && !"all".equals(tF) && !str(e.getEventType()).toLowerCase(Locale.ROOT).contains(tF)) continue;
+                String hay = (str(e.getEventName()) + " " + str(e.getEventType()) + " " + str(e.getDescription())
+                        + " " + companyName + " " + str(u.getFullName())).toLowerCase(Locale.ROOT);
+                if (!qF.isBlank() && !hay.contains(qF)) continue;
+
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("eventId", e.getId());
+                m.put("eventName", e.getEventName());
+                m.put("eventType", e.getEventType());
+                m.put("city", evCity);
+                m.put("address", nonBlank(e.getAddress(), nonBlank(e.getArea(), evCity)));
+                m.put("eventDate", e.getEventDate() != null ? e.getEventDate().toString() : "");
+                m.put("startTime", nonBlank(e.getStartTime(), ""));
+                m.put("endTime", nonBlank(e.getEndTime(), ""));
+                m.put("expectedGuests", e.getExpectedGuests());
+                m.put("budget", e.getBudget());
+                m.put("status", e.getStatus());
+                m.put("description", nonBlank(e.getDescription(), ""));
+                m.put("imageUrl", EventManagementService.resolveCoverUrl(e));
+                m.put("photos", EventManagementService.toPhotoUrls(e));
+                m.put("videos", EventManagementService.toVideoUrls(e));
+                m.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
+                m.put("organizerUserId", u.getId());
+                m.put("organizerName", u.getFullName());
+                m.put("companyName", companyName);
+                m.put("specialization", prof != null ? nonBlank(prof.getSpecialization(), "Film & Live Production") : "Film & Live Production");
+                m.put("logoUrl", logoUrl);
+                m.put("avgRating", stats.get("avgRating"));
+                m.put("ratingCount", stats.get("ratingCount"));
+                m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
+                out.add(m);
+            }
+        }
+        return out;
     }
 
     @Transactional
     public Map<String, Object> createEventCoordinationRequest(CastingCompany company, Map<String, Object> body) {
         Long projectId = parseLong(body.get("projectId"));
+        Long eventId = parseLong(body.get("eventId"));
         Long managerUserId = parseLong(body.get("eventManagerUserId"));
-        if (projectId == null || managerUserId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "projectId and eventManagerUserId are required.");
+        if (projectId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "projectId is required.");
         }
         CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found for your casting company."));
+
+        Event hostedEvent = null;
+        if (eventId != null) {
+            hostedEvent = eventRepo.findById(eventId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hosted event not found."));
+            if ("CANCELLED".equalsIgnoreCase(hostedEvent.getStatus()) || "DRAFT".equalsIgnoreCase(hostedEvent.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected event is not currently hosted.");
+            }
+            if (managerUserId == null) {
+                managerUserId = hostedEvent.getOrganizer().getId();
+            } else if (!managerUserId.equals(hostedEvent.getOrganizer().getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected event does not belong to the specified Event Management Company.");
+            }
+        }
+        if (managerUserId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a hosted event first.");
+        }
         UserAccount manager = userRepo.findById(managerUserId)
                 .filter(u -> u.getRole() == UserRole.EVENT_MANAGEMENT && !u.isSuspended())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event Manager account not found."));
+
+        if (hostedEvent == null) {
+            boolean hasHosted = eventRepo.findByOrganizerOrderByIdDesc(manager).stream()
+                    .anyMatch(e -> !"CANCELLED".equalsIgnoreCase(e.getStatus()) && !"DRAFT".equalsIgnoreCase(e.getStatus()));
+            if (Boolean.TRUE.equals(body.get("requireHostedEvent")) || hasHosted) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a hosted event to send this request.");
+            }
+        }
 
         ProductionCoordinationRequest req = new ProductionCoordinationRequest();
         req.setRequestCode("PCR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
         req.setProject(project);
         req.setCompany(company);
         req.setEventManager(manager);
+        req.setHostedEvent(hostedEvent);
         req.setRequestType(nonBlank(str(body.get("requestType")), "Shooting Arrangement"));
-        req.setTitle(nonBlank(str(body.get("title")), project.getProjectTitle() + " — " + req.getRequestType()));
+        req.setTitle(nonBlank(str(body.get("title")),
+                (hostedEvent != null ? hostedEvent.getEventName() + " — " : "") + project.getProjectTitle() + " (" + req.getRequestType() + ")"));
         req.setProjectDetailsSnapshot(nonBlank(str(body.get("projectDetailsSnapshot")),
                 project.getProjectTitle() + " (" + project.getProjectType() + ", " + nonBlank(project.getGenre(), "") + ") — " + project.getProjectDetails()));
         req.setRequirements(str(body.get("requirements")));
-        req.setLocation(nonBlank(str(body.get("location")), nonBlank(project.getLocation(), company.getCity())));
+        req.setLocation(nonBlank(str(body.get("location")),
+                hostedEvent != null ? nonBlank(hostedEvent.getCity(), company.getCity()) : nonBlank(project.getLocation(), company.getCity())));
         req.setVenueRequirements(str(body.get("venueRequirements")));
         req.setMeetingLinkOrPlace(str(body.get("meetingLinkOrPlace")));
 
         String startStr = str(body.get("shootingStartDate"));
-        req.setShootingStartDate(!startStr.isBlank() ? LocalDate.parse(startStr) : project.getShootingStartDate());
+        req.setShootingStartDate(!startStr.isBlank() ? LocalDate.parse(startStr)
+                : (hostedEvent != null && hostedEvent.getEventDate() != null ? hostedEvent.getEventDate() : project.getShootingStartDate()));
         String endStr = str(body.get("shootingEndDate"));
         req.setShootingEndDate(!endStr.isBlank() ? LocalDate.parse(endStr) : project.getShootingEndDate());
         String meetStr = str(body.get("meetingScheduledAt"));
@@ -202,16 +331,17 @@ public class CastingCoordinationService {
         req.setUpdatedAt(LocalDateTime.now());
         ProductionCoordinationRequest saved = coordRepo.save(req);
 
+        String targetLabel = hostedEvent != null ? " for hosted event '" + hostedEvent.getEventName() + "'" : "";
         vendorNotificationRepo.save(new VendorNotification(
                 manager,
                 "New Production Coordination Request: " + project.getProjectTitle(),
-                company.getCompanyName() + " sent a " + saved.getRequestType() + " request (" + saved.getRequestCode() + ").",
+                company.getCompanyName() + " sent a " + saved.getRequestType() + " request" + targetLabel + " (" + saved.getRequestCode() + ").",
                 "CASTING_COORDINATION",
                 saved.getId()
         ));
         companyNotificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
                 "Event Coordination Request Sent",
-                "Sent " + saved.getRequestType() + " request to " + manager.getFullName() + " for '" + project.getProjectTitle() + "'.");
+                "Sent " + saved.getRequestType() + " request" + targetLabel + " to " + manager.getFullName() + " for '" + project.getProjectTitle() + "'.");
 
         return toCoordMap(saved);
     }
@@ -395,6 +525,42 @@ public class CastingCoordinationService {
         }).toList();
     }
 
+    public List<Map<String, Object>> listVendorServices(String category, String city, BigDecimal maxPrice, Long companyUserId, String q) {
+        List<Map<String, Object>> vendors = searchVendors(category, city, null, null);
+        String qF = notBlank(q) ? q.trim().toLowerCase(Locale.ROOT) : null;
+        String catF = notBlank(category) ? category.trim().toLowerCase(Locale.ROOT) : null;
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> v : vendors) {
+            Long vid = parseLong(v.get("vendorId"));
+            if (companyUserId != null && !Objects.equals(companyUserId, vid)) continue;
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> svcs = (List<Map<String, Object>>) v.get("services");
+            if (svcs == null) continue;
+            for (Map<String, Object> s : svcs) {
+                BigDecimal price = s.get("price") instanceof BigDecimal bd ? bd
+                        : new BigDecimal(String.valueOf(s.getOrDefault("price", "0")));
+                if (maxPrice != null && price.compareTo(maxPrice) > 0) continue;
+                String svcName = String.valueOf(s.getOrDefault("serviceName", ""));
+                String svcCat = String.valueOf(s.getOrDefault("vendorCategory", v.getOrDefault("vendorCategory", "")));
+                String svcDesc = String.valueOf(s.getOrDefault("description", ""));
+                String loc = String.valueOf(s.getOrDefault("location", v.getOrDefault("city", "")));
+                String biz = String.valueOf(v.getOrDefault("businessName", ""));
+                if (catF != null && !svcCat.toLowerCase(Locale.ROOT).contains(catF)) continue;
+                if (qF != null && !(svcName + " " + svcDesc + " " + biz + " " + loc).toLowerCase(Locale.ROOT).contains(qF)) continue;
+                Map<String, Object> row = new LinkedHashMap<>(s);
+                row.put("serviceId", s.get("id"));
+                row.put("vendorId", vid);
+                row.put("businessName", biz);
+                row.put("vendorCity", v.getOrDefault("city", ""));
+                row.put("logoUrl", v.get("logoUrl"));
+                row.put("avgRating", v.getOrDefault("partnerRating", v.getOrDefault("avgRating", 0.0)));
+                row.put("ratingCount", v.getOrDefault("partnerRatingCount", v.getOrDefault("reviewCount", 0)));
+                out.add(row);
+            }
+        }
+        return out;
+    }
+
     @Transactional
     public Map<String, Object> sendVendorEnquiry(CastingCompany company, Long vendorId, Map<String, Object> body) {
         UserAccount castingUser = resolveCastingUserAccount(company);
@@ -427,6 +593,11 @@ public class CastingCoordinationService {
         return categoryVendorService.respondToServiceQuotation(resolveCastingUserAccount(company), quotationId, action, note);
     }
 
+    @Transactional
+    public Map<String, Object> respondVendorQuotation(CastingCompany company, Long quotationId, Map<String, Object> body) {
+        return categoryVendorService.respondToServiceQuotation(resolveCastingUserAccount(company), quotationId, body);
+    }
+
     public List<Map<String, Object>> listVendorPayments(CastingCompany company) {
         UserAccount castingUser = resolveCastingUserAccount(company);
         return platformPaymentService.listForUser(castingUser, null, null).stream()
@@ -437,7 +608,9 @@ public class CastingCoordinationService {
     @Transactional
     public Map<String, Object> recordVendorPayment(CastingCompany company, Long paymentId, Map<String, Object> body) {
         UserAccount castingUser = resolveCastingUserAccount(company);
-        return platformPaymentService.updatePaymentStatus(castingUser, paymentId, body);
+        Map<String, Object> updated = platformPaymentService.updatePaymentStatus(castingUser, paymentId, body);
+        categoryVendorService.syncBookingPaymentFromRecord(paymentId);
+        return updated;
     }
 
     // ==================== 2B. VENUE VENDOR DISCOVERY, ENQUIRY & BOOKING ====================
@@ -528,6 +701,20 @@ public class CastingCoordinationService {
                 resolveCastingUserAccount(company), quotationId, action, counterOfferAmount, note);
     }
 
+    @Transactional
+    public Map<String, Object> respondVenueQuotation(
+            CastingCompany company,
+            Long quotationId,
+            String action,
+            BigDecimal counterOfferAmount,
+            String note,
+            BigDecimal advancePaidAmount,
+            String paymentMethod
+    ) {
+        return venueManagementService.respondToVenueQuotation(
+                resolveCastingUserAccount(company), quotationId, action, counterOfferAmount, note, advancePaidAmount, paymentMethod);
+    }
+
     public List<Map<String, Object>> listVenueBookings(CastingCompany company) {
         return venueManagementService.listOrganizerBookings(resolveCastingUserAccount(company));
     }
@@ -558,8 +745,14 @@ public class CastingCoordinationService {
                     ? prof.getCompanyName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
             profile.put("specialization", prof != null ? nonBlank(prof.getSpecialization(), "Film & Live Production") : "Film & Live Production");
             profile.put("city", prof != null ? nonBlank(prof.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
+            profile.put("state", prof != null ? nonBlank(prof.getState(), "") : "");
+            profile.put("area", prof != null ? nonBlank(prof.getArea(), "") : "");
+            profile.put("address", prof != null ? nonBlank(prof.getAddress(), "") : "");
+            profile.put("phone", prof != null && notBlank(prof.getContactNumber()) ? prof.getContactNumber() : nonBlank(partner.getPhone(), ""));
             profile.put("bio", prof != null ? nonBlank(prof.getBio(), nonBlank(prof.getAboutUs(), "")) : nonBlank(partner.getPortfolioOrBio(), ""));
+            profile.put("aboutUs", prof != null ? nonBlank(prof.getAboutUs(), "") : "");
             profile.put("website", prof != null ? nonBlank(prof.getWebsite(), "") : "");
+            profile.put("socialLinks", prof != null ? nonBlank(prof.getSocialLinks(), "") : "");
             profile.put("logoUrl", prof != null && notBlank(prof.getLogoFileName()) ? "/api/organizer/media/" + prof.getLogoFileName() : null);
             profile.put("coverImageUrl", prof != null && notBlank(prof.getCoverImageFileName()) ? "/api/organizer/media/" + prof.getCoverImageFileName() : null);
 
@@ -573,10 +766,22 @@ public class CastingCoordinationService {
                 w.put("date", e.getEventDate() != null ? e.getEventDate().toString() : "");
                 w.put("status", e.getStatus());
                 w.put("description", nonBlank(e.getDescription(), ""));
-                w.put("imageUrl", notBlank(e.getImageFileName()) ? "/api/organizer/media/" + e.getImageFileName() : null);
+                w.put("imageUrl", EventManagementService.resolveCoverUrl(e));
+                w.put("photos", EventManagementService.toPhotoUrls(e));
+                w.put("videos", EventManagementService.toVideoUrls(e));
+                w.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
                 works.add(w);
             }
             for (EventPost p : eventPostRepo.findByOrganizerOrderByIdDesc(partner)) {
+                String rawMedia = p.getMediaFileName();
+                String mediaUrl = notBlank(rawMedia)
+                        ? (rawMedia.startsWith("/") || rawMedia.startsWith("http") ? rawMedia : "/api/organizer/media/" + rawMedia)
+                        : null;
+                boolean isVid = notBlank(mediaUrl) && ("VIDEO".equalsIgnoreCase(p.getPostType())
+                        || mediaUrl.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|webm|mov|ogg|m4v)(\\?.*)?$")
+                        || mediaUrl.toLowerCase(Locale.ROOT).contains("youtube")
+                        || mediaUrl.toLowerCase(Locale.ROOT).contains("youtu.be")
+                        || mediaUrl.toLowerCase(Locale.ROOT).contains("vimeo"));
                 Map<String, Object> w = new LinkedHashMap<>();
                 w.put("workType", "POST");
                 w.put("workId", p.getId());
@@ -584,17 +789,124 @@ public class CastingCoordinationService {
                 w.put("category", nonBlank(p.getPostType(), "ANNOUNCEMENT"));
                 w.put("description", nonBlank(p.getDescription(), ""));
                 w.put("date", p.getCreatedAt() != null ? p.getCreatedAt().toLocalDate().toString() : "");
-                w.put("imageUrl", notBlank(p.getMediaFileName()) ? "/api/organizer/media/" + p.getMediaFileName() : null);
+                w.put("imageUrl", (!isVid && notBlank(mediaUrl)) ? mediaUrl : null);
+                w.put("photos", (!isVid && notBlank(mediaUrl)) ? List.of(mediaUrl) : List.of());
+                w.put("videoUrl", isVid ? mediaUrl : null);
+                w.put("videos", isVid ? List.of(mediaUrl) : List.of());
                 works.add(w);
             }
-        } else if ("SERVICE_VENDOR".equals(inferredType)) {
+        } else {
+            VendorProfile vp = vendorProfileRepo.findByUserAccount(partner).orElse(null);
             CategoryVendorProfile cvp = categoryVendorProfileRepo.findByUserAccount(partner).orElse(null);
-            profile.put("companyName", cvp != null ? cvp.getBusinessName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
-            profile.put("specialization", cvp != null ? cvp.getVendorCategory() : "Production Services");
-            profile.put("city", cvp != null ? nonBlank(cvp.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
-            profile.put("bio", cvp != null ? nonBlank(cvp.getAboutBusiness(), "") : nonBlank(partner.getPortfolioOrBio(), ""));
-            profile.put("website", cvp != null ? nonBlank(cvp.getWebsiteUrl(), "") : "");
-            profile.put("logoUrl", cvp != null && notBlank(cvp.getLogoFileName()) ? "/api/category-vendors/logo/" + cvp.getLogoFileName() : null);
+
+            String compName = vp != null && notBlank(vp.getCompanyName())
+                    ? vp.getCompanyName()
+                    : (cvp != null && notBlank(cvp.getBusinessName()) ? cvp.getBusinessName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
+            String spec = "SERVICE_VENDOR".equals(inferredType)
+                    ? (cvp != null && notBlank(cvp.getVendorCategory()) ? cvp.getVendorCategory() : "Venues & Production Services")
+                    : (vp != null ? "Venues & Production Locations" : (cvp != null ? cvp.getVendorCategory() : "Production Services"));
+            String city = vp != null && notBlank(vp.getCity())
+                    ? vp.getCity()
+                    : (cvp != null ? nonBlank(cvp.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
+            String logoUrl = vp != null && notBlank(vp.getLogoFileName())
+                    ? "/api/vendors/logo/" + vp.getLogoFileName()
+                    : (cvp != null && notBlank(cvp.getLogoFileName()) ? "/api/category-vendors/logo/" + cvp.getLogoFileName() : null);
+
+            profile.put("companyName", compName);
+            profile.put("specialization", spec);
+            profile.put("city", city);
+            profile.put("state", vp != null ? nonBlank(vp.getState(), "") : "");
+            profile.put("area", vp != null && notBlank(vp.getArea()) ? vp.getArea() : (cvp != null ? nonBlank(cvp.getAreaLocality(), "") : ""));
+            profile.put("address", vp != null && notBlank(vp.getAddress()) ? vp.getAddress() : (cvp != null ? nonBlank(cvp.getAddress(), "") : ""));
+            profile.put("serviceAreas", cvp != null ? nonBlank(cvp.getServiceAreas(), "") : "");
+            profile.put("workingHours", cvp != null ? nonBlank(cvp.getWorkingHours(), "") : "");
+            profile.put("phone", vp != null && notBlank(vp.getPhone())
+                    ? vp.getPhone()
+                    : (cvp != null && notBlank(cvp.getPhone()) ? cvp.getPhone() : nonBlank(partner.getPhone(), "")));
+            profile.put("email", vp != null && notBlank(vp.getBusinessEmail())
+                    ? vp.getBusinessEmail()
+                    : (cvp != null && notBlank(cvp.getEmail()) ? cvp.getEmail() : nonBlank(partner.getEmail(), "")));
+            profile.put("bio", vp != null && notBlank(nonBlank(vp.getBio(), vp.getAboutUs()))
+                    ? nonBlank(vp.getBio(), vp.getAboutUs())
+                    : (cvp != null && notBlank(cvp.getAboutBusiness()) ? cvp.getAboutBusiness() : nonBlank(partner.getPortfolioOrBio(), "")));
+            profile.put("website", vp != null && notBlank(vp.getWebsiteUrl()) ? vp.getWebsiteUrl() : (cvp != null ? nonBlank(cvp.getWebsiteUrl(), "") : ""));
+            profile.put("logoUrl", logoUrl);
+            profile.put("coverImageUrl", vp != null && notBlank(vp.getCoverImageFileName()) ? "/api/vendors/cover/" + vp.getCoverImageFileName() : null);
+
+            Set<String> seenWorkTitles = new HashSet<>();
+
+            for (Venue v : venueRepo.findByVendorOrderByIdDesc(partner)) {
+                List<String> vPhotos = venueManagementService.getVenuePhotoUrls(v);
+                List<String> vVideos = venueManagementService.getVenueVideoUrls(v);
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "VENUE");
+                w.put("workId", v.getId());
+                w.put("title", v.getVenueName());
+                w.put("category", v.getVenueType());
+                w.put("location", v.getCity());
+                w.put("price", v.getPricePerDay());
+                w.put("description", nonBlank(v.getDescription(), "Capacity: " + v.getMinCapacity() + "-" + v.getMaxCapacity()));
+                w.put("imageUrl", !vPhotos.isEmpty() ? vPhotos.get(0) : (notBlank(v.getCoverImageFileName()) ? "/api/public/venues/media/" + v.getCoverImageFileName() : null));
+                w.put("photos", vPhotos);
+                w.put("videos", vVideos);
+                w.put("customerUpdateInfo", VendorClientInfoHelper.extractVenueInfo(v));
+                works.add(w);
+                if (notBlank(v.getVenueName())) seenWorkTitles.add(v.getVenueName().trim().toLowerCase(Locale.ROOT));
+            }
+
+            for (CategoryVendorServiceItem svc : categoryVendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
+                List<String> sPhotos = VendorClientInfoHelper.toMediaUrls(svc.getGalleryPhotosJson(), "/api/category-vendors/media/");
+                List<String> sVideos = VendorClientInfoHelper.toMediaUrls(svc.getGalleryVideosJson(), "/api/category-vendors/media/");
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "SERVICE");
+                w.put("workId", svc.getId());
+                w.put("title", svc.getServiceName());
+                w.put("category", nonBlank(svc.getVendorCategory(), cvp != null ? nonBlank(cvp.getVendorCategory(), "Service Package") : "Service Package"));
+                w.put("location", nonBlank(svc.getLocation(), city));
+                w.put("description", nonBlank(svc.getDescription(), ""));
+                w.put("price", svc.getPrice());
+                w.put("pricingUnit", svc.getPricingUnit());
+                w.put("imageUrl", !sPhotos.isEmpty() ? sPhotos.get(0) : null);
+                w.put("photos", sPhotos);
+                w.put("videos", sVideos);
+                w.put("customerUpdateInfo", VendorClientInfoHelper.extractServiceInfo(svc, cvp));
+                works.add(w);
+                if (notBlank(svc.getServiceName())) seenWorkTitles.add(svc.getServiceName().trim().toLowerCase(Locale.ROOT));
+            }
+
+            for (VendorListingItem li : vendorListingRepo.findByUserAccountOrderByIdDesc(partner)) {
+                if (!li.isActive()) continue;
+                String normTitle = li.getTitle() != null ? li.getTitle().trim().toLowerCase(Locale.ROOT) : "";
+                if (!normTitle.isBlank() && !seenWorkTitles.add(normTitle)) continue;
+                List<String> lPhotos = mediaJsonHelper.parsePhotos(li.getMediaUrlsJson());
+                boolean isVenueListing = "VENUE".equalsIgnoreCase(li.getCategoryKey()) || "VENUE_HALL".equalsIgnoreCase(li.getVendorCategoryCode());
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", isVenueListing ? "VENUE" : "SERVICE");
+                w.put("workId", li.getId());
+                w.put("title", li.getTitle());
+                w.put("category", nonBlank(li.getVendorCategoryCode(), nonBlank(li.getCategoryKey(), "Listing")));
+                w.put("location", nonBlank(li.getCity(), city));
+                w.put("price", li.getPrice());
+                w.put("pricingUnit", li.getPricingUnit());
+                w.put("description", nonBlank(li.getDescription(), nonBlank(li.getSubType(), "")));
+                w.put("imageUrl", !lPhotos.isEmpty() ? lPhotos.get(0) : null);
+                w.put("photos", lPhotos);
+                w.put("videos", List.of());
+                works.add(w);
+            }
+
+            for (VendorService vs : vendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
+                String normTitle = vs.getServiceName() != null ? vs.getServiceName().trim().toLowerCase(Locale.ROOT) : "";
+                if (!normTitle.isBlank() && !seenWorkTitles.add(normTitle)) continue;
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "SERVICE");
+                w.put("workId", vs.getId());
+                w.put("title", vs.getServiceName());
+                w.put("category", vs.getCategory());
+                w.put("price", vs.getPricePerDay());
+                w.put("description", nonBlank(vs.getDescription(), ""));
+                works.add(w);
+            }
 
             for (CategoryVendorProject proj : categoryVendorProjectRepo.findByVendorOrderByIdDesc(partner)) {
                 Map<String, Object> w = new LinkedHashMap<>();
@@ -605,48 +917,6 @@ public class CastingCoordinationService {
                 w.put("description", nonBlank(proj.getDeliverables(), nonBlank(proj.getNotes(), "Client: " + nonBlank(proj.getClientName(), "Production"))));
                 w.put("date", proj.getStartDate() != null ? proj.getStartDate().toString() : "");
                 w.put("status", proj.getStatus());
-                works.add(w);
-            }
-            for (CategoryVendorServiceItem svc : categoryVendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
-                Map<String, Object> w = new LinkedHashMap<>();
-                w.put("workType", "SERVICE");
-                w.put("workId", svc.getId());
-                w.put("title", svc.getServiceName());
-                w.put("category", nonBlank(cvp != null ? cvp.getVendorCategory() : "", "Service Package"));
-                w.put("description", nonBlank(svc.getDescription(), ""));
-                w.put("price", svc.getPrice());
-                works.add(w);
-            }
-        } else {
-            VendorProfile vp = vendorProfileRepo.findByUserAccount(partner).orElse(null);
-            profile.put("companyName", vp != null ? vp.getCompanyName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
-            profile.put("specialization", "Venues & Production Locations");
-            profile.put("city", vp != null ? nonBlank(vp.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
-            profile.put("bio", vp != null ? nonBlank(vp.getBio(), nonBlank(vp.getAboutUs(), "")) : nonBlank(partner.getPortfolioOrBio(), ""));
-            profile.put("website", vp != null ? nonBlank(vp.getWebsiteUrl(), "") : "");
-            profile.put("logoUrl", vp != null && notBlank(vp.getLogoFileName()) ? "/api/vendors/logo/" + vp.getLogoFileName() : null);
-            profile.put("coverImageUrl", vp != null && notBlank(vp.getCoverImageFileName()) ? "/api/vendors/cover/" + vp.getCoverImageFileName() : null);
-
-            for (Venue v : venueRepo.findByVendorOrderByIdDesc(partner)) {
-                Map<String, Object> w = new LinkedHashMap<>();
-                w.put("workType", "VENUE");
-                w.put("workId", v.getId());
-                w.put("title", v.getVenueName());
-                w.put("category", v.getVenueType());
-                w.put("location", v.getCity());
-                w.put("price", v.getPricePerDay());
-                w.put("description", nonBlank(v.getDescription(), "Capacity: " + v.getMinCapacity() + "-" + v.getMaxCapacity()));
-                w.put("imageUrl", notBlank(v.getCoverImageFileName()) ? "/api/public/venues/media/" + v.getCoverImageFileName() : null);
-                works.add(w);
-            }
-            for (VendorService vs : vendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
-                Map<String, Object> w = new LinkedHashMap<>();
-                w.put("workType", "SERVICE");
-                w.put("workId", vs.getId());
-                w.put("title", vs.getServiceName());
-                w.put("category", vs.getCategory());
-                w.put("price", vs.getPricePerDay());
-                w.put("description", nonBlank(vs.getDescription(), ""));
                 works.add(w);
             }
         }
@@ -824,6 +1094,13 @@ public class CastingCoordinationService {
         out.put("eventManagerUserId", m != null ? m.getId() : null);
         out.put("eventManagerName", m != null ? m.getFullName() : "");
         out.put("eventManagerOrg", m != null ? nonBlank(m.getOrganizationName(), m.getFullName()) : "");
+        Event he = r.getHostedEvent();
+        out.put("eventId", he != null ? he.getId() : null);
+        out.put("hostedEventName", he != null ? he.getEventName() : "");
+        out.put("hostedEventType", he != null ? he.getEventType() : "");
+        out.put("hostedEventCity", he != null ? nonBlank(he.getCity(), "") : "");
+        out.put("hostedEventDate", he != null && he.getEventDate() != null ? he.getEventDate().toString() : "");
+        out.put("hostedEventImageUrl", he != null ? EventManagementService.resolveCoverUrl(he) : null);
         out.put("requestType", r.getRequestType());
         out.put("title", r.getTitle());
         out.put("projectDetailsSnapshot", nonBlank(r.getProjectDetailsSnapshot(), ""));

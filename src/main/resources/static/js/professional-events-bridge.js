@@ -103,8 +103,11 @@
             container.innerHTML = '<p style="color:#64748b;">No matching open event opportunities right now.</p>';
             return;
         }
-        container.innerHTML = rows.map(o => `
+        container.innerHTML = rows.map(o => {
+            const photos = Array.isArray(o.photos) && o.photos.length ? o.photos : (o.imageUrl ? [o.imageUrl] : []);
+            return `
             <div style="border:1px solid #e2e8f0;border-radius:10px;padding:0.85rem;background:#fff;">
+                ${photos[0] ? `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:0.5rem;">${photos.slice(0, 4).map(u => `<img src="${esc(u)}" alt="${esc(o.eventName)}" style="width:76px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">`).join('')}</div>` : ''}
                 <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:start;">
                     <strong>${esc(o.title)}</strong>
                     <span class="pill pill-${esc(o.status)}">${esc(o.requiredCategory)}</span>
@@ -119,8 +122,7 @@
                         ? `<span style="font-size:0.82rem;font-weight:600;color:#0369a1;">Applied (${esc(o.myApplicationStatus)})</span>`
                         : `<button type="button" class="btn-sm btn-primary pro-ev-apply-btn" data-id="${o.id}" data-fee="${o.budgetMin}">Apply Now</button>`}
                 </div>
-            </div>
-        `).join('');
+            </div>`; }).join('');
 
         container.querySelectorAll('.pro-ev-apply-btn').forEach(btn => {
             btn.addEventListener('click', async () => {

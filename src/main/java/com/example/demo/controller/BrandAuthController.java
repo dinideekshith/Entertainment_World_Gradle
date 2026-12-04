@@ -43,15 +43,15 @@ public class BrandAuthController {
 
     @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AuthResponse> register(
-            @RequestParam String fullName,
-            @RequestParam String email,
-            @RequestParam String password,
-            @RequestParam(required = false) String phone,
-            @RequestParam String organizationName,
-            @RequestParam String documentType,
-            @RequestParam String documentNumber,
-            @RequestParam MultipartFile documentFile,
-            @RequestParam(required = false) String referralCode
+            @RequestParam("fullName") String fullName,
+            @RequestParam("email") String email,
+            @RequestParam("password") String password,
+            @RequestParam(value = "phone", required = false) String phone,
+            @RequestParam("organizationName") String organizationName,
+            @RequestParam("documentType") String documentType,
+            @RequestParam("documentNumber") String documentNumber,
+            @RequestParam("documentFile") MultipartFile documentFile,
+            @RequestParam(value = "referralCode", required = false) String referralCode
     ) {
         return roleAuthService.registerWithDocuments(
                 UserRole.BRAND, fullName, email, password, organizationName, documentType, documentNumber, documentFile, referralCode, phone);

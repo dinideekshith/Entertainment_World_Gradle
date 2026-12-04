@@ -42,6 +42,15 @@ public class CategoryVendorServiceItem {
     @Column(columnDefinition = "TEXT")
     private String detailsJson;
 
+    @Column(columnDefinition = "TEXT")
+    private String galleryPhotosJson;
+
+    @Column(columnDefinition = "TEXT")
+    private String galleryVideosJson;
+
+    @Column(columnDefinition = "TEXT")
+    private String customerUpdateInfoJson;
+
     @Column(length = 255)
     private String portfolioUrl;
 
@@ -72,6 +81,12 @@ public class CategoryVendorServiceItem {
     public void setLocation(String location) { this.location = location; }
     public String getDetailsJson() { return detailsJson; }
     public void setDetailsJson(String detailsJson) { this.detailsJson = detailsJson; }
+    public String getGalleryPhotosJson() { return galleryPhotosJson; }
+    public void setGalleryPhotosJson(String galleryPhotosJson) { this.galleryPhotosJson = galleryPhotosJson; }
+    public String getGalleryVideosJson() { return galleryVideosJson; }
+    public void setGalleryVideosJson(String galleryVideosJson) { this.galleryVideosJson = galleryVideosJson; }
+    public String getCustomerUpdateInfoJson() { return customerUpdateInfoJson; }
+    public void setCustomerUpdateInfoJson(String customerUpdateInfoJson) { this.customerUpdateInfoJson = customerUpdateInfoJson; }
     public String getPortfolioUrl() { return portfolioUrl; }
     public void setPortfolioUrl(String portfolioUrl) { this.portfolioUrl = portfolioUrl; }
     public boolean isActive() { return active; }

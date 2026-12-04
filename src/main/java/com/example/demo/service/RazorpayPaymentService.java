@@ -453,10 +453,17 @@ public class RazorpayPaymentService {
             case "BRAND_SUBSCRIPTION" -> {
                 String tier = nonBlank(str(metadata.get("subscriptionTier")), str(metadata.get("planType")));
                 PlanType plan = com.talentplatform.brand.controller.BrandPortalController.parsePlanType(tier);
-                String cycle = (plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(str(metadata.get("billingCycle")))) ? "ANNUAL" : "MONTHLY";
-                BigDecimal base = ("ANNUAL".equals(cycle) && plan.getAnnualPriceInr() > 0)
-                        ? BigDecimal.valueOf(plan.getAnnualPriceInr())
-                        : BigDecimal.valueOf(plan.getMonthlyPriceInr());
+                String cycle = plan.isAdsPlan()
+                        ? SubscriptionService.normalizeBillingCycle(str(metadata.get("billingCycle")))
+                        : "MONTHLY";
+                BigDecimal base;
+                if ("ANNUAL".equals(cycle) && plan.getAnnualPriceInr() > 0) {
+                    base = BigDecimal.valueOf(plan.getAnnualPriceInr());
+                } else if ("QUARTERLY".equals(cycle) || "HALF_YEARLY".equals(cycle)) {
+                    base = SubscriptionService.computeCyclePrice(BigDecimal.valueOf(plan.getMonthlyPriceInr()), cycle);
+                } else {
+                    base = BigDecimal.valueOf(plan.getMonthlyPriceInr());
+                }
                 BigDecimal tax = base.multiply(new BigDecimal("0.18")).setScale(2, RoundingMode.HALF_UP);
                 yield base.add(tax).setScale(2, RoundingMode.HALF_UP);
             }
@@ -592,7 +599,9 @@ public class RazorpayPaymentService {
                 Long brandId = parseLong(metadata.get("brandId"));
                 String tier = nonBlank(str(metadata.get("subscriptionTier")), str(metadata.get("planType")));
                 PlanType plan = com.talentplatform.brand.controller.BrandPortalController.parsePlanType(tier);
-                String cycle = (plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(str(metadata.get("billingCycle")))) ? "ANNUAL" : "MONTHLY";
+                String cycle = plan.isAdsPlan()
+                        ? SubscriptionService.normalizeBillingCycle(str(metadata.get("billingCycle")))
+                        : "MONTHLY";
                 BrandProfile profile = brandId != null
                         ? brandProfileRepository.findById(brandId).orElse(null)
                         : (payer.email().isBlank() ? null : brandProfileRepository.findByAccountEmailIgnoreCase(payer.email()).orElse(null));
@@ -600,9 +609,13 @@ public class RazorpayPaymentService {
                     profile.setPlanType(plan);
                     profile.setBillingCycle(cycle);
                     profile.setSubscriptionSelected(true);
-                    profile.setSubscriptionLockedUntil("ANNUAL".equals(cycle)
-                            ? LocalDateTime.now().plusYears(1)
-                            : LocalDateTime.now().plusMonths(1));
+                    int lockMonths = switch (cycle) {
+                        case "QUARTERLY" -> 3;
+                        case "HALF_YEARLY" -> 6;
+                        case "ANNUAL" -> 12;
+                        default -> 1;
+                    };
+                    profile.setSubscriptionLockedUntil(LocalDateTime.now().plusMonths(lockMonths));
                     BrandProfile savedProfile = brandProfileRepository.save(profile);
                     if (payer.user() != null) {
                         vendorNotificationRepository.save(new VendorNotification(
@@ -919,8 +932,8 @@ public class RazorpayPaymentService {
         if (session != null) {
             Object roleAttr = session.getAttribute(SessionAuthHelper.SESSION_ROLE);
             Object idAttr = session.getAttribute(SessionAuthHelper.SESSION_USER_ID);
-            if (SessionAuthHelper.ROLE_COMPANY.equals(roleAttr) && idAttr instanceof Long cid) {
-                company = castingCompanyRepository.findById(cid).orElse(null);
+            if (SessionAuthHelper.ROLE_COMPANY.equals(roleAttr) && idAttr instanceof Number cidNum) {
+                company = castingCompanyRepository.findById(cidNum.longValue()).orElse(null);
             }
         }
         if (company == null && user != null && user.getRole() == UserRole.CASTING && user.getEmail() != null) {

@@ -1888,6 +1888,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         mountLauncherAndDrawer();
+<<<<<<< HEAD
         ensureWorkflowChatWidgets();
         setTimeout(() => {
             refreshBadge();
@@ -1899,6 +1900,14 @@
                 syncConnectTimer = setTimeout(() => { syncConnectButtons(); }, 180);
             });
             obs.observe(document.body, { childList: true, subtree: true });
+=======
+        setTimeout(refreshBadge, 600);
+        if (!window.__ewAiChatbotInitialized && !document.getElementById('ew-ai-chatbot-script')) {
+            const aiScript = document.createElement('script');
+            aiScript.id = 'ew-ai-chatbot-script';
+            aiScript.src = '/js/ai-chatbot.js?v=8';
+            document.body.appendChild(aiScript);
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
         }
     });
 })();

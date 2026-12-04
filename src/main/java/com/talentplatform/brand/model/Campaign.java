@@ -29,8 +29,17 @@ public class Campaign {
     @Column(length = 4000)
     private String brief;
     
-    // Status can be: DRAFT, ACCEPTING_APPLICATIONS, READY_FOR_ESCROW, IN_PROGRESS, COMPLETED, CANCELLED
-    private String status = "ACCEPTING_APPLICATIONS";
+    // Status workflow: DRAFT, IN_REVIEW, CHANGES_REQUESTED, APPROVED, LIVE, COMPLETED_PAID (legacy: ACCEPTING_APPLICATIONS, etc.)
+    private String status = "DRAFT";
+
+    @Column(length = 2000)
+    private String reviewNotes;
+    private Long lastReviewedByUserId;
+    private Long approvedByUserId;
+    private LocalDateTime approvedAt;
+    private Long publishedByUserId;
+    private LocalDateTime publishedAt;
+    private LocalDateTime paidAt;
     
     // Call sheet and location pin for workspace execution
     @Column(length = 4000)
@@ -100,4 +109,18 @@ public class Campaign {
     public void setTotalEscrowAmount(BigDecimal totalEscrowAmount) { this.totalEscrowAmount = totalEscrowAmount; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public String getReviewNotes() { return reviewNotes; }
+    public void setReviewNotes(String reviewNotes) { this.reviewNotes = reviewNotes; }
+    public Long getLastReviewedByUserId() { return lastReviewedByUserId; }
+    public void setLastReviewedByUserId(Long lastReviewedByUserId) { this.lastReviewedByUserId = lastReviewedByUserId; }
+    public Long getApprovedByUserId() { return approvedByUserId; }
+    public void setApprovedByUserId(Long approvedByUserId) { this.approvedByUserId = approvedByUserId; }
+    public LocalDateTime getApprovedAt() { return approvedAt; }
+    public void setApprovedAt(LocalDateTime approvedAt) { this.approvedAt = approvedAt; }
+    public Long getPublishedByUserId() { return publishedByUserId; }
+    public void setPublishedByUserId(Long publishedByUserId) { this.publishedByUserId = publishedByUserId; }
+    public LocalDateTime getPublishedAt() { return publishedAt; }
+    public void setPublishedAt(LocalDateTime publishedAt) { this.publishedAt = publishedAt; }
+    public LocalDateTime getPaidAt() { return paidAt; }
+    public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }
 }

@@ -32,6 +32,10 @@ public class ProductionCoordinationRequest {
     @JoinColumn(name = "event_manager_user_id", nullable = false)
     private UserAccount eventManager;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hosted_event_id")
+    private Event hostedEvent;
+
     @Column(nullable = false, length = 80)
     private String requestType = "Shooting Arrangement"; // Shooting Arrangement, Venue Arrangement, Production Meeting, Full Event Support
 
@@ -86,6 +90,9 @@ public class ProductionCoordinationRequest {
 
     public UserAccount getEventManager() { return eventManager; }
     public void setEventManager(UserAccount eventManager) { this.eventManager = eventManager; }
+
+    public Event getHostedEvent() { return hostedEvent; }
+    public void setHostedEvent(Event hostedEvent) { this.hostedEvent = hostedEvent; }
 
     public String getRequestType() { return requestType; }
     public void setRequestType(String requestType) { this.requestType = requestType; }

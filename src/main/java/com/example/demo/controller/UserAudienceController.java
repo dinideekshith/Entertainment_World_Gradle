@@ -523,6 +523,10 @@ public class UserAudienceController {
                     m.put("passTotalQuantity", e.getPassTotalQuantity() != null ? e.getPassTotalQuantity() : 100);
                     m.put("desc", nonBlank(e.getDescription(), ""));
                     m.put("status", e.getStatus());
+                    m.put("imageUrl", com.example.demo.service.EventManagementService.resolveCoverUrl(e));
+                    m.put("photos", com.example.demo.service.EventManagementService.toPhotoUrls(e));
+                    m.put("videos", com.example.demo.service.EventManagementService.toVideoUrls(e));
+                    m.put("customerUpdateInfo", com.example.demo.service.EventManagementService.extractCustomerUpdateInfo(e));
                     return m;
                 }).toList();
     }

@@ -269,8 +269,23 @@ public class AuthAndPublicController {
             Optional<com.example.demo.model.UserAccount> castingUserOpt =
                     portalBridgeService.findAuthenticatedCastingUser(email, password);
             if (castingUserOpt.isEmpty()) {
+                PortalBridgeService.TeamMemberLoginResult teamResult =
+                        portalBridgeService.authenticateCastingTeamMember(email, password);
+                if (teamResult != null) {
+                    if (!teamResult.authenticated()) {
+                        return ResponseEntity.status(teamResult.errorStatus())
+                                .body(Map.of("error", teamResult.errorMessage()));
+                    }
+                    portalBridgeService.establishUnifiedSessionFromTeamMember(request, teamResult.company(), teamResult.member());
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("role", SessionAuthHelper.ROLE_COMPANY);
+                    out.put("company", authHelper.toSafeCompanyMap(teamResult.company()));
+                    out.put("teamMember", authHelper.toSafeTeamMemberMap(teamResult.member()));
+                    out.put("redirectTarget", authHelper.computeRedirectTarget(teamResult.company()));
+                    return ResponseEntity.ok(out);
+                }
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(Map.of("error", "Invalid business email or password."));
+                        .body(Map.of("error", "Invalid business email / Login ID or password."));
             }
             com.example.demo.model.UserAccount castingUser = castingUserOpt.get();
             if (castingUser.isSuspended()) {
@@ -292,6 +307,7 @@ public class AuthAndPublicController {
         }
 
         CastingCompany company = companyOpt.get();
+        authHelper.clearTeamMemberSession(request.getSession(true));
         portalBridgeService.establishUnifiedSessionFromCompany(request, company, password);
 
         return ResponseEntity.ok(Map.of(
@@ -317,12 +333,18 @@ public class AuthAndPublicController {
         }
         if (SessionAuthHelper.ROLE_COMPANY.equals(role) && id instanceof Long companyId) {
             return companyRepo.findById(companyId)
-                    .<ResponseEntity<?>>map(c -> ResponseEntity.ok(Map.of(
-                            "authenticated", true,
-                            "role", SessionAuthHelper.ROLE_COMPANY,
-                            "company", authHelper.toSafeCompanyMap(c),
-                            "redirectTarget", authHelper.computeRedirectTarget(c)
-                    )))
+                    .<ResponseEntity<?>>map(c -> {
+                        Map<String, Object> out = new LinkedHashMap<>();
+                        out.put("authenticated", true);
+                        out.put("role", SessionAuthHelper.ROLE_COMPANY);
+                        out.put("company", authHelper.toSafeCompanyMap(c));
+                        Map<String, Object> tm = authHelper.resolveSessionTeamMemberMap(session);
+                        if (tm != null) {
+                            out.put("teamMember", tm);
+                        }
+                        out.put("redirectTarget", authHelper.computeRedirectTarget(c));
+                        return ResponseEntity.ok(out);
+                    })
                     .orElse(ResponseEntity.ok(Map.of("authenticated", false)));
         }
         return ResponseEntity.ok(Map.of("authenticated", false));

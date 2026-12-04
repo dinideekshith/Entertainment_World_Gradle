@@ -739,11 +739,22 @@
 
     function eventCardHtml(e, opts = {}) {
         const saved = isSaved('USER_WISHLIST_EVENT', e.id);
+<<<<<<< HEAD
         const wishBtnLabel = opts.inWishlist ? 'Remove' : (saved ? 'In Wishlist ✓' : 'Add to Wishlist');
+=======
+        const photos = Array.isArray(e.photos) && e.photos.length ? e.photos : (e.imageUrl ? [e.imageUrl] : []);
+        const cover = photos[0] || e.imageUrl || '';
+        const thumbStyle = cover
+            ? `background:linear-gradient(180deg, rgba(15,23,42,0.18), rgba(15,23,42,0.78)), url('${esc(cover)}') center/cover no-repeat;`
+            : `background:linear-gradient(135deg,#1e1b4b,#6366f1);`;
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
         return `
             <article class="ew-panel" data-event-card="${e.id}" style="cursor:pointer;">
-                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#1e1b4b,#6366f1);" title="Click to view company profile">
-                    <span class="ew-media-pill">${esc(e.city || 'India')} • ${esc(e.date || '')}</span>
+                <div class="ew-media-thumb" style="${thumbStyle}" title="Click to view company profile">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">
+                        <span class="ew-media-pill">${esc(e.city || 'India')} • ${esc(e.date || '')}</span>
+                        ${photos.length ? `<span class="ew-media-pill" style="cursor:pointer;" data-view-event-photos="${e.id}">📷 ${photos.length} Photo${photos.length > 1 ? 's' : ''}</span>` : ''}
+                    </div>
                     <strong>${esc(e.title)}</strong>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
@@ -753,6 +764,7 @@
                 <p style="font-size:13px; margin-top:6px;">${esc(e.desc || '')}</p>
                 <div class="ew-card-actions">
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-book-event="${e.id}">Book Event Pass</button>
+                    ${photos.length ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-event-photos="${e.id}">Photos (${photos.length})</button>` : ''}
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-event-company="${e.id}">Company Profile</button>
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_EVENT" data-id="${e.id}" data-title="${esc(e.title)}" data-sub="${esc(e.city)}">${wishBtnLabel}</button>
                 </div>
@@ -1674,6 +1686,20 @@
                         showToast(err.message);
                     }
                 });
+            }
+            return;
+        }
+
+        const eventPhotoBtn = e.target.closest('[data-view-event-photos]');
+        if (eventPhotoBtn) {
+            const ev = state.events.find((x) => String(x.id) === String(eventPhotoBtn.dataset.viewEventPhotos));
+            const photos = ev && Array.isArray(ev.photos) && ev.photos.length ? ev.photos : (ev?.imageUrl ? [ev.imageUrl] : []);
+            if (ev && photos.length) {
+                openModal(`${ev.title} — Photos`, `
+                    <p class="ew-meta-note" style="margin-bottom:10px;">${esc(ev.venue || ev.city || '')} • ${esc(ev.date || '')} • Organized by ${esc(ev.organizer || '')}</p>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
+                        ${photos.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(ev.title)}" style="width:100%;height:140px;object-fit:cover;border-radius:10px;"></a>`).join('')}
+                    </div>`);
             }
             return;
         }

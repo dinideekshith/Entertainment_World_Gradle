@@ -76,6 +76,11 @@ public class CategoryVendorBooking {
 
     private LocalDate endDate;
 
+    private LocalDateTime meetingScheduledAt;
+
+    @Column(length = 500)
+    private String meetingLinkOrPlace;
+
     @Column(nullable = false, length = 24)
     private String status = "ENQUIRY"; // ENQUIRY, VIEWED, IN_DISCUSSION, QUOTATION_SENT, NEGOTIATION, CONFIRMED, IN_PROGRESS, COMPLETED, REJECTED, CANCELLED, DISPUTED
 
@@ -119,6 +124,10 @@ public class CategoryVendorBooking {
     public void setProjectLocation(String projectLocation) { this.projectLocation = projectLocation; }
     public LocalDate getEndDate() { return endDate; }
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
+    public LocalDateTime getMeetingScheduledAt() { return meetingScheduledAt; }
+    public void setMeetingScheduledAt(LocalDateTime meetingScheduledAt) { this.meetingScheduledAt = meetingScheduledAt; }
+    public String getMeetingLinkOrPlace() { return meetingLinkOrPlace; }
+    public void setMeetingLinkOrPlace(String meetingLinkOrPlace) { this.meetingLinkOrPlace = meetingLinkOrPlace; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public String getVendorReply() { return vendorReply; }

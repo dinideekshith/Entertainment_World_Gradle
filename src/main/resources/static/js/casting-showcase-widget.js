@@ -120,7 +120,7 @@ window.EWCastingShowcase = (() => {
             <span class="ew-cs-pill">${esc(studio.organizationType || 'Casting Studio')}</span>
           </div>
           <div style="font-size:0.86rem;color:#555;margin-top:4px;">
-            📍 ${esc(studio.city || '')}${studio.state ? ', ' + esc(studio.state) : ''} · Rep: ${esc(studio.representativeName || '')}
+            📍 ${esc(studio.city || '')}${studio.state ? ', ' + esc(studio.state) : ''}${studio.companyAddress ? ' · ' + esc(studio.companyAddress) : ''} · Rep: ${esc(studio.representativeName || '')}
             ${studio.yearEstablished ? ` · Est. ${esc(studio.yearEstablished)}` : ''}
           </div>
           <div style="font-size:0.82rem;color:#666;margin-top:3px;">
@@ -131,6 +131,7 @@ window.EWCastingShowcase = (() => {
       </div>
 
       ${studio.companyDescription ? `<p style="font-size:0.92rem;line-height:1.5;margin:0 0 10px;">${esc(studio.companyDescription)}</p>` : ''}
+      ${studio.projectTypesInterest ? `<div style="font-size:0.84rem;color:#555;margin-bottom:6px;"><strong>Project Types:</strong> ${esc(studio.projectTypesInterest)}</div>` : ''}
       ${studio.talentSought ? `<div style="font-size:0.84rem;color:#555;margin-bottom:14px;"><strong>Looking For:</strong> ${esc(studio.talentSought)}</div>` : ''}
 
       <div id="ew-cs-inline-player" style="margin-bottom:14px;" hidden></div>
@@ -306,7 +307,7 @@ window.EWCastingShowcase = (() => {
               <strong>Latest Call:</strong> ${esc(reqs[0].title)} (${esc(reqs[0].category)})
             </div>` : ''}
           <div style="margin-top:auto;display:flex;gap:8px;">
-            <button type="button" class="ew-cs-btn-pri ew-cs-open-btn" style="flex:1;">View Studio Profile, Movies &amp; Calls</button>
+            <button type="button" class="ew-cs-btn-pri ew-cs-open-btn" style="flex:1;">Explore About Company &amp; Reels →</button>
           </div>
         `;
 

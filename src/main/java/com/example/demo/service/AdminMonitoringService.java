@@ -321,6 +321,9 @@ public class AdminMonitoringService {
                     m.put("organizerName", e.getOrganizer().getFullName());
                     m.put("organizerEmail", e.getOrganizer().getEmail());
                     m.put("serviceVendorBookingsCount", catBookingRepository.findByEventIdOrderByIdDesc(e.getId()).size());
+                    m.put("imageUrl", EventManagementService.resolveCoverUrl(e));
+                    m.put("photos", EventManagementService.toPhotoUrls(e));
+                    m.put("videos", EventManagementService.toVideoUrls(e));
                     return m;
                 }).toList();
     }

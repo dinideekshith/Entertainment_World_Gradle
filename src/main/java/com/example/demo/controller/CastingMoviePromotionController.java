@@ -132,7 +132,9 @@ public class CastingMoviePromotionController {
 
     private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
         if (session != null && SessionAuthHelper.ROLE_COMPANY.equals(session.getAttribute(SessionAuthHelper.SESSION_ROLE))) {
-            return authHelper.requirePaidDashboardCompany(session);
+            CastingCompany c = authHelper.requirePaidDashboardCompany(session);
+            authHelper.requireCompanyOwner(session);
+            return c;
         }
         UserAccount castingUser = sessionAuthService.requireUser(request, UserRole.CASTING);
         return castingPortalBridgeService.resolveOrCreateCastingCompany(castingUser);

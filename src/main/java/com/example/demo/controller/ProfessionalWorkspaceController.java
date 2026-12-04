@@ -837,6 +837,9 @@ public class ProfessionalWorkspaceController {
                     m.put("completed", completed);
                     m.put("attended", attended);
                     m.put("reviewEligible", completed);
+                    m.put("imageUrl", com.example.demo.service.EventManagementService.resolveCoverUrl(b.getEvent()));
+                    m.put("photos", com.example.demo.service.EventManagementService.toPhotoUrls(b.getEvent()));
+                    m.put("videos", com.example.demo.service.EventManagementService.toVideoUrls(b.getEvent()));
                     return m;
                 })
                 .toList();

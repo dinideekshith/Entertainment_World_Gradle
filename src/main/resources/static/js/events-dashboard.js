@@ -108,8 +108,17 @@
                 }
             }).catch(() => {});
 
+<<<<<<< HEAD
             document.getElementById('ov-events').innerHTML = (d.upcomingEventsList || []).map((e) => `<p><strong>${esc(e.eventName)}</strong> (${esc(e.eventDate)}) <span class="pill">${esc(e.status)}</span></p>`).join('') || '<p class="brand-subtitle">No upcoming events.</p>';
             document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)}${r.counterOfferFee ? ` — <strong style="color:#b45309;">Counter: ₹${Number(r.counterOfferFee).toLocaleString('en-IN')}</strong>` : ''} <span class="pill pill-${esc(r.status)}">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
+=======
+            document.getElementById('ov-events').innerHTML = (d.upcomingEventsList || []).map((e) => `
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                    ${e.imageUrl ? `<img src="${esc(e.imageUrl)}" alt="${esc(e.eventName)}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">` : ''}
+                    <p style="margin:0;"><strong>${esc(e.eventName)}</strong> (${esc(e.eventDate)}) <span class="pill">${esc(e.status)}</span></p>
+                </div>`).join('') || '<p class="brand-subtitle">No upcoming events.</p>';
+            document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)} <span class="pill">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
             document.getElementById('ov-schedule').innerHTML = (d.upcomingSchedule || []).map((s) => `<p><strong>${esc(s.scheduleDate)} ${esc(s.startTime)}</strong> — ${esc(s.title)}</p>`).join('') || '<p class="brand-subtitle">No schedule entries.</p>';
             document.getElementById('ov-payments').innerHTML = (d.recentPayments || []).map((p) => `<p><strong>${esc(p.bookingReference)}</strong> — ${esc(p.payeeName)} (₹${p.bookingAmount}) <span class="pill">${esc(p.paymentStatus)}</span></p>`).join('') || '<p class="brand-subtitle">No payment records.</p>';
             loadCastingStudiosOverview();
@@ -123,29 +132,78 @@
         }
     }
 
+    function formatMeetingLinkHtml(linkOrPlace) {
+        const val = String(linkOrPlace || '').trim();
+        if (!val) return '';
+        const isUrl = /^https?:\/\//i.test(val) || /^www\./i.test(val);
+        if (isUrl) {
+            const href = /^https?:\/\//i.test(val) ? val : 'https://' + val;
+            return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" style="color:#9f1239;font-weight:700;text-decoration:underline;">${esc(val)} ↗</a>`;
+        }
+        return `<span>${esc(val)}</span>`;
+    }
+
     async function loadCastingRequests() {
         const reqBox = document.getElementById('org-casting-requests-list');
         if (!reqBox) return;
         try {
             const reqs = await api('/api/organizer/casting-requests');
-            reqBox.innerHTML = reqs.length ? reqs.map(r => `
+            reqBox.innerHTML = reqs.length ? reqs.map(r => {
+                const meetTime = r.meetingScheduledAt ? String(r.meetingScheduledAt).replace('T', ' ').slice(0, 16) : '';
+                const docs = Array.isArray(r.sharedDocuments) ? r.sharedDocuments : [];
+                return `
                 <div class="panel-card" style="padding:14px; margin-bottom:10px; border:1px solid #e5e0d5;">
-                    <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center;">
-                        <div>
-                            <strong>${esc(r.projectTitle)}</strong> <small>(${esc(r.requestCode)})</small>
-                            <div style="font-size:0.85rem; color:#555;">From: <strong>${esc(r.castingCompanyName)}</strong> · Type: ${esc(r.serviceCategory)} · Status: <strong>${esc(r.status)}</strong></div>
-                            <div style="font-size:0.84rem; margin-top:4px;">${esc(r.requestDetails || '')}</div>
-                            ${r.shootingDates ? `<div style="font-size:0.8rem; color:#666;">Shoot Dates: ${esc(r.shootingDates)} · Budget: ₹${Number(r.proposedBudget || 0).toLocaleString('en-IN')}</div>` : ''}
+                    <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:flex-start;">
+                        <div style="display:flex; gap:12px; align-items:flex-start; flex:1; min-width:260px;">
+                            ${r.hostedEventImageUrl ? `<img src="${esc(r.hostedEventImageUrl)}" alt="${esc(r.hostedEventName)}" style="width:68px;height:58px;object-fit:cover;border-radius:8px;flex-shrink:0;">` : ''}
+                            <div style="flex:1;">
+                                <div><strong>${esc(r.projectTitle)}</strong> <small>(${esc(r.requestCode)})</small></div>
+                                ${r.hostedEventName ? `<div style="font-size:0.84rem; color:#9f1239; font-weight:600; margin-top:2px;">🎯 Hosted Event: ${esc(r.hostedEventName)}${r.hostedEventDate ? ' (' + esc(r.hostedEventDate) + ')' : ''}</div>` : ''}
+                                <div style="font-size:0.85rem; color:#555; margin-top:2px;">From: <strong>${esc(r.companyName || r.castingCompanyName || 'Casting Studio')}</strong> · Type: <strong>${esc(r.requestType || r.serviceCategory || '')}</strong> · Status: <span class="pill">${esc(r.status)}</span></div>
+                                ${r.projectDetailsSnapshot ? `<div style="font-size:0.8rem; color:#64748b; margin-top:3px;"><strong>Project Brief:</strong> ${esc(r.projectDetailsSnapshot)}</div>` : ''}
+                                ${(r.venueRequirements || r.requestDetails) ? `<div style="font-size:0.84rem; margin-top:5px;"><strong>Arrangement Requirements:</strong> ${esc(r.venueRequirements || r.requestDetails)}</div>` : ''}
+                                ${r.requirements ? `<div style="font-size:0.83rem; color:#475569; margin-top:3px;"><strong>Additional Notes:</strong> ${esc(r.requirements)}</div>` : ''}
+                                <div style="font-size:0.8rem; color:#666; margin-top:4px;">
+                                    ${(r.shootingStartDate || r.shootingDates) ? `📆 Shoot Dates: <strong>${esc(r.shootingDates || (r.shootingStartDate + (r.shootingEndDate ? ' → ' + r.shootingEndDate : '')))}</strong> · ` : ''}
+                                    📍 Location: <strong>${esc(r.location || 'TBD')}</strong>
+                                </div>
+                                ${(meetTime || r.meetingLinkOrPlace) ? `
+                                    <div style="margin-top:8px; padding:8px 10px; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; font-size:0.82rem;">
+                                        ${meetTime ? `<div>📅 <strong>Meeting Date &amp; Time:</strong> ${esc(meetTime)}</div>` : ''}
+                                        ${r.meetingLinkOrPlace ? `<div style="margin-top:2px;">🔗 <strong>Meeting Link / Venue:</strong> ${formatMeetingLinkHtml(r.meetingLinkOrPlace)}</div>` : ''}
+                                    </div>` : ''}
+                                ${docs.length ? `
+                                    <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:0.78rem;">
+                                        <strong>📎 Shared Docs:</strong>
+                                        ${docs.map((d, i) => `<a href="${esc(d)}" target="_blank" rel="noopener noreferrer" class="pill" style="text-decoration:none; color:#9f1239;">Document ${i + 1} ↗</a>`).join('')}
+                                    </div>` : ''}
+                                ${r.managerResponseNote ? `<div style="font-size:0.8rem; color:#0f766e; margin-top:4px;"><strong>Your Response Note:</strong> ${esc(r.managerResponseNote)}</div>` : ''}
+                            </div>
                         </div>
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            ${r.companyId ? `<button type="button" class="btn-sm btn-secondary org-cr-explore" data-company-id="${r.companyId}">🏢 Explore About Company</button>` : ''}
                             ${r.status === 'PENDING' ? `
                                 <button type="button" class="btn-sm btn-primary org-cr-act" data-id="${r.id}" data-act="ACCEPTED">Accept</button>
                                 <button type="button" class="btn-sm btn-secondary org-cr-act" data-id="${r.id}" data-act="REJECTED">Reject</button>
                             ` : ''}
-                            <button type="button" class="btn-sm btn-secondary org-cr-chat" data-id="${r.id}" data-title="${esc(r.projectTitle)}">Chat / Send Doc</button>
+                            <button type="button" class="btn-sm btn-secondary org-cr-chat" data-id="${r.id}">Details, Chat &amp; Docs (${docs.length})</button>
                         </div>
                     </div>
-                </div>`).join('') : '<p style="color:#666;">No incoming requests from Casting Companies yet.</p>';
+                </div>`;
+            }).join('') : '<p style="color:#666;">No incoming requests from Casting Companies yet.</p>';
+
+            reqBox.querySelectorAll('.org-cr-explore').forEach(b => b.addEventListener('click', async () => {
+                if (!window.EWCastingShowcase?.openStudioProfileById) {
+                    notify('Studio showcase module not available.', 'error');
+                    return;
+                }
+                try {
+                    await window.EWCastingShowcase.openStudioProfileById(Number(b.dataset.companyId));
+                } catch (err) {
+                    notify(err.message || 'Unable to load casting company profile.', 'error');
+                }
+            }));
+
             reqBox.querySelectorAll('.org-cr-act').forEach(b => b.addEventListener('click', async () => {
                 const note = prompt(`Optional response note (${b.dataset.act}):`, b.dataset.act === 'ACCEPTED' ? 'Confirmed for production support' : 'Unable to accommodate dates');
                 if (note === null) return;
@@ -156,17 +214,88 @@
                 notify(`Request ${b.dataset.act.toLowerCase()}.`);
                 loadCastingRequests();
             }));
+
             reqBox.querySelectorAll('.org-cr-chat').forEach(b => b.addEventListener('click', async () => {
-                const msgs = await api(`/api/organizer/casting-requests/${b.dataset.id}/messages`).catch(() => []);
-                const history = msgs.map(m => `${m.senderName} (${m.senderRole}): ${m.messageText}`).join('\n') || 'No messages yet.';
-                const txt = prompt(`Messages for ${b.dataset.title}:\n\n${history}\n\nWrite a reply to Casting Studio:`, '');
-                if (!txt || !txt.trim()) return;
-                await api(`/api/organizer/casting-requests/${b.dataset.id}/messages`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ messageText: txt.trim() })
-                });
-                notify('Message sent to Casting Company.');
-                loadCastingRequests();
+                const reqItem = reqs.find(x => String(x.id) === String(b.dataset.id));
+                const renderCoordDetailModal = async () => {
+                    const [freshReqs, msgs] = await Promise.all([
+                        api('/api/organizer/casting-requests').catch(() => reqs),
+                        api(`/api/organizer/casting-requests/${b.dataset.id}/messages`).catch(() => [])
+                    ]);
+                    const r = freshReqs.find(x => String(x.id) === String(b.dataset.id)) || reqItem;
+                    const meetTime = r?.meetingScheduledAt ? String(r.meetingScheduledAt).replace('T', ' ').slice(0, 16) : '';
+                    const docs = Array.isArray(r?.sharedDocuments) ? r.sharedDocuments : [];
+                    openModal(`Coordination Details — ${r?.projectTitle || ''} (${r?.requestCode || ''})`, `
+                        <div style="background:#faf8f5;border:1px solid #e7e2d9;border-radius:10px;padding:12px;margin-bottom:12px;font-size:0.86rem;display:grid;gap:5px;">
+                            ${r?.hostedEventName ? `<div><strong>🎯 Hosted Event:</strong> ${esc(r.hostedEventName)} ${r.hostedEventDate ? '(' + esc(r.hostedEventDate) + ')' : ''}</div>` : ''}
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <div><strong>From Studio:</strong> ${esc(r?.companyName || 'Casting Studio')} · <strong>Type:</strong> ${esc(r?.requestType || '')} · <strong>Status:</strong> ${esc(r?.status || '')}</div>
+                                ${r?.companyId ? `<button type="button" id="org-cr-modal-explore" class="btn-sm btn-secondary" data-company-id="${r.companyId}">🏢 Explore About ${esc(r?.companyName || 'Company')} →</button>` : ''}
+                            </div>
+                            <div><strong>Shoot Dates:</strong> ${esc(r?.shootingStartDate || 'TBD')} → ${esc(r?.shootingEndDate || 'TBD')} · <strong>Location:</strong> ${esc(r?.location || 'TBD')}</div>
+                            ${meetTime ? `<div><strong>📅 Meeting Scheduled:</strong> ${esc(meetTime)}</div>` : ''}
+                            ${r?.meetingLinkOrPlace ? `<div><strong>🔗 Meeting Link / Venue:</strong> ${formatMeetingLinkHtml(r.meetingLinkOrPlace)}</div>` : ''}
+                            ${r?.venueRequirements ? `<div><strong>Venue &amp; Arrangements:</strong> ${esc(r.venueRequirements)}</div>` : ''}
+                            ${r?.requirements ? `<div><strong>Additional Notes:</strong> ${esc(r.requirements)}</div>` : ''}
+                            ${r?.projectDetailsSnapshot ? `<div><strong>Project Summary:</strong> ${esc(r.projectDetailsSnapshot)}</div>` : ''}
+                        </div>
+                        <div style="margin-bottom:12px;">
+                            <strong style="font-size:0.86rem;">Shared Documents (${docs.length})</strong>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;">
+                                ${docs.length ? docs.map((d, idx) => `<a href="${esc(d)}" target="_blank" rel="noopener noreferrer" class="btn-sm btn-secondary" style="text-decoration:none;">📄 Document ${idx + 1} ↗</a>`).join('') : '<span class="brand-subtitle">No documents shared yet.</span>'}
+                            </div>
+                            <form id="org-cr-doc-form" style="display:flex;gap:8px;align-items:center;margin-top:6px;">
+                                <input type="file" name="file" required style="font-size:0.82rem;">
+                                <button type="submit" class="btn-sm btn-secondary">Upload Doc</button>
+                            </form>
+                        </div>
+                        <div style="margin-bottom:10px;">
+                            <strong style="font-size:0.86rem;">Messages (${msgs.length})</strong>
+                            <div style="max-height:200px;overflow-y:auto;margin:6px 0;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:grid;gap:6px;">
+                                ${msgs.length ? msgs.map(m => `
+                                    <div style="padding:6px 8px;border-radius:6px;background:${m.senderRole === 'EVENT_MANAGER' ? '#fff1f2' : '#ffffff'};border:1px solid #e2e8f0;font-size:0.82rem;">
+                                        <strong>${esc(m.senderName)}</strong> <small style="color:#64748b;">(${esc(m.senderRole)} · ${esc((m.sentAt || '').replace('T', ' ').slice(0, 16))})</small>
+                                        <div>${esc(m.messageText)}</div>
+                                    </div>`).join('') : '<span class="brand-subtitle">No messages yet.</span>'}
+                            </div>
+                            <form id="org-cr-msg-form" style="display:flex;gap:8px;">
+                                <input id="org-cr-msg-inp" type="text" required placeholder="Reply to Casting Company..." style="flex:1;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+                                <button type="submit" class="btn-sm btn-primary">Send Reply</button>
+                            </form>
+                        </div>
+                    `);
+                    document.getElementById('org-cr-modal-explore')?.addEventListener('click', async (ev) => {
+                        const cid = Number(ev.currentTarget.dataset.companyId);
+                        if (window.EWCastingShowcase?.openStudioProfileById && cid) {
+                            try {
+                                await window.EWCastingShowcase.openStudioProfileById(cid);
+                            } catch (err) {
+                                notify(err.message || 'Unable to load casting company profile.', 'error');
+                            }
+                        }
+                    });
+                    document.getElementById('org-cr-doc-form')?.addEventListener('submit', async (ev) => {
+                        ev.preventDefault();
+                        const fd = new FormData(ev.target);
+                        await api(`/api/organizer/casting-requests/${b.dataset.id}/documents`, { method: 'POST', body: fd });
+                        notify('Document uploaded to Coordination Request.');
+                        await renderCoordDetailModal();
+                        loadCastingRequests();
+                    });
+                    document.getElementById('org-cr-msg-form')?.addEventListener('submit', async (ev) => {
+                        ev.preventDefault();
+                        const txt = document.getElementById('org-cr-msg-inp').value.trim();
+                        if (!txt) return;
+                        await api(`/api/organizer/casting-requests/${b.dataset.id}/messages`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ messageText: txt })
+                        });
+                        notify('Message sent to Casting Company.');
+                        await renderCoordDetailModal();
+                        loadCastingRequests();
+                    });
+                };
+                await renderCoordDetailModal();
             }));
         } catch (err) {
             reqBox.innerHTML = `<p style="color:#991b1b;">${esc(err.message)}</p>`;
@@ -244,7 +373,19 @@
         } catch (err) { notify(err.message, 'error'); }
     });
 
-    // 3. POSTS
+    // 3. POSTS (PHOTOS + VIDEOS SUPPORTED)
+    function renderPostMediaHtml(p) {
+        if (!p.mediaUrl) return '';
+        if (p.isVideo) {
+            const url = String(p.mediaUrl);
+            if (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.startsWith('/api/organizer/media/')) {
+                return `<video controls style="width:100%;max-height:190px;border-radius:10px;background:#000;margin-bottom:0.55rem;" src="${esc(url)}"></video>`;
+            }
+            return `<div style="margin-bottom:0.55rem;"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn-sm btn-secondary" style="text-decoration:none;">🎬 Watch Post Video ↗</a></div>`;
+        }
+        return `<img src="${esc(p.mediaUrl)}" alt="${esc(p.title || 'Post')}" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;margin-bottom:0.55rem;">`;
+    }
+
     async function loadPosts() {
         const posts = await api('/api/organizer/posts');
         const el = document.getElementById('posts-list');
@@ -254,6 +395,7 @@
             const c = document.createElement('article');
             c.className = 'studio-work-card';
             c.innerHTML = `
+                ${renderPostMediaHtml(p)}
                 <span class="module-tag">${esc(p.postType)}</span>
                 <h3>${esc(p.title || 'Event Post')}</h3>
                 <p>${esc(p.description)}</p>
@@ -273,16 +415,28 @@
     document.getElementById('post-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-            await api('/api/organizer/posts', {
+            const created = await api('/api/organizer/posts', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title: document.getElementById('ps-title').value, postType: document.getElementById('ps-type').value, description: document.getElementById('ps-desc').value })
+                body: JSON.stringify({
+                    title: document.getElementById('ps-title').value,
+                    postType: document.getElementById('ps-type').value,
+                    videoUrl: document.getElementById('ps-video-url')?.value.trim() || '',
+                    description: document.getElementById('ps-desc').value
+                })
             });
+            const mediaFile = document.getElementById('ps-media')?.files?.[0];
+            if (mediaFile && created?.id) {
+                const fd = new FormData();
+                fd.append('file', mediaFile);
+                await api(`/api/organizer/posts/${created.id}/media`, { method: 'POST', body: fd });
+            }
             notify('Post published.');
             document.getElementById('post-form').reset();
             loadPosts();
         } catch (err) { notify(err.message, 'error'); }
     });
 
+<<<<<<< HEAD
     // 4 & 5. CREATE & MANAGE EVENTS
     const EVENT_TYPE_CONFIG = {
         'Wedding': {
@@ -458,6 +612,288 @@
     }
     document.getElementById('ev-type')?.addEventListener('change', () => applyEventTypeForm(false));
     applyEventTypeForm(true);
+=======
+    // 4 & 5. CREATE & MANAGE EVENTS (WITH MULTI-PHOTO + VIDEO GALLERY)
+    let pendingPhotoFiles = [];
+    let existingEventPhotos = [];
+    let pendingVideoFiles = [];
+    let existingEventVideos = [];
+
+    function renderEventPhotosPreview() {
+        const box = document.getElementById('ev-photos-preview');
+        if (!box) return;
+        const editId = document.getElementById('ev-id')?.value;
+        const savedHtml = existingEventPhotos.map((url, idx) => {
+            const fn = url.split('/').pop();
+            return `
+                <div style="position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;border:1px solid #cbd5e1;background:#f8fafc;">
+                    <img src="${esc(url)}" alt="Event photo" style="width:100%;height:100%;object-fit:cover;">
+                    ${idx === 0 ? '<span style="position:absolute;bottom:4px;left:4px;background:rgba(15,23,42,0.8);color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;">Cover</span>' : ''}
+                    ${editId ? `<button type="button" class="ev-del-saved-photo" data-fn="${esc(fn)}" style="position:absolute;top:4px;right:4px;background:#dc2626;color:#fff;border:0;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px;line-height:1;">×</button>` : ''}
+                </div>`;
+        }).join('');
+        const queuedHtml = pendingPhotoFiles.map((file, idx) => {
+            const objUrl = URL.createObjectURL(file);
+            return `
+                <div style="position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;border:2px dashed #6366f1;background:#f8fafc;">
+                    <img src="${objUrl}" alt="${esc(file.name)}" style="width:100%;height:100%;object-fit:cover;">
+                    ${existingEventPhotos.length === 0 && idx === 0 ? '<span style="position:absolute;bottom:4px;left:4px;background:#4f46e5;color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;">Cover</span>' : ''}
+                    <button type="button" class="ev-rm-queued-photo" data-idx="${idx}" style="position:absolute;top:4px;right:4px;background:#dc2626;color:#fff;border:0;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px;line-height:1;">×</button>
+                </div>`;
+        }).join('');
+        box.innerHTML = savedHtml + queuedHtml;
+
+        box.querySelectorAll('.ev-rm-queued-photo').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                pendingPhotoFiles.splice(Number(btn.dataset.idx), 1);
+                renderEventPhotosPreview();
+            });
+        });
+        box.querySelectorAll('.ev-del-saved-photo').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                if (!editId) return;
+                try {
+                    const updated = await api(`/api/events/${editId}/photos/${encodeURIComponent(btn.dataset.fn)}`, { method: 'DELETE' });
+                    existingEventPhotos = updated.photos || [];
+                    renderEventPhotosPreview();
+                    notify('Event photo removed.');
+                } catch (err) { notify(err.message, 'error'); }
+            });
+        });
+    }
+
+    document.getElementById('ev-photos')?.addEventListener('change', (e) => {
+        const picked = Array.from(e.target.files || []);
+        picked.forEach((f) => {
+            if (existingEventPhotos.length + pendingPhotoFiles.length < 12) {
+                pendingPhotoFiles.push(f);
+            }
+        });
+        e.target.value = '';
+        renderEventPhotosPreview();
+    });
+
+    function renderEventVideosPreview() {
+        const box = document.getElementById('ev-videos-preview');
+        if (!box) return;
+        const editId = document.getElementById('ev-id')?.value;
+        const savedHtml = existingEventVideos.map((url) => `
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12px;">
+                <span>🎬 ${esc(url.split('/').pop())}</span>
+                ${editId ? `<button type="button" class="ev-del-saved-video" data-url="${esc(url)}" style="background:#dc2626;color:#fff;border:0;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px;line-height:1;">×</button>` : ''}
+            </div>`).join('');
+        const queuedHtml = pendingVideoFiles.map((file, idx) => `
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;border:2px dashed #6366f1;background:#f8fafc;font-size:12px;">
+                <span>🎬 ${esc(file.name)}</span>
+                <button type="button" class="ev-rm-queued-video" data-idx="${idx}" style="background:#dc2626;color:#fff;border:0;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px;line-height:1;">×</button>
+            </div>`).join('');
+        box.innerHTML = savedHtml + queuedHtml;
+
+        box.querySelectorAll('.ev-rm-queued-video').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                pendingVideoFiles.splice(Number(btn.dataset.idx), 1);
+                renderEventVideosPreview();
+            });
+        });
+        box.querySelectorAll('.ev-del-saved-video').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                if (!editId) return;
+                try {
+                    const updated = await api(`/api/events/${editId}/videos?target=${encodeURIComponent(btn.dataset.url)}`, { method: 'DELETE' });
+                    existingEventVideos = updated.videos || [];
+                    renderEventVideosPreview();
+                    notify('Event video removed.');
+                } catch (err) { notify(err.message, 'error'); }
+            });
+        });
+    }
+
+    document.getElementById('ev-videos')?.addEventListener('change', (e) => {
+        const picked = Array.from(e.target.files || []);
+        picked.forEach((f) => {
+            if (existingEventVideos.length + pendingVideoFiles.length < 8) pendingVideoFiles.push(f);
+        });
+        e.target.value = '';
+        renderEventVideosPreview();
+    });
+
+    function resetEventFormState() {
+        document.getElementById('event-form')?.reset();
+        const idEl = document.getElementById('ev-id');
+        if (idEl) idEl.value = '';
+        const titleEl = document.getElementById('ev-form-title');
+        if (titleEl) titleEl.textContent = 'Create Event';
+        pendingPhotoFiles = [];
+        existingEventPhotos = [];
+        pendingVideoFiles = [];
+        existingEventVideos = [];
+        renderEventPhotosPreview();
+        renderEventVideosPreview();
+        populateCustomerInfoForm({});
+    }
+
+    function populateCustomerInfoForm(info) {
+        const d = info || {};
+        const set = (elId, val) => { const el = document.getElementById(elId); if (el) el.value = val || ''; };
+        set('ev-ci-name-type', d.eventNameAndType);
+        set('ev-ci-timings', d.dateAndTimings);
+        set('ev-ci-venue', d.venueOrLink);
+        set('ev-ci-space', d.spaceFacilities);
+        set('ev-ci-av', d.technicalAvFacilities);
+        set('ev-ci-food', d.foodHospitality);
+        set('ev-ci-parking', d.parkingSecurity);
+        set('ev-ci-extra', d.extraServicesUpdates);
+        set('ev-ci-contact', d.contactPerson);
+        const fmtEl = document.getElementById('ev-ci-format');
+        if (fmtEl) fmtEl.value = d.formatNeeded || 'WhatsApp Message';
+    }
+
+    function readCustomerInfoForm() {
+        const val = (elId) => (document.getElementById(elId)?.value || '').trim();
+        return {
+            eventNameAndType: val('ev-ci-name-type'),
+            dateAndTimings: val('ev-ci-timings'),
+            venueOrLink: val('ev-ci-venue'),
+            spaceFacilities: val('ev-ci-space'),
+            technicalAvFacilities: val('ev-ci-av'),
+            foodHospitality: val('ev-ci-food'),
+            parkingSecurity: val('ev-ci-parking'),
+            extraServicesUpdates: val('ev-ci-extra'),
+            contactPerson: val('ev-ci-contact'),
+            formatNeeded: val('ev-ci-format') || 'WhatsApp Message'
+        };
+    }
+
+    function renderCustomerInfoBlockHtml(det) {
+        const info = det?.customerUpdateInfo || {};
+        const rows = [
+            ['Event / Venue Name & Type', info.eventNameAndType],
+            ['Date & Timings', info.dateAndTimings],
+            ['Location / Address / Link', info.venueOrLink],
+            ['Space & Setup Facilities', info.spaceFacilities],
+            ['Technical & AV Facilities', info.technicalAvFacilities],
+            ['Food & Hospitality', info.foodHospitality],
+            ['Parking & Security', info.parkingSecurity],
+            ['Extra Services / Updates', info.extraServicesUpdates],
+            ['Contact Details', info.contactPerson],
+            ['Format Needed', info.formatNeeded]
+        ].filter(([, v]) => Boolean(String(v || '').trim()));
+        if (!info.hasInfo && !rows.length) return '';
+        return `
+            <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin:0.85rem 0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                    <strong>📋 Customer &amp; Client Event Information</strong>
+                    ${info.updatedAt ? `<span style="font-size:11px;color:#64748b;">Updated: ${esc(info.updatedAt.replace('T', ' '))}</span>` : ''}
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:13px;">
+                    ${rows.map(([k, v]) => `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;"><div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;">${esc(k)}</div><div style="margin-top:2px;color:#0f172a;word-break:break-word;">${esc(v)}</div></div>`).join('')}
+                </div>
+                ${info.formattedMessage ? `
+                    <div style="margin-top:10px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                            <span style="font-size:12px;font-weight:700;color:#334155;">Formatted Customer Update (${esc(info.formatNeeded || 'WhatsApp Message')})</span>
+                            <button type="button" class="btn-sm btn-secondary ev-copy-msg-btn" data-msg="${esc(info.formattedMessage)}">📋 Copy Message</button>
+                        </div>
+                        <pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:9px;margin:0;color:#0f172a;">${esc(info.formattedMessage)}</pre>
+                    </div>` : ''}
+            </div>`;
+    }
+
+    function openCustomerInfoModal(ev) {
+        const info = ev?.customerUpdateInfo || {};
+        const fallbackNameType = info.eventNameAndType || `${ev.eventName || ''}${ev.eventType ? ` (${ev.eventType})` : ''}`;
+        const fallbackTimings = info.dateAndTimings || `${ev.eventDate || ''}${ev.startTime ? ` | ${ev.startTime}` : ''}${ev.endTime ? ` – ${ev.endTime}` : ''}`;
+        const fallbackVenue = info.venueOrLink || `${ev.address || ev.city || ''}${ev.mapLink ? ` | ${ev.mapLink}` : ''}`;
+        const formats = ['WhatsApp Message', 'Email Brochure', 'Website Listing', 'Checklist'];
+        openModal(`Update Event Info — ${ev.eventName}`, `
+            <p class="brand-subtitle" style="margin-top:0;">Update facilities, venue details, and customer/attendee announcements. Changes immediately appear in Casting &amp; User dashboards.</p>
+            <form id="ev-ci-modal-form" class="form-grid" style="gap:10px;">
+                <div class="field-group"><label for="mci-name-type">Event / Venue Name &amp; Type</label><input type="text" id="mci-name-type" value="${esc(fallbackNameType)}" placeholder="e.g., Grand Studio / Tech Meetup / Audition Event"></div>
+                <div class="field-group"><label for="mci-timings">Date &amp; Timings</label><input type="text" id="mci-timings" value="${esc(fallbackTimings)}" placeholder="e.g., Dec 15, 2026 | 10:00 AM – 5:00 PM"></div>
+                <div class="field-group" style="grid-column:1/-1;"><label for="mci-venue">Location / Address (+ Google Maps / Meeting Link)</label><input type="text" id="mci-venue" value="${esc(fallbackVenue)}" placeholder="Full address + Google Maps link, OR Zoom/Meet link"></div>
+                <div class="field-group"><label for="mci-space">Space &amp; Setup Facilities</label><input type="text" id="mci-space" value="${esc(info.spaceFacilities || '')}" placeholder="AC hall, 100-person seating, stage, green room/makeup room"></div>
+                <div class="field-group"><label for="mci-av">Technical &amp; AV Facilities</label><input type="text" id="mci-av" value="${esc(info.technicalAvFacilities || '')}" placeholder="High-speed Wi-Fi, projector/LED screen, mics, power backup"></div>
+                <div class="field-group"><label for="mci-food">Food &amp; Hospitality</label><input type="text" id="mci-food" value="${esc(info.foodHospitality || '')}" placeholder="Welcome drink, tea/coffee, lunch included, drinking water"></div>
+                <div class="field-group"><label for="mci-parking">Parking &amp; Security</label><input type="text" id="mci-parking" value="${esc(info.parkingSecurity || '')}" placeholder="Free 2W &amp; 4W parking, CCTV, security staff, first-aid"></div>
+                <div class="field-group" style="grid-column:1/-1;"><label for="mci-extra">Extra Services / What Changed / Guest Notes</label><textarea id="mci-extra" rows="2" placeholder="QR check-in, dedicated coordinator, updated reporting time, dress code, ID proof, refund info">${esc(info.extraServicesUpdates || '')}</textarea></div>
+                <div class="field-group"><label for="mci-contact">Contact Details (Manager Name, Phone/WhatsApp)</label><input type="text" id="mci-contact" value="${esc(info.contactPerson || '')}" placeholder="Manager Name, +91 ..."></div>
+                <div class="field-group"><label for="mci-format">Tone &amp; Format</label><select id="mci-format">${formats.map((f) => `<option value="${esc(f)}"${(info.formatNeeded || 'WhatsApp Message') === f ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+                <div style="grid-column:1/-1;" class="btn-row">
+                    <button type="submit" class="btn-sm btn-primary">Save &amp; Publish Event Info</button>
+                    <button type="button" id="mci-copy-preview" class="btn-sm btn-secondary">📋 Copy Preview Message</button>
+                </div>
+            </form>
+        `);
+        const readModalPayload = () => ({
+            eventNameAndType: document.getElementById('mci-name-type')?.value.trim() || '',
+            dateAndTimings: document.getElementById('mci-timings')?.value.trim() || '',
+            venueOrLink: document.getElementById('mci-venue')?.value.trim() || '',
+            spaceFacilities: document.getElementById('mci-space')?.value.trim() || '',
+            technicalAvFacilities: document.getElementById('mci-av')?.value.trim() || '',
+            foodHospitality: document.getElementById('mci-food')?.value.trim() || '',
+            parkingSecurity: document.getElementById('mci-parking')?.value.trim() || '',
+            extraServicesUpdates: document.getElementById('mci-extra')?.value.trim() || '',
+            contactPerson: document.getElementById('mci-contact')?.value.trim() || '',
+            formatNeeded: document.getElementById('mci-format')?.value || 'WhatsApp Message'
+        });
+        document.getElementById('mci-copy-preview')?.addEventListener('click', async () => {
+            const p = readModalPayload();
+            const lines = [
+                `✨ Event & Venue Details — ${p.eventNameAndType || ev.eventName} ✨`,
+                p.dateAndTimings ? `📅 Date & Timings: ${p.dateAndTimings}` : '',
+                p.venueOrLink ? `📍 Location / Link: ${p.venueOrLink}` : '',
+                p.spaceFacilities ? `🏢 Space & Setup: ${p.spaceFacilities}` : '',
+                p.technicalAvFacilities ? `🎙️ Technical & AV: ${p.technicalAvFacilities}` : '',
+                p.foodHospitality ? `☕ Food & Hospitality: ${p.foodHospitality}` : '',
+                p.parkingSecurity ? `🅿️ Parking & Security: ${p.parkingSecurity}` : '',
+                p.extraServicesUpdates ? `🔔 Extra Services / Updates: ${p.extraServicesUpdates}` : '',
+                p.contactPerson ? `📞 Event Manager Contact: ${p.contactPerson}` : ''
+            ].filter(Boolean).join('\n');
+            try { await navigator.clipboard.writeText(lines); notify('Formatted message copied to clipboard.'); } catch (_) { notify('Copy ready.'); }
+        });
+        document.getElementById('ev-ci-modal-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await api(`/api/events/${ev.id}/customer-info`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(readModalPayload())
+                });
+                document.getElementById('org-modal')?.close();
+                notify('Event & customer information updated across dashboards.');
+                await loadEvents();
+            } catch (err) { notify(err.message, 'error'); }
+        });
+    }
+
+    function openEditEvent(ev) {
+        document.getElementById('ev-id').value = ev.id;
+        document.getElementById('ev-form-title').textContent = `Edit Event — ${ev.eventName}`;
+        document.getElementById('ev-name').value = ev.eventName || '';
+        document.getElementById('ev-type').value = ev.eventType || 'Other';
+        document.getElementById('ev-date').value = ev.eventDate || '';
+        document.getElementById('ev-start').value = ev.startTime || '';
+        document.getElementById('ev-end').value = ev.endTime || '';
+        document.getElementById('ev-guests').value = ev.expectedGuests || 100;
+        document.getElementById('ev-budget').value = ev.budget || 0;
+        document.getElementById('ev-country').value = ev.country || 'India';
+        document.getElementById('ev-state').value = ev.state || '';
+        document.getElementById('ev-city').value = ev.city || '';
+        document.getElementById('ev-area').value = ev.area || '';
+        document.getElementById('ev-addr').value = ev.address || '';
+        document.getElementById('ev-map').value = ev.mapLink || '';
+        document.getElementById('ev-desc').value = ev.description || '';
+        document.getElementById('ev-req').value = ev.requirements || '';
+        pendingPhotoFiles = [];
+        existingEventPhotos = Array.isArray(ev.photos) ? [...ev.photos] : (ev.imageUrl ? [ev.imageUrl] : []);
+        pendingVideoFiles = [];
+        existingEventVideos = Array.isArray(ev.videos) ? [...ev.videos] : [];
+        renderEventPhotosPreview();
+        renderEventVideosPreview();
+        populateCustomerInfoForm(ev.customerUpdateInfo || {});
+        openSection('create-event');
+    }
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
 
     async function saveEventWithStatus(status) {
         const id = document.getElementById('ev-id').value;
@@ -476,7 +912,7 @@
             ? (baseReq ? `${baseReq}\n[${evType} Specs] ${dynParts.join(' | ')}` : `[${evType} Specs] ${dynParts.join(' | ')}`)
             : baseReq;
         try {
-            await api(id ? `/api/events/${id}` : '/api/events', {
+            const savedEv = await api(id ? `/api/events/${id}` : '/api/events', {
                 method: id ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -496,20 +932,41 @@
                     address: document.getElementById('ev-addr').value,
                     mapLink: document.getElementById('ev-map').value,
                     description: document.getElementById('ev-desc').value,
+<<<<<<< HEAD
                     requirements: combinedReq,
+=======
+                    requirements: document.getElementById('ev-req').value,
+                    customerUpdateInfo: readCustomerInfoForm(),
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
                     status
                 })
             });
+            if (pendingPhotoFiles.length > 0 && savedEv?.id) {
+                const fd = new FormData();
+                pendingPhotoFiles.forEach((f) => fd.append('files', f));
+                await api(`/api/events/${savedEv.id}/photos`, { method: 'POST', body: fd });
+            }
+            const videoUrlInput = document.getElementById('ev-video-url')?.value.trim() || '';
+            if ((pendingVideoFiles.length > 0 || videoUrlInput) && savedEv?.id) {
+                const vfd = new FormData();
+                pendingVideoFiles.forEach((f) => vfd.append('files', f));
+                if (videoUrlInput) vfd.append('videoUrl', videoUrlInput);
+                await api(`/api/events/${savedEv.id}/videos`, { method: 'POST', body: vfd });
+            }
             notify(`Event saved (${status}).`);
+<<<<<<< HEAD
             document.getElementById('event-form').reset();
             document.getElementById('ev-id').value = '';
             applyEventTypeForm(false);
+=======
+            resetEventFormState();
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
             openSection('manage-events');
         } catch (err) { notify(err.message, 'error'); }
     }
     document.getElementById('event-form')?.addEventListener('submit', (e) => { e.preventDefault(); saveEventWithStatus('PUBLISHED'); });
     document.getElementById('ev-save-draft')?.addEventListener('click', () => saveEventWithStatus('DRAFT'));
-    document.getElementById('ev-cancel-btn')?.addEventListener('click', () => { document.getElementById('event-form').reset(); openSection('manage-events'); });
+    document.getElementById('ev-cancel-btn')?.addEventListener('click', () => { resetEventFormState(); openSection('manage-events'); });
 
     async function loadEvents() {
         const list = await refreshEventsCache();
@@ -517,36 +974,66 @@
         grid.innerHTML = '';
         if (!list.length) { grid.innerHTML = '<p class="brand-subtitle">No events created yet.</p>'; return; }
         list.forEach((ev) => {
+            const photos = Array.isArray(ev.photos) && ev.photos.length ? ev.photos : (ev.imageUrl ? [ev.imageUrl] : []);
+            const videos = Array.isArray(ev.videos) ? ev.videos : [];
+            const cover = photos[0] || ev.imageUrl || '';
             const c = document.createElement('article');
             c.className = 'studio-work-card';
             c.innerHTML = `
-                <span class="module-tag">${esc(ev.eventType)} • ${esc(ev.status)}</span>
+                ${(cover || videos.length) ? `<div style="position:relative;margin:-0.25rem -0.25rem 0.65rem;border-radius:10px;overflow:hidden;background:#0f172a;">
+                    ${cover ? `<img src="${esc(cover)}" alt="${esc(ev.eventName)}" style="width:100%;height:150px;object-fit:cover;display:block;">` : `<div style="width:100%;height:150px;display:grid;place-items:center;color:#fff;font-weight:700;">🎬 ${videos.length} Event Video(s)</div>`}
+                    <div style="position:absolute;bottom:6px;right:6px;display:flex;gap:4px;">
+                        ${photos.length ? `<span style="background:rgba(15,23,42,0.78);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;">📷 ${photos.length}</span>` : ''}
+                        ${videos.length ? `<span style="background:rgba(180,28,58,0.88);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;">🎬 ${videos.length} Video${videos.length > 1 ? 's' : ''}</span>` : ''}
+                    </div>
+                </div>` : ''}
+                <span class="module-tag">${esc(ev.eventType)} • ${esc(ev.status)}${ev.customerUpdateInfo?.hasInfo ? ' • 📋 Info Updated' : ''}</span>
                 <h3>${esc(ev.eventName)}</h3>
                 <p>${esc(ev.city)} • ${esc(ev.eventDate)} • Guests: ${ev.expectedGuests}</p>
                 <p><strong>Budget Range: ₹${Number(ev.budgetMin || ev.budget || 0).toLocaleString('en-IN')} – ₹${Number(ev.budgetMax || ev.budget || 0).toLocaleString('en-IN')}</strong></p>
                 <div class="btn-row">
                     <button type="button" class="btn-sm btn-primary ev-det">Details</button>
+                    <button type="button" class="btn-sm btn-secondary ev-info">📋 Update Event Info</button>
+                    <button type="button" class="btn-sm btn-secondary ev-edit">Edit / Media</button>
                     ${ev.status === 'DRAFT' ? '<button type="button" class="btn-sm btn-secondary ev-pub">Publish</button>' : ''}
                     ${(ev.status !== 'COMPLETED' && ev.status !== 'CANCELLED') ? '<button type="button" class="btn-sm btn-success ev-comp">Complete</button>' : ''}
                     <button type="button" class="btn-sm btn-danger ev-del">Delete</button>
                 </div>
             `;
+            c.querySelector('.ev-info').addEventListener('click', () => openCustomerInfoModal(ev));
+            c.querySelector('.ev-edit').addEventListener('click', () => openEditEvent(ev));
             c.querySelector('.ev-det').addEventListener('click', async () => {
                 const [det, vs] = await Promise.all([
                     api(`/api/events/${ev.id}`),
                     api(`/api/organizer/events/${ev.id}/vendor-summary`).catch(() => null)
                 ]);
+                const detPhotos = Array.isArray(det.photos) && det.photos.length ? det.photos : (det.imageUrl ? [det.imageUrl] : []);
+                const detVideos = Array.isArray(det.videos) ? det.videos : [];
+                const galleryHtml = detPhotos.length
+                    ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:0.85rem;">${detPhotos.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(det.eventName)}" style="width:100%;height:96px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;"></a>`).join('')}</div>`
+                    : '';
+                const videosHtml = detVideos.length
+                    ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:0.85rem;">${detVideos.map((v) => (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(v) || v.startsWith('/api/organizer/media/'))
+                        ? `<video controls style="width:100%;max-height:200px;border-radius:8px;background:#000;" src="${esc(v)}"></video>`
+                        : `<a href="${esc(v)}" target="_blank" rel="noopener" class="btn-sm btn-secondary" style="text-decoration:none;">🎬 Watch Video ↗</a>`).join('')}</div>`
+                    : '';
                 const vbHtml = (det.venueBookings || []).map((b) => `<li>${esc(b.bookingCode)} — ${esc(b.venueName)} (${esc(b.eventDate)}) <strong>${esc(b.status)}</strong> ₹${b.totalAmount}</li>`).join('') || '<li>No venue bookings yet.</li>';
                 const svbHtml = (det.serviceVendorBookings || []).map((b) => `<li>${esc(b.bookingCode)} — ${esc(b.vendorName)} (${esc(b.vendorCategory)} / ${esc(b.serviceName)}) (${esc(b.eventDate)}) <strong>${esc(b.status)}</strong> ₹${b.quotedAmount || 0}</li>`).join('') || '<li>No service vendor bookings yet.</li>';
                 const pbHtml = (det.professionalBookings || []).map((b) => `<li>${esc(b.bookingCode)} — ${esc(b.professionalName)} (${esc(b.requiredCategory)}) <strong>${esc(b.status)}</strong></li>`).join('') || '<li>No professional bookings yet.</li>';
                 const sumHtml = vs ? `<div style="background:#faf8f5;border:1px solid #e7e2d9;border-radius:10px;padding:0.75rem;margin:0.75rem 0;"><strong>Event Vendor Summary:</strong> Enquiries: ${vs.totalVendorEnquiries} | Pending Quotes: ${vs.pendingQuotations} | Accepted: ${vs.acceptedQuotations} | Confirmed: ${vs.confirmedVendorBookings} | Completed: ${vs.completedVendorServices} | Pending Pay: ₹${Number(vs.pendingPayments || 0).toLocaleString('en-IN')}</div>` : '';
                 openModal(det.eventName, `
+                    ${galleryHtml}
+                    ${videosHtml}
                     <p><strong>Date:</strong> ${esc(det.eventDate)} | <strong>City:</strong> ${esc(det.city)} | <strong>Budget Range:</strong> ₹${Number(det.budgetMin || det.budget || 0).toLocaleString('en-IN')} – ₹${Number(det.budgetMax || det.budget || 0).toLocaleString('en-IN')}</p>
+                    ${renderCustomerInfoBlockHtml(det)}
                     ${sumHtml}
                     <h4>Venue Bookings</h4><ul>${vbHtml}</ul>
                     <h4>Service Vendor Bookings</h4><ul>${svbHtml}</ul>
                     <h4>Professional Bookings</h4><ul>${pbHtml}</ul>
                 `);
+                document.querySelectorAll('#org-modal-body .ev-copy-msg-btn').forEach((btn) => btn.addEventListener('click', async () => {
+                    try { await navigator.clipboard.writeText(btn.dataset.msg || ''); notify('Customer update message copied.'); } catch (_) { notify('Copy ready.'); }
+                }));
             });
             c.querySelector('.ev-pub')?.addEventListener('click', async () => {
                 try {

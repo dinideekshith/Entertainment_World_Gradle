@@ -153,9 +153,12 @@
             }
 
             if (eventBox) {
-                eventBox.innerHTML = events.length ? events.map((e) => `
+                eventBox.innerHTML = events.length ? events.map((e) => {
+                    const photos = Array.isArray(e.photos) && e.photos.length ? e.photos : (e.imageUrl ? [e.imageUrl] : []);
+                    return `
                     <div class="verification-item" style="margin-bottom:0.65rem;">
                         <div class="verification-meta">
+                            ${photos[0] ? `<div style="display:flex;gap:6px;margin-bottom:0.4rem;">${photos.slice(0, 3).map((u) => `<img src="${esc(u)}" alt="${esc(e.eventName)}" style="width:54px;height:42px;object-fit:cover;border-radius:6px;">`).join('')}</div>` : ''}
                             <h3>${esc(e.eventName)} <span class="module-tag">${esc(e.organizerName)}</span></h3>
                             <p>${esc(e.eventDate)} &bull; ${esc(e.location)} &bull; Fee: INR ${Number(e.offeredFee || 0).toLocaleString('en-IN')}</p>
                         </div>
@@ -166,8 +169,7 @@
                                 <button type="button" class="btn-sm btn-danger" data-event-resp="REJECTED" data-id="${e.id}">Decline</button>
                             ` : ''}
                         </div>
-                    </div>
-                `).join('') : '<p class="brand-subtitle">No event invitations yet.</p>';
+                    </div>`; }).join('') : '<p class="brand-subtitle">No event invitations yet.</p>';
 
                 eventBox.querySelectorAll('[data-event-resp]').forEach((btn) => {
                     btn.addEventListener('click', async () => {

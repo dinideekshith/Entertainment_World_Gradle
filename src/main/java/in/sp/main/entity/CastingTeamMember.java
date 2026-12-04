@@ -35,6 +35,13 @@ public class CastingTeamMember {
     @Column(length = 400)
     private String assignedProjectNames;
 
+    @Column(length = 160)
+    private String loginId;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length = 255)
+    private String passwordHash;
+
     @Column(length = 400)
     private String permissionsJson = "VIEW_APPLICATIONS,SHORTLIST_ARTISTS,SCHEDULE_AUDITIONS";
 
@@ -43,6 +50,11 @@ public class CastingTeamMember {
 
     @Column(nullable = false)
     private LocalDateTime addedAt = LocalDateTime.now();
+
+    public String getLoginId() { return loginId; }
+    public void setLoginId(String loginId) { this.loginId = loginId; }
+    public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

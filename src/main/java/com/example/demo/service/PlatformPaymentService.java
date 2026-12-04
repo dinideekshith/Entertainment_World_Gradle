@@ -142,6 +142,14 @@ public class PlatformPaymentService {
         if (body.get("paymentMethod") != null && !String.valueOf(body.get("paymentMethod")).isBlank()) {
             p.setPaymentMethod(String.valueOf(body.get("paymentMethod")).trim().toUpperCase());
         }
+        String rzpPayId = body.get("razorpayPaymentId") != null ? String.valueOf(body.get("razorpayPaymentId")).trim() : "";
+        if (!rzpPayId.isBlank()) {
+            String baseDesc = p.getDescription() == null ? "Vendor payment" : p.getDescription().trim();
+            if (!baseDesc.contains(rzpPayId)) {
+                String updatedDesc = baseDesc + " [Razorpay: " + rzpPayId + "]";
+                p.setDescription(updatedDesc.length() > 500 ? updatedDesc.substring(0, 500) : updatedDesc);
+            }
+        }
         p.setUpdatedAt(LocalDateTime.now());
         PlatformPaymentRecord saved = paymentRepository.save(p);
 

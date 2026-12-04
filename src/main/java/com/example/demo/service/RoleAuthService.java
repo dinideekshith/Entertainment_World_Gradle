@@ -860,6 +860,27 @@ public class RoleAuthService {
                 .filter(user -> user.getPassword().equals(password));
 
         if (found.isEmpty()) {
+            if (role == UserRole.CASTING && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+                PortalBridgeService.TeamMemberLoginResult teamResult =
+                        portalBridgeService.authenticateCastingTeamMember(email, password);
+                if (teamResult != null) {
+                    if (!teamResult.authenticated()) {
+                        return error(teamResult.errorStatus(), teamResult.errorMessage());
+                    }
+                    portalBridgeService.establishUnifiedSessionFromTeamMember(
+                            attrs.getRequest(), teamResult.company(), teamResult.member());
+                    return ResponseEntity.ok(new AuthResponse(
+                            true,
+                            "Welcome to " + teamResult.company().getCompanyName() + ", " + teamResult.member().getFullName() + "!",
+                            teamResult.member().getFullName(),
+                            teamResult.member().getEmail(),
+                            UserRole.CASTING.name(),
+                            teamResult.member().getRoleTitle(),
+                            null, null, null, null, null,
+                            portalBridgeService.computeCastingCompanyRedirect(teamResult.company())
+                    ));
+                }
+            }
             return error(HttpStatus.UNAUTHORIZED, "Invalid credentials for " + role.getDisplayName() + ".");
         }
 
