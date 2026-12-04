@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -57,6 +58,7 @@ public class CastingRequirementsController {
     }
 
     @GetMapping("/requirements")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> listAllRequirements(
             @RequestParam(value = "projectId", required = false) Long projectId,
             @RequestParam(value = "status", required = false) String status,
@@ -77,6 +79,7 @@ public class CastingRequirementsController {
     }
 
     @GetMapping("/projects/{projectId}/requirements")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> listByProject(@PathVariable Long projectId, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         projectRepo.findByIdAndCompanyId(projectId, company.getId())

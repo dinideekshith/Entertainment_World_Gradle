@@ -470,6 +470,7 @@ public class CastingPortalBridgeService {
 
     // ==================== PROFESSIONAL (ACTOR) OPERATIONS ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listPublishedOpportunities(String category, String location, String q) {
         String catF = notBlank(category) ? category.trim().toLowerCase() : null;
         String locF = notBlank(location) ? location.trim().toLowerCase() : null;

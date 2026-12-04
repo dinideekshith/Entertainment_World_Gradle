@@ -43,6 +43,7 @@ public class PlatformPaymentService {
         this.notificationRepository = notificationRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listForUser(UserAccount actor, String relatedModule, Long relatedRecordId) {
         List<PlatformPaymentRecord> list;
         if (relatedModule != null && !relatedModule.isBlank() && relatedRecordId != null) {
@@ -60,6 +61,7 @@ public class PlatformPaymentService {
         return list.stream().map(this::toMap).toList();
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getOne(UserAccount actor, Long id) {
         PlatformPaymentRecord p = paymentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment record not found."));

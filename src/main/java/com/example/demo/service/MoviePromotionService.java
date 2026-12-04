@@ -164,6 +164,7 @@ public class MoviePromotionService {
 
     // ==================== CAMPAIGN BRIEFS ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listCompanyCampaigns(CastingCompany company) {
         return campaignRepo.findByCastingCompanyIdOrderByIdDesc(company.getId()).stream()
                 .map(this::toCampaignMap)
@@ -212,6 +213,7 @@ public class MoviePromotionService {
 
     // ==================== PROMOTION REQUESTS & PIPELINE (CASTING) ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listCompanyRequests(CastingCompany company) {
         return enrichRequests(promoRequestRepo.findByCastingCompanyIdOrderByIsBoostedDescIdDesc(company.getId()));
     }
@@ -518,6 +520,7 @@ public class MoviePromotionService {
 
     // ==================== INFLUENCER-SIDE FLOWS ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listInfluencerRequests(UserAccount influencerUser) {
         TalentProfile tp = talentRepo.findByAccountEmailIgnoreCase(influencerUser.getEmail()).orElse(null);
         List<InfluencerPromotionRequest> direct = promoRequestRepo.findByInfluencerIdOrderByIsBoostedDescIdDesc(influencerUser.getId());

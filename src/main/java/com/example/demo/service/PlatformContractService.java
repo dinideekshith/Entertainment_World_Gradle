@@ -10,6 +10,7 @@ import com.example.demo.repository.VendorNotificationRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -43,6 +44,7 @@ public class PlatformContractService {
         this.notificationRepository = notificationRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listForUser(UserAccount actor, String relatedModule, Long relatedRecordId) {
         List<PlatformContract> list;
         if (relatedModule != null && !relatedModule.isBlank() && relatedRecordId != null) {
@@ -60,6 +62,7 @@ public class PlatformContractService {
         return list.stream().map(this::toMap).toList();
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getContract(UserAccount actor, Long id) {
         PlatformContract c = contractRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contract not found."));

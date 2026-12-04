@@ -345,6 +345,36 @@ class CompleteCastingDashboardWorkflowTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.category").value("Camera & Lighting"));
 
+        // Verify GET endpoints initialize lazy CastingProject associations cleanly under open-in-view=false
+        mockMvc.perform(get("/api/dashboard/event-coordination/requests").session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + coordReqId + ")].projectId").value(movieId.intValue()));
+
+        mockMvc.perform(get("/api/dashboard/production/schedule").session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scheduleItems[?(@.sceneTitle=='Metro Chase')].projectId").value(movieId.intValue()));
+
+        mockMvc.perform(get("/api/dashboard/production/budget").session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.lineItemTitle=='ARRI Alexa + Grip')].projectId").value(movieId.intValue()));
+
+        mockMvc.perform(get("/api/dashboard/requirements").session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + actingReqId + ")].projectId").value(movieId.intValue()));
+
+        mockMvc.perform(post("/api/dashboard/investments/fundraising-requests")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + movieId + ",\"requiredInvestmentAmount\":5000000,\"investmentModel\":\"Equity\",\"proposedTerms\":\"12% equity\",\"pitchSummary\":\"Pan-India theatrical release\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/dashboard/investments/fundraising-requests").session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.projectId==" + movieId + ")].projectTitle", org.hamcrest.Matchers.hasItem("Vanguard Horizon " + suffix)));
+        mockMvc.perform(get("/api/dashboard/investments/requests").session(castSession)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/dashboard/investments/deals").session(castSession)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/dashboard/investments/projects/" + movieId + "/budget-breakdown").session(castSession)).andExpect(status().isOk());
+
         mockMvc.perform(post("/api/dashboard/comms/threads/" + eventMgr.getId())
                         .session(castSession)
                         .contentType(MediaType.APPLICATION_JSON)

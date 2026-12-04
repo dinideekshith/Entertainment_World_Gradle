@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -1080,6 +1081,7 @@ public class CastingOperationsController {
     // ==================== 6B. ACTOR ROLE OFFERS ====================
 
     @GetMapping("/cast-actors-hub")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> getCastActorsHub(
             @RequestParam(value = "projectId", required = false) Long projectId,
             @RequestParam(value = "stage", required = false, defaultValue = "ALL") String stage,

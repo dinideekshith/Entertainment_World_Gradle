@@ -107,6 +107,7 @@ public class CastingCoordinationService {
 
     // ==================== 1. EVENT MANAGER COORDINATION ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> searchEventManagers(String q, String city) {
         String qF = str(q).toLowerCase(Locale.ROOT);
         String cF = str(city).toLowerCase(Locale.ROOT);
@@ -191,6 +192,7 @@ public class CastingCoordinationService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listHostedEvents(String q, String city, String eventType, Long companyUserId) {
         String qF = str(q).toLowerCase(Locale.ROOT);
         String cF = str(city).toLowerCase(Locale.ROOT);
@@ -346,6 +348,7 @@ public class CastingCoordinationService {
         return toCoordMap(saved);
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listCompanyEventRequests(CastingCompany company, Long projectId, String status) {
         return coordRepo.findByCompanyIdOrderByCreatedAtDescIdDesc(company.getId()).stream()
                 .filter(r -> projectId == null || (r.getProject() != null && projectId.equals(r.getProject().getId())))
@@ -354,6 +357,7 @@ public class CastingCoordinationService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listOrganizerEventRequests(UserAccount organizer) {
         return coordRepo.findByEventManagerIdOrderByCreatedAtDescIdDesc(organizer.getId()).stream()
                 .map(this::toCoordMap)
@@ -429,6 +433,7 @@ public class CastingCoordinationService {
         return toCoordMap(coordRepo.save(req));
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listCoordinationMessages(CastingCompany company, UserAccount organizer, Long requestId) {
         ProductionCoordinationRequest req = company != null
                 ? coordRepo.findByIdAndCompanyId(requestId, company.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."))
@@ -499,6 +504,7 @@ public class CastingCoordinationService {
         });
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> searchVendors(String category, String city, BigDecimal maxPrice, String q) {
         List<Map<String, Object>> vendors = categoryVendorService.searchServiceVendorsForOrganizer(category, city, maxPrice, q);
         if (vendors.isEmpty()) return vendors;
@@ -525,6 +531,7 @@ public class CastingCoordinationService {
         }).toList();
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listVendorServices(String category, String city, BigDecimal maxPrice, Long companyUserId, String q) {
         List<Map<String, Object>> vendors = searchVendors(category, city, null, null);
         String qF = notBlank(q) ? q.trim().toLowerCase(Locale.ROOT) : null;
@@ -580,10 +587,12 @@ public class CastingCoordinationService {
         return categoryVendorService.sendServiceVendorEnquiry(castingUser, vendorId, payload);
     }
 
+    @Transactional
     public List<Map<String, Object>> listVendorBookings(CastingCompany company) {
         return categoryVendorService.listOrganizerServiceBookings(resolveCastingUserAccount(company));
     }
 
+    @Transactional
     public List<Map<String, Object>> listVendorQuotations(CastingCompany company) {
         return categoryVendorService.listOrganizerServiceQuotations(resolveCastingUserAccount(company));
     }
@@ -598,6 +607,7 @@ public class CastingCoordinationService {
         return categoryVendorService.respondToServiceQuotation(resolveCastingUserAccount(company), quotationId, body);
     }
 
+    @Transactional
     public List<Map<String, Object>> listVendorPayments(CastingCompany company) {
         UserAccount castingUser = resolveCastingUserAccount(company);
         return platformPaymentService.listForUser(castingUser, null, null).stream()
@@ -615,6 +625,7 @@ public class CastingCoordinationService {
 
     // ==================== 2B. VENUE VENDOR DISCOVERY, ENQUIRY & BOOKING ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> searchVenues(String city, String venueType, Integer guests, BigDecimal maxBudget, String query) {
         List<Map<String, Object>> list = venueManagementService.searchPublicVenues(city, venueType, guests, maxBudget, query);
         if (list.isEmpty()) return list;
@@ -681,10 +692,12 @@ public class CastingCoordinationService {
         return venueManagementService.submitPublicEnquiry(venueId, castingUser, payload);
     }
 
+    @Transactional
     public List<Map<String, Object>> listVenueEnquiries(CastingCompany company) {
         return venueManagementService.listRequesterEnquiries(resolveCastingUserAccount(company));
     }
 
+    @Transactional
     public List<Map<String, Object>> listVenueQuotations(CastingCompany company) {
         return venueManagementService.listOrganizerQuotations(resolveCastingUserAccount(company));
     }
@@ -715,6 +728,7 @@ public class CastingCoordinationService {
                 resolveCastingUserAccount(company), quotationId, action, counterOfferAmount, note, advancePaidAmount, paymentMethod);
     }
 
+    @Transactional
     public List<Map<String, Object>> listVenueBookings(CastingCompany company) {
         return venueManagementService.listOrganizerBookings(resolveCastingUserAccount(company));
     }
@@ -726,6 +740,7 @@ public class CastingCoordinationService {
 
     // ==================== 2C. PARTNER PROFILE PICTURES, WORKS PORTFOLIO & RATINGS ====================
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getPartnerProfileAndWorks(Long partnerUserId, String partnerTypeHint) {
         UserAccount partner = userRepo.findById(partnerUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Partner company not found."));
@@ -1026,6 +1041,7 @@ public class CastingCoordinationService {
 
     // ==================== 3. CENTRALIZED COMMUNICATION CENTER ====================
 
+    @Transactional
     public List<Map<String, Object>> listUnifiedContacts(CastingCompany company, String roleFilter, String q) {
         UserAccount castingUser = resolveCastingUserAccount(company);
         String rNorm = str(roleFilter).toUpperCase(Locale.ROOT);
@@ -1064,6 +1080,7 @@ public class CastingCoordinationService {
                 .toList();
     }
 
+    @Transactional
     public List<Map<String, Object>> listUnifiedConversations(CastingCompany company) {
         return sharedPlatformService.listConversations(resolveCastingUserAccount(company));
     }

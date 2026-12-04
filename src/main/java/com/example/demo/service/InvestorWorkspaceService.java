@@ -163,6 +163,7 @@ public class InvestorWorkspaceService {
         return out;
     }
 
+    @Transactional
     public Map<String, Object> getProfile(UserAccount investorUser) {
         InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
         return toProfileMap(profile, investorUser);
@@ -235,6 +236,7 @@ public class InvestorWorkspaceService {
 
     // ==================== DIRECT REQUESTS INBOX ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listInvestorRequests(UserAccount investorUser) {
         List<InvestmentRequest> rows = requestRepo.findByInvestorUserIdOrderByIdDesc(investorUser.getId());
         return enrichRequests(rows);
@@ -304,10 +306,12 @@ public class InvestorWorkspaceService {
 
     // ==================== LIVE PROJECT MARKETPLACE ====================
 
+    @Transactional
     public List<Map<String, Object>> listOpenProjects(String q, String genre, BigDecimal minTicket, BigDecimal maxTicket, String productionStage) {
         return listOpenProjects(null, q, genre, minTicket, maxTicket, productionStage, null);
     }
 
+    @Transactional
     public List<Map<String, Object>> listOpenProjects(
             UserAccount viewerUser,
             String q,
@@ -495,6 +499,7 @@ public class InvestorWorkspaceService {
 
     // ==================== ACTIVE DEALS & DEAL ROOM ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listInvestorDeals(UserAccount investorUser) {
         return enrichDeals(dealRepo.findByInvestorUserIdOrderByUpdatedAtDescIdDesc(investorUser.getId()));
     }
@@ -557,6 +562,7 @@ public class InvestorWorkspaceService {
         return enrichDeals(List.of(saved)).get(0);
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listDealMessagesForInvestor(UserAccount investorUser, Long dealId) {
         dealRepo.findByIdAndInvestorUserId(dealId, investorUser.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found."));
@@ -588,6 +594,7 @@ public class InvestorWorkspaceService {
 
     // ==================== CASTING COMPANY -> INVESTOR FLOWS ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> browseInvestors(String q, String genre, String investmentModel, BigDecimal minTicket, BigDecimal maxTicket) {
         String qF = str(q).toLowerCase(Locale.ROOT);
         String gF = str(genre).toLowerCase(Locale.ROOT);
@@ -688,6 +695,7 @@ public class InvestorWorkspaceService {
         return enrichRequests(List.of(saved)).get(0);
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listCompanyRequests(CastingCompany company) {
         List<InvestmentRequest> sorted = requestRepo.findByCastingCompanyIdOrderByIdDesc(company.getId()).stream()
                 .sorted((a, b) -> {
@@ -774,10 +782,12 @@ public class InvestorWorkspaceService {
         return out;
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listCompanyDeals(CastingCompany company) {
         return enrichDeals(dealRepo.findByCastingCompanyIdOrderByUpdatedAtDescIdDesc(company.getId()));
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listDealMessagesForCompany(CastingCompany company, Long dealId) {
         dealRepo.findByIdAndCastingCompanyId(dealId, company.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deal not found for your company."));
@@ -938,12 +948,14 @@ public class InvestorWorkspaceService {
         return toFundraisingRequestMap(saved);
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listCompanyFundraisingRequests(CastingCompany company) {
         return fundraisingRepo.findByCompanyIdOrderBySubmittedAtDescIdDesc(company.getId()).stream()
                 .map(this::toFundraisingRequestMap)
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listAdminFundraisingRequests(String statusFilter) {
         List<FundraisingRequest> rows = (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter))
                 ? fundraisingRepo.findByStatusIgnoreCaseOrderBySubmittedAtDescIdDesc(statusFilter.trim())
@@ -990,6 +1002,7 @@ public class InvestorWorkspaceService {
         return toFundraisingRequestMap(saved);
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> getProjectBudgetBreakdown(Long projectId) {
         return budgetItemRepo.findByProjectIdOrderByIdDesc(projectId).stream().map(b -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -1005,6 +1018,7 @@ public class InvestorWorkspaceService {
         }).toList();
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getCompanyProjectBudgetSummary(CastingCompany company, Long projectId) {
         CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found for your casting company."));
@@ -1573,6 +1587,7 @@ public class InvestorWorkspaceService {
         return res;
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getCompanyPromotionStatus(CastingCompany company) {
         boolean active = isActivePromotion(company.isPromoted(), company.getPromotionExpiryDate());
         Map<String, Object> out = new LinkedHashMap<>();
@@ -1621,6 +1636,7 @@ public class InvestorWorkspaceService {
         return out;
     }
 
+    @Transactional
     public Map<String, Object> getProjectPitchAndFinancials(UserAccount investorUser, Long projectId) {
         InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
         CastingProject project = projectRepo.findById(projectId)
@@ -1629,6 +1645,7 @@ public class InvestorWorkspaceService {
         return toMarketplaceProjectMap(project, company, profile);
     }
 
+    @Transactional
     public List<Map<String, Object>> getDealTranches(UserAccount investorUser, Long dealId) {
         InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
         if (!"ENTERPRISE".equals(refreshAndGetEffectiveTier(profile))) {
@@ -2002,18 +2019,21 @@ public class InvestorWorkspaceService {
         return res;
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listCompanyPayouts(CastingCompany company) {
         return payoutRepo.findByCastingCompanyIdOrderByPayoutDateDescIdDesc(company.getId()).stream()
                 .map(this::toPayoutMap)
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listInvestorPayouts(UserAccount investorUser) {
         return payoutRepo.findByInvestorUserIdOrderByPayoutDateDescIdDesc(investorUser.getId()).stream()
                 .map(this::toPayoutMap)
                 .toList();
     }
 
+    @Transactional
     public List<Map<String, Object>> getTeamMembers(UserAccount investorUser) {
         InvestorProfile profile = portalBridgeService.ensureInvestorProfileForUser(investorUser);
         if (!"ENTERPRISE".equals(refreshAndGetEffectiveTier(profile))) {

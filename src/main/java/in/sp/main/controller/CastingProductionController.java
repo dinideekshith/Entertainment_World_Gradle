@@ -66,6 +66,7 @@ public class CastingProductionController {
     // ==================== PRODUCTION SCHEDULING & LOCATIONS ====================
 
     @GetMapping("/production/schedule")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> listSchedule(
             @RequestParam(value = "projectId", required = false) Long projectId,
             HttpSession session
@@ -169,6 +170,7 @@ public class CastingProductionController {
     }
 
     @DeleteMapping("/production/schedule/{id}")
+    @Transactional
     public ResponseEntity<?> deleteScheduleItem(@PathVariable Long id, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         authHelper.requireCompanyOwner(session);
@@ -179,6 +181,7 @@ public class CastingProductionController {
     }
 
     @PostMapping("/production/updates")
+    @Transactional
     public ResponseEntity<?> addDailyUpdate(@RequestBody Map<String, Object> body, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         authHelper.requireCompanyOwner(session);
@@ -203,6 +206,7 @@ public class CastingProductionController {
     }
 
     @GetMapping("/production/availability")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> artistAvailability(
             @RequestParam(value = "projectId", required = false) Long projectId,
             HttpSession session
@@ -235,6 +239,7 @@ public class CastingProductionController {
     // ==================== PROJECT BUDGET MANAGEMENT ====================
 
     @GetMapping("/production/budget")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> getBudgetSummary(
             @RequestParam(value = "projectId", required = false) Long projectId,
             HttpSession session
@@ -273,6 +278,7 @@ public class CastingProductionController {
     }
 
     @PostMapping("/production/budget")
+    @Transactional
     public ResponseEntity<?> addBudgetItem(@RequestBody Map<String, Object> body, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         authHelper.requireCompanyOwner(session);
@@ -294,6 +300,7 @@ public class CastingProductionController {
     }
 
     @DeleteMapping("/production/budget/{id}")
+    @Transactional
     public ResponseEntity<?> deleteBudgetItem(@PathVariable Long id, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         authHelper.requireCompanyOwner(session);
@@ -306,6 +313,7 @@ public class CastingProductionController {
     // ==================== STUDIO SETTINGS ====================
 
     @GetMapping("/settings")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> getSettings(HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         authHelper.requireCompanyOwner(session);
@@ -319,6 +327,7 @@ public class CastingProductionController {
     }
 
     @PutMapping("/settings")
+    @Transactional
     public ResponseEntity<?> saveSettings(@RequestBody Map<String, Object> body, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
         authHelper.requireCompanyOwner(session);
