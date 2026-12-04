@@ -62,14 +62,86 @@
   }
   window.closeArtistModal = closeArtistModal;
 
+  function parseTeamPerms(tm) {
+    if (!tm) return new Set();
+    const raw = Array.isArray(tm.permissions) ? tm.permissions : String(tm.permissionsJson || '').split(',');
+    return new Set(raw.map(x => String(x || '').trim().toUpperCase()).filter(Boolean));
+  }
+
+  function hasTeamPerm(...anyPerms) {
+    const scope = window.EW_TEAM_SCOPE;
+    if (!scope || !scope.isTeamMember) return true;
+    return anyPerms.some(p => scope.perms.has(String(p || '').toUpperCase()));
+  }
+
+  function computeAllowedSectionsForTeamMember(tm) {
+    if (!tm) return null;
+    const perms = parseTeamPerms(tm);
+    const has = (...req) => req.some(p => perms.has(p));
+    const allowed = new Set(['dashboard', 'projects', 'comms', 'notifications', 'messages']);
+    if (has('MANAGE_PROJECTS')) allowed.add('post-project');
+    if (has('VIEW_APPLICATIONS', 'SHORTLIST_ARTISTS', 'SCHEDULE_AUDITIONS')) allowed.add('applications');
+    if (has('SHORTLIST_ARTISTS', 'VIEW_APPLICATIONS')) allowed.add('selection');
+    if (has('SCHEDULE_AUDITIONS')) allowed.add('auditions');
+    if (has('VIEW_APPLICATIONS', 'SHORTLIST_ARTISTS', 'VERIFY_ACTORS', 'MANAGE_PROJECTS')) {
+      allowed.add('search');
+      allowed.add('my-artists');
+      allowed.add('recommended');
+    }
+    if (has('MANAGE_CONTRACTS')) allowed.add('contracts');
+    if (has('MANAGE_CONTRACTS', 'SHORTLIST_ARTISTS')) allowed.add('my-cast-actors');
+    return allowed;
+  }
+
+  function applyTeamMemberUiScope(tm) {
+    const isTeamMember = !!tm;
+    const perms = parseTeamPerms(tm);
+    const allowedSections = computeAllowedSectionsForTeamMember(tm);
+    window.EW_TEAM_SCOPE = { isTeamMember, member: tm || null, perms, allowedSections, hasPerm: hasTeamPerm };
+
+    document.querySelectorAll('.side-link[data-sec]').forEach(btn => {
+      const sec = btn.dataset.sec;
+      const ok = !isTeamMember || (allowedSections && allowedSections.has(sec));
+      btn.style.display = ok ? '' : 'none';
+    });
+    const pkgBtn = document.getElementById('side-package-btn');
+    if (pkgBtn) pkgBtn.style.display = isTeamMember ? 'none' : '';
+
+    // Hide empty sidebar section labels when all buttons inside that group are hidden
+    document.querySelectorAll('.dash-sidebar .side-group-label').forEach(lbl => {
+      let el = lbl.nextElementSibling;
+      let anyVisible = false;
+      while (el && !el.classList.contains('side-group-label')) {
+        if (el.classList.contains('side-link') && el.style.display !== 'none') {
+          anyVisible = true;
+          break;
+        }
+        el = el.nextElementSibling;
+      }
+      lbl.style.display = anyVisible ? '' : 'none';
+    });
+
+    // Scope topbar nav links matching switchSection('...')
+    document.querySelectorAll('.ew-nav-links a[onclick]').forEach(a => {
+      const m = String(a.getAttribute('onclick') || '').match(/switchSection\(['"]([^'"]+)['"]\)/);
+      if (m) {
+        const ok = !isTeamMember || (allowedSections && allowedSections.has(m[1]));
+        a.style.display = ok ? '' : 'none';
+      }
+    });
+  }
+
   async function refreshOverview() {
     try {
       const ov = await EW.api('/api/dashboard/overview');
       state.overview = ov;
       const c = ov.company;
+      const tm = ov.teamMember;
+      applyTeamMemberUiScope(tm);
       document.getElementById('hdr-studio-badge').innerHTML = `
         <span>${EW.esc(c.companyName)}</span>
-        ${c.verifiedBadge ? '<span class="blue-tick" title="Verified by Entertainment World">✓</span>' : ''}`;
+        ${c.verifiedBadge ? '<span class="blue-tick" title="Verified by Entertainment World">✓</span>' : ''}
+        ${tm ? `<span style="margin-left:8px; font-size:0.74rem; padding:2px 8px; border-radius:999px; background:rgba(229,169,60,0.18); color:#FCD34D; font-weight:700;">Team: ${EW.esc(tm.fullName)} (${EW.esc(tm.roleTitle || 'Member')})</span>` : ''}`;
       document.getElementById('notif-badge').textContent = ov.unreadNotifications;
       const bp = document.getElementById('side-badge-projects');
       const ba = document.getElementById('side-badge-apps');
@@ -161,6 +233,15 @@
   }
 
   window.switchSection = async (sec) => {
+    if (window.EW_TEAM_SCOPE?.isTeamMember && window.EW_TEAM_SCOPE.allowedSections && !window.EW_TEAM_SCOPE.allowedSections.has(sec)) {
+      document.getElementById('dash-view').innerHTML = `
+        <div class="card" style="padding:36px; text-align:center;">
+          <h3>Access Restricted for Your Team Role</h3>
+          <p style="color:var(--text-muted); max-width:520px; margin:8px auto 16px;">Your Casting Company Manager has scoped your login to specific projects and permissions. Contact your Studio Manager if you need access to this section.</p>
+          <button type="button" class="btn btn-primary btn-sm" onclick="switchSection('dashboard')">Back to Overview</button>
+        </div>`;
+      return;
+    }
     state.activeSection = sec;
     state.selectedArtistIds.clear();
     document.querySelectorAll('.side-link').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
@@ -293,16 +374,29 @@
           </div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start;">
-          <button type="button" onclick="openEditProfileModal()" class="btn btn-outline-dark btn-sm">✏️ Edit Profile</button>
-          <button type="button" onclick="switchSection('movies-reels')" class="btn btn-outline-dark btn-sm">🎬 Add Movies &amp; Reels</button>
-          <button type="button" onclick="EW_OPS.openScheduleAuditionModal()" class="btn btn-dark btn-sm">+ Schedule Audition</button>
-          <button type="button" onclick="switchSection('post-project')" class="btn btn-primary btn-sm">+ Post Casting Call</button>
+          ${!ov.teamMember ? `<button type="button" onclick="openEditProfileModal()" class="btn btn-outline-dark btn-sm">✏️ Edit Profile</button>
+          <button type="button" onclick="switchSection('movies-reels')" class="btn btn-outline-dark btn-sm">🎬 Add Movies &amp; Reels</button>` : ''}
+          ${hasTeamPerm('SCHEDULE_AUDITIONS') ? `<button type="button" onclick="EW_OPS.openScheduleAuditionModal()" class="btn btn-dark btn-sm">+ Schedule Audition</button>` : ''}
+          ${hasTeamPerm('MANAGE_PROJECTS') ? `<button type="button" onclick="switchSection('post-project')" class="btn btn-primary btn-sm">+ Post Casting Call</button>` : ''}
         </div>
       </div>
 
+      ${ov.teamMember ? `
+        <div class="card" style="padding:14px 18px; margin-bottom:16px; border-left:4px solid var(--crimson); background:#FFFBF5;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <strong>Team Member Access Active:</strong> ${EW.esc(ov.teamMember.fullName)} · <span class="badge badge-neutral">${EW.esc(ov.teamMember.roleTitle)}</span>
+              <span style="margin-left:8px; font-size:0.84rem; color:var(--text-muted);">Assigned Projects: <strong>${EW.esc(ov.teamMember.assignedProjectNames || 'None assigned yet')}</strong></span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${(ov.teamMember.permissions || []).map(p => `<span class="badge badge-approved" style="font-size:0.7rem;">${EW.esc(p)}</span>`).join('') || '<span class="badge badge-pending">Read-Only</span>'}
+            </div>
+          </div>
+        </div>` : ''}
+
       <div class="kpi-grid">
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('projects')">
-          <div class="kpi-label">Total Movie Projects</div>
+          <div class="kpi-label">${ov.teamMember ? 'Assigned Projects' : 'Total Movie Projects'}</div>
           <div class="kpi-val mono">${ov.totalProjectsCount ?? 0}</div>
           <div class="kpi-sub">${ov.activeProjectsCount ?? 0} active projects</div>
         </div>
@@ -311,21 +405,25 @@
           <div class="kpi-val mono" style="color:var(--crimson);">${ov.activeProjectsCount ?? 0}</div>
           <div class="kpi-sub">In casting &amp; production</div>
         </div>
+        ${hasTeamPerm('VIEW_APPLICATIONS', 'SHORTLIST_ARTISTS', 'SCHEDULE_AUDITIONS') ? `
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('applications')">
           <div class="kpi-label">Total Applications</div>
           <div class="kpi-val mono">${ov.totalApplicationsCount ?? 0}</div>
           <div class="kpi-sub">${ov.totalActorsCount ?? 0} registered artists</div>
-        </div>
+        </div>` : ''}
+        ${hasTeamPerm('SHORTLIST_ARTISTS', 'VIEW_APPLICATIONS') ? `
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('selection')">
           <div class="kpi-label">Shortlisted Artists</div>
           <div class="kpi-val mono">${ov.shortlistedCount ?? 0}</div>
           <div class="kpi-sub">${ov.selectedCount ?? 0} selected · ${ov.activeContractsCount ?? 0} contracts</div>
-        </div>
+        </div>` : ''}
+        ${hasTeamPerm('SCHEDULE_AUDITIONS') ? `
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('auditions')">
           <div class="kpi-label">Upcoming Auditions</div>
           <div class="kpi-val mono" style="color:#B45309;">${ov.upcomingAuditionsCount ?? 0}</div>
           <div class="kpi-sub">Online &amp; Studio slots</div>
-        </div>
+        </div>` : ''}
+        ${!ov.teamMember ? `
         <div class="kpi-card" style="cursor:pointer;" onclick="switchSection('event-coordination')">
           <div class="kpi-label">Pending Event Requests</div>
           <div class="kpi-val mono">${ov.pendingEventRequestsCount ?? 0}</div>
@@ -355,7 +453,7 @@
           <div class="kpi-label">Pending Fundraising Approvals</div>
           <div class="kpi-val mono" style="color:#B45309;">${ov.pendingFundraisingApprovalsCount ?? 0}</div>
           <div class="kpi-sub">Awaiting Admin clearance</div>
-        </div>
+        </div>` : ''}
       </div>
 
       <div style="display:grid; grid-template-columns:1.1fr 0.9fr 1fr; gap:18px; margin-bottom:20px;">
@@ -1352,7 +1450,7 @@
             <option value="">All Movie Genres</option>
             ${renderGenreOptions(genreFilter, false)}
           </select>
-          <button type="button" onclick="switchSection('post-project')" class="btn btn-primary btn-sm">+ Post Casting Call</button>
+          ${hasTeamPerm('MANAGE_PROJECTS') ? `<button type="button" onclick="switchSection('post-project')" class="btn btn-primary btn-sm">+ Post Casting Call</button>` : ''}
         </div>
       </div>
       ${projects.map(p => `
@@ -1376,7 +1474,7 @@
               <h3 style="font-size:1.3rem; margin-bottom:6px;">${EW.esc(p.projectTitle)}</h3>
               <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">
                 Posted: ${EW.esc(p.postedDate)} &nbsp;|&nbsp; Apply By: ${EW.esc(p.lastDateToApply || p.expiryDate)} &nbsp;|&nbsp; Shoot: ${EW.esc(p.shootingStartDate || 'TBD')}
-                ${p.totalEstimatedBudget ? ` &nbsp;|&nbsp; Est. Budget: <strong>${EW.formatInr(p.totalEstimatedBudget)}</strong>` : ''}
+                ${p.totalEstimatedBudget && !window.EW_TEAM_SCOPE?.isTeamMember ? ` &nbsp;|&nbsp; Est. Budget: <strong>${EW.formatInr(p.totalEstimatedBudget)}</strong>` : ''}
               </div>
               <p style="font-size:0.9rem; color:var(--text-body); margin-bottom:10px;">${EW.esc(p.projectDetails)}</p>
               <div style="font-size:0.82rem; color:var(--text-muted);">
@@ -1395,22 +1493,24 @@
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-light);">
-            <button type="button" onclick="openProjectApplications(${p.id})" class="btn btn-primary btn-sm">Applications (${p.applicationsCount})</button>
+            ${hasTeamPerm('VIEW_APPLICATIONS', 'SHORTLIST_ARTISTS', 'SCHEDULE_AUDITIONS') ? `<button type="button" onclick="openProjectApplications(${p.id})" class="btn btn-primary btn-sm">Applications (${p.applicationsCount})</button>` : ''}
             <button type="button" onclick="openProjectBriefModal(${p.id})" class="btn btn-dark btn-sm">Full Brief &amp; Media</button>
-            <button type="button" onclick="openEditProjectModal(${p.id})" class="btn btn-outline-dark btn-sm">✏️ Edit</button>
-            ${p.status === 'ACTIVE'
-              ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'PAUSED')" class="btn btn-outline-dark btn-sm">⏸ Pause</button>`
-              : `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'ACTIVE')" class="btn btn-outline-dark btn-sm">▶ Publish</button>`}
-            ${p.status !== 'CLOSED'
-              ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'CLOSED')" class="btn btn-outline-dark btn-sm">Close Call</button>` : ''}
-            ${p.status !== 'COMPLETED'
-              ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'COMPLETED')" class="btn btn-outline-dark btn-sm">✓ Mark Completed</button>` : ''}
-            <button type="button" onclick="promoteProject(${p.id})" class="btn btn-outline-dark btn-sm">${p.promoted ? '✓ Promoted' : ((getPlanCaps().tierLevel || 3) < 2 ? '🔒 Promote (Pass 2+)' : (Number(state.overview?.company?.projectPromotionsRemaining || 0) <= 0 ? '★ Promote (0 left)' : '★ Promote'))}</button>
+            ${hasTeamPerm('MANAGE_PROJECTS') ? `
+              <button type="button" onclick="openEditProjectModal(${p.id})" class="btn btn-outline-dark btn-sm">✏️ Edit</button>
+              ${p.status === 'ACTIVE'
+                ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'PAUSED')" class="btn btn-outline-dark btn-sm">⏸ Pause</button>`
+                : `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'ACTIVE')" class="btn btn-outline-dark btn-sm">▶ Publish</button>`}
+              ${p.status !== 'CLOSED'
+                ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'CLOSED')" class="btn btn-outline-dark btn-sm">Close Call</button>` : ''}
+              ${p.status !== 'COMPLETED'
+                ? `<button type="button" onclick="setProjectLifecycleStatus(${p.id}, 'COMPLETED')" class="btn btn-outline-dark btn-sm">✓ Mark Completed</button>` : ''}
+              <button type="button" onclick="promoteProject(${p.id})" class="btn btn-outline-dark btn-sm">${p.promoted ? '✓ Promoted' : ((getPlanCaps().tierLevel || 3) < 2 ? '🔒 Promote (Pass 2+)' : (Number(state.overview?.company?.projectPromotionsRemaining || 0) <= 0 ? '★ Promote (0 left)' : '★ Promote'))}</button>
+            ` : ''}
             <button type="button" onclick="openShareModal(${p.id}, '${EW.esc(p.projectTitle)}')" class="btn btn-outline-dark btn-sm">Share</button>
-            <button type="button" onclick="openInvestorPitchFromProject(${p.id})" class="btn btn-outline-dark btn-sm">💰 Fundraising &amp; Investors</button>
-            <button type="button" onclick="deleteProjectById(${p.id})" class="btn btn-outline-dark btn-sm" style="color:#9B1C1C; margin-left:auto;">🗑 Delete</button>
+            ${!window.EW_TEAM_SCOPE?.isTeamMember ? `<button type="button" onclick="openInvestorPitchFromProject(${p.id})" class="btn btn-outline-dark btn-sm">💰 Fundraising &amp; Investors</button>` : ''}
+            ${hasTeamPerm('MANAGE_PROJECTS') ? `<button type="button" onclick="deleteProjectById(${p.id})" class="btn btn-outline-dark btn-sm" style="color:#9B1C1C; margin-left:auto;">🗑 Delete</button>` : ''}
           </div>
-        </div>`).join('') || '<div class="card" style="padding:36px; text-align:center;">No projects found in this filter. Click + Post Casting Call to launch a new one.</div>'}`;
+        </div>`).join('') || '<div class="card" style="padding:36px; text-align:center;">No projects found in your assigned scope.</div>'}`;
     } catch (err) {
       showDashError('Unable to Load Casting Projects', err);
     }
@@ -2251,9 +2351,10 @@
         sort: state.txSort || 'RECENT',
         professionalType: state.txProfType || 'ALL'
       });
-      const [data, rzpRows] = await Promise.all([
+      const [data, rzpRows, vendorPayRows] = await Promise.all([
         EW.api(`/api/dashboard/transactions?${qs}`),
-        EW.api('/api/payments/my').catch(() => [])
+        EW.api('/api/payments/my').catch(() => []),
+        EW.api('/api/dashboard/vendor-coordination/payments').catch(() => [])
       ]);
       const c = data.company || {};
       const total = Math.max(1, Number(c.contactViewsTotal || 0));
@@ -2267,13 +2368,18 @@
 
       const purchases = data.purchaseHistory || [];
       const allRzp = rzpRows || [];
+      const vendorPays = Array.isArray(vendorPayRows) ? vendorPayRows : [];
       const rzpFiltered = state.txPayStatus === 'ALL'
         ? allRzp
         : allRzp.filter(r => String(r.status || '').toUpperCase() === state.txPayStatus);
+      const vendorPayFiltered = state.txPayStatus === 'ALL'
+        ? vendorPays
+        : vendorPays.filter(vp => String(vp.paymentStatus || '').toUpperCase() === state.txPayStatus);
       const totalVerifiedSpend = allRzp
         .filter(r => String(r.status || '').toUpperCase() === 'PAID')
         .reduce((s, r) => s + Number(r.amountInr || 0), 0)
-        + purchases.reduce((s, p) => s + Number(p.totalPaidInr || 0), 0);
+        + purchases.reduce((s, p) => s + Number(p.totalPaidInr || 0), 0)
+        + vendorPays.reduce((s, vp) => s + Number(vp.paidAmount || 0), 0);
 
       const viewedItems = data.viewedItems || [];
       const vc = data.viewCounts || { total: viewedItems.length, contactViews: 0, portfolioViews: 0 };
@@ -2318,7 +2424,7 @@
         </div>
 
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
-          <button type="button" class="btn btn-sm ${state.txTab === 'PAYMENTS' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTab('PAYMENTS')">1. Payments &amp; Invoices (${allRzp.length + purchases.length})</button>
+          <button type="button" class="btn btn-sm ${state.txTab === 'PAYMENTS' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTab('PAYMENTS')">1. Payments &amp; Invoices (${allRzp.length + purchases.length + vendorPays.length})</button>
           <button type="button" class="btn btn-sm ${state.txTab === 'VIEWS' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTab('VIEWS')">2. Portfolio &amp; Contact History (${vc.total ?? viewedItems.length})</button>
           <button type="button" class="btn btn-sm ${state.txTab === 'ACTIVITY' ? 'btn-dark' : 'btn-outline-dark'}" onclick="setTxTab('ACTIVITY')">3. Expenses &amp; Search History (${expenses.length + searches.length})</button>
         </div>
@@ -2359,6 +2465,28 @@
                       ${r.failureReason ? `<div style="font-size:0.72rem; color:#991b1b; margin-top:2px;">${EW.esc(r.failureReason)}</div>` : ''}
                     </td>
                   </tr>`).join('') : '<tr><td colspan="7" style="padding:18px; text-align:center; color:var(--text-muted);">No Razorpay transactions matched this filter.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card" style="padding:20px; margin-bottom:18px; overflow-x:auto;">
+            <h3 style="margin-bottom:12px;">Vendor &amp; Service Booking Payments (${vendorPayFiltered.length})</h3>
+            <table class="ew-table">
+              <thead>
+                <tr><th>Transaction Ref</th><th>Vendor / Payee</th><th>Description</th><th>Total Amount</th><th>Paid Amount</th><th>Method</th><th>Date</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                ${vendorPayFiltered.length ? vendorPayFiltered.map(vp => `
+                  <tr>
+                    <td class="mono"><strong>${EW.esc(vp.transactionReference)}</strong></td>
+                    <td><strong>${EW.esc(vp.receiverName || 'Vendor')}</strong></td>
+                    <td>${EW.esc(vp.description || 'Service Booking')}</td>
+                    <td>${EW.formatInr(vp.totalAmount || 0)}</td>
+                    <td><strong style="color:#0D7F44;">${EW.formatInr(vp.paidAmount || 0)}</strong></td>
+                    <td>${EW.esc(vp.paymentMethod || '—')}</td>
+                    <td class="mono" style="font-size:0.8rem;">${EW.esc(vp.paymentDate || fmtDate(vp.createdAt))}</td>
+                    <td><span class="badge ${EW_OPS.opBadge(vp.paymentStatus)}">${EW.esc(vp.paymentStatus || 'PENDING')}</span></td>
+                  </tr>`).join('') : '<tr><td colspan="8" style="padding:18px; text-align:center; color:var(--text-muted);">No vendor booking payments recorded yet.</td></tr>'}
               </tbody>
             </table>
           </div>

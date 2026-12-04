@@ -358,7 +358,15 @@
 
             <!-- 3. MY VENUES -->
             <section id="view-venues" class="view-section" hidden>
-                <div id="venue-form-card" class="panel-card">
+                <div class="panel-card" id="my-venues-list-card">
+                    <div class="panel-header">
+                        <h2>My Registered Venues <span id="venues-list-count" style="font-size:0.9rem;color:#6E6A85;"></span></h2>
+                        <button type="button" id="open-add-venue-btn" class="btn-sm btn-primary">+ Add New Venue</button>
+                    </div>
+                    <div id="venues-list" class="dashboard-grid"></div>
+                </div>
+
+                <div id="venue-form-card" class="panel-card" hidden>
                     <div class="panel-header">
                         <div><h2 id="venue-form-title">Add New Venue</h2><span class="brand-subtitle" id="venue-limit-label">Loading plan limit...</span></div>
                         <button type="button" id="venue-reset-btn" class="btn-sm btn-secondary">Reset Form</button>
@@ -448,19 +456,25 @@
                             </div>
                         </div>
 
+                        <h3 style="margin:0.5rem 0 0.75rem;font-size:0.95rem;color:#be123c;border-bottom:1px solid #e7e2d9;padding-bottom:0.35rem;">SECTION E: CLIENT &amp; PRODUCTION FACILITY INFORMATION (Optional)</h3>
+                        <div class="form-grid" style="margin-bottom:1.25rem; background:#faf8f5; border:1px solid #e7e2d9; border-radius:12px; padding:14px;">
+                            <div class="field-group"><label for="vn-ci-name-type">Venue / Stage Name &amp; Type</label><input type="text" id="vn-ci-name-type" placeholder="e.g., Grand Studio / Outdoor Lawn / Shoot Bungalow"></div>
+                            <div class="field-group"><label for="vn-ci-hours">Availability &amp; Shift Timings</label><input type="text" id="vn-ci-hours" placeholder="e.g., 6:00 AM – 10:00 PM | 12-hr Shoot Shift"></div>
+                            <div class="field-group" style="grid-column:1/-1;"><label for="vn-ci-loc">Location / Access Instructions (+ Maps Link)</label><input type="text" id="vn-ci-loc" placeholder="Full address + Google Maps link, landmark, gate access"></div>
+                            <div class="field-group"><label for="vn-ci-space">Space, Seating &amp; Crew Rooms</label><input type="text" id="vn-ci-space" placeholder="e.g., AC hall, 100-person holding area, stage, green/makeup rooms"></div>
+                            <div class="field-group"><label for="vn-ci-tech">Technical, Power &amp; AV Facilities</label><input type="text" id="vn-ci-tech" placeholder="e.g., 125 kVA silent generator, Wi-Fi, projector/LED, mics"></div>
+                            <div class="field-group"><label for="vn-ci-catering">Food, Pantry &amp; Crew Hospitality</label><input type="text" id="vn-ci-catering" placeholder="e.g., Pantry space, crew tea/coffee, lunch tie-up, drinking water"></div>
+                            <div class="field-group"><label for="vn-ci-parking">Parking, Truck Bay &amp; Security</label><input type="text" id="vn-ci-parking" placeholder="e.g., Vanity &amp; 4W/2W parking, CCTV, guards, first-aid"></div>
+                            <div class="field-group" style="grid-column:1/-1;"><label for="vn-ci-terms">Booking Terms, Extra Services &amp; Recent Updates</label><textarea id="vn-ci-terms" rows="2" placeholder="e.g., Advance deposit %, overtime rate, floor coordinator included, updated shoot guidelines"></textarea></div>
+                            <div class="field-group"><label for="vn-ci-contact">Site Manager Contact (Name, Phone/WhatsApp)</label><input type="text" id="vn-ci-contact" placeholder="e.g., Suresh Patil, +91 98765 43210"></div>
+                            <div class="field-group"><label for="vn-ci-format">Client Share Format</label><select id="vn-ci-format"><option value="WhatsApp Quote / Brief">WhatsApp Quote / Brief</option><option value="Email Rate Card">Email Rate Card</option><option value="Production Checklist">Production Checklist</option></select></div>
+                        </div>
+
                         <div class="btn-row">
                             <button type="submit" class="btn-sm btn-primary" id="venue-save-btn">Save Venue</button>
                             <button type="button" class="btn-sm btn-secondary" id="venue-cancel-btn">Cancel</button>
                         </div>
                     </form>
-                </div>
-
-                <div class="panel-card" id="my-venues-list-card">
-                    <div class="panel-header">
-                        <h2>My Registered Venues</h2>
-                        <button type="button" id="open-add-venue-btn" class="btn-sm btn-primary">+ Add New Venue</button>
-                    </div>
-                    <div id="venues-list" class="dashboard-grid"></div>
                 </div>
             </section>
 
@@ -787,15 +801,29 @@
                 </div>
                 <div class="vp-panel-card" id="mc-listing-form-card" style="margin-bottom:16px;" hidden>
                     <div class="vp-panel-head">
-                        <h3 id="mc-listing-form-title">Add New Listing / Package</h3>
+                        <h3 id="mc-listing-form-title">Add / Edit Listing</h3>
                         <button type="button" id="mc-listing-cancel-btn" class="vp-btn-outline">Cancel</button>
                     </div>
                     <form id="mc-listing-form" class="form-grid">
                         <input type="hidden" id="mc-listing-id">
-                        <div class="field-group"><label>Title / Package Name *</label><input type="text" id="mc-l-title" required placeholder="e.g. Royal Bridal Makeup Package"></div>
-                        <div class="field-group"><label id="mc-l-subtype-label">Sub-Type</label><input type="text" id="mc-l-subtype" placeholder="e.g. Bridal / HD / Outdoor"></div>
-                        <div class="field-group"><label>Price (₹) *</label><input type="number" id="mc-l-price" min="0" required placeholder="25000"></div>
-                        <div class="field-group"><label>Pricing Unit</label>
+                        <div class="field-group full">
+                            <label for="mc-l-vendor-category">Vendor Category *</label>
+                            <select id="mc-l-vendor-category" required>
+                                <option value="VENUE_HALL">Venue &amp; Marriage Hall (VENUE_HALL)</option>
+                                <option value="CAMERA_GEAR">Camera &amp; Lens Gear (CAMERA_GEAR)</option>
+                                <option value="SOUND_LIGHTING_AV">Sound, Lighting &amp; AV (SOUND_LIGHTING_AV)</option>
+                                <option value="CATERING_CRAFT">Catering &amp; Craft Services (CATERING_CRAFT)</option>
+                                <option value="VANITY_TRANSPORT">Vanity Vans &amp; Transport (VANITY_TRANSPORT)</option>
+                                <option value="MAKEUP_STYLING">Makeup &amp; Styling Team (MAKEUP_STYLING)</option>
+                                <option value="STAGE_DECOR">Stage &amp; Set Decor (STAGE_DECOR)</option>
+                                <option value="SECURITY_LOGISTICS">Security &amp; Production Logistics (SECURITY_LOGISTICS)</option>
+                            </select>
+                        </div>
+                        <div id="category-fields-container" class="full form-grid" style="background:#faf8f5;border:1px solid #e7e2d9;border-radius:10px;padding:12px;"></div>
+                        <div class="field-group"><label for="mc-l-title">Title / Listing Name *</label><input type="text" id="mc-l-title" required placeholder="e.g. Royal Studio / ARRI Alexa Kit / Craft Menu"></div>
+                        <div class="field-group"><label id="mc-l-subtype-label" for="mc-l-subtype">Sub-Type</label><input type="text" id="mc-l-subtype" placeholder="e.g. Cinema / Outdoor / Full Day"></div>
+                        <div class="field-group"><label for="mc-l-price">Pricing (₹) *</label><input type="number" id="mc-l-price" min="0" required placeholder="25000"></div>
+                        <div class="field-group"><label for="mc-l-unit">Pricing Unit</label>
                             <select id="mc-l-unit">
                                 <option value="PER_DAY">Per Day</option>
                                 <option value="PER_HOUR">Per Hour</option>
@@ -805,11 +833,16 @@
                                 <option value="PACKAGE">Package</option>
                             </select>
                         </div>
-                        <div class="field-group"><label id="mc-l-cap-label">Capacity / Quantity</label><input type="number" id="mc-l-cap" min="1" value="1"></div>
-                        <div class="field-group"><label>City</label><input type="text" id="mc-l-city" placeholder="Hyderabad"></div>
-                        <div class="field-group full"><label>Description &amp; Inclusions</label><input type="text" id="mc-l-desc" placeholder="Inclusions, equipment, menu items, terms..."></div>
-                        <div id="mc-l-dynamic-specs" class="full" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;"></div>
-                        <div class="btn-row full"><button type="submit" class="vp-btn-primary">Save Listing</button></div>
+                        <div class="field-group"><label id="mc-l-cap-label" for="mc-l-cap">Capacity / Quantity</label><input type="number" id="mc-l-cap" min="1" value="1"></div>
+                        <div class="field-group"><label for="mc-l-city">City *</label><input type="text" id="mc-l-city" placeholder="Hyderabad"></div>
+                        <div class="field-group full"><label for="mc-l-desc">Description &amp; Inclusions</label><textarea id="mc-l-desc" rows="2" placeholder="Inclusions, setup notes, deliverables, and terms..."></textarea></div>
+                        <div class="field-group full">
+                            <label for="mc-l-photos">Photos <span style="font-weight:400;color:#6E6A85;">(JPG, PNG, WEBP — multiple supported)</span></label>
+                            <input type="file" id="mc-l-photos" accept="image/*" multiple>
+                            <div id="mc-l-photos-preview" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;"></div>
+                        </div>
+                        <div id="mc-l-dynamic-specs" hidden></div>
+                        <div class="btn-row full"><button type="submit" id="mc-listing-submit-btn" class="vp-btn-primary">Save Listing</button></div>
                     </form>
                 </div>
                 <div class="vp-panel-card">
@@ -1028,10 +1061,10 @@
     <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/subscription-widget.js?v=5"></script>
-    <script src="/js/casting-showcase-widget.js?v=2"></script>
+    <script src="/js/casting-showcase-widget.js?v=3"></script>
     <style>button:disabled,select:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(25%);}</style>
-    <script src="/js/vendor-dashboard.js?v=17"></script>
-    <script src="/js/vendor-category-management.js?v=4"></script>
+    <script src="/js/vendor-dashboard.js?v=19"></script>
+    <script src="/js/vendor-category-management.js?v=8"></script>
     <script src="/js/brand-pitch-bridge.js?v=1"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>
 </body>

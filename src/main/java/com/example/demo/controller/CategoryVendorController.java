@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -45,6 +46,11 @@ public class CategoryVendorController {
     @GetMapping("/logo/{fileName}")
     public ResponseEntity<Resource> getLogo(@PathVariable String fileName) throws IOException {
         return serveFile(CategoryVendorService.CAT_LOGO_DIR, fileName);
+    }
+
+    @GetMapping("/media/{fileName}")
+    public ResponseEntity<Resource> getServiceMedia(@PathVariable String fileName) throws IOException {
+        return serveFile(CategoryVendorService.CAT_SERVICE_MEDIA_DIR, fileName);
     }
 
     @GetMapping("/documents/file/{fileName}")
@@ -99,6 +105,50 @@ public class CategoryVendorController {
     @PutMapping("/services/{id}")
     public Map<String, Object> updateService(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         return categoryVendorService.saveService(sessionAuthService.requireUser(request, UserRole.VENDOR), id, body);
+    }
+
+    @PutMapping("/services/{id}/customer-info")
+    public Map<String, Object> updateServiceCustomerInfo(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+        return categoryVendorService.saveServiceCustomerInfo(sessionAuthService.requireUser(request, UserRole.VENDOR), id, body);
+    }
+
+    @PostMapping(value = "/services/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadServicePhotos(
+            @PathVariable Long id,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "file", required = false) MultipartFile singleFile,
+            HttpServletRequest request
+    ) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        List<MultipartFile> combined = new ArrayList<>();
+        if (files != null) combined.addAll(files);
+        if (singleFile != null && !singleFile.isEmpty()) combined.add(singleFile);
+        return categoryVendorService.uploadServicePhotos(vendor, id, combined);
+    }
+
+    @DeleteMapping("/services/{id}/photos/{fileName}")
+    public Map<String, Object> deleteServicePhoto(@PathVariable Long id, @PathVariable String fileName, HttpServletRequest request) {
+        return categoryVendorService.deleteServicePhoto(sessionAuthService.requireUser(request, UserRole.VENDOR), id, fileName);
+    }
+
+    @PostMapping(value = "/services/{id}/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadServiceVideos(
+            @PathVariable Long id,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "file", required = false) MultipartFile singleFile,
+            @RequestParam(value = "videoUrl", required = false) String videoUrl,
+            HttpServletRequest request
+    ) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        List<MultipartFile> combined = new ArrayList<>();
+        if (files != null) combined.addAll(files);
+        if (singleFile != null && !singleFile.isEmpty()) combined.add(singleFile);
+        return categoryVendorService.uploadServiceVideos(vendor, id, combined, videoUrl);
+    }
+
+    @DeleteMapping("/services/{id}/videos")
+    public Map<String, Object> deleteServiceVideo(@PathVariable Long id, @RequestParam("target") String target, HttpServletRequest request) {
+        return categoryVendorService.deleteServiceVideo(sessionAuthService.requireUser(request, UserRole.VENDOR), id, target);
     }
 
     @PatchMapping("/services/{id}/toggle")

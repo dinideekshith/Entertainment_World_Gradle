@@ -916,8 +916,8 @@ public class RazorpayPaymentService {
         if (session != null) {
             Object roleAttr = session.getAttribute(SessionAuthHelper.SESSION_ROLE);
             Object idAttr = session.getAttribute(SessionAuthHelper.SESSION_USER_ID);
-            if (SessionAuthHelper.ROLE_COMPANY.equals(roleAttr) && idAttr instanceof Long cid) {
-                company = castingCompanyRepository.findById(cid).orElse(null);
+            if (SessionAuthHelper.ROLE_COMPANY.equals(roleAttr) && idAttr instanceof Number cidNum) {
+                company = castingCompanyRepository.findById(cidNum.longValue()).orElse(null);
             }
         }
         if (company == null && user != null && user.getRole() == UserRole.CASTING && user.getEmail() != null) {

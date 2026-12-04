@@ -14,11 +14,16 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.example.demo.service.CategoryVendorService;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -211,5 +216,86 @@ class MultiCategoryVendorIntegrationTest {
         MockHttpSession vendor2Session = registerApproveAndLoginVendor(mvc, email2, "VENUE");
         mvc.perform(patch("/api/vendor/multi/categories/" + makeupCat.getId() + "/toggle").session(vendor2Session))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void dynamicVendorCategorySpecificationsAndPhotosPersistOnCreateAndEdit() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        String email = "dyn-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        MockHttpSession session = registerApproveAndLoginVendor(mvc, email, "VENUE");
+
+        String cameraPayload = """
+                {
+                  "vendorCategory": "CAMERA_GEAR",
+                  "title": "ARRI Alexa Mini LF Package",
+                  "description": "Full frame cinema package",
+                  "city": "Mumbai",
+                  "price": 55000,
+                  "pricingUnit": "PER_DAY",
+                  "specifications": {
+                    "brandModel": "ARRI Alexa Mini LF",
+                    "lensMount": "LPL / PL",
+                    "accessories": "4x V-Lock + Matte Box",
+                    "securityDeposit": "30000"
+                  }
+                }
+                """;
+        MvcResult createdRes = mvc.perform(post("/api/vendor/multi/listings")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cameraPayload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vendorCategory").value("CAMERA_GEAR"))
+                .andExpect(jsonPath("$.categoryKey").value("PHOTOGRAPHY"))
+                .andExpect(jsonPath("$.specifications.brandModel").value("ARRI Alexa Mini LF"))
+                .andExpect(jsonPath("$.specifications.lensMount").value("LPL / PL"))
+                .andReturn();
+
+        ObjectMapper om = new ObjectMapper();
+        long listingId = om.readTree(createdRes.getResponse().getContentAsString()).get("id").asLong();
+
+        MockMultipartFile photo = new MockMultipartFile("files", "arri-kit.jpg", "image/jpeg", "fake-arri".getBytes(StandardCharsets.UTF_8));
+        MvcResult photoRes = mvc.perform(multipart("/api/vendor/multi/listings/" + listingId + "/photos")
+                        .file(photo)
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos.length()").value(1))
+                .andReturn();
+        String photoUrl = om.readTree(photoRes.getResponse().getContentAsString()).get("imageUrl").asText();
+        Path storedFile = CategoryVendorService.CAT_SERVICE_MEDIA_DIR.resolve(photoUrl.substring("/api/category-vendors/media/".length()));
+
+        try {
+            // Editing listing switches vendorCategory & updates specifications
+            String cateringEditPayload = """
+                    {
+                      "vendorCategory": "CATERING_CRAFT",
+                      "title": "Film Crew Craft Catering",
+                      "city": "Hyderabad",
+                      "price": 650,
+                      "pricingUnit": "PER_PLATE",
+                      "specifications": {
+                        "cuisine": "South & North Indian",
+                        "pax": "100-350",
+                        "pricePerPlate": "650"
+                      }
+                    }
+                    """;
+            mvc.perform(put("/api/vendor/multi/listings/" + listingId)
+                            .session(session)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(cateringEditPayload))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.vendorCategory").value("CATERING_CRAFT"))
+                    .andExpect(jsonPath("$.categoryKey").value("CATERING"))
+                    .andExpect(jsonPath("$.specifications.cuisine").value("South & North Indian"))
+                    .andExpect(jsonPath("$.specifications.pricePerPlate").value("650"));
+
+            JsonNode listJson = om.readTree(mvc.perform(get("/api/vendor/multi/listings").session(session))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertTrue(listJson.toString().contains("CATERING_CRAFT"));
+            assertTrue(listJson.toString().contains("South & North Indian"));
+        } finally {
+            try { Files.deleteIfExists(storedFile); } catch (Exception ignored) {}
+        }
     }
 }

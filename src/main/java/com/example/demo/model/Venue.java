@@ -127,6 +127,9 @@ public class Venue {
     @Column(length = 255)
     private String coverImageFileName;
 
+    @Column(columnDefinition = "TEXT")
+    private String customerUpdateInfoJson;
+
     @Column(nullable = false)
     private boolean active = true;
 
@@ -233,6 +236,8 @@ public class Venue {
     public void setSecurityDeposit(BigDecimal securityDeposit) { this.securityDeposit = securityDeposit; }
     public String getCoverImageFileName() { return coverImageFileName; }
     public void setCoverImageFileName(String coverImageFileName) { this.coverImageFileName = coverImageFileName; }
+    public String getCustomerUpdateInfoJson() { return customerUpdateInfoJson; }
+    public void setCustomerUpdateInfoJson(String customerUpdateInfoJson) { this.customerUpdateInfoJson = customerUpdateInfoJson; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public boolean isFlagged() { return flagged; }

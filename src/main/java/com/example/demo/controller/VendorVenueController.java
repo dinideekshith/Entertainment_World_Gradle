@@ -98,6 +98,12 @@ public class VendorVenueController {
         return venueService.updateVenue(vendor, id, body);
     }
 
+    @PutMapping("/venues/{id}/customer-info")
+    public Map<String, Object> updateVenueCustomerInfo(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        return venueService.saveVenueCustomerInfo(vendor, id, body);
+    }
+
     @PatchMapping("/venues/{id}/status")
     public Map<String, Object> toggleVenueStatus(
             @PathVariable Long id,

@@ -42,6 +42,7 @@ public class CastingCoordinationService {
     private final CategoryVendorProfileRepository categoryVendorProfileRepo;
     private final CategoryVendorServiceItemRepository categoryVendorServiceRepo;
     private final CategoryVendorProjectRepository categoryVendorProjectRepo;
+    private final VendorListingItemRepository vendorListingRepo;
     private final PartnerWorkReviewRepository partnerReviewRepo;
     private final VendorNotificationRepository vendorNotificationRepo;
     private final NotificationService companyNotificationService;
@@ -67,6 +68,7 @@ public class CastingCoordinationService {
             CategoryVendorProfileRepository categoryVendorProfileRepo,
             CategoryVendorServiceItemRepository categoryVendorServiceRepo,
             CategoryVendorProjectRepository categoryVendorProjectRepo,
+            VendorListingItemRepository vendorListingRepo,
             PartnerWorkReviewRepository partnerReviewRepo,
             VendorNotificationRepository vendorNotificationRepo,
             NotificationService companyNotificationService,
@@ -91,6 +93,7 @@ public class CastingCoordinationService {
         this.categoryVendorProfileRepo = categoryVendorProfileRepo;
         this.categoryVendorServiceRepo = categoryVendorServiceRepo;
         this.categoryVendorProjectRepo = categoryVendorProjectRepo;
+        this.vendorListingRepo = vendorListingRepo;
         this.partnerReviewRepo = partnerReviewRepo;
         this.vendorNotificationRepo = vendorNotificationRepo;
         this.companyNotificationService = companyNotificationService;
@@ -522,6 +525,42 @@ public class CastingCoordinationService {
         }).toList();
     }
 
+    public List<Map<String, Object>> listVendorServices(String category, String city, BigDecimal maxPrice, Long companyUserId, String q) {
+        List<Map<String, Object>> vendors = searchVendors(category, city, null, null);
+        String qF = notBlank(q) ? q.trim().toLowerCase(Locale.ROOT) : null;
+        String catF = notBlank(category) ? category.trim().toLowerCase(Locale.ROOT) : null;
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> v : vendors) {
+            Long vid = parseLong(v.get("vendorId"));
+            if (companyUserId != null && !Objects.equals(companyUserId, vid)) continue;
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> svcs = (List<Map<String, Object>>) v.get("services");
+            if (svcs == null) continue;
+            for (Map<String, Object> s : svcs) {
+                BigDecimal price = s.get("price") instanceof BigDecimal bd ? bd
+                        : new BigDecimal(String.valueOf(s.getOrDefault("price", "0")));
+                if (maxPrice != null && price.compareTo(maxPrice) > 0) continue;
+                String svcName = String.valueOf(s.getOrDefault("serviceName", ""));
+                String svcCat = String.valueOf(s.getOrDefault("vendorCategory", v.getOrDefault("vendorCategory", "")));
+                String svcDesc = String.valueOf(s.getOrDefault("description", ""));
+                String loc = String.valueOf(s.getOrDefault("location", v.getOrDefault("city", "")));
+                String biz = String.valueOf(v.getOrDefault("businessName", ""));
+                if (catF != null && !svcCat.toLowerCase(Locale.ROOT).contains(catF)) continue;
+                if (qF != null && !(svcName + " " + svcDesc + " " + biz + " " + loc).toLowerCase(Locale.ROOT).contains(qF)) continue;
+                Map<String, Object> row = new LinkedHashMap<>(s);
+                row.put("serviceId", s.get("id"));
+                row.put("vendorId", vid);
+                row.put("businessName", biz);
+                row.put("vendorCity", v.getOrDefault("city", ""));
+                row.put("logoUrl", v.get("logoUrl"));
+                row.put("avgRating", v.getOrDefault("partnerRating", v.getOrDefault("avgRating", 0.0)));
+                row.put("ratingCount", v.getOrDefault("partnerRatingCount", v.getOrDefault("reviewCount", 0)));
+                out.add(row);
+            }
+        }
+        return out;
+    }
+
     @Transactional
     public Map<String, Object> sendVendorEnquiry(CastingCompany company, Long vendorId, Map<String, Object> body) {
         UserAccount castingUser = resolveCastingUserAccount(company);
@@ -554,6 +593,11 @@ public class CastingCoordinationService {
         return categoryVendorService.respondToServiceQuotation(resolveCastingUserAccount(company), quotationId, action, note);
     }
 
+    @Transactional
+    public Map<String, Object> respondVendorQuotation(CastingCompany company, Long quotationId, Map<String, Object> body) {
+        return categoryVendorService.respondToServiceQuotation(resolveCastingUserAccount(company), quotationId, body);
+    }
+
     public List<Map<String, Object>> listVendorPayments(CastingCompany company) {
         UserAccount castingUser = resolveCastingUserAccount(company);
         return platformPaymentService.listForUser(castingUser, null, null).stream()
@@ -564,7 +608,9 @@ public class CastingCoordinationService {
     @Transactional
     public Map<String, Object> recordVendorPayment(CastingCompany company, Long paymentId, Map<String, Object> body) {
         UserAccount castingUser = resolveCastingUserAccount(company);
-        return platformPaymentService.updatePaymentStatus(castingUser, paymentId, body);
+        Map<String, Object> updated = platformPaymentService.updatePaymentStatus(castingUser, paymentId, body);
+        categoryVendorService.syncBookingPaymentFromRecord(paymentId);
+        return updated;
     }
 
     // ==================== 2B. VENUE VENDOR DISCOVERY, ENQUIRY & BOOKING ====================
@@ -655,6 +701,20 @@ public class CastingCoordinationService {
                 resolveCastingUserAccount(company), quotationId, action, counterOfferAmount, note);
     }
 
+    @Transactional
+    public Map<String, Object> respondVenueQuotation(
+            CastingCompany company,
+            Long quotationId,
+            String action,
+            BigDecimal counterOfferAmount,
+            String note,
+            BigDecimal advancePaidAmount,
+            String paymentMethod
+    ) {
+        return venueManagementService.respondToVenueQuotation(
+                resolveCastingUserAccount(company), quotationId, action, counterOfferAmount, note, advancePaidAmount, paymentMethod);
+    }
+
     public List<Map<String, Object>> listVenueBookings(CastingCompany company) {
         return venueManagementService.listOrganizerBookings(resolveCastingUserAccount(company));
     }
@@ -735,14 +795,118 @@ public class CastingCoordinationService {
                 w.put("videos", isVid ? List.of(mediaUrl) : List.of());
                 works.add(w);
             }
-        } else if ("SERVICE_VENDOR".equals(inferredType)) {
+        } else {
+            VendorProfile vp = vendorProfileRepo.findByUserAccount(partner).orElse(null);
             CategoryVendorProfile cvp = categoryVendorProfileRepo.findByUserAccount(partner).orElse(null);
-            profile.put("companyName", cvp != null ? cvp.getBusinessName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
-            profile.put("specialization", cvp != null ? cvp.getVendorCategory() : "Production Services");
-            profile.put("city", cvp != null ? nonBlank(cvp.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
-            profile.put("bio", cvp != null ? nonBlank(cvp.getAboutBusiness(), "") : nonBlank(partner.getPortfolioOrBio(), ""));
-            profile.put("website", cvp != null ? nonBlank(cvp.getWebsiteUrl(), "") : "");
-            profile.put("logoUrl", cvp != null && notBlank(cvp.getLogoFileName()) ? "/api/category-vendors/logo/" + cvp.getLogoFileName() : null);
+
+            String compName = vp != null && notBlank(vp.getCompanyName())
+                    ? vp.getCompanyName()
+                    : (cvp != null && notBlank(cvp.getBusinessName()) ? cvp.getBusinessName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
+            String spec = "SERVICE_VENDOR".equals(inferredType)
+                    ? (cvp != null && notBlank(cvp.getVendorCategory()) ? cvp.getVendorCategory() : "Venues & Production Services")
+                    : (vp != null ? "Venues & Production Locations" : (cvp != null ? cvp.getVendorCategory() : "Production Services"));
+            String city = vp != null && notBlank(vp.getCity())
+                    ? vp.getCity()
+                    : (cvp != null ? nonBlank(cvp.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
+            String logoUrl = vp != null && notBlank(vp.getLogoFileName())
+                    ? "/api/vendors/logo/" + vp.getLogoFileName()
+                    : (cvp != null && notBlank(cvp.getLogoFileName()) ? "/api/category-vendors/logo/" + cvp.getLogoFileName() : null);
+
+            profile.put("companyName", compName);
+            profile.put("specialization", spec);
+            profile.put("city", city);
+            profile.put("state", vp != null ? nonBlank(vp.getState(), "") : "");
+            profile.put("area", vp != null && notBlank(vp.getArea()) ? vp.getArea() : (cvp != null ? nonBlank(cvp.getAreaLocality(), "") : ""));
+            profile.put("address", vp != null && notBlank(vp.getAddress()) ? vp.getAddress() : (cvp != null ? nonBlank(cvp.getAddress(), "") : ""));
+            profile.put("serviceAreas", cvp != null ? nonBlank(cvp.getServiceAreas(), "") : "");
+            profile.put("workingHours", cvp != null ? nonBlank(cvp.getWorkingHours(), "") : "");
+            profile.put("phone", vp != null && notBlank(vp.getPhone())
+                    ? vp.getPhone()
+                    : (cvp != null && notBlank(cvp.getPhone()) ? cvp.getPhone() : nonBlank(partner.getPhone(), "")));
+            profile.put("email", vp != null && notBlank(vp.getBusinessEmail())
+                    ? vp.getBusinessEmail()
+                    : (cvp != null && notBlank(cvp.getEmail()) ? cvp.getEmail() : nonBlank(partner.getEmail(), "")));
+            profile.put("bio", vp != null && notBlank(nonBlank(vp.getBio(), vp.getAboutUs()))
+                    ? nonBlank(vp.getBio(), vp.getAboutUs())
+                    : (cvp != null && notBlank(cvp.getAboutBusiness()) ? cvp.getAboutBusiness() : nonBlank(partner.getPortfolioOrBio(), "")));
+            profile.put("website", vp != null && notBlank(vp.getWebsiteUrl()) ? vp.getWebsiteUrl() : (cvp != null ? nonBlank(cvp.getWebsiteUrl(), "") : ""));
+            profile.put("logoUrl", logoUrl);
+            profile.put("coverImageUrl", vp != null && notBlank(vp.getCoverImageFileName()) ? "/api/vendors/cover/" + vp.getCoverImageFileName() : null);
+
+            Set<String> seenWorkTitles = new HashSet<>();
+
+            for (Venue v : venueRepo.findByVendorOrderByIdDesc(partner)) {
+                List<String> vPhotos = venueManagementService.getVenuePhotoUrls(v);
+                List<String> vVideos = venueManagementService.getVenueVideoUrls(v);
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "VENUE");
+                w.put("workId", v.getId());
+                w.put("title", v.getVenueName());
+                w.put("category", v.getVenueType());
+                w.put("location", v.getCity());
+                w.put("price", v.getPricePerDay());
+                w.put("description", nonBlank(v.getDescription(), "Capacity: " + v.getMinCapacity() + "-" + v.getMaxCapacity()));
+                w.put("imageUrl", !vPhotos.isEmpty() ? vPhotos.get(0) : (notBlank(v.getCoverImageFileName()) ? "/api/public/venues/media/" + v.getCoverImageFileName() : null));
+                w.put("photos", vPhotos);
+                w.put("videos", vVideos);
+                w.put("customerUpdateInfo", VendorClientInfoHelper.extractVenueInfo(v));
+                works.add(w);
+                if (notBlank(v.getVenueName())) seenWorkTitles.add(v.getVenueName().trim().toLowerCase(Locale.ROOT));
+            }
+
+            for (CategoryVendorServiceItem svc : categoryVendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
+                List<String> sPhotos = VendorClientInfoHelper.toMediaUrls(svc.getGalleryPhotosJson(), "/api/category-vendors/media/");
+                List<String> sVideos = VendorClientInfoHelper.toMediaUrls(svc.getGalleryVideosJson(), "/api/category-vendors/media/");
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "SERVICE");
+                w.put("workId", svc.getId());
+                w.put("title", svc.getServiceName());
+                w.put("category", nonBlank(svc.getVendorCategory(), cvp != null ? nonBlank(cvp.getVendorCategory(), "Service Package") : "Service Package"));
+                w.put("location", nonBlank(svc.getLocation(), city));
+                w.put("description", nonBlank(svc.getDescription(), ""));
+                w.put("price", svc.getPrice());
+                w.put("pricingUnit", svc.getPricingUnit());
+                w.put("imageUrl", !sPhotos.isEmpty() ? sPhotos.get(0) : null);
+                w.put("photos", sPhotos);
+                w.put("videos", sVideos);
+                w.put("customerUpdateInfo", VendorClientInfoHelper.extractServiceInfo(svc, cvp));
+                works.add(w);
+                if (notBlank(svc.getServiceName())) seenWorkTitles.add(svc.getServiceName().trim().toLowerCase(Locale.ROOT));
+            }
+
+            for (VendorListingItem li : vendorListingRepo.findByUserAccountOrderByIdDesc(partner)) {
+                if (!li.isActive()) continue;
+                String normTitle = li.getTitle() != null ? li.getTitle().trim().toLowerCase(Locale.ROOT) : "";
+                if (!normTitle.isBlank() && !seenWorkTitles.add(normTitle)) continue;
+                List<String> lPhotos = mediaJsonHelper.parsePhotos(li.getMediaUrlsJson());
+                boolean isVenueListing = "VENUE".equalsIgnoreCase(li.getCategoryKey()) || "VENUE_HALL".equalsIgnoreCase(li.getVendorCategoryCode());
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", isVenueListing ? "VENUE" : "SERVICE");
+                w.put("workId", li.getId());
+                w.put("title", li.getTitle());
+                w.put("category", nonBlank(li.getVendorCategoryCode(), nonBlank(li.getCategoryKey(), "Listing")));
+                w.put("location", nonBlank(li.getCity(), city));
+                w.put("price", li.getPrice());
+                w.put("pricingUnit", li.getPricingUnit());
+                w.put("description", nonBlank(li.getDescription(), nonBlank(li.getSubType(), "")));
+                w.put("imageUrl", !lPhotos.isEmpty() ? lPhotos.get(0) : null);
+                w.put("photos", lPhotos);
+                w.put("videos", List.of());
+                works.add(w);
+            }
+
+            for (VendorService vs : vendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
+                String normTitle = vs.getServiceName() != null ? vs.getServiceName().trim().toLowerCase(Locale.ROOT) : "";
+                if (!normTitle.isBlank() && !seenWorkTitles.add(normTitle)) continue;
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("workType", "SERVICE");
+                w.put("workId", vs.getId());
+                w.put("title", vs.getServiceName());
+                w.put("category", vs.getCategory());
+                w.put("price", vs.getPricePerDay());
+                w.put("description", nonBlank(vs.getDescription(), ""));
+                works.add(w);
+            }
 
             for (CategoryVendorProject proj : categoryVendorProjectRepo.findByVendorOrderByIdDesc(partner)) {
                 Map<String, Object> w = new LinkedHashMap<>();
@@ -753,48 +917,6 @@ public class CastingCoordinationService {
                 w.put("description", nonBlank(proj.getDeliverables(), nonBlank(proj.getNotes(), "Client: " + nonBlank(proj.getClientName(), "Production"))));
                 w.put("date", proj.getStartDate() != null ? proj.getStartDate().toString() : "");
                 w.put("status", proj.getStatus());
-                works.add(w);
-            }
-            for (CategoryVendorServiceItem svc : categoryVendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
-                Map<String, Object> w = new LinkedHashMap<>();
-                w.put("workType", "SERVICE");
-                w.put("workId", svc.getId());
-                w.put("title", svc.getServiceName());
-                w.put("category", nonBlank(cvp != null ? cvp.getVendorCategory() : "", "Service Package"));
-                w.put("description", nonBlank(svc.getDescription(), ""));
-                w.put("price", svc.getPrice());
-                works.add(w);
-            }
-        } else {
-            VendorProfile vp = vendorProfileRepo.findByUserAccount(partner).orElse(null);
-            profile.put("companyName", vp != null ? vp.getCompanyName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
-            profile.put("specialization", "Venues & Production Locations");
-            profile.put("city", vp != null ? nonBlank(vp.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
-            profile.put("bio", vp != null ? nonBlank(vp.getBio(), nonBlank(vp.getAboutUs(), "")) : nonBlank(partner.getPortfolioOrBio(), ""));
-            profile.put("website", vp != null ? nonBlank(vp.getWebsiteUrl(), "") : "");
-            profile.put("logoUrl", vp != null && notBlank(vp.getLogoFileName()) ? "/api/vendors/logo/" + vp.getLogoFileName() : null);
-            profile.put("coverImageUrl", vp != null && notBlank(vp.getCoverImageFileName()) ? "/api/vendors/cover/" + vp.getCoverImageFileName() : null);
-
-            for (Venue v : venueRepo.findByVendorOrderByIdDesc(partner)) {
-                Map<String, Object> w = new LinkedHashMap<>();
-                w.put("workType", "VENUE");
-                w.put("workId", v.getId());
-                w.put("title", v.getVenueName());
-                w.put("category", v.getVenueType());
-                w.put("location", v.getCity());
-                w.put("price", v.getPricePerDay());
-                w.put("description", nonBlank(v.getDescription(), "Capacity: " + v.getMinCapacity() + "-" + v.getMaxCapacity()));
-                w.put("imageUrl", notBlank(v.getCoverImageFileName()) ? "/api/public/venues/media/" + v.getCoverImageFileName() : null);
-                works.add(w);
-            }
-            for (VendorService vs : vendorServiceRepo.findByVendorOrderByIdDesc(partner)) {
-                Map<String, Object> w = new LinkedHashMap<>();
-                w.put("workType", "SERVICE");
-                w.put("workId", vs.getId());
-                w.put("title", vs.getServiceName());
-                w.put("category", vs.getCategory());
-                w.put("price", vs.getPricePerDay());
-                w.put("description", nonBlank(vs.getDescription(), ""));
                 works.add(w);
             }
         }

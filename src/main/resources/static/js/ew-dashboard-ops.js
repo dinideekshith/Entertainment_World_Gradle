@@ -949,6 +949,16 @@ window.EW_OPS = (() => {
                 <label class="form-label">Official Email *</label>
                 <input type="email" name="email" class="form-control" required placeholder="rhea@studio.in">
               </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div>
+                  <label class="form-label">Login ID</label>
+                  <input name="loginId" class="form-control" placeholder="Defaults to email if blank">
+                </div>
+                <div>
+                  <label class="form-label">Login Password *</label>
+                  <input type="password" name="password" class="form-control" required minlength="6" placeholder="Min 6 characters">
+                </div>
+              </div>
               <div>
                 <label class="form-label">Mobile Number</label>
                 <input name="phone" class="form-control" placeholder="+91 98200 11223">
@@ -985,7 +995,10 @@ window.EW_OPS = (() => {
           </div>
 
           <div class="card" style="padding:20px;">
-            <h3 style="margin-bottom:14px;">Active Casting Team (${members.length})</h3>
+            <h3 style="margin-bottom:6px;">Active Casting Team (${members.length})</h3>
+            <p style="font-size:0.8rem; color:var(--text-muted); margin:0 0 14px;">
+              Team members can sign in at <a href="/login.html" target="_blank" style="color:var(--crimson); font-weight:700; text-decoration:underline;">/login.html</a> using their <strong>Login ID</strong> (or Official Email) and Password.
+            </p>
             ${members.map(m => `
               <div style="padding:14px; border:1px solid var(--border-light); border-radius:14px; margin-bottom:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -993,6 +1006,7 @@ window.EW_OPS = (() => {
                     <strong style="font-size:0.98rem;">${EW.esc(m.fullName)}</strong>
                     <span class="badge badge-neutral" style="margin-left:6px;">${EW.esc(m.roleTitle)}</span>
                     <span class="badge ${m.active ? 'badge-approved' : 'badge-rejected'}" style="margin-left:4px;">${m.active ? 'Active' : 'Disabled'}</span>
+                    <span class="badge ${m.hasCredentials ? 'badge-approved' : 'badge-pending'}" style="margin-left:4px;">${m.hasCredentials ? 'Login Enabled ✓' : 'Password Not Set'}</span>
                   </div>
                   <div style="display:flex; gap:8px;">
                     <button type="button" class="btn btn-dark btn-sm" onclick="EW_OPS.openEditTeamModal(${m.id})">Edit / Assign</button>
@@ -1001,7 +1015,11 @@ window.EW_OPS = (() => {
                   </div>
                 </div>
                 <div style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">✉️ ${EW.esc(m.email)} ${m.phone ? '· 📞 ' + EW.esc(m.phone) : ''}</div>
-                <div style="font-size:0.8rem; margin-top:6px;"><strong>Projects:</strong> ${EW.esc(m.assignedProjectNames || 'All Projects / Unassigned')}</div>
+                <div style="font-size:0.8rem; color:var(--text-primary); margin-top:4px;">
+                  🔑 <strong>Login ID:</strong> <code style="background:#F3F4F6; padding:2px 6px; border-radius:6px;">${EW.esc(m.loginId || m.email)}</code>
+                  ${!m.hasCredentials ? '<span style="color:#B45309; font-weight:600; margin-left:6px;">Click "Edit / Assign" to set a login password.</span>' : ''}
+                </div>
+                <div style="font-size:0.8rem; margin-top:6px;"><strong>Projects:</strong> ${EW.esc(m.assignedProjectNames || 'No projects assigned (restricted)')}</div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
                   ${String(m.permissionsJson || '').split(',').filter(Boolean).map(p => `<span class="badge badge-neutral" style="font-size:0.68rem;">${EW.esc(p)}</span>`).join('')}
                 </div>
@@ -1021,13 +1039,15 @@ window.EW_OPS = (() => {
             body: JSON.stringify({
               fullName: fd.get('fullName'),
               email: fd.get('email'),
+              loginId: fd.get('loginId'),
+              password: fd.get('password'),
               phone: fd.get('phone'),
               roleTitle: fd.get('roleTitle'),
               assignedProjectIds: projectIds,
               permissionsJson: perms
             })
           });
-          EW.toast('Team member added & assigned!');
+          EW.toast('Team member added with login credentials!');
           if (window.refreshDashboardOverview) await window.refreshDashboardOverview();
           renderTeam();
         } catch (err) { EW.toast(err.message, 'error'); }
@@ -1064,6 +1084,14 @@ window.EW_OPS = (() => {
           <div>
             <label class="form-label">Phone</label>
             <input name="phone" class="form-control" value="${EW.esc(m.phone || '')}">
+          </div>
+          <div>
+            <label class="form-label">Login ID</label>
+            <input name="loginId" class="form-control" value="${EW.esc(m.loginId || m.email || '')}" placeholder="Login ID for /login.html">
+          </div>
+          <div>
+            <label class="form-label">${m.hasCredentials ? 'Reset Password (optional)' : 'Set Login Password *'}</label>
+            <input type="password" name="password" class="form-control" ${m.hasCredentials ? '' : 'required'} minlength="6" placeholder="${m.hasCredentials ? 'Leave blank to keep existing' : 'Min 6 characters'}">
           </div>
         </div>
         <div>
@@ -1103,6 +1131,8 @@ window.EW_OPS = (() => {
           body: JSON.stringify({
             fullName: fd.get('fullName'),
             email: fd.get('email'),
+            loginId: fd.get('loginId'),
+            password: fd.get('password'),
             phone: fd.get('phone'),
             roleTitle: fd.get('roleTitle'),
             assignedProjectIds: projectIds,

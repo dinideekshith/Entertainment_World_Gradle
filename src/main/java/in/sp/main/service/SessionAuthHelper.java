@@ -1,8 +1,11 @@
 package in.sp.main.service;
 
 import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.CastingProject;
+import in.sp.main.entity.CastingTeamMember;
 import in.sp.main.entity.SuperAdmin;
 import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingTeamMemberRepository;
 import in.sp.main.repository.SuperAdminRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
@@ -10,9 +13,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Centralized session resolution, authorization checks, and safe DTO projection.
@@ -22,18 +24,28 @@ public class SessionAuthHelper {
 
     public static final String SESSION_ROLE = "EW_CASTING_PORTAL_ROLE";
     public static final String SESSION_USER_ID = "EW_CASTING_PORTAL_ID";
+    public static final String SESSION_TEAM_MEMBER_ID = "EW_CASTING_TEAM_MEMBER_ID";
+    public static final String SESSION_TEAM_MEMBER_NAME = "EW_CASTING_TEAM_MEMBER_NAME";
+    public static final String SESSION_TEAM_MEMBER_ROLE = "EW_CASTING_TEAM_MEMBER_ROLE";
+    public static final String SESSION_TEAM_MEMBER_LOGIN_ID = "EW_CASTING_TEAM_MEMBER_LOGIN_ID";
+    public static final String SESSION_TEAM_MEMBER_PERMS = "EW_CASTING_TEAM_MEMBER_PERMS";
     public static final String ROLE_ADMIN = "SUPER_ADMIN";
     public static final String ROLE_COMPANY = "CASTING_COMPANY";
 
     private final CastingCompanyRepository companyRepo;
     private final SuperAdminRepository adminRepo;
+    private final CastingTeamMemberRepository teamRepo;
 
-    public SessionAuthHelper(CastingCompanyRepository companyRepo, SuperAdminRepository adminRepo) {
+    public SessionAuthHelper(CastingCompanyRepository companyRepo,
+                             SuperAdminRepository adminRepo,
+                             CastingTeamMemberRepository teamRepo) {
         this.companyRepo = companyRepo;
         this.adminRepo = adminRepo;
+        this.teamRepo = teamRepo;
     }
 
     public void establishAdminSession(HttpSession session, SuperAdmin admin) {
+        clearTeamMemberSession(session);
         session.setAttribute(SESSION_ROLE, ROLE_ADMIN);
         session.setAttribute(SESSION_USER_ID, admin.getId());
     }
@@ -41,6 +53,157 @@ public class SessionAuthHelper {
     public void establishCompanySession(HttpSession session, CastingCompany company) {
         session.setAttribute(SESSION_ROLE, ROLE_COMPANY);
         session.setAttribute(SESSION_USER_ID, company.getId());
+    }
+
+    public void establishTeamMemberSession(HttpSession session, CastingCompany company, CastingTeamMember member) {
+        establishCompanySession(session, company);
+        if (member != null) {
+            String effectiveLoginId = (member.getLoginId() != null && !member.getLoginId().isBlank())
+                    ? member.getLoginId().trim().toLowerCase(Locale.ROOT)
+                    : (member.getEmail() != null ? member.getEmail().trim().toLowerCase(Locale.ROOT) : "");
+            session.setAttribute(SESSION_TEAM_MEMBER_ID, member.getId());
+            session.setAttribute(SESSION_TEAM_MEMBER_NAME, member.getFullName());
+            session.setAttribute(SESSION_TEAM_MEMBER_ROLE, member.getRoleTitle());
+            session.setAttribute(SESSION_TEAM_MEMBER_LOGIN_ID, effectiveLoginId);
+            session.setAttribute(SESSION_TEAM_MEMBER_PERMS, member.getPermissionsJson() == null ? "" : member.getPermissionsJson());
+        }
+    }
+
+    public void clearTeamMemberSession(HttpSession session) {
+        if (session == null) return;
+        session.removeAttribute(SESSION_TEAM_MEMBER_ID);
+        session.removeAttribute(SESSION_TEAM_MEMBER_NAME);
+        session.removeAttribute(SESSION_TEAM_MEMBER_ROLE);
+        session.removeAttribute(SESSION_TEAM_MEMBER_LOGIN_ID);
+        session.removeAttribute(SESSION_TEAM_MEMBER_PERMS);
+    }
+
+    public Map<String, Object> resolveSessionTeamMemberMap(HttpSession session) {
+        CastingTeamMember tm = getActiveSessionTeamMemberOrNull(session);
+        if (tm != null) {
+            return toSafeTeamMemberMap(tm);
+        }
+        return null;
+    }
+
+    public CastingTeamMember getActiveSessionTeamMember(HttpSession session) {
+        if (session == null) return null;
+        Object memberIdObj = session.getAttribute(SESSION_TEAM_MEMBER_ID);
+        if (!(memberIdObj instanceof Long memberId)) return null;
+        CastingTeamMember tm = teamRepo.findById(memberId).orElse(null);
+        if (tm == null || !tm.isActive()) {
+            clearTeamMemberSession(session);
+            session.removeAttribute(SESSION_ROLE);
+            session.removeAttribute(SESSION_USER_ID);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Your casting team access has been disabled or removed.");
+        }
+        return tm;
+    }
+
+    private CastingTeamMember getActiveSessionTeamMemberOrNull(HttpSession session) {
+        if (session == null) return null;
+        Object memberIdObj = session.getAttribute(SESSION_TEAM_MEMBER_ID);
+        if (!(memberIdObj instanceof Long memberId)) return null;
+        return teamRepo.findById(memberId).filter(CastingTeamMember::isActive).orElse(null);
+    }
+
+    public boolean isTeamMemberSession(HttpSession session) {
+        return getActiveSessionTeamMember(session) != null;
+    }
+
+    public void requireCompanyOwner(HttpSession session) {
+        if (getActiveSessionTeamMember(session) != null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only the Casting Company owner has access to this module.");
+        }
+    }
+
+    public boolean hasTeamPermission(HttpSession session, String... anyPermissions) {
+        CastingTeamMember tm = getActiveSessionTeamMember(session);
+        if (tm == null) return true; // Company owner has full access
+        Set<String> granted = parsePermissions(tm.getPermissionsJson());
+        if (anyPermissions == null || anyPermissions.length == 0) return true;
+        return Arrays.stream(anyPermissions)
+                .filter(Objects::nonNull)
+                .map(p -> p.trim().toUpperCase(Locale.ROOT))
+                .anyMatch(granted::contains);
+    }
+
+    public void requireTeamPermission(HttpSession session, String... anyPermissions) {
+        if (!hasTeamPermission(session, anyPermissions)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Permission denied for your casting team role.");
+        }
+    }
+
+    public Set<Long> getScopedProjectIds(HttpSession session) {
+        CastingTeamMember tm = getActiveSessionTeamMember(session);
+        if (tm == null) return null; // null = unrestricted Company Owner
+        return parseProjectIds(tm.getAssignedProjectIds());
+    }
+
+    public boolean canAccessProject(HttpSession session, Long projectId) {
+        Set<Long> allowed = getScopedProjectIds(session);
+        return allowed == null || (projectId != null && allowed.contains(projectId));
+    }
+
+    public void requireProjectAccess(HttpSession session, Long projectId) {
+        if (!canAccessProject(session, projectId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You are not assigned to this casting project.");
+        }
+    }
+
+    public List<CastingProject> filterProjectsForSession(List<CastingProject> projects, HttpSession session) {
+        if (projects == null) return List.of();
+        Set<Long> allowed = getScopedProjectIds(session);
+        if (allowed == null) return projects;
+        return projects.stream().filter(p -> p != null && allowed.contains(p.getId())).toList();
+    }
+
+    private static Set<String> parsePermissions(String permissionsJson) {
+        if (permissionsJson == null || permissionsJson.isBlank()) return Set.of();
+        return Arrays.stream(permissionsJson.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .map(s -> s.toUpperCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+    }
+
+    private static Set<Long> parseProjectIds(String rawIds) {
+        if (rawIds == null || rawIds.isBlank()) return Set.of();
+        Set<Long> out = new LinkedHashSet<>();
+        for (String token : rawIds.split(",")) {
+            String t = token.trim();
+            if (!t.isBlank()) {
+                try { out.add(Long.parseLong(t)); } catch (NumberFormatException ignored) {}
+            }
+        }
+        return out;
+    }
+
+    public Map<String, Object> toSafeTeamMemberMap(CastingTeamMember tm) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        String effectiveLoginId = (tm.getLoginId() != null && !tm.getLoginId().isBlank())
+                ? tm.getLoginId().trim().toLowerCase(Locale.ROOT)
+                : (tm.getEmail() != null ? tm.getEmail().trim().toLowerCase(Locale.ROOT) : "");
+        m.put("id", tm.getId());
+        m.put("companyId", tm.getCompanyId());
+        m.put("fullName", tm.getFullName());
+        m.put("email", tm.getEmail());
+        m.put("loginId", effectiveLoginId);
+        m.put("phone", tm.getPhone());
+        m.put("roleTitle", tm.getRoleTitle());
+        m.put("assignedProjectIds", tm.getAssignedProjectIds());
+        m.put("assignedProjectNames", tm.getAssignedProjectNames());
+        m.put("assignedProjectIdList", new ArrayList<>(parseProjectIds(tm.getAssignedProjectIds())));
+        m.put("permissionsJson", tm.getPermissionsJson());
+        m.put("permissions", new ArrayList<>(parsePermissions(tm.getPermissionsJson())));
+        m.put("active", tm.isActive());
+        m.put("hasCredentials", tm.getPasswordHash() != null && !tm.getPasswordHash().isBlank());
+        m.put("addedAt", tm.getAddedAt());
+        return m;
     }
 
     public SuperAdmin requireAdmin(HttpSession session) {
@@ -76,6 +239,7 @@ public class SessionAuthHelper {
     }
 
     public CastingCompany requirePaidDashboardCompany(HttpSession session) {
+        getActiveSessionTeamMember(session);
         CastingCompany company = requireApprovedActiveCompany(session);
         if (!company.isSubscriptionActive()) {
             throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "Active subscription pass required");

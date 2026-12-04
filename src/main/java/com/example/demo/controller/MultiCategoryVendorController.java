@@ -94,6 +94,19 @@ public class MultiCategoryVendorController {
         return multiService.deleteListing(vendor, id);
     }
 
+    @PostMapping(value = "/listings/{id}/photos", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadListingPhotos(
+            @PathVariable Long id,
+            @RequestParam(value = "files", required = false) List<org.springframework.web.multipart.MultipartFile> files,
+            @RequestParam(value = "file", required = false) org.springframework.web.multipart.MultipartFile singleFile,
+            HttpServletRequest request) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        List<org.springframework.web.multipart.MultipartFile> combined = new java.util.ArrayList<>();
+        if (files != null) combined.addAll(files);
+        if (singleFile != null && !singleFile.isEmpty()) combined.add(singleFile);
+        return multiService.uploadListingPhotos(vendor, id, combined);
+    }
+
     @GetMapping("/inventory")
     public List<Map<String, Object>> listInventory(
             @RequestParam(required = false) String categoryKey,

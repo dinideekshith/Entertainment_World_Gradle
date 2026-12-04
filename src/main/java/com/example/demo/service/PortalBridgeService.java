@@ -15,9 +15,11 @@ import com.talentplatform.brand.repository.BrandProfileRepository;
 import com.talentplatform.brand.repository.TalentProfileRepository;
 import in.sp.main.entity.ArtistProfile;
 import in.sp.main.entity.CastingCompany;
+import in.sp.main.entity.CastingTeamMember;
 import in.sp.main.entity.SuperAdmin;
 import in.sp.main.repository.ArtistProfileRepository;
 import in.sp.main.repository.CastingCompanyRepository;
+import in.sp.main.repository.CastingTeamMemberRepository;
 import in.sp.main.repository.SuperAdminRepository;
 import in.sp.main.service.DataSeedService;
 import in.sp.main.service.PasswordService;
@@ -57,6 +59,7 @@ public class PortalBridgeService {
     private final TalentProfileRepository talentRepo;
     private final InvestorProfileRepository investorProfileRepo;
     private final VendorNotificationRepository notificationRepository;
+    private final CastingTeamMemberRepository castingTeamMemberRepo;
 
     public PortalBridgeService(
             UserAccountRepository userAccountRepository,
@@ -70,7 +73,8 @@ public class PortalBridgeService {
             BrandProfileRepository brandRepo,
             TalentProfileRepository talentRepo,
             InvestorProfileRepository investorProfileRepo,
-            VendorNotificationRepository notificationRepository
+            VendorNotificationRepository notificationRepository,
+            CastingTeamMemberRepository castingTeamMemberRepo
     ) {
         this.userAccountRepository = userAccountRepository;
         this.artistRepo = artistRepo;
@@ -84,6 +88,7 @@ public class PortalBridgeService {
         this.talentRepo = talentRepo;
         this.investorProfileRepo = investorProfileRepo;
         this.notificationRepository = notificationRepository;
+        this.castingTeamMemberRepo = castingTeamMemberRepo;
     }
 
     @Transactional
@@ -99,6 +104,7 @@ public class PortalBridgeService {
             }
             case CASTING -> {
                 CastingCompany company = ensureCastingCompanyForUser(user, rawPassword);
+                authHelper.clearTeamMemberSession(session);
                 authHelper.establishCompanySession(session, company);
                 yield authHelper.computeRedirectTarget(company);
             }
@@ -145,6 +151,75 @@ public class PortalBridgeService {
         if (!castingUser.isSuspended()) {
             sessionAuthService.establishSession(request, castingUser);
         }
+    }
+
+    public record TeamMemberLoginResult(
+            CastingTeamMember member,
+            CastingCompany company,
+            HttpStatus errorStatus,
+            String errorMessage
+    ) {
+        public boolean authenticated() {
+            return member != null && company != null && errorStatus == null;
+        }
+    }
+
+    public TeamMemberLoginResult authenticateCastingTeamMember(String identifier, String rawPassword) {
+        String key = identifier == null ? "" : identifier.trim().toLowerCase(Locale.ROOT);
+        if (key.isBlank() || rawPassword == null || rawPassword.isBlank()) {
+            return null;
+        }
+        java.util.List<CastingTeamMember> candidates = new java.util.ArrayList<>(castingTeamMemberRepo.findAllByLoginIdIgnoreCase(key));
+        for (CastingTeamMember byEmail : castingTeamMemberRepo.findAllByEmailIgnoreCase(key)) {
+            if (candidates.stream().noneMatch(c -> Objects.equals(c.getId(), byEmail.getId()))) {
+                candidates.add(byEmail);
+            }
+        }
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        CastingTeamMember matched = candidates.stream()
+                .filter(tm -> tm.getPasswordHash() != null && passwordService.matches(rawPassword, tm.getPasswordHash()))
+                .findFirst()
+                .orElse(null);
+        if (matched == null) {
+            boolean anyWithoutPassword = candidates.stream()
+                    .anyMatch(tm -> tm.getPasswordHash() == null || tm.getPasswordHash().isBlank());
+            if (anyWithoutPassword) {
+                return new TeamMemberLoginResult(null, null, HttpStatus.UNAUTHORIZED,
+                        "No login password is set for this team member yet. Ask your Casting Manager to set a password under Casting Team Management.");
+            }
+            return null;
+        }
+        if (!matched.isActive()) {
+            return new TeamMemberLoginResult(null, null, HttpStatus.FORBIDDEN,
+                    "Your casting team member access has been disabled by your Casting Company.");
+        }
+        CastingCompany company = companyRepo.findById(matched.getCompanyId()).orElse(null);
+        if (company == null) {
+            return new TeamMemberLoginResult(null, null, HttpStatus.FORBIDDEN,
+                    "Parent Casting Company account not found.");
+        }
+        if ("Suspended".equalsIgnoreCase(company.getAccountSuspension())) {
+            return new TeamMemberLoginResult(null, null, HttpStatus.FORBIDDEN,
+                    "Your parent Casting Company account is suspended.");
+        }
+        if (!"Approved".equalsIgnoreCase(company.getAccountStatus())) {
+            return new TeamMemberLoginResult(null, null, HttpStatus.FORBIDDEN,
+                    "Your parent Casting Company is not approved yet.");
+        }
+        return new TeamMemberLoginResult(matched, company, null, null);
+    }
+
+    @Transactional
+    public void establishUnifiedSessionFromTeamMember(HttpServletRequest request, CastingCompany company, CastingTeamMember member) {
+        establishUnifiedSessionFromCompany(request, company, null);
+        HttpSession session = request.getSession(true);
+        authHelper.establishTeamMemberSession(session, company, member);
+    }
+
+    public String computeCastingCompanyRedirect(CastingCompany company) {
+        return authHelper.computeRedirectTarget(company);
     }
 
     @Transactional

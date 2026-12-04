@@ -145,6 +145,20 @@ public class CastingCoordinationController {
         return coordService.searchVendors(category, city, maxPrice, q);
     }
 
+    @GetMapping("/vendor-coordination/services")
+    public List<Map<String, Object>> listVendorServices(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) Long companyUserId,
+            @RequestParam(required = false) String q,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        return coordService.listVendorServices(category, city, maxPrice, companyUserId, q);
+    }
+
     @PostMapping("/vendor-coordination/enquiries/{vendorId}")
     public ResponseEntity<Map<String, Object>> sendVendorEnquiry(
             @PathVariable Long vendorId,
@@ -169,12 +183,11 @@ public class CastingCoordinationController {
     @PostMapping("/vendor-coordination/quotations/{id}/respond")
     public Map<String, Object> respondVendorQuotation(
             @PathVariable Long id,
-            @RequestBody Map<String, String> body,
+            @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.respondVendorQuotation(
-                requireCastingCompany(request, session), id, body.get("action"), body.get("note"));
+        return coordService.respondVendorQuotation(requireCastingCompany(request, session), id, body);
     }
 
     @GetMapping("/vendor-coordination/payments")
@@ -239,8 +252,12 @@ public class CastingCoordinationController {
         String action = body.get("action") == null ? "" : String.valueOf(body.get("action"));
         BigDecimal counter = body.get("counterOfferAmount") == null || String.valueOf(body.get("counterOfferAmount")).isBlank()
                 ? null : new BigDecimal(String.valueOf(body.get("counterOfferAmount")));
+        BigDecimal advancePaid = body.get("advancePaidAmount") == null || String.valueOf(body.get("advancePaidAmount")).isBlank()
+                ? null : new BigDecimal(String.valueOf(body.get("advancePaidAmount")));
+        String paymentMethod = body.get("paymentMethod") == null ? null : String.valueOf(body.get("paymentMethod"));
         String note = body.get("note") == null ? null : String.valueOf(body.get("note"));
-        return coordService.respondVenueQuotation(requireCastingCompany(request, session), id, action, counter, note);
+        return coordService.respondVenueQuotation(
+                requireCastingCompany(request, session), id, action, counter, note, advancePaid, paymentMethod);
     }
 
     @GetMapping("/vendor-coordination/venues/bookings")
@@ -290,12 +307,12 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.listUnifiedContacts(requireCastingCompany(request, session), role, q);
+        return coordService.listUnifiedContacts(requireCastingMemberOrCompany(request, session), role, q);
     }
 
     @GetMapping("/comms/conversations")
     public List<Map<String, Object>> listCommsConversations(HttpServletRequest request, HttpSession session) {
-        return coordService.listUnifiedConversations(requireCastingCompany(request, session));
+        return coordService.listUnifiedConversations(requireCastingMemberOrCompany(request, session));
     }
 
     @GetMapping("/comms/threads/{partnerId}")
@@ -304,7 +321,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.getUnifiedConversation(requireCastingCompany(request, session), partnerId);
+        return coordService.getUnifiedConversation(requireCastingMemberOrCompany(request, session), partnerId);
     }
 
     @PostMapping("/comms/threads/{partnerId}")
@@ -314,7 +331,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.sendUnifiedMessage(requireCastingCompany(request, session), partnerId, body);
+        return coordService.sendUnifiedMessage(requireCastingMemberOrCompany(request, session), partnerId, body);
     }
 
     @PostMapping(value = "/comms/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -323,7 +340,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        requireCastingCompany(request, session);
+        requireCastingMemberOrCompany(request, session);
         String url = fileStorage.store(file, "docs");
         Map<String, String> out = new LinkedHashMap<>();
         out.put("url", url);
@@ -331,11 +348,17 @@ public class CastingCoordinationController {
         return out;
     }
 
-    private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
+    private CastingCompany requireCastingMemberOrCompany(HttpServletRequest request, HttpSession session) {
         if (session != null && SessionAuthHelper.ROLE_COMPANY.equals(session.getAttribute(SessionAuthHelper.SESSION_ROLE))) {
             return authHelper.requirePaidDashboardCompany(session);
         }
         UserAccount castingUser = sessionAuthService.requireUser(request, UserRole.CASTING);
         return bridgeService.resolveOrCreateCastingCompany(castingUser);
+    }
+
+    private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
+        CastingCompany c = requireCastingMemberOrCompany(request, session);
+        authHelper.requireCompanyOwner(session);
+        return c;
     }
 }

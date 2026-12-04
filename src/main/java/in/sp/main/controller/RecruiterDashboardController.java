@@ -130,8 +130,10 @@ public class RecruiterDashboardController {
     @GetMapping("/overview")
     public ResponseEntity<?> getOverview(HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
-        List<CastingProject> projects = projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId());
-        long activeProjects = projectRepo.countByCompanyIdAndStatus(company.getId(), "ACTIVE");
+        boolean isTeamMember = authHelper.isTeamMemberSession(session);
+        List<CastingProject> projects = authHelper.filterProjectsForSession(
+                projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId()), session);
+        long activeProjects = projects.stream().filter(p -> "ACTIVE".equalsIgnoreCase(p.getStatus())).count();
         long profilesViewed = historyRepo.countByCompanyIdAndViewType(company.getId(), "PORTFOLIO_VIEW")
                 + historyRepo.countByCompanyIdAndViewType(company.getId(), "CONTACT_VIEW");
         List<CompanyNotification> notifications = notificationRepo.findByCompanyIdOrderByCreatedAtDesc(company.getId());
@@ -140,20 +142,25 @@ public class RecruiterDashboardController {
         List<ArtistProfile> allArtists = artistRepo.findAll();
         long verifiedActors = allArtists.stream().filter(ArtistProfile::isProfileVerified).count();
         List<Long> projectIds = projects.stream().map(CastingProject::getId).toList();
+        Set<Long> allowedProjectSet = new HashSet<>(projectIds);
         List<ProjectApplication> allApps = projectIds.isEmpty() ? List.of() : appRepo.findByProjectIdInOrderByAppliedAtDesc(projectIds);
         long shortlistedCount = allApps.stream().filter(pa -> "SHORTLISTED".equalsIgnoreCase(pa.getStatus())).count();
         long selectedCount = allApps.stream().filter(pa -> "SELECTED".equalsIgnoreCase(pa.getStatus()) && !pa.isBackupCandidate()).count();
 
-        List<AuditionSchedule> auditions = auditionRepo.findByCompanyIdOrderByAuditionDateAscIdDesc(company.getId());
+        List<AuditionSchedule> auditions = auditionRepo.findByCompanyIdOrderByAuditionDateAscIdDesc(company.getId()).stream()
+                .filter(au -> !isTeamMember || allowedProjectSet.contains(au.getProjectId()))
+                .toList();
         long upcomingAuditionsCount = auditions.stream()
                 .filter(au -> "SCHEDULED".equalsIgnoreCase(au.getStatus()) || "RESCHEDULED".equalsIgnoreCase(au.getStatus()))
                 .filter(au -> au.getAuditionDate() != null && !au.getAuditionDate().isBefore(LocalDate.now()))
                 .count();
         long favoriteActorsCount = folderItemRepo.findByCompanyIdOrderBySavedAtDesc(company.getId())
                 .stream().map(ArtistFolderItem::getArtistId).distinct().count();
-        long teamMembersCount = teamRepo.findByCompanyIdOrderByIdDesc(company.getId()).size();
+        long teamMembersCount = isTeamMember ? 0L : teamRepo.findByCompanyIdOrderByIdDesc(company.getId()).size();
         long activeContractsCount = contractRepo.findByCompanyIdOrderByIdDesc(company.getId())
-                .stream().filter(c -> !"TERMINATED".equalsIgnoreCase(c.getContractStatus())).count();
+                .stream()
+                .filter(c -> !isTeamMember || allowedProjectSet.contains(c.getProjectId()))
+                .filter(c -> !"TERMINATED".equalsIgnoreCase(c.getContractStatus())).count();
 
         Map<Long, ArtistProfile> artistById = allArtists.stream()
                 .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
@@ -236,6 +243,10 @@ public class RecruiterDashboardController {
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("company", authHelper.toSafeCompanyMap(company));
+        Map<String, Object> sessionTeamMember = authHelper.resolveSessionTeamMemberMap(session);
+        if (sessionTeamMember != null) {
+            response.put("teamMember", sessionTeamMember);
+        }
         response.put("activeProjectsCount", activeProjects);
         response.put("totalProjectsCount", projects.size());
         response.put("publishedRequirementsCount", publishedRequirementsCount);
@@ -246,12 +257,12 @@ public class RecruiterDashboardController {
         response.put("shortlistedCount", shortlistedCount);
         response.put("selectedCount", selectedCount);
         response.put("upcomingAuditionsCount", upcomingAuditionsCount);
-        response.put("pendingEventRequestsCount", pendingEventRequestsCount);
-        response.put("pendingVendorRequestsCount", pendingVendorRequestsCount);
-        response.put("totalProjectBudget", totalProjectBudget);
-        response.put("totalInvestmentRequired", totalInvestmentRequired);
-        response.put("totalAmountRaised", totalAmountRaised);
-        response.put("pendingFundraisingApprovalsCount", pendingFundraisingApprovalsCount);
+        response.put("pendingEventRequestsCount", isTeamMember ? 0L : pendingEventRequestsCount);
+        response.put("pendingVendorRequestsCount", isTeamMember ? 0L : pendingVendorRequestsCount);
+        response.put("totalProjectBudget", isTeamMember ? BigDecimal.ZERO : totalProjectBudget);
+        response.put("totalInvestmentRequired", isTeamMember ? BigDecimal.ZERO : totalInvestmentRequired);
+        response.put("totalAmountRaised", isTeamMember ? BigDecimal.ZERO : totalAmountRaised);
+        response.put("pendingFundraisingApprovalsCount", isTeamMember ? 0L : pendingFundraisingApprovalsCount);
         response.put("favoriteActorsCount", favoriteActorsCount);
         response.put("teamMembersCount", teamMembersCount);
         response.put("activeContractsCount", activeContractsCount);
@@ -270,6 +281,7 @@ public class RecruiterDashboardController {
     @PutMapping("/profile")
     public ResponseEntity<?> updateProfile(@RequestBody Map<String, String> body, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         if (body.containsKey("representativeName")) company.setRepresentativeName(body.get("representativeName").trim());
         if (body.containsKey("companyDescription")) company.setCompanyDescription(body.get("companyDescription").trim());
         if (body.containsKey("website")) company.setWebsite(body.get("website").trim());
@@ -302,6 +314,7 @@ public class RecruiterDashboardController {
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         String cleanTitle = title == null ? "" : title.trim();
         if (cleanTitle.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Title is required."));
@@ -368,6 +381,7 @@ public class RecruiterDashboardController {
     @DeleteMapping("/profile/movies-reels/{itemId}")
     public ResponseEntity<?> deleteMovieOrReel(@PathVariable("itemId") String itemId, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         List<Map<String, Object>> current = mediaJsonHelper.parseVideos(company.getShowreelVideosJson());
         List<Map<String, Object>> remaining = new ArrayList<>();
         boolean removed = false;
@@ -396,7 +410,8 @@ public class RecruiterDashboardController {
     public ResponseEntity<?> listProjects(@RequestParam(value = "filter", required = false, defaultValue = "ALL") String filter,
                                           HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
-        List<CastingProject> projects = projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId());
+        List<CastingProject> projects = authHelper.filterProjectsForSession(
+                projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId()), session);
         List<Map<String, Object>> filtered = projects.stream()
                 .filter(p -> "ALL".equalsIgnoreCase(filter)
                         || ("PROMOTED".equalsIgnoreCase(filter) && p.isPromoted())
@@ -497,8 +512,8 @@ public class RecruiterDashboardController {
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTeamPermission(session, "MANAGE_PROJECTS");
         if (projectTitle.isBlank() || projectDetails.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Project title and project description are required."));
         }
 
         CastingProject p = new CastingProject();
@@ -646,6 +661,8 @@ public class RecruiterDashboardController {
     @PostMapping("/projects/{id}/promote")
     public ResponseEntity<?> promoteProject(@PathVariable("id") Long id, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTeamPermission(session, "MANAGE_PROJECTS");
+        authHelper.requireProjectAccess(session, id);
         authHelper.requireTierAtLeast(company, 2, "Project Promotion");
         CastingProject project = projectRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));
@@ -670,6 +687,8 @@ public class RecruiterDashboardController {
                                            @RequestBody Map<String, Object> body,
                                            HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTeamPermission(session, "MANAGE_PROJECTS");
+        authHelper.requireProjectAccess(session, id);
         CastingProject p = projectRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));
 
@@ -769,6 +788,8 @@ public class RecruiterDashboardController {
                                                  @RequestBody Map<String, String> body,
                                                  HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTeamPermission(session, "MANAGE_PROJECTS");
+        authHelper.requireProjectAccess(session, id);
         CastingProject p = projectRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));
         String nextStatus = body.getOrDefault("status", "ACTIVE").trim().toUpperCase(Locale.ROOT);
@@ -794,6 +815,8 @@ public class RecruiterDashboardController {
     @Transactional
     public ResponseEntity<?> deleteProject(@PathVariable("id") Long id, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTeamPermission(session, "MANAGE_PROJECTS");
+        authHelper.requireProjectAccess(session, id);
         CastingProject p = projectRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Project not found"));
         String title = p.getProjectTitle();
@@ -822,7 +845,12 @@ public class RecruiterDashboardController {
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
-        List<CastingProject> projects = projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId());
+        authHelper.requireTeamPermission(session, "VIEW_APPLICATIONS", "SHORTLIST_ARTISTS", "SCHEDULE_AUDITIONS");
+        if (projectId != null) {
+            authHelper.requireProjectAccess(session, projectId);
+        }
+        List<CastingProject> projects = authHelper.filterProjectsForSession(
+                projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId()), session);
         if (projects.isEmpty()) {
             return ResponseEntity.ok(Map.of("projects", List.of(), "applications", List.of(), "roles", List.of(), "statusCounts", Map.of()));
         }
@@ -935,6 +963,8 @@ public class RecruiterDashboardController {
                 .orElseThrow(() -> new IllegalArgumentException("Application not found"));
         CastingProject project = projectRepo.findByIdAndCompanyId(pa.getProjectId(), company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Unauthorized project access"));
+        authHelper.requireProjectAccess(session, project.getId());
+        authHelper.requireTeamPermission(session, "SHORTLIST_ARTISTS", "VIEW_APPLICATIONS");
         String status = body.getOrDefault("status", "SHORTLISTED").toUpperCase(Locale.ROOT);
         pa.setStatus(status);
         pa.setUpdatedAt(LocalDateTime.now());
@@ -958,6 +988,8 @@ public class RecruiterDashboardController {
                 .orElseThrow(() -> new IllegalArgumentException("Application not found"));
         CastingProject project = projectRepo.findByIdAndCompanyId(pa.getProjectId(), company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Unauthorized project access"));
+        authHelper.requireProjectAccess(session, project.getId());
+        authHelper.requireTeamPermission(session, "SHORTLIST_ARTISTS", "VIEW_APPLICATIONS");
 
         String prevStatus = pa.getStatus();
         if (body.containsKey("status") && body.get("status") != null && !String.valueOf(body.get("status")).isBlank()) {
@@ -1089,6 +1121,7 @@ public class RecruiterDashboardController {
                                                  @RequestBody Map<String, String> body,
                                                  HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTeamPermission(session, "VERIFY_ACTORS");
         ArtistProfile artist = artistRepo.findById(artistId)
                 .orElseThrow(() -> new IllegalArgumentException("Artist not found"));
 
@@ -1531,6 +1564,7 @@ public class RecruiterDashboardController {
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         List<ContactPortfolioHistory> allLogs = historyRepo.findByCompanyIdOrderByViewedAtDesc(company.getId());
         List<ContactPortfolioHistory> logs = ("ALL".equalsIgnoreCase(viewType) || viewType.isBlank())
                 ? allLogs

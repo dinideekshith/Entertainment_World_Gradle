@@ -27,6 +27,9 @@ public class VendorListingItem {
     @Column(name = "category_key", nullable = false, length = 50)
     private String categoryKey;
 
+    @Column(length = 50)
+    private String vendorCategoryCode;
+
     @Column(nullable = false, length = 180)
     private String title;
 
@@ -71,6 +74,8 @@ public class VendorListingItem {
     public void setUserAccount(UserAccount userAccount) { this.userAccount = userAccount; }
     public String getCategoryKey() { return categoryKey; }
     public void setCategoryKey(String categoryKey) { this.categoryKey = categoryKey; }
+    public String getVendorCategoryCode() { return vendorCategoryCode; }
+    public void setVendorCategoryCode(String vendorCategoryCode) { this.vendorCategoryCode = vendorCategoryCode; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getSubType() { return subType; }

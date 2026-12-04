@@ -5,9 +5,16 @@ import com.example.demo.repository.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -39,9 +46,34 @@ public class MultiCategoryVendorService {
         CATEGORY_MAP = Collections.unmodifiableMap(m);
     }
 
+    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
+    private static final Map<String, String> LISTING_TO_MASTER_CAT = Map.of(
+            "VENUE_HALL", "VENUE",
+            "CAMERA_GEAR", "PHOTOGRAPHY",
+            "SOUND_LIGHTING_AV", "SOUND_LIGHTING",
+            "CATERING_CRAFT", "CATERING",
+            "VANITY_TRANSPORT", "TRANSPORTATION",
+            "MAKEUP_STYLING", "MAKEUP",
+            "STAGE_DECOR", "DECORATION",
+            "SECURITY_LOGISTICS", "EVENT_PRODUCTION"
+    );
+    private static final Map<String, String> MASTER_TO_LISTING_CAT = Map.ofEntries(
+            Map.entry("VENUE", "VENUE_HALL"),
+            Map.entry("STUDIO", "VENUE_HALL"),
+            Map.entry("PHOTOGRAPHY", "CAMERA_GEAR"),
+            Map.entry("SOUND_LIGHTING", "SOUND_LIGHTING_AV"),
+            Map.entry("CATERING", "CATERING_CRAFT"),
+            Map.entry("TRANSPORTATION", "VANITY_TRANSPORT"),
+            Map.entry("MAKEUP", "MAKEUP_STYLING"),
+            Map.entry("DECORATION", "STAGE_DECOR"),
+            Map.entry("EVENT_PRODUCTION", "SECURITY_LOGISTICS"),
+            Map.entry("FURNITURE_RENTAL", "STAGE_DECOR"),
+            Map.entry("PRINTING_INVITATIONS", "STAGE_DECOR")
+    );
+
     private static final Set<String> VALID_BOOKING_STATUSES = Set.of(
             "NEW_REQUEST", "PENDING", "UNDER_REVIEW", "QUOTATION_SENT", "NEGOTIATION",
-            "ACCEPTED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"
+            "ON_HOLD", "ACCEPTED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"
     );
 
     private final VendorProfileRepository vendorProfileRepository;
@@ -62,6 +94,7 @@ public class MultiCategoryVendorService {
     private final BookingReviewRepository reviewRepository;
     private final SubscriptionService subscriptionService;
     private final AuditLogService auditLogService;
+    private final PlatformPaymentRecordRepository platformPaymentRepository;
 
     public MultiCategoryVendorService(
             VendorProfileRepository vendorProfileRepository,
@@ -81,7 +114,8 @@ public class MultiCategoryVendorService {
             VendorNotificationRepository notificationRepository,
             BookingReviewRepository reviewRepository,
             SubscriptionService subscriptionService,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            PlatformPaymentRecordRepository platformPaymentRepository
     ) {
         this.vendorProfileRepository = vendorProfileRepository;
         this.vendorCategoryRepository = vendorCategoryRepository;
@@ -101,6 +135,7 @@ public class MultiCategoryVendorService {
         this.reviewRepository = reviewRepository;
         this.subscriptionService = subscriptionService;
         this.auditLogService = auditLogService;
+        this.platformPaymentRepository = platformPaymentRepository;
     }
 
     // ==================== BOOTSTRAP & CATEGORY HELPERS ====================
@@ -285,7 +320,7 @@ public class MultiCategoryVendorService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal pendingPayments = unifiedBookings.stream()
-                .filter(b -> "PENDING".equalsIgnoreCase(String.valueOf(b.get("paymentStatus")))
+                .filter(b -> Set.of("PENDING", "NOT_PAID").contains(String.valueOf(b.get("paymentStatus")).toUpperCase())
                         && !Set.of("CANCELLED", "REJECTED").contains(b.get("status")))
                 .map(b -> (BigDecimal) b.getOrDefault("amount", BigDecimal.ZERO))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -447,11 +482,19 @@ public class MultiCategoryVendorService {
 
     @Transactional
     public Map<String, Object> createListing(UserAccount vendor, Map<String, Object> body) {
-        ensureVendorProfile(vendor);
-        String key = normalizeCategoryKey(str(body.get("categoryKey")));
+        VendorProfile profile = ensureVendorProfile(vendor);
+        String rawVendorCat = str(body.get("vendorCategory"));
+        String normalizedVendorCat = rawVendorCat != null && !rawVendorCat.isBlank()
+                ? rawVendorCat.trim().toUpperCase(Locale.ROOT)
+                : null;
+        String keyInput = normalizedVendorCat != null && LISTING_TO_MASTER_CAT.containsKey(normalizedVendorCat)
+                ? LISTING_TO_MASTER_CAT.get(normalizedVendorCat)
+                : (str(body.get("categoryKey")) != null ? str(body.get("categoryKey")) : normalizedVendorCat);
+        String key = normalizeCategoryKey(keyInput);
         VendorCategory vc = vendorCategoryRepository.findByUserAccountAndCategoryKey(vendor, key)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Please add/activate the " + key + " category before creating listings under it."));
+                .orElseGet(() -> createCategoryInternal(
+                        vendor, profile, key, profile.getCompanyName(),
+                        profile.getAboutUs(), "{}", vendor.getVerificationStatus(), true));
 
         String title = str(body.get("title"));
         if (title == null || title.isBlank()) {
@@ -461,6 +504,9 @@ public class MultiCategoryVendorService {
         item.setVendorCategory(vc);
         item.setUserAccount(vendor);
         item.setCategoryKey(key);
+        item.setVendorCategoryCode(normalizedVendorCat != null && LISTING_TO_MASTER_CAT.containsKey(normalizedVendorCat)
+                ? normalizedVendorCat
+                : MASTER_TO_LISTING_CAT.getOrDefault(key, key));
         applyListingFields(item, body);
         item.setActive(true);
         item.setCreatedAt(LocalDateTime.now());
@@ -473,9 +519,18 @@ public class MultiCategoryVendorService {
             svc.setVendor(vendor);
             svc.setServiceName(saved.getTitle());
             svc.setVendorCategory(vc.getDisplayName());
+            svc.setSubCategory(saved.getSubType());
+            svc.setLocation(saved.getCity());
             svc.setPrice(saved.getPrice());
             svc.setPricingUnit(saved.getPricingUnit());
+            svc.setQuantity(saved.getCapacityOrQty());
             svc.setDescription(saved.getDescription());
+            Object rawInfo = body.get("customerUpdateInfo");
+            if (rawInfo instanceof Map<?, ?> infoMap) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> castMap = (Map<String, Object>) infoMap;
+                svc.setCustomerUpdateInfoJson(VendorClientInfoHelper.serializeCustomerInfo(castMap));
+            }
             svc.setActive(true);
             svc.setCreatedAt(LocalDateTime.now());
             categoryServiceItemRepository.save(svc);
@@ -485,9 +540,62 @@ public class MultiCategoryVendorService {
 
     @Transactional
     public Map<String, Object> updateListing(UserAccount vendor, Long id, Map<String, Object> body) {
+        VendorProfile profile = ensureVendorProfile(vendor);
         VendorListingItem item = listingRepository.findByIdAndUserAccount(id, vendor)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found."));
+        String rawVendorCat = str(body.get("vendorCategory"));
+        if (rawVendorCat != null && !rawVendorCat.isBlank()) {
+            String normVc = rawVendorCat.trim().toUpperCase(Locale.ROOT);
+            item.setVendorCategoryCode(normVc);
+            String targetMasterKey = LISTING_TO_MASTER_CAT.getOrDefault(normVc, normalizeCategoryKey(normVc));
+            item.setCategoryKey(targetMasterKey);
+            VendorCategory targetCat = vendorCategoryRepository.findByUserAccountAndCategoryKey(vendor, targetMasterKey)
+                    .orElseGet(() -> createCategoryInternal(
+                            vendor, profile, targetMasterKey, profile.getCompanyName(),
+                            profile.getAboutUs(), "{}", vendor.getVerificationStatus(), true));
+            item.setVendorCategory(targetCat);
+        } else if (body.get("categoryKey") != null && !String.valueOf(body.get("categoryKey")).isBlank()) {
+            String targetKey = normalizeCategoryKey(String.valueOf(body.get("categoryKey")));
+            item.setCategoryKey(targetKey);
+            item.setVendorCategoryCode(MASTER_TO_LISTING_CAT.getOrDefault(targetKey, targetKey));
+        }
         applyListingFields(item, body);
+        item.setUpdatedAt(LocalDateTime.now());
+        return toListingMap(listingRepository.save(item));
+    }
+
+    @Transactional
+    public Map<String, Object> uploadListingPhotos(UserAccount vendor, Long id, List<MultipartFile> files) {
+        VendorListingItem item = listingRepository.findByIdAndUserAccount(id, vendor)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found."));
+        if (files == null || files.stream().allMatch(f -> f == null || f.isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select at least one photo.");
+        }
+        List<String> existing = new ArrayList<>(VendorClientInfoHelper.parseMediaEntries(item.getMediaUrlsJson()));
+        int added = 0;
+        for (MultipartFile file : files) {
+            if (file == null || file.isEmpty()) continue;
+            if (existing.size() >= 12) break;
+            String ct = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+            String orig = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+            if (!ct.startsWith("image/") && !orig.matches(".*\\.(png|jpe?g|gif|webp|avif|bmp)$")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only image files (JPG, PNG, WEBP, GIF) are allowed.");
+            }
+            try {
+                Files.createDirectories(CategoryVendorService.CAT_SERVICE_MEDIA_DIR);
+                String base = file.getOriginalFilename() == null ? "listing" : Path.of(file.getOriginalFilename()).getFileName().toString();
+                String stored = UUID.randomUUID() + "_" + base.replaceAll("[^a-zA-Z0-9._-]", "_");
+                Files.copy(file.getInputStream(), CategoryVendorService.CAT_SERVICE_MEDIA_DIR.resolve(stored), StandardCopyOption.REPLACE_EXISTING);
+                existing.add("/api/category-vendors/media/" + stored);
+                added++;
+            } catch (IOException ex) {
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store listing photo.");
+            }
+        }
+        if (added == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No valid image files uploaded.");
+        }
+        item.setMediaUrlsJson(VendorClientInfoHelper.serializeMediaEntries(existing));
         item.setUpdatedAt(LocalDateTime.now());
         return toListingMap(listingRepository.save(item));
     }
@@ -566,6 +674,7 @@ public class MultiCategoryVendorService {
             row.put("eventDate", vb.getEventDate() != null ? vb.getEventDate().toString() : null);
             row.put("eventId", vb.getEventId());
             row.put("amount", vb.getTotalAmount() == null ? BigDecimal.ZERO : vb.getTotalAmount());
+            row.put("advancePaid", vb.getAdvancePaid() == null ? BigDecimal.ZERO : vb.getAdvancePaid());
             row.put("status", normalizeStatus(vb.getStatus()));
             row.put("paymentStatus", nonBlankOr(vb.getPaymentStatus(), "PENDING"));
             row.put("createdAt", vb.getCreatedAt() != null ? vb.getCreatedAt().toString() : null);
@@ -585,10 +694,37 @@ public class MultiCategoryVendorService {
             row.put("customerName", cb.getCustomerName());
             row.put("customerEmail", cb.getCustomerEmail());
             row.put("eventDate", cb.getEventDate() != null ? cb.getEventDate().toString() : null);
+            row.put("endDate", cb.getEndDate() != null ? cb.getEndDate().toString() : null);
+            row.put("meetingScheduledAt", cb.getMeetingScheduledAt() != null ? cb.getMeetingScheduledAt().toString() : null);
+            row.put("meetingLinkOrPlace", cb.getMeetingLinkOrPlace());
+            row.put("requirements", cb.getRequirements());
+            row.put("projectLocation", cb.getProjectLocation());
             row.put("eventId", cb.getEventId());
+            BigDecimal cbPaid = cb.getAdvancePaid() == null ? BigDecimal.ZERO : cb.getAdvancePaid();
+            String cbPayStatus = nonBlankOr(cb.getPaymentStatus(), "PENDING");
+            String txnRef = null;
+            String payMethod = null;
+            List<PlatformPaymentRecord> payRecs = platformPaymentRepository
+                    .findByRelatedModuleAndRelatedRecordIdOrderByIdDesc("CATEGORY_VENDOR_BOOKING", cb.getId());
+            if (!payRecs.isEmpty()) {
+                PlatformPaymentRecord pr = payRecs.get(0);
+                txnRef = pr.getTransactionReference();
+                payMethod = pr.getPaymentMethod();
+                BigDecimal prPaid = pr.getPaidAmount() != null ? pr.getPaidAmount() : BigDecimal.ZERO;
+                if (prPaid.compareTo(cbPaid) > 0) cbPaid = prPaid;
+                if ("PAID".equalsIgnoreCase(pr.getPaymentStatus())
+                        || "PARTIALLY_PAID".equalsIgnoreCase(pr.getPaymentStatus())
+                        || "ADVANCE_PAID".equalsIgnoreCase(pr.getPaymentStatus())
+                        || "NOT_PAID".equalsIgnoreCase(cbPayStatus)) {
+                    cbPayStatus = nonBlankOr(pr.getPaymentStatus(), cbPayStatus);
+                }
+            }
             row.put("amount", cb.getQuotedAmount() == null ? BigDecimal.ZERO : cb.getQuotedAmount());
+            row.put("advancePaid", cbPaid);
             row.put("status", normalizeStatus(cb.getStatus()));
-            row.put("paymentStatus", nonBlankOr(cb.getPaymentStatus(), "PENDING"));
+            row.put("paymentStatus", cbPayStatus);
+            if (txnRef != null) row.put("transactionReference", txnRef);
+            if (payMethod != null) row.put("paymentMethod", payMethod);
             row.put("createdAt", cb.getCreatedAt() != null ? cb.getCreatedAt().toString() : null);
             all.add(row);
         }
@@ -735,6 +871,12 @@ public class MultiCategoryVendorService {
             row.put("customerEmail", vq.getCustomerEmail());
             row.put("eventDate", vq.getEventDate() != null ? vq.getEventDate().toString() : null);
             row.put("amount", vq.getTotalAmount() == null ? BigDecimal.ZERO : vq.getTotalAmount());
+            row.put("advanceAmount", vq.getAdvanceAmount() == null ? BigDecimal.ZERO : vq.getAdvanceAmount());
+            VenueBooking linkedVb = venueBookingRepository.findByVendorOrderByIdDesc(vendor).stream()
+                    .filter(b -> b.getQuotation() != null && Objects.equals(b.getQuotation().getId(), vq.getId()))
+                    .findFirst().orElse(null);
+            row.put("paidAmount", linkedVb != null && linkedVb.getAdvancePaid() != null ? linkedVb.getAdvancePaid() : BigDecimal.ZERO);
+            row.put("paymentStatus", linkedVb != null ? nonBlankOr(linkedVb.getPaymentStatus(), "PENDING") : "PENDING");
             row.put("validUntil", vq.getValidUntil() != null ? vq.getValidUntil().toString() : null);
             row.put("status", normalizeStatus(vq.getStatus()));
             row.put("createdAt", vq.getCreatedAt() != null ? vq.getCreatedAt().toString() : null);
@@ -752,6 +894,28 @@ public class MultiCategoryVendorService {
             row.put("customerEmail", cq.getCustomerEmail());
             row.put("eventDate", cq.getServiceDate() != null ? cq.getServiceDate().toString() : null);
             row.put("amount", cq.getGrandTotal() == null ? BigDecimal.ZERO : cq.getGrandTotal());
+            row.put("advanceAmount", cq.getAdvanceAmount() == null ? BigDecimal.ZERO : cq.getAdvanceAmount());
+            CategoryVendorBooking linkedCb = cq.getBookingId() != null
+                    ? categoryBookingRepository.findById(cq.getBookingId()).orElse(null)
+                    : null;
+            BigDecimal cqPaid = linkedCb != null && linkedCb.getAdvancePaid() != null ? linkedCb.getAdvancePaid() : BigDecimal.ZERO;
+            String cqPayStatus = linkedCb != null ? nonBlankOr(linkedCb.getPaymentStatus(), "PENDING") : "PENDING";
+            if (cq.getBookingId() != null) {
+                List<PlatformPaymentRecord> payRecs = platformPaymentRepository
+                        .findByRelatedModuleAndRelatedRecordIdOrderByIdDesc("CATEGORY_VENDOR_BOOKING", cq.getBookingId());
+                if (!payRecs.isEmpty()) {
+                    PlatformPaymentRecord pr = payRecs.get(0);
+                    BigDecimal prPaid = pr.getPaidAmount() != null ? pr.getPaidAmount() : BigDecimal.ZERO;
+                    if (prPaid.compareTo(cqPaid) > 0) cqPaid = prPaid;
+                    if ("PAID".equalsIgnoreCase(pr.getPaymentStatus())
+                            || "PARTIALLY_PAID".equalsIgnoreCase(pr.getPaymentStatus())
+                            || "NOT_PAID".equalsIgnoreCase(cqPayStatus)) {
+                        cqPayStatus = nonBlankOr(pr.getPaymentStatus(), cqPayStatus);
+                    }
+                }
+            }
+            row.put("paidAmount", cqPaid);
+            row.put("paymentStatus", cqPayStatus);
             row.put("validUntil", cq.getValidUntil() != null ? cq.getValidUntil().toString() : null);
             row.put("status", normalizeStatus(cq.getStatus()));
             row.put("createdAt", cq.getCreatedAt() != null ? cq.getCreatedAt().toString() : null);
@@ -838,8 +1002,21 @@ public class MultiCategoryVendorService {
         if (body.get("capacityOrQty") != null) item.setCapacityOrQty(toInt(body.get("capacityOrQty"), 1));
         if (body.get("minQty") != null) item.setMinQty(toInt(body.get("minQty"), 1));
         if (body.get("maxQty") != null) item.setMaxQty(toInt(body.get("maxQty"), 1000));
-        if (body.get("specsJson") != null) item.setSpecsJson(String.valueOf(body.get("specsJson")));
-        if (body.get("mediaUrlsJson") != null) item.setMediaUrlsJson(String.valueOf(body.get("mediaUrlsJson")));
+        if (body.get("specsJson") != null) {
+            item.setSpecsJson(String.valueOf(body.get("specsJson")));
+        } else if (body.get("specifications") != null) {
+            Object sp = body.get("specifications");
+            if (sp instanceof String strSpec) {
+                item.setSpecsJson(strSpec);
+            } else {
+                try { item.setSpecsJson(JSON_MAPPER.writeValueAsString(sp)); } catch (Exception ignored) {}
+            }
+        }
+        if (body.get("mediaUrlsJson") != null) {
+            item.setMediaUrlsJson(String.valueOf(body.get("mediaUrlsJson")));
+        } else if (body.get("photos") instanceof List<?> photoList) {
+            try { item.setMediaUrlsJson(JSON_MAPPER.writeValueAsString(photoList)); } catch (Exception ignored) {}
+        }
         if (body.get("available") != null) item.setAvailable(Boolean.parseBoolean(String.valueOf(body.get("available"))));
     }
 
@@ -894,10 +1071,21 @@ public class MultiCategoryVendorService {
     }
 
     private Map<String, Object> toListingMap(VendorListingItem item) {
+        String specsRaw = item.getSpecsJson() == null || item.getSpecsJson().isBlank() ? "{}" : item.getSpecsJson();
+        Map<String, Object> specsMap = Map.of();
+        try {
+            Map<String, Object> parsed = JSON_MAPPER.readValue(specsRaw, new TypeReference<Map<String, Object>>() {});
+            if (parsed != null) specsMap = parsed;
+        } catch (Exception ignored) {}
+        List<String> photos = VendorClientInfoHelper.parseMediaEntries(item.getMediaUrlsJson());
+        String resolvedVendorCategory = item.getVendorCategoryCode() != null && !item.getVendorCategoryCode().isBlank()
+                ? item.getVendorCategoryCode()
+                : MASTER_TO_LISTING_CAT.getOrDefault(item.getCategoryKey(), item.getCategoryKey());
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", item.getId());
         m.put("vendorCategoryId", item.getVendorCategory().getId());
         m.put("categoryKey", item.getCategoryKey());
+        m.put("vendorCategory", resolvedVendorCategory);
         m.put("categoryName", item.getVendorCategory().getDisplayName());
         m.put("title", item.getTitle());
         m.put("subType", item.getSubType());
@@ -908,8 +1096,11 @@ public class MultiCategoryVendorService {
         m.put("capacityOrQty", item.getCapacityOrQty());
         m.put("minQty", item.getMinQty());
         m.put("maxQty", item.getMaxQty());
-        m.put("specsJson", item.getSpecsJson() == null ? "{}" : item.getSpecsJson());
+        m.put("specsJson", specsRaw);
+        m.put("specifications", specsMap);
         m.put("mediaUrlsJson", item.getMediaUrlsJson() == null ? "[]" : item.getMediaUrlsJson());
+        m.put("photos", photos);
+        m.put("imageUrl", photos.isEmpty() ? null : photos.get(0));
         m.put("available", item.isAvailable());
         m.put("active", item.isActive());
         return m;

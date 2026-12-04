@@ -14,48 +14,72 @@
     };
 
     const CAT_SPEC_FIELDS = {
-        STUDIO: [
-            { key: 'areaSqft', label: 'Area (Sq.ft)', placeholder: '2400' },
-            { key: 'soundproofing', label: 'Soundproofing', placeholder: 'Full Acoustic' },
-            { key: 'greenScreen', label: 'Green Screen / Cyclorama', placeholder: 'Yes' }
+        VENUE_HALL: [
+            { key: 'location', label: 'Location / Street Address', placeholder: 'e.g. Film City Road, Goregaon East' },
+            { key: 'hallSizeSqft', label: 'Hall Size (sq. ft.)', type: 'number', placeholder: 'e.g. 5500' },
+            { key: 'seatingCapacity', label: 'Seating Capacity', type: 'number', placeholder: 'e.g. 400' },
+            { key: 'parkingSlots', label: 'Parking Slots', type: 'number', placeholder: 'e.g. 60' }
         ],
-        PHOTOGRAPHY: [
-            { key: 'cameraGear', label: 'Camera / Lens / Drone', placeholder: 'Sony A7S III + Drone' },
-            { key: 'deliverables', label: 'Deliverables', placeholder: '300 Edited Photos + 4K Film' }
+        CAMERA_GEAR: [
+            { key: 'brandModel', label: 'Brand / Model', placeholder: 'e.g. ARRI Alexa Mini LF / RED V-Raptor' },
+            { key: 'lensMount', label: 'Lens Mount', placeholder: 'e.g. PL Mount / LPL / EF / Sony E' },
+            { key: 'accessories', label: 'Accessories Included', placeholder: 'e.g. Matte box, follow focus, 4x V-Lock batteries' },
+            { key: 'securityDeposit', label: 'Security Deposit (₹)', type: 'number', placeholder: 'e.g. 25000' }
         ],
-        MAKEUP: [
-            { key: 'makeupType', label: 'Style (Bridal/HD/Airbrush)', placeholder: 'Airbrush Bridal' },
-            { key: 'artistsCount', label: 'Artists Provided', placeholder: '3' }
+        SOUND_LIGHTING_AV: [
+            { key: 'powerWatts', label: 'Rig Power (Watts / kVA)', placeholder: 'e.g. 12,000W Line Array / 125 kVA' },
+            { key: 'avEquipment', label: 'LED Screen / Lighting Spec', placeholder: 'e.g. P3 12x8 LED Wall + 12 Moving Heads' },
+            { key: 'channels', label: 'Mixer Channels / Microphones', placeholder: 'e.g. 32-Ch Digital Console + 6 Lapel Mics' },
+            { key: 'operatorIncluded', label: 'Technician / Operator Included', placeholder: 'e.g. Yes (2 Sound & 1 Light Engineer)' }
         ],
-        CATERING: [
-            { key: 'dietType', label: 'Veg / Non-Veg / Jain', placeholder: 'Pure Veg & Non-Veg' },
-            { key: 'minPlates', label: 'Min Plates', placeholder: '100' }
+        CATERING_CRAFT: [
+            { key: 'cuisine', label: 'Cuisine', placeholder: 'e.g. South Indian, North Indian, Continental' },
+            { key: 'pax', label: 'Pax (Min–Max Count)', placeholder: 'e.g. 50 – 500 Pax' },
+            { key: 'pricePerPlate', label: 'Price Per Plate (₹)', type: 'number', placeholder: 'e.g. 450' },
+            { key: 'dietOptions', label: 'Veg / Non-Veg / Live Counters', placeholder: 'e.g. Pure Veg + Non-Veg Craft Counter' }
         ],
-        DECORATION: [
-            { key: 'decorTheme', label: 'Theme / Floral Style', placeholder: 'Royal Floral Mandap' },
-            { key: 'stageSize', label: 'Stage Size', placeholder: '30x20 ft' }
+        VANITY_TRANSPORT: [
+            { key: 'vehicleType', label: 'Vehicle / Vanity Van Model', placeholder: 'e.g. 2-Door Luxury AC Vanity Van / Urbania' },
+            { key: 'seatingOrRooms', label: 'Vanity Rooms / Seating', placeholder: 'e.g. 2 Private AC Suites + Washroom' },
+            { key: 'chauffeurPermits', label: 'Chauffeur & Permits Included', placeholder: 'e.g. National Permit + Uniformed Driver' },
+            { key: 'overtimeRate', label: 'Extra Hour / Km Rate (₹)', placeholder: 'e.g. ₹650/hr after 12h' }
         ],
-        SOUND_LIGHTING: [
-            { key: 'wattage', label: 'Sound Power / LED Size', placeholder: '10,000W + 12x8 LED' },
-            { key: 'djIncluded', label: 'DJ / Operator Included', placeholder: 'Yes' }
+        MAKEUP_STYLING: [
+            { key: 'makeupStyle', label: 'Styling Specialty (HD / SFX / Bridal)', placeholder: 'e.g. Film HD, Prosthetic SFX, Period Styling' },
+            { key: 'artistsCount', label: 'Artists & Hair Assistants', type: 'number', placeholder: 'e.g. 4' },
+            { key: 'kitBrands', label: 'Pro Kit Brands', placeholder: 'e.g. MAC, Kryolan, Temptu Airbrush' },
+            { key: 'touchupShifts', label: 'Shift / Touch-up Policy', placeholder: 'e.g. Full 12-hr On-Set Continuity Support' }
         ],
-        FURNITURE_RENTAL: [
-            { key: 'material', label: 'Material / Finish', placeholder: 'Gold Chiavari / Velvet' },
-            { key: 'stockQty', label: 'Total Stock Qty', placeholder: '500' }
+        STAGE_DECOR: [
+            { key: 'decorTheme', label: 'Set / Floral Theme Style', placeholder: 'e.g. Period Palace / Modern Acoustic Stage' },
+            { key: 'stageDimensions', label: 'Stage Dimensions (ft)', placeholder: 'e.g. 40x24 ft Box Truss' },
+            { key: 'propsIncluded', label: 'Props & Backdrop Inclusions', placeholder: 'e.g. Custom Signage, Floral Arch, Carpet' },
+            { key: 'setupLeadTime', label: 'Setup & Strike Time (hrs)', placeholder: 'e.g. 6 hrs Setup / 3 hrs Dismantle' }
         ],
-        TRANSPORTATION: [
-            { key: 'vehicleModel', label: 'Vehicle Model & Seats', placeholder: 'Mercedes E-Class / 45-Seater' },
-            { key: 'acType', label: 'AC / Chauffeur', placeholder: 'AC + Uniformed Driver' }
-        ],
-        EVENT_PRODUCTION: [
-            { key: 'riggingSpec', label: 'Stage / Truss Spec', placeholder: 'Aluminum Box Truss 40ft' },
-            { key: 'crewSize', label: 'Crew Members', placeholder: '12' }
-        ],
-        PRINTING_INVITATIONS: [
-            { key: 'paperFinish', label: 'Paper / Print Type', placeholder: '350GSM Foil + Digital Invite' },
-            { key: 'turnaroundDays', label: 'Turnaround (Days)', placeholder: '4' }
+        SECURITY_LOGISTICS: [
+            { key: 'crewCount', label: 'Bouncers / Marshals Count', type: 'number', placeholder: 'e.g. 15' },
+            { key: 'commsGear', label: 'Walkie-Talkies / CCTV / Barricades', placeholder: 'e.g. 20 UHF Walkies + 30 Crowd Barricades' },
+            { key: 'shiftDuration', label: 'Shift Duration (Hours)', type: 'number', placeholder: 'e.g. 12' },
+            { key: 'coverageScope', label: 'Gate & Vanity Security Scope', placeholder: 'e.g. Celebrity Escort, Perimeter & Basecamp Watch' }
         ]
     };
+
+    const MASTER_TO_LISTING_CAT = {
+        VENUE: 'VENUE_HALL',
+        STUDIO: 'VENUE_HALL',
+        PHOTOGRAPHY: 'CAMERA_GEAR',
+        SOUND_LIGHTING: 'SOUND_LIGHTING_AV',
+        CATERING: 'CATERING_CRAFT',
+        TRANSPORTATION: 'VANITY_TRANSPORT',
+        MAKEUP: 'MAKEUP_STYLING',
+        DECORATION: 'STAGE_DECOR',
+        EVENT_PRODUCTION: 'SECURITY_LOGISTICS',
+        FURNITURE_RENTAL: 'STAGE_DECOR',
+        PRINTING_INVITATIONS: 'STAGE_DECOR'
+    };
+
+    let pendingListingPhotos = [];
+    let existingListingPhotos = [];
 
     const state = {
         overview: null,
@@ -124,8 +148,8 @@
 
     function statusPillClass(st) {
         const s = String(st || '').toUpperCase();
-        if (s === 'CONFIRMED' || s === 'COMPLETED' || s === 'ACCEPTED' || s === 'ACTIVE') return 'confirmed';
-        if (s === 'IN_PROGRESS' || s === 'QUOTATION_SENT') return 'progress';
+        if (s === 'CONFIRMED' || s === 'COMPLETED' || s === 'ACCEPTED' || s === 'ACTIVE' || s === 'PAID') return 'confirmed';
+        if (s === 'IN_PROGRESS' || s === 'QUOTATION_SENT' || s === 'PARTIALLY_PAID' || s === 'ADVANCE_PAID') return 'progress';
         if (s === 'CANCELLED' || s === 'REJECTED') return 'cancelled';
         return 'pending';
     }
@@ -148,7 +172,11 @@
 
     function openCategoryWorkspace(categoryKey) {
         if (categoryKey === 'VENUE') {
-            switchToView('venues');
+            if (window.EWVendorDashboard?.openSection) {
+                window.EWVendorDashboard.openSection('venues');
+            } else {
+                switchToView('venues');
+            }
             return;
         }
         const cat = state.categories.find((c) => c.categoryKey === categoryKey);
@@ -163,19 +191,98 @@
         pill.textContent = cat.active ? 'ACTIVE' : 'PAUSED';
         pill.className = `vp-status-pill ${cat.active ? 'confirmed' : 'pending'}`;
         $('mc-listing-form-card').hidden = true;
-        renderDynamicListingSpecFields(categoryKey, {});
+        const defaultVendorCat = MASTER_TO_LISTING_CAT[categoryKey] || 'VENUE_HALL';
+        if ($('mc-l-vendor-category')) $('mc-l-vendor-category').value = defaultVendorCat;
+        renderDynamicListingSpecFields(defaultVendorCat, {});
         switchToView('category-manager');
         loadCategoryListings(categoryKey);
     }
 
-    function renderDynamicListingSpecFields(categoryKey, existingSpecs) {
-        const container = $('mc-l-dynamic-specs');
+    function renderListingPhotosPreview() {
+        const box = $('mc-l-photos-preview');
+        if (!box) return;
+        const existingHtml = existingListingPhotos.map((u, idx) => `
+            <div style="position:relative;width:72px;height:56px;border-radius:8px;overflow:hidden;border:1px solid #cbd5e1;">
+                <img src="${esc(u)}" alt="Listing photo" style="width:100%;height:100%;object-fit:cover;">
+                <button type="button" class="mc-rm-existing-photo" data-idx="${idx}" style="position:absolute;top:2px;right:2px;border:0;border-radius:999px;background:rgba(15,23,42,0.8);color:#fff;width:18px;height:18px;cursor:pointer;font-size:11px;line-height:1;">×</button>
+            </div>`).join('');
+        const pendingHtml = pendingListingPhotos.map((f, idx) => `
+            <div style="position:relative;width:72px;height:56px;border-radius:8px;overflow:hidden;border:2px dashed #7C3AED;">
+                <img src="${URL.createObjectURL(f)}" alt="${esc(f.name)}" style="width:100%;height:100%;object-fit:cover;">
+                <button type="button" class="mc-rm-pending-photo" data-idx="${idx}" style="position:absolute;top:2px;right:2px;border:0;border-radius:999px;background:rgba(124,58,237,0.9);color:#fff;width:18px;height:18px;cursor:pointer;font-size:11px;line-height:1;">×</button>
+            </div>`).join('');
+        box.innerHTML = existingHtml + pendingHtml;
+        box.querySelectorAll('.mc-rm-existing-photo').forEach((btn) => btn.addEventListener('click', () => {
+            existingListingPhotos.splice(Number(btn.dataset.idx), 1);
+            renderListingPhotosPreview();
+        }));
+        box.querySelectorAll('.mc-rm-pending-photo').forEach((btn) => btn.addEventListener('click', () => {
+            pendingListingPhotos.splice(Number(btn.dataset.idx), 1);
+            renderListingPhotosPreview();
+        }));
+    }
+
+    function renderDynamicListingSpecFields(vendorCategoryKey, existingSpecs = {}) {
+        const container = $('category-fields-container');
         if (!container) return;
-        const fields = CAT_SPEC_FIELDS[categoryKey] || [];
-        container.innerHTML = fields.map((f) => {
-            const val = existingSpecs && existingSpecs[f.key] ? existingSpecs[f.key] : '';
-            return `<div class="field-group"><label>${esc(f.label)}</label><input type="text" class="mc-spec-input" data-spec-key="${esc(f.key)}" value="${esc(val)}" placeholder="${esc(f.placeholder)}"></div>`;
-        }).join('');
+        container.innerHTML = '';
+        const resolvedKey = CAT_SPEC_FIELDS[vendorCategoryKey]
+            ? vendorCategoryKey
+            : (MASTER_TO_LISTING_CAT[vendorCategoryKey] || 'VENUE_HALL');
+        const fields = CAT_SPEC_FIELDS[resolvedKey] || [];
+        if (!fields.length) return;
+
+        const heading = document.createElement('div');
+        heading.className = 'field-group full';
+        heading.style.marginBottom = '2px';
+        heading.innerHTML = `<strong style="font-size:0.86rem;color:#7C3AED;">${esc(resolvedKey.replace(/_/g, ' '))} Specific Details</strong>`;
+        container.appendChild(heading);
+
+        fields.forEach((f) => {
+            const val = existingSpecs && existingSpecs[f.key] != null ? existingSpecs[f.key] : '';
+            const grp = document.createElement('div');
+            grp.className = 'field-group';
+            grp.innerHTML = `
+                <label for="mc-spec-${esc(f.key)}">${esc(f.label)}</label>
+                <input type="${esc(f.type || 'text')}" id="mc-spec-${esc(f.key)}" class="mc-cat-spec-input" data-spec-key="${esc(f.key)}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}">
+            `;
+            container.appendChild(grp);
+        });
+    }
+
+    function openEditListing(item) {
+        if (!item) return;
+        const resolvedVendorCat = item.vendorCategory && CAT_SPEC_FIELDS[item.vendorCategory]
+            ? item.vendorCategory
+            : (MASTER_TO_LISTING_CAT[item.categoryKey] || 'VENUE_HALL');
+        let specs = item.specifications || {};
+        if ((!specs || !Object.keys(specs).length) && item.specsJson) {
+            try { specs = JSON.parse(item.specsJson) || {}; } catch (_) { specs = {}; }
+        }
+        const matchedCat = state.categories.find((c) => c.categoryKey === item.categoryKey);
+        if (matchedCat) state.activeCategory = matchedCat;
+        switchToView('category-manager');
+
+        $('mc-listing-form-title').textContent = `Edit Listing — ${item.title}`;
+        $('mc-listing-submit-btn').textContent = 'Update Listing';
+        $('mc-listing-id').value = item.id || '';
+        $('mc-l-vendor-category').value = resolvedVendorCat;
+        $('mc-l-title').value = item.title || '';
+        $('mc-l-subtype').value = item.subType || '';
+        $('mc-l-price').value = item.price != null ? item.price : '';
+        $('mc-l-unit').value = item.pricingUnit || 'PER_DAY';
+        $('mc-l-cap').value = item.capacityOrQty || 1;
+        $('mc-l-city').value = item.city || '';
+        $('mc-l-desc').value = item.description || '';
+
+        pendingListingPhotos = [];
+        existingListingPhotos = Array.isArray(item.photos) ? [...item.photos] : (() => {
+            try { return JSON.parse(item.mediaUrlsJson || '[]') || []; } catch (_) { return []; }
+        })();
+        renderListingPhotosPreview();
+        renderDynamicListingSpecFields(resolvedVendorCat, specs);
+        $('mc-listing-form-card').hidden = false;
+        $('mc-listing-form-card').scrollIntoView({ behavior: 'smooth' });
     }
 
     async function loadCategoryListings(categoryKey) {
@@ -189,22 +296,32 @@
                 return;
             }
             container.innerHTML = `<table class="vp-table">
-                <thead><tr><th>Title</th><th>Sub-Type</th><th>City</th><th>Price</th><th>Unit</th><th>Qty/Cap</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Title &amp; Specifications</th><th>Vendor Category</th><th>City</th><th>Price</th><th>Photos</th><th>Actions</th></tr></thead>
                 <tbody>
-                    ${items.map((it) => `<tr>
-                        <td><strong>${esc(it.title)}</strong><br><small style="color:#6E6A85;">${esc(it.description || '')}</small></td>
-                        <td>${esc(it.subType || 'Standard')}</td>
+                    ${items.map((it) => {
+                        const specs = it.specifications || (() => { try { return JSON.parse(it.specsJson || '{}') || {}; } catch (_) { return {}; } })();
+                        const specPreview = Object.entries(specs).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(' · ');
+                        const photoCount = Array.isArray(it.photos) ? it.photos.length : 0;
+                        return `<tr>
+                        <td><strong>${esc(it.title)}</strong><br><small style="color:#6E6A85;">${esc(it.description || '')}</small>${specPreview ? `<br><small style="color:#7C3AED;">${esc(specPreview)}</small>` : ''}</td>
+                        <td><span class="vp-status-pill confirmed">${esc(it.vendorCategory || it.categoryKey || 'Standard')}</span></td>
                         <td>${esc(it.city || '-')}</td>
-                        <td><strong>${money(it.price)}</strong></td>
-                        <td>${esc(it.pricingUnit || 'PER_DAY')}</td>
-                        <td>${esc(it.capacityOrQty || 1)}</td>
-                        <td>
+                        <td><strong>${money(it.price)}</strong> / ${esc(it.pricingUnit || 'PER_DAY')}</td>
+                        <td>📷 ${photoCount}</td>
+                        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button type="button" class="vp-btn-outline mc-edit-listing" data-id="${it.id}" style="padding:4px 10px;font-size:0.74rem;">Edit</button>
                             <button type="button" class="vp-btn-outline mc-del-listing" data-id="${it.id}" style="padding:4px 10px;font-size:0.74rem;color:#EF4444;border-color:#FECACA;">Delete</button>
                         </td>
-                    </tr>`).join('')}
+                    </tr>`; }).join('')}
                 </tbody>
             </table>`;
 
+            container.querySelectorAll('.mc-edit-listing').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const row = items.find((x) => String(x.id) === btn.dataset.id);
+                    if (row) openEditListing(row);
+                });
+            });
             container.querySelectorAll('.mc-del-listing').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     if (!confirm('Delete this listing?')) return;
@@ -318,6 +435,15 @@
         }
     }
 
+    function formatLinkInline(val) {
+        const s = String(val || '').trim();
+        if (!s) return '';
+        const url = /^www\./i.test(s) ? 'https://' + s : s;
+        return /^https?:\/\//i.test(url)
+            ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:#be123c;font-weight:600;">${esc(s)} ↗</a>`
+            : esc(s);
+    }
+
     async function loadUnifiedBookings() {
         const host = $('mc-unified-bookings-table');
         if (!host) return;
@@ -330,30 +456,38 @@
         if (q) params.set('q', q);
 
         try {
-            const rows = await api(`/api/vendor/multi/bookings?${params.toString()}`);
+            const [rows, studios] = await Promise.all([
+                api(`/api/vendor/multi/bookings?${params.toString()}`),
+                (window.EWCastingShowcase ? window.EWCastingShowcase.fetchStudios(false).catch(() => []) : Promise.resolve([]))
+            ]);
             state.bookings = rows;
             if (!rows.length) {
                 host.innerHTML = '<p style="color:#6E6A85;">No bookings match the selected filters.</p>';
                 return;
             }
             host.innerHTML = `<table class="vp-table">
-                <thead><tr><th>Code</th><th>Category</th><th>Service</th><th>Client</th><th>Event Date</th><th>Amount</th><th>Status</th><th>Update</th></tr></thead>
+                <thead><tr><th>Code</th><th>Category</th><th>Service</th><th>Client</th><th>Dates &amp; Meeting Details</th><th>Amount</th><th>Status</th><th>Update</th></tr></thead>
                 <tbody>
-                    ${rows.map((r) => `<tr>
-                        <td><strong>${esc(r.bookingCode)}</strong></td>
+                    ${rows.map((r) => {
+                        const emailLower = String(r.customerEmail || '').trim().toLowerCase();
+                        const studio = (studios || []).find((s) =>
+                            String(s.companyEmail || '').trim().toLowerCase() === emailLower
+                            || String(s.companyName || '').trim().toLowerCase() === String(r.customerName || '').trim().toLowerCase());
+                        return `<tr>
+                        <td><strong>${esc(r.bookingCode)}</strong>${studio ? '<br><span style="font-size:11px;color:#7C3AED;font-weight:700;">Casting Studio</span>' : ''}</td>
                         <td>${esc(r.categoryName)}</td>
-                        <td>${esc(r.serviceTitle)}</td>
-                        <td>${esc(r.customerName)}<br><small style="color:#6E6A85;">${esc(r.customerEmail || '')}</small></td>
-                        <td>${esc(r.eventDate || '-')}</td>
-                        <td><strong>${money(r.amount)}</strong></td>
+                        <td><strong>${esc(r.serviceTitle)}</strong></td>
+                        <td>${esc(r.customerName)}<br><small style="color:#6E6A85;">${esc(r.customerEmail || '')}</small>${studio ? `<br><button type="button" class="vp-btn-outline mc-open-studio-btn" data-sid="${studio.id}" style="padding:2px 8px;font-size:0.72rem;margin-top:4px;">Explore Company →</button>` : ''}</td>
+                        <td>${esc(r.eventDate || '-')}${r.endDate ? ` → ${esc(r.endDate)}` : ''}${r.projectLocation ? `<br><small>📍 ${esc(r.projectLocation)}</small>` : ''}${r.meetingScheduledAt ? `<br><small>📅 Meet: ${esc(r.meetingScheduledAt.replace('T', ' ').slice(0, 16))}</small>` : ''}${r.meetingLinkOrPlace ? `<br><small>🔗 ${formatLinkInline(r.meetingLinkOrPlace)}</small>` : ''}${r.requirements ? `<br><small style="color:#475569;">${esc(r.requirements).slice(0, 90)}</small>` : ''}</td>
+                        <td><strong>${money(r.amount)}</strong>${Number(r.advancePaid || 0) > 0 ? `<br><small style="color:#059669;">Paid: ${money(r.advancePaid)}</small>` : ''}<br><span class="vp-status-pill ${statusPillClass(r.paymentStatus)}" style="font-size:0.68rem;">${esc(r.paymentStatus || 'PENDING')}</span></td>
                         <td><span class="vp-status-pill ${statusPillClass(r.status)}">${esc(r.status)}</span></td>
                         <td>
                             ${(() => {
                                 const st = String(r.status || '').toUpperCase();
                                 const isTerminal = ['COMPLETED', 'CANCELLED', 'REJECTED', 'DECLINED'].includes(st);
-                                const quoteSent = ['QUOTATION_SENT', 'ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED', 'DECLINED'].includes(st);
+                                const quoteSent = ['QUOTATION_SENT', 'ACCEPTED', 'ON_HOLD', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED', 'DECLINED'].includes(st);
                                 const selHtml = r.source !== 'LEGACY_BOOKING' ? `<select class="vp-range-select mc-bk-status-sel" data-src="${esc(r.source)}" data-id="${r.id}" ${isTerminal ? 'disabled' : ''} style="padding:4px 8px;font-size:0.76rem;">
-                                    ${['ENQUIRY','PENDING','QUOTATION_SENT','CONFIRMED','IN_PROGRESS','COMPLETED','CANCELLED'].map((opt) =>
+                                    ${['ENQUIRY','PENDING','QUOTATION_SENT','ON_HOLD','CONFIRMED','IN_PROGRESS','COMPLETED','CANCELLED'].map((opt) =>
                                         `<option value="${opt}" ${r.status === opt ? 'selected' : ''}>${opt}</option>`
                                     ).join('')}
                                 </select>` : '<small>Legacy</small>';
@@ -361,9 +495,17 @@
                                 return selHtml + qtnHtml;
                             })()}
                         </td>
-                    </tr>`).join('')}
+                    </tr>`; }).join('')}
                 </tbody>
             </table>`;
+
+            host.querySelectorAll('.mc-open-studio-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (window.EWCastingShowcase?.openStudioProfileById) {
+                        window.EWCastingShowcase.openStudioProfileById(Number(btn.dataset.sid));
+                    }
+                });
+            });
 
             host.querySelectorAll('.mc-bk-status-sel').forEach((sel) => {
                 sel.addEventListener('change', async () => {
@@ -401,7 +543,7 @@
                 return;
             }
             host.innerHTML = `<table class="vp-table">
-                <thead><tr><th>Code</th><th>Category</th><th>Service / Venue</th><th>Client</th><th>Event Date</th><th>Amount</th><th>Status</th></tr></thead>
+                <thead><tr><th>Code</th><th>Category</th><th>Service / Venue</th><th>Client</th><th>Event Date</th><th>Amount</th><th>Advance / Paid</th><th>Status</th></tr></thead>
                 <tbody>
                     ${rows.map((q) => `<tr>
                         <td><strong>${esc(q.quotationCode)}</strong></td>
@@ -410,6 +552,7 @@
                         <td>${esc(q.customerName)}</td>
                         <td>${esc(q.eventDate || '-')}</td>
                         <td><strong>${money(q.amount)}</strong></td>
+                        <td>Adv Req: ${money(q.advanceAmount || 0)}<br><small style="color:#059669;">Paid: ${money(q.paidAmount || 0)}</small> <span class="vp-status-pill ${statusPillClass(q.paymentStatus || 'PENDING')}" style="font-size:0.66rem;">${esc(q.paymentStatus || 'PENDING')}</span></td>
                         <td><span class="vp-status-pill ${statusPillClass(q.status)}">${esc(q.status)}</span></td>
                     </tr>`).join('')}
                 </tbody>
@@ -463,16 +606,22 @@
                 return;
             }
             host.innerHTML = `<table class="vp-table">
-                <thead><tr><th>Booking Code</th><th>Category</th><th>Client</th><th>Amount</th><th>Booking Status</th><th>Payment</th></tr></thead>
+                <thead><tr><th>Booking Code</th><th>Category</th><th>Client</th><th>Amount &amp; Paid</th><th>Transaction Ref</th><th>Booking Status</th><th>Payment Status</th></tr></thead>
                 <tbody>
-                    ${rows.map((r) => `<tr>
+                    ${rows.map((r) => {
+                        const paySt = String(r.paymentStatus || 'PENDING').toUpperCase();
+                        const amt = Number(r.amount || 0);
+                        const paid = paySt === 'PAID' && Number(r.advancePaid || 0) === 0 ? amt : Number(r.advancePaid || 0);
+                        return `<tr>
                         <td><strong>${esc(r.bookingCode)}</strong></td>
                         <td>${esc(r.categoryName)}</td>
                         <td>${esc(r.customerName)}</td>
-                        <td><strong>${money(r.amount)}</strong></td>
+                        <td><strong>${money(amt)}</strong>${paid > 0 ? `<br><small style="color:#059669;">Paid: ${money(paid)}</small>` : ''}</td>
+                        <td>${r.transactionReference ? `<span style="font-family:monospace;font-size:0.78rem;">${esc(r.transactionReference)}</span>${r.paymentMethod ? `<br><small style="color:#6E6A85;">${esc(r.paymentMethod)}</small>` : ''}` : '<span style="color:#6E6A85;">—</span>'}</td>
                         <td><span class="vp-status-pill ${statusPillClass(r.status)}">${esc(r.status)}</span></td>
-                        <td>${esc(r.paymentStatus || 'PENDING')}</td>
-                    </tr>`).join('')}
+                        <td><span class="vp-status-pill ${statusPillClass(paySt)}">${esc(paySt)}</span></td>
+                    </tr>`;
+                    }).join('')}
                 </tbody>
             </table>`;
         } catch (err) {
@@ -547,7 +696,7 @@
             const nonVenue = state.categories.find((c) => c.categoryKey !== 'VENUE');
             if (nonVenue) {
                 openCategoryWorkspace(nonVenue.categoryKey);
-                $('mc-listing-form-card').hidden = false;
+                $('mc-cat-open-add-listing')?.click();
             } else {
                 switchToView('venues');
             }
@@ -567,9 +716,27 @@
         });
 
         // Category workspace forms
+        $('mc-l-vendor-category')?.addEventListener('change', (e) => {
+            renderDynamicListingSpecFields(e.target.value, {});
+        });
+        $('mc-l-photos')?.addEventListener('change', (e) => {
+            Array.from(e.target.files || []).forEach((f) => {
+                if (existingListingPhotos.length + pendingListingPhotos.length < 12) pendingListingPhotos.push(f);
+            });
+            e.target.value = '';
+            renderListingPhotosPreview();
+        });
         $('mc-cat-open-add-listing')?.addEventListener('click', () => {
             $('mc-listing-id').value = '';
             $('mc-listing-form').reset();
+            $('mc-listing-form-title').textContent = 'Add New Listing / Package';
+            $('mc-listing-submit-btn').textContent = 'Save Listing';
+            pendingListingPhotos = [];
+            existingListingPhotos = [];
+            renderListingPhotosPreview();
+            const defaultCat = MASTER_TO_LISTING_CAT[state.activeCategory?.categoryKey] || 'VENUE_HALL';
+            if ($('mc-l-vendor-category')) $('mc-l-vendor-category').value = defaultCat;
+            renderDynamicListingSpecFields(defaultCat, {});
             $('mc-listing-form-card').hidden = false;
         });
         $('mc-listing-cancel-btn')?.addEventListener('click', () => {
@@ -600,15 +767,17 @@
 
         $('mc-listing-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!state.activeCategory) return;
-            const specs = {};
-            document.querySelectorAll('#mc-l-dynamic-specs .mc-spec-input').forEach((inp) => {
-                if (inp.value.trim()) specs[inp.dataset.specKey] = inp.value.trim();
+            const listingId = $('mc-listing-id').value;
+            const vendorCategory = $('mc-l-vendor-category')?.value || 'VENUE_HALL';
+            const specifications = {};
+            document.querySelectorAll('#category-fields-container .mc-cat-spec-input').forEach((inp) => {
+                if (inp.value.trim()) specifications[inp.dataset.specKey] = inp.value.trim();
             });
-            await api('/api/vendor/multi/listings', {
-                method: 'POST',
+            const saved = await api(listingId ? `/api/vendor/multi/listings/${listingId}` : '/api/vendor/multi/listings', {
+                method: listingId ? 'PUT' : 'POST',
                 body: JSON.stringify({
-                    categoryKey: state.activeCategory.categoryKey,
+                    vendorCategory,
+                    categoryKey: state.activeCategory?.categoryKey || vendorCategory,
                     title: $('mc-l-title').value.trim(),
                     subType: $('mc-l-subtype').value.trim(),
                     price: Number($('mc-l-price').value || 0),
@@ -616,12 +785,28 @@
                     capacityOrQty: Number($('mc-l-cap').value || 1),
                     city: $('mc-l-city').value.trim(),
                     description: $('mc-l-desc').value.trim(),
-                    specsJson: JSON.stringify(specs)
+                    specifications,
+                    specsJson: JSON.stringify(specifications),
+                    photos: existingListingPhotos,
+                    mediaUrlsJson: JSON.stringify(existingListingPhotos)
                 })
             });
+            if (pendingListingPhotos.length > 0 && saved?.id) {
+                const fd = new FormData();
+                pendingListingPhotos.forEach((f) => fd.append('files', f));
+                await fetch(`/api/vendor/multi/listings/${saved.id}/photos`, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: fd
+                });
+            }
+            pendingListingPhotos = [];
+            existingListingPhotos = [];
+            renderListingPhotosPreview();
             $('mc-listing-form').reset();
+            $('mc-listing-id').value = '';
             $('mc-listing-form-card').hidden = true;
-            await loadCategoryListings(state.activeCategory.categoryKey);
+            await loadCategoryListings(saved?.categoryKey || state.activeCategory?.categoryKey);
             await loadOverview();
         });
 
@@ -656,6 +841,7 @@
             const nav = e.target.closest('[data-view], [data-jump]');
             if (!nav) return;
             const target = nav.dataset.view || nav.dataset.jump;
+            if (target === 'venues' && window.EWVendorDashboard?.loadVenues) window.EWVendorDashboard.loadVenues();
             if (target === 'unified-bookings') loadUnifiedBookings();
             if (target === 'booking-requests') loadBookingRequests();
             if (target === 'all-listings') loadAllListings();
@@ -736,24 +922,89 @@
         if (!host) return;
         const cat = $('mc-all-listings-cat-filter')?.value || '';
         try {
-            const rows = await api(`/api/vendor/multi/listings${cat ? '?categoryKey=' + encodeURIComponent(cat) : ''}`);
-            if (!rows.length) {
-                host.innerHTML = '<p style="color:#6E6A85;">No service listings yet. Click any category in MY CATEGORIES to add listings.</p>';
-                return;
-            }
-            host.innerHTML = `<table class="vp-table">
-                <thead><tr><th>Category</th><th>Listing Title</th><th>City</th><th>Price</th><th>Unit</th><th>Status</th></tr></thead>
+            const [rows, catServices, regVenues] = await Promise.all([
+                api(`/api/vendor/multi/listings${cat ? '?categoryKey=' + encodeURIComponent(cat) : ''}`),
+                api('/api/category-vendors/services').catch(() => []),
+                (!cat || cat === 'VENUE') ? api('/api/vendor/venues').catch(() => []) : Promise.resolve([])
+            ]);
+            const venuesHtml = regVenues.length ? `
+                <div style="margin-bottom:20px;">
+                    <h4 style="margin:0 0 10px;">Registered Venues &amp; Halls (${regVenues.length})</h4>
+                    <table class="vp-table">
+                        <thead><tr><th>Venue Name</th><th>Type &amp; Category</th><th>City / Location</th><th>Day Price</th><th>Status</th><th>Action</th></tr></thead>
+                        <tbody>
+                            ${regVenues.map((v) => `<tr>
+                                <td><strong>${esc(v.venueName)}</strong></td>
+                                <td>${esc(v.venueType || 'Venue')} • ${esc(v.venueCategory || 'Indoor')}</td>
+                                <td>${esc(v.city || '-')}</td>
+                                <td><strong>${money(v.pricePerDay || 0)}</strong> / Day</td>
+                                <td><span class="vp-status-pill ${v.active ? 'confirmed' : 'pending'}">${v.active ? 'ACTIVE' : 'INACTIVE'}</span></td>
+                                <td><button type="button" class="vp-btn-outline mc-open-venues-tab" style="padding:4px 10px;font-size:0.74rem;">Manage in Venues →</button></td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>` : '';
+            const multiHtml = rows.length ? `<table class="vp-table">
+                <thead><tr><th>Category</th><th>Listing Title &amp; Specs</th><th>City</th><th>Price</th><th>Photos</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
-                    ${rows.map((r) => `<tr>
-                        <td><strong>${esc(r.categoryName)}</strong></td>
-                        <td>${esc(r.title)}<br><small style="color:#6E6A85;">${esc(r.subType || '')}</small></td>
+                    ${rows.map((r) => {
+                        const specs = r.specifications || (() => { try { return JSON.parse(r.specsJson || '{}') || {}; } catch (_) { return {}; } })();
+                        const specPreview = Object.entries(specs).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(' · ');
+                        const pLen = Array.isArray(r.photos) ? r.photos.length : 0;
+                        return `<tr>
+                        <td><strong>${esc(r.vendorCategory || r.categoryName)}</strong></td>
+                        <td><strong>${esc(r.title)}</strong><br><small style="color:#6E6A85;">${esc(r.subType || '')}</small>${specPreview ? `<br><small style="color:#7C3AED;">${esc(specPreview)}</small>` : ''}</td>
                         <td>${esc(r.city || '-')}</td>
-                        <td><strong>${money(r.price)}</strong></td>
-                        <td>${esc(r.pricingUnit || 'PER_DAY')}</td>
+                        <td><strong>${money(r.price)}</strong> / ${esc(r.pricingUnit || 'PER_DAY')}</td>
+                        <td>📷 ${pLen}</td>
                         <td><span class="vp-status-pill ${r.available ? 'confirmed' : 'pending'}">${r.available ? 'AVAILABLE' : 'PAUSED'}</span></td>
-                    </tr>`).join('')}
+                        <td><button type="button" class="vp-btn-outline mc-all-edit-listing" data-id="${r.id}" style="padding:4px 10px;font-size:0.74rem;">Edit</button></td>
+                    </tr>`; }).join('')}
                 </tbody>
-            </table>`;
+            </table>` : '<p style="color:#6E6A85;">No multi-category listings yet. Click any category in MY CATEGORIES to add listings.</p>';
+
+            const catSvcHtml = catServices.length ? `
+                <div style="margin-top:20px;">
+                    <h4 style="margin:0 0 10px;">Production Service Packages — Photos, Videos &amp; Client Facility Information (${catServices.length})</h4>
+                    <table class="vp-table">
+                        <thead><tr><th>Category</th><th>Service Package</th><th>Price</th><th>Media</th><th>Client Info</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            ${catServices.map((s) => {
+                                const pCount = (s.photos || []).length;
+                                const vCount = (s.videos || []).length;
+                                return `<tr>
+                                    <td>${esc(s.vendorCategory || s.category || 'Service')}</td>
+                                    <td><strong>${esc(s.serviceName)}</strong><br><small style="color:#6E6A85;">${esc(s.location || '')}</small></td>
+                                    <td><strong>${money(s.price)}</strong> / ${esc(s.pricingUnit || 'PER_DAY')}</td>
+                                    <td>📷 ${pCount} · 🎬 ${vCount}</td>
+                                    <td>${s.customerUpdateInfo?.hasInfo ? '<span class="vp-status-pill confirmed">Updated ✓</span>' : '<span class="vp-status-pill pending">Default</span>'}</td>
+                                    <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <button type="button" class="vp-btn-outline mc-svc-media-btn" data-sid="${s.id}" style="padding:4px 9px;font-size:0.75rem;">📷 Photos &amp; Videos</button>
+                                        <button type="button" class="vp-btn-primary mc-svc-info-btn" data-sid="${s.id}" style="padding:4px 9px;font-size:0.75rem;">📋 Update Info</button>
+                                    </td>
+                                </tr>`;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>` : '';
+
+            host.innerHTML = venuesHtml + multiHtml + catSvcHtml;
+            host.querySelectorAll('.mc-open-venues-tab').forEach((b) => b.addEventListener('click', () => {
+                if (window.EWVendorDashboard?.openSection) window.EWVendorDashboard.openSection('venues');
+                else switchToView('venues');
+            }));
+            host.querySelectorAll('.mc-all-edit-listing').forEach((b) => b.addEventListener('click', () => {
+                const r = rows.find((x) => String(x.id) === b.dataset.id);
+                if (r) openEditListing(r);
+            }));
+            host.querySelectorAll('.mc-svc-media-btn').forEach((b) => b.addEventListener('click', () => {
+                const s = catServices.find((x) => String(x.id) === b.dataset.sid);
+                if (s) openServiceMediaModal(s, loadAllListings);
+            }));
+            host.querySelectorAll('.mc-svc-info-btn').forEach((b) => b.addEventListener('click', () => {
+                const s = catServices.find((x) => String(x.id) === b.dataset.sid);
+                if (s) openServiceClientInfoModal(s, loadAllListings);
+            }));
         } catch (err) {
             host.innerHTML = `<p style="color:#EF4444;">${esc(err.message)}</p>`;
         }
@@ -763,30 +1014,45 @@
         const host = $('mc-booking-requests-table');
         if (!host) return;
         try {
-            const all = await api('/api/vendor/multi/bookings');
+            const [all, studios] = await Promise.all([
+                api('/api/vendor/multi/bookings'),
+                (window.EWCastingShowcase ? window.EWCastingShowcase.fetchStudios(false).catch(() => []) : Promise.resolve([]))
+            ]);
             const rows = all.filter((r) => ['NEW_REQUEST', 'PENDING', 'UNDER_REVIEW', 'ENQUIRY'].includes(String(r.status || '').toUpperCase()));
             if (!rows.length) {
                 host.innerHTML = '<p style="color:#6E6A85;">No pending booking requests right now.</p>';
                 return;
             }
             host.innerHTML = `<table class="vp-table">
-                <thead><tr><th>Code</th><th>Category</th><th>Service</th><th>Client</th><th>Event Date</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Code</th><th>Category</th><th>Service</th><th>Client</th><th>Dates &amp; Meeting Details</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
-                    ${rows.map((r) => `<tr>
+                    ${rows.map((r) => {
+                        const emailLower = String(r.customerEmail || '').trim().toLowerCase();
+                        const studio = (studios || []).find((s) =>
+                            String(s.companyEmail || '').trim().toLowerCase() === emailLower
+                            || String(s.companyName || '').trim().toLowerCase() === String(r.customerName || '').trim().toLowerCase());
+                        return `<tr>
                         <td><strong>${esc(r.bookingCode)}</strong></td>
                         <td>${esc(r.categoryName)}</td>
-                        <td>${esc(r.serviceTitle)}</td>
-                        <td>${esc(r.customerName)}</td>
-                        <td>${esc(r.eventDate || '-')}</td>
+                        <td><strong>${esc(r.serviceTitle)}</strong></td>
+                        <td>${esc(r.customerName)}${studio ? `<br><button type="button" class="vp-btn-outline mc-req-studio-btn" data-sid="${studio.id}" style="padding:2px 8px;font-size:0.72rem;margin-top:4px;">Explore Company →</button>` : ''}</td>
+                        <td>${esc(r.eventDate || '-')}${r.endDate ? ` → ${esc(r.endDate)}` : ''}${r.projectLocation ? `<br><small>📍 ${esc(r.projectLocation)}</small>` : ''}${r.meetingScheduledAt ? `<br><small>📅 Meet: ${esc(r.meetingScheduledAt.replace('T', ' ').slice(0, 16))}</small>` : ''}${r.meetingLinkOrPlace ? `<br><small>🔗 ${formatLinkInline(r.meetingLinkOrPlace)}</small>` : ''}${r.requirements ? `<br><small style="color:#475569;">${esc(r.requirements).slice(0, 90)}</small>` : ''}</td>
                         <td><strong>${money(r.amount)}</strong></td>
                         <td><span class="vp-status-pill pending">${esc(r.status)}</span></td>
                         <td>
                             ${r.source === 'CATEGORY_BOOKING' ? `<button type="button" class="vp-btn-primary mc-req-send-quote" data-id="${r.id}" style="padding:5px 10px;font-size:0.76rem;">Send Quote</button>` : `<button type="button" class="vp-btn-outline" data-jump="enquiries" style="padding:5px 10px;font-size:0.76rem;">Venue Enquiry</button>`}
                         </td>
-                    </tr>`).join('')}
+                    </tr>`; }).join('')}
                 </tbody>
             </table>`;
 
+            host.querySelectorAll('.mc-req-studio-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (window.EWCastingShowcase?.openStudioProfileById) {
+                        window.EWCastingShowcase.openStudioProfileById(Number(btn.dataset.sid));
+                    }
+                });
+            });
             host.querySelectorAll('.mc-req-send-quote').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const row = rows.find((x) => String(x.id) === btn.dataset.id && x.source === 'CATEGORY_BOOKING');
@@ -798,6 +1064,135 @@
         }
     }
 
+    function openServiceMediaModal(svc, onRefresh) {
+        const modal = $('ew-modal'), title = $('ew-modal-title'), body = $('ew-modal-body');
+        if (!modal || !title || !body) return;
+        const render = (currentSvc) => {
+            const photos = Array.isArray(currentSvc.photos) ? currentSvc.photos : [];
+            const videos = Array.isArray(currentSvc.videos) ? currentSvc.videos : [];
+            title.textContent = `Service Photos & Videos — ${currentSvc.serviceName}`;
+            body.innerHTML = `
+                <div style="display:grid;gap:14px;">
+                    <form id="mc-svc-photo-upload" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <input type="file" id="mc-svc-photo-files" accept="image/*" multiple style="flex:1;">
+                        <button type="submit" class="vp-btn-primary">Upload Photos</button>
+                    </form>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                        ${photos.map((u) => {
+                            const fn = u.split('/').pop();
+                            return `<div style="position:relative;width:96px;height:76px;border-radius:8px;overflow:hidden;border:1px solid #cbd5e1;">
+                                <img src="${esc(u)}" style="width:100%;height:100%;object-fit:cover;">
+                                <button type="button" class="mc-svc-del-photo" data-fn="${esc(fn)}" style="position:absolute;top:2px;right:2px;border:0;border-radius:999px;background:rgba(15,23,42,0.8);color:#fff;width:20px;height:20px;cursor:pointer;">×</button>
+                            </div>`;
+                        }).join('') || '<small style="color:#6E6A85;">No service photos uploaded yet.</small>'}
+                    </div>
+                    <form id="mc-svc-video-upload" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;">
+                        <input type="file" id="mc-svc-video-files" accept="video/*" multiple>
+                        <input type="url" id="mc-svc-video-link" placeholder="Or paste YouTube / Vimeo / MP4 URL">
+                        <button type="submit" class="vp-btn-primary">Add Video</button>
+                    </form>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                        ${videos.map((vUrl) => `<div style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;display:flex;align-items:center;gap:6px;background:#faf8f5;font-size:12px;">
+                            <span>🎬 ${esc(vUrl.slice(-36))}</span>
+                            <button type="button" class="mc-svc-del-video" data-target="${esc(vUrl)}" style="border:0;background:none;color:#EF4444;cursor:pointer;font-weight:700;">×</button>
+                        </div>`).join('') || '<small style="color:#6E6A85;">No demo videos added yet.</small>'}
+                    </div>
+                </div>`;
+            modal.hidden = false;
+            body.querySelector('#mc-svc-photo-upload')?.addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                const files = Array.from(body.querySelector('#mc-svc-photo-files')?.files || []);
+                if (!files.length) return alert('Select at least one image.');
+                const fd = new FormData();
+                files.forEach((f) => fd.append('files', f));
+                const res = await fetch(`/api/category-vendors/services/${currentSvc.id}/photos`, { method: 'POST', credentials: 'include', body: fd });
+                if (!res.ok) return alert('Photo upload failed.');
+                const updated = await res.json();
+                render(updated);
+                if (typeof onRefresh === 'function') await onRefresh();
+            });
+            body.querySelectorAll('.mc-svc-del-photo').forEach((btn) => btn.addEventListener('click', async () => {
+                const updated = await api(`/api/category-vendors/services/${currentSvc.id}/photos/${encodeURIComponent(btn.dataset.fn)}`, { method: 'DELETE' });
+                render(updated);
+                if (typeof onRefresh === 'function') await onRefresh();
+            }));
+            body.querySelector('#mc-svc-video-upload')?.addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                const files = Array.from(body.querySelector('#mc-svc-video-files')?.files || []);
+                const url = body.querySelector('#mc-svc-video-link')?.value.trim() || '';
+                if (!files.length && !url) return alert('Select a video file or enter a video URL.');
+                const fd = new FormData();
+                files.forEach((f) => fd.append('files', f));
+                if (url) fd.append('videoUrl', url);
+                const res = await fetch(`/api/category-vendors/services/${currentSvc.id}/videos`, { method: 'POST', credentials: 'include', body: fd });
+                if (!res.ok) return alert('Video upload failed.');
+                const updated = await res.json();
+                render(updated);
+                if (typeof onRefresh === 'function') await onRefresh();
+            });
+            body.querySelectorAll('.mc-svc-del-video').forEach((btn) => btn.addEventListener('click', async () => {
+                const updated = await api(`/api/category-vendors/services/${currentSvc.id}/videos?target=${encodeURIComponent(btn.dataset.target)}`, { method: 'DELETE' });
+                render(updated);
+                if (typeof onRefresh === 'function') await onRefresh();
+            }));
+        };
+        render(svc);
+    }
+
+    function openServiceClientInfoModal(svc, onRefresh) {
+        const modal = $('ew-modal'), title = $('ew-modal-title'), body = $('ew-modal-body');
+        if (!modal || !title || !body) return;
+        const info = svc?.customerUpdateInfo || {};
+        const formats = ['WhatsApp Quote / Brief', 'Email Rate Card', 'Production Checklist'];
+        title.textContent = `Update Service Info — ${svc.serviceName}`;
+        body.innerHTML = `
+            <form id="mc-svc-ci-form" class="form-grid" style="gap:10px;">
+                <div class="field-group"><label>Service / Package &amp; Category</label><input type="text" id="msci-name" value="${esc(info.serviceOrVenueNameType || `${svc.serviceName} (${svc.vendorCategory || svc.category || ''})`)}"></div>
+                <div class="field-group"><label>Availability &amp; Shift Hours</label><input type="text" id="msci-hours" value="${esc(info.availabilityAndHours || '')}" placeholder="e.g., 6:00 AM – 10:00 PM | Overtime ₹.../hr"></div>
+                <div class="field-group full"><label>Service Location / Outstation Coverage (+ Maps Link)</label><input type="text" id="msci-loc" value="${esc(info.locationAndMapOrCoverage || svc.location || '')}" placeholder="Warehouse address + outstation travel coverage"></div>
+                <div class="field-group"><label>Setup, Rigging &amp; Crew Space Included</label><input type="text" id="msci-space" value="${esc(info.spaceAndSetupFacilities || '')}" placeholder="Crew team size, vanity/rig setup, backup unit"></div>
+                <div class="field-group"><label>Technical Specs, Power &amp; Gear</label><input type="text" id="msci-tech" value="${esc(info.technicalPowerAv || '')}" placeholder="Camera/lighting specs, generator kVA, mics, LED pitch"></div>
+                <div class="field-group"><label>Crew Hospitality / Meals / Transport</label><input type="text" id="msci-catering" value="${esc(info.cateringAndCrewSupport || '')}" placeholder="Crew refreshments included / travel carrier provided"></div>
+                <div class="field-group"><label>Logistics, Truck Access &amp; Site Security</label><input type="text" id="msci-parking" value="${esc(info.parkingAccessSecurity || '')}" placeholder="Loading van access, operator insurance, gate pass"></div>
+                <div class="field-group full"><label>Booking Terms, Rates &amp; Recent Updates</label><textarea id="msci-terms" rows="2" placeholder="Shift pricing, advance %, cancellation/fuel terms">${esc(info.bookingTermsAndUpdates || '')}</textarea></div>
+                <div class="field-group"><label>Service Coordinator Contact</label><input type="text" id="msci-contact" value="${esc(info.coordinatorContact || '')}" placeholder="Coordinator Name, Phone/WhatsApp"></div>
+                <div class="field-group"><label>Share Format</label><select id="msci-format">${formats.map((f) => `<option value="${esc(f)}"${(info.shareFormat || 'WhatsApp Quote / Brief') === f ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+                <div class="btn-row full">
+                    <button type="submit" class="vp-btn-primary">Save &amp; Publish Service Info</button>
+                    <button type="button" id="msci-copy" class="vp-btn-outline">📋 Copy Brief</button>
+                </div>
+            </form>`;
+        modal.hidden = false;
+        const readP = () => ({
+            serviceOrVenueNameType: body.querySelector('#msci-name')?.value.trim() || '',
+            availabilityAndHours: body.querySelector('#msci-hours')?.value.trim() || '',
+            locationAndMapOrCoverage: body.querySelector('#msci-loc')?.value.trim() || '',
+            spaceAndSetupFacilities: body.querySelector('#msci-space')?.value.trim() || '',
+            technicalPowerAv: body.querySelector('#msci-tech')?.value.trim() || '',
+            cateringAndCrewSupport: body.querySelector('#msci-catering')?.value.trim() || '',
+            parkingAccessSecurity: body.querySelector('#msci-parking')?.value.trim() || '',
+            bookingTermsAndUpdates: body.querySelector('#msci-terms')?.value.trim() || '',
+            coordinatorContact: body.querySelector('#msci-contact')?.value.trim() || '',
+            shareFormat: body.querySelector('#msci-format')?.value || 'WhatsApp Quote / Brief'
+        });
+        body.querySelector('#msci-copy')?.addEventListener('click', async () => {
+            const p = readP();
+            const txt = Object.entries(p).filter(([k, v]) => k !== 'shareFormat' && v).map(([k, v]) => `${k}: ${v}`).join('\n');
+            try { await navigator.clipboard.writeText(txt); } catch (_) {}
+        });
+        body.querySelector('#mc-svc-ci-form')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            await api(`/api/category-vendors/services/${svc.id}/customer-info`, {
+                method: 'PUT',
+                body: JSON.stringify(readP())
+            });
+            modal.hidden = true;
+            if (typeof onRefresh === 'function') await onRefresh();
+        });
+    }
+
+    window.VCM_TOOLS = { openServiceMediaModal, openServiceClientInfoModal, openEditListing };
+
     function openCategoryQuoteModal(row) {
         const modal = $('ew-modal');
         const title = $('ew-modal-title');
@@ -805,14 +1200,18 @@
         if (!modal || !title || !body) return;
         title.textContent = `Send Quotation — ${row.bookingCode}`;
         const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+        const baseAmt = Number(row.amount || 25000);
+        const defaultAdv = Math.round(baseAmt * 0.25);
         body.innerHTML = `
             <form id="mc-cat-quote-form" class="form-grid">
                 <div class="field-group"><label>Client Name</label><input type="text" id="mcq-client" value="${esc(row.customerName)}" required></div>
                 <div class="field-group"><label>Service Name</label><input type="text" id="mcq-service" value="${esc(row.serviceTitle)}" required></div>
-                <div class="field-group"><label>Quoted Amount (₹) *</label><input type="number" id="mcq-price" min="1" value="${Number(row.amount || 25000)}" required></div>
+                <div class="field-group"><label>Quoted Amount (₹) *</label><input type="number" id="mcq-price" min="1" value="${baseAmt}" required></div>
+                <div class="field-group"><label>Tax / GST (₹)</label><input type="number" id="mcq-tax" min="0" value="0"></div>
+                <div class="field-group"><label>Advance Required (₹)</label><input type="number" id="mcq-advance" min="0" value="${defaultAdv}"></div>
                 <div class="field-group"><label>Valid Until *</label><input type="date" id="mcq-valid" value="${defaultDate}" required></div>
                 <div class="field-group full"><label>Notes / Terms</label><input type="text" id="mcq-notes" placeholder="Inclusions, schedule, advance terms..."></div>
-                <div class="btn-row full"><button type="submit" class="vp-btn-primary">Send Quotation to Organizer</button></div>
+                <div class="btn-row full"><button type="submit" class="vp-btn-primary">Send Quotation to Client</button></div>
             </form>
         `;
         modal.hidden = false;
@@ -831,6 +1230,8 @@
                         serviceDate: row.eventDate || null,
                         quantity: 1,
                         unitPrice: Number($('mcq-price').value || 0),
+                        taxAmount: Number($('mcq-tax').value || 0),
+                        advanceAmount: Number($('mcq-advance').value || 0),
                         validUntil: $('mcq-valid').value,
                         notes: $('mcq-notes').value.trim(),
                         status: 'SENT'
@@ -842,7 +1243,7 @@
                 await loadUnifiedQuotations();
                 await loadOverview();
             } catch (err) {
-                if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Send Quotation to Organizer'; }
+                if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Send Quotation to Client'; }
                 alert(err.message);
             }
         });

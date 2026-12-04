@@ -71,6 +71,7 @@ public class CastingProductionController {
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         List<ProductionScheduleItem> rows = projectId != null
                 ? scheduleRepo.findByProjectIdOrderByScheduleDateAscIdDesc(projectId).stream()
                         .filter(s -> company.getId().equals(s.getCompanyId()))
@@ -97,6 +98,7 @@ public class CastingProductionController {
     @Transactional
     public ResponseEntity<?> createScheduleItem(@RequestBody Map<String, Object> body, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         Long projectId = parseLong(body.get("projectId"));
         if (projectId == null) return ResponseEntity.badRequest().body(Map.of("error", "projectId is required."));
         CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
@@ -146,6 +148,7 @@ public class CastingProductionController {
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         ProductionScheduleItem item = scheduleRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Schedule item not found"));
         if (body.containsKey("status")) item.setStatus(str(body.get("status"), item.getStatus()).toUpperCase(Locale.ROOT));
@@ -168,6 +171,7 @@ public class CastingProductionController {
     @DeleteMapping("/production/schedule/{id}")
     public ResponseEntity<?> deleteScheduleItem(@PathVariable Long id, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         ProductionScheduleItem item = scheduleRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Schedule item not found"));
         scheduleRepo.delete(item);
@@ -177,6 +181,7 @@ public class CastingProductionController {
     @PostMapping("/production/updates")
     public ResponseEntity<?> addDailyUpdate(@RequestBody Map<String, Object> body, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         Long projectId = parseLong(body.get("projectId"));
         if (projectId == null) return ResponseEntity.badRequest().body(Map.of("error", "projectId is required."));
         CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
@@ -203,6 +208,7 @@ public class CastingProductionController {
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         List<Long> projIds = projectId != null ? List.of(projectId)
                 : projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId()).stream()
                         .map(CastingProject::getId).toList();
@@ -234,6 +240,7 @@ public class CastingProductionController {
             HttpSession session
     ) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         List<CastingProject> projects = projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId());
         List<ProjectBudgetItem> items = projectId != null
                 ? budgetRepo.findByProjectIdOrderByIdDesc(projectId).stream()
@@ -268,6 +275,7 @@ public class CastingProductionController {
     @PostMapping("/production/budget")
     public ResponseEntity<?> addBudgetItem(@RequestBody Map<String, Object> body, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         Long projectId = parseLong(body.get("projectId"));
         if (projectId == null) return ResponseEntity.badRequest().body(Map.of("error", "projectId is required."));
         CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
@@ -288,6 +296,7 @@ public class CastingProductionController {
     @DeleteMapping("/production/budget/{id}")
     public ResponseEntity<?> deleteBudgetItem(@PathVariable Long id, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         ProjectBudgetItem item = budgetRepo.findByIdAndCompanyId(id, company.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Budget item not found"));
         budgetRepo.delete(item);
@@ -299,6 +308,7 @@ public class CastingProductionController {
     @GetMapping("/settings")
     public ResponseEntity<?> getSettings(HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         Map<String, Object> prefs = parsePrefs(company.getStudioPreferencesJson());
         prefs.putIfAbsent("autoNotifyApplications", true);
         prefs.putIfAbsent("publicStudioProfile", true);
@@ -311,6 +321,7 @@ public class CastingProductionController {
     @PutMapping("/settings")
     public ResponseEntity<?> saveSettings(@RequestBody Map<String, Object> body, HttpSession session) {
         CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireCompanyOwner(session);
         try {
             company.setStudioPreferencesJson(objectMapper.writeValueAsString(body));
         } catch (Exception ex) {

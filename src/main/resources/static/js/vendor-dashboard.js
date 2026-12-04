@@ -462,10 +462,21 @@
 
     async function loadVenues() {
         try {
-            const [venues, sub] = await Promise.all([populateVenueSelects(), api('/api/vendor/subscriptions')]);
+            const [venues, multiVenueListings, sub] = await Promise.all([
+                populateVenueSelects(),
+                api('/api/vendor/multi/listings?categoryKey=VENUE').catch(() => []),
+                api('/api/vendor/subscriptions')
+            ]);
             currentLimits = sub.limits;
+            const venueNamesLower = new Set(venues.map((v) => String(v.venueName || '').trim().toLowerCase()));
+            const extraListings = (Array.isArray(multiVenueListings) ? multiVenueListings : [])
+                .filter((l) => !venueNamesLower.has(String(l.title || '').trim().toLowerCase()));
+            const totalVenueCount = venues.length + extraListings.length;
+
             document.getElementById('venue-limit-label').textContent =
                 `Plan: ${currentLimits.planName} (${venues.length} / ${currentLimits.maxVenues} venues used • ${currentLimits.maxPhotosPerVenue} photos/listing)`;
+            const countSpan = document.getElementById('venues-list-count');
+            if (countSpan) countSpan.textContent = `(${totalVenueCount})`;
             const addVenueBtn = document.querySelector('#venue-form button[type="submit"]');
             if (addVenueBtn) {
                 const atLimit = venues.length >= currentLimits.maxVenues;
@@ -474,37 +485,57 @@
             }
 
             const list = document.getElementById('venues-list');
-            if (!venues.length) {
-                list.innerHTML = '<p class="brand-subtitle">No venues added yet. Use the form above to register your first venue.</p>';
+            if (!totalVenueCount) {
+                list.innerHTML = '<p class="brand-subtitle">No venues added yet. Click "+ Add New Venue" above to register your first venue.</p>';
                 return;
             }
             list.innerHTML = '';
             venues.forEach((v) => {
+                const photos = Array.isArray(v.photos) && v.photos.length ? v.photos : ((v.media || []).filter((m) => m.mediaType === 'PHOTO').map((m) => m.url));
+                const videos = Array.isArray(v.videos) && v.videos.length ? v.videos : ((v.media || []).filter((m) => m.mediaType === 'VIDEO').map((m) => m.url));
+                const coverImg = photos[0] || v.coverImageUrl || '/images/vendor-slide-2.jpg';
                 const card = document.createElement('article');
                 card.className = 'studio-work-card';
                 card.innerHTML = `
-                    <img class="work-card-img" src="${v.coverImageUrl || '/images/vendor-slide-2.jpg'}" alt="${esc(v.venueName)}">
-                    <span class="module-tag">${esc(v.venueType)} • ${esc(v.venueCategory || 'Indoor')}</span>
+                    <div style="position:relative;cursor:pointer;" class="vn-media-trigger" title="Click to open photos & videos">
+                        <img class="work-card-img" src="${esc(coverImg)}" alt="${esc(v.venueName)}">
+                        <div style="position:absolute;bottom:8px;right:8px;display:flex;gap:4px;">
+                            ${photos.length ? `<span style="background:rgba(15,23,42,0.82);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;">📷 ${photos.length} Photo${photos.length > 1 ? 's' : ''}</span>` : ''}
+                            ${videos.length ? `<span style="background:rgba(190,18,60,0.9);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;">🎬 ${videos.length} Video${videos.length > 1 ? 's' : ''}</span>` : ''}
+                        </div>
+                    </div>
+                    <span class="module-tag">${esc(v.venueType)} • ${esc(v.venueCategory || 'Indoor')}${v.customerUpdateInfo?.hasInfo ? ' • 📋 Info Updated' : ''}</span>
                     <h3>${esc(v.venueName)}</h3>
                     <p>${esc(v.areaLocality ? v.areaLocality + ', ' : '')}${esc(v.city)}, ${esc(v.state || '')} (${esc(v.pincode || '')})</p>
                     <p><small>${esc(v.contactCountryCode || '+91')} ${esc(v.contactNumber || '')}</small> • <span class="pill">${v.active ? 'ACTIVE' : 'INACTIVE'}</span></p>
                     <div class="btn-row">
                         <button type="button" class="btn-sm btn-secondary vn-view">View</button>
+                        <button type="button" class="btn-sm btn-primary vn-info">📋 Update Venue Info</button>
                         <button type="button" class="btn-sm btn-secondary vn-edit">Edit</button>
                         <button type="button" class="btn-sm btn-primary vn-toggle">${v.active ? 'Deactivate' : 'Activate'}</button>
                         <button type="button" class="btn-sm btn-danger vn-del">Delete</button>
                     </div>
                 `;
-                card.querySelector('.vn-view').addEventListener('click', () => {
+                const openVenueDetails = () => {
                     const modalCard = document.querySelector('#ew-modal .ew-modal-card');
                     if (modalCard) {
                         modalCard.style.maxWidth = '1120px';
                         modalCard.style.width = '96vw';
                         modalCard.style.maxHeight = '92vh';
                     }
-                    const photos = (v.media || []).filter((m) => m.mediaType === 'PHOTO');
+                    const photoObjs = (v.media || []).filter((m) => m.mediaType === 'PHOTO');
+                    const vidList = videos.length ? videos : ((v.media || []).filter((m) => m.mediaType === 'VIDEO').map((m) => m.url));
+                    const videosHtml = vidList.length ? `
+                        <div style="margin-top:1rem;">
+                            <h4>Venue Videos (${vidList.length})</h4>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">
+                                ${vidList.map((u) => `<video controls playsinline style="width:100%;max-height:220px;border-radius:10px;background:#000;" src="${esc(u)}"></video>`).join('')}
+                            </div>
+                        </div>` : '';
                     openModal(v.venueName, `
-                        ${buildSlideshowAndFullGalleryHtml(photos, 'vn-modal')}
+                        ${buildSlideshowAndFullGalleryHtml(photoObjs, 'vn-modal')}
+                        ${videosHtml}
+                        ${renderVenueClientInfoHtml(v)}
                         <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid #e7e2d9;">
                             <p><strong>Type:</strong> ${esc(v.venueType)} | <strong>Category:</strong> ${esc(v.venueCategory || 'Indoor')}</p>
                             <p><strong>Location:</strong> ${esc(v.areaLocality || '')}, ${esc(v.city)}, ${esc(v.state || '')}, ${esc(v.country || '')} - ${esc(v.pincode || '')}</p>
@@ -514,8 +545,14 @@
                             <p><strong>Description:</strong> ${esc(v.description || '')}</p>
                         </div>
                     `);
-                    wireSlideshowControls(photos, 'vn-modal');
-                });
+                    wireSlideshowControls(photoObjs, 'vn-modal');
+                    document.querySelectorAll('#ew-modal-body .vn-copy-brief-btn').forEach((btn) => btn.addEventListener('click', async () => {
+                        try { await navigator.clipboard.writeText(btn.dataset.msg || ''); notify('Venue brief copied to clipboard.'); } catch (_) { notify('Copy ready.'); }
+                    }));
+                };
+                card.querySelector('.vn-view').addEventListener('click', openVenueDetails);
+                card.querySelector('.vn-media-trigger').addEventListener('click', openVenueDetails);
+                card.querySelector('.vn-info').addEventListener('click', () => openVenueClientInfoModal(v));
                 card.querySelector('.vn-edit').addEventListener('click', () => fillVenueForm(v));
                 card.querySelector('.vn-toggle').addEventListener('click', async () => {
                     await api(`/api/vendor/venues/${v.id}/status`, {
@@ -534,7 +571,176 @@
                 });
                 list.appendChild(card);
             });
+
+            extraListings.forEach((l) => {
+                const photos = Array.isArray(l.photos) ? l.photos : (() => { try { return JSON.parse(l.mediaUrlsJson || '[]') || []; } catch (_) { return []; } })();
+                const coverImg = photos[0] || '/images/vendor-slide-2.jpg';
+                const specs = l.specifications || (() => { try { return JSON.parse(l.specsJson || '{}') || {}; } catch (_) { return {}; } })();
+                const specLine = [
+                    specs.location || l.city,
+                    specs.hallSizeSqft ? `${specs.hallSizeSqft} sq.ft.` : '',
+                    specs.seatingCapacity ? `${specs.seatingCapacity} seats` : '',
+                    specs.parkingSlots ? `${specs.parkingSlots} parking` : ''
+                ].filter(Boolean).join(' · ');
+                const card = document.createElement('article');
+                card.className = 'studio-work-card';
+                card.innerHTML = `
+                    <div style="position:relative;">
+                        <img class="work-card-img" src="${esc(coverImg)}" alt="${esc(l.title)}">
+                        ${photos.length ? `<div style="position:absolute;bottom:8px;right:8px;"><span style="background:rgba(15,23,42,0.82);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;">📷 ${photos.length} Photo${photos.length > 1 ? 's' : ''}</span></div>` : ''}
+                    </div>
+                    <span class="module-tag">${esc(l.vendorCategory || 'VENUE_HALL')} • ${esc(l.subType || 'Hall Listing')}</span>
+                    <h3>${esc(l.title)}</h3>
+                    <p>${esc(specLine || l.city || 'Venue Hall Listing')}</p>
+                    <p><strong>₹${Number(l.price || 0).toLocaleString('en-IN')}</strong> / ${esc(l.pricingUnit || 'PER_DAY')} • <span class="pill">${l.available ? 'ACTIVE' : 'PAUSED'}</span></p>
+                    <div class="btn-row">
+                        <button type="button" class="btn-sm btn-secondary mcl-edit">Edit Listing</button>
+                        <button type="button" class="btn-sm btn-danger mcl-del">Delete</button>
+                    </div>
+                `;
+                card.querySelector('.mcl-edit').addEventListener('click', () => {
+                    if (window.VCM_TOOLS?.openEditListing) window.VCM_TOOLS.openEditListing(l);
+                });
+                card.querySelector('.mcl-del').addEventListener('click', async () => {
+                    if (!confirm(`Delete "${l.title}"? This cannot be undone.`)) return;
+                    await api(`/api/vendor/multi/listings/${l.id}`, { method: 'DELETE' });
+                    notify('Venue listing deleted.');
+                    loadVenues();
+                });
+                list.appendChild(card);
+            });
         } catch (err) { notify(err.message, 'error'); }
+    }
+
+    function populateVenueClientInfoForm(info) {
+        const d = info || {};
+        const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+        set('vn-ci-name-type', d.serviceOrVenueNameType);
+        set('vn-ci-hours', d.availabilityAndHours);
+        set('vn-ci-loc', d.locationAndMapOrCoverage);
+        set('vn-ci-space', d.spaceAndSetupFacilities);
+        set('vn-ci-tech', d.technicalPowerAv);
+        set('vn-ci-catering', d.cateringAndCrewSupport);
+        set('vn-ci-parking', d.parkingAccessSecurity);
+        set('vn-ci-terms', d.bookingTermsAndUpdates);
+        set('vn-ci-contact', d.coordinatorContact);
+        const fmt = document.getElementById('vn-ci-format');
+        if (fmt) fmt.value = d.shareFormat || 'WhatsApp Quote / Brief';
+    }
+
+    function readVenueClientInfoForm() {
+        const val = (id) => (document.getElementById(id)?.value || '').trim();
+        return {
+            serviceOrVenueNameType: val('vn-ci-name-type'),
+            availabilityAndHours: val('vn-ci-hours'),
+            locationAndMapOrCoverage: val('vn-ci-loc'),
+            spaceAndSetupFacilities: val('vn-ci-space'),
+            technicalPowerAv: val('vn-ci-tech'),
+            cateringAndCrewSupport: val('vn-ci-catering'),
+            parkingAccessSecurity: val('vn-ci-parking'),
+            bookingTermsAndUpdates: val('vn-ci-terms'),
+            coordinatorContact: val('vn-ci-contact'),
+            shareFormat: val('vn-ci-format') || 'WhatsApp Quote / Brief'
+        };
+    }
+
+    function renderVenueClientInfoHtml(v) {
+        const info = v?.customerUpdateInfo || {};
+        const rows = [
+            ['Venue / Stage Name & Type', info.serviceOrVenueNameType],
+            ['Availability & Shift Hours', info.availabilityAndHours],
+            ['Location / Access / Maps Link', info.locationAndMapOrCoverage],
+            ['Space, Seating & Crew Rooms', info.spaceAndSetupFacilities],
+            ['Technical, Power & AV Support', info.technicalPowerAv],
+            ['Food & Crew Hospitality', info.cateringAndCrewSupport],
+            ['Parking, Truck Bay & Security', info.parkingAccessSecurity],
+            ['Booking Terms & Updates', info.bookingTermsAndUpdates],
+            ['Site Manager Contact', info.coordinatorContact],
+            ['Format', info.shareFormat]
+        ].filter(([, val]) => Boolean(String(val || '').trim()));
+        if (!info.hasInfo && !rows.length) return '';
+        return `
+            <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-top:1rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                    <strong>📋 Client &amp; Production Facility Information</strong>
+                    ${info.updatedAt ? `<span style="font-size:11px;color:#64748b;">Updated: ${esc(info.updatedAt.replace('T', ' '))}</span>` : ''}
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:13px;">
+                    ${rows.map(([k, val]) => `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;"><div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;">${esc(k)}</div><div style="margin-top:2px;color:#0f172a;word-break:break-word;">${esc(val)}</div></div>`).join('')}
+                </div>
+                ${info.formattedMessage ? `
+                    <div style="margin-top:10px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                            <span style="font-size:12px;font-weight:700;color:#334155;">Formatted Client Brief (${esc(info.shareFormat || 'WhatsApp Quote / Brief')})</span>
+                            <button type="button" class="btn-sm btn-secondary vn-copy-brief-btn" data-msg="${esc(info.formattedMessage)}">📋 Copy Brief</button>
+                        </div>
+                        <pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:9px;margin:0;color:#0f172a;">${esc(info.formattedMessage)}</pre>
+                    </div>` : ''}
+            </div>`;
+    }
+
+    function openVenueClientInfoModal(v) {
+        const info = v?.customerUpdateInfo || {};
+        const formats = ['WhatsApp Quote / Brief', 'Email Rate Card', 'Production Checklist'];
+        openModal(`Update Venue Info — ${v.venueName}`, `
+            <p class="brand-subtitle" style="margin-top:0;">Share detailed space, generator/AV, parking, security, and booking terms. Immediately reflected in Casting Company &amp; Client dashboards.</p>
+            <form id="vn-ci-modal-form" class="form-grid" style="gap:10px;">
+                <div class="field-group"><label for="mvni-name-type">Venue / Stage Name &amp; Type</label><input type="text" id="mvni-name-type" value="${esc(info.serviceOrVenueNameType || `${v.venueName} (${v.venueType || ''})`)}"></div>
+                <div class="field-group"><label for="mvni-hours">Availability &amp; Shift Hours</label><input type="text" id="mvni-hours" value="${esc(info.availabilityAndHours || '')}" placeholder="e.g., 6:00 AM – 10:00 PM | 12-hr shift"></div>
+                <div class="field-group" style="grid-column:1/-1;"><label for="mvni-loc">Location / Access (+ Google Maps Link)</label><input type="text" id="mvni-loc" value="${esc(info.locationAndMapOrCoverage || `${v.address || v.city || ''}${v.mapLink ? ` | ${v.mapLink}` : ''}`)}"></div>
+                <div class="field-group"><label for="mvni-space">Space, Seating &amp; Crew Rooms</label><input type="text" id="mvni-space" value="${esc(info.spaceAndSetupFacilities || '')}" placeholder="AC hall, seating, stage, green/makeup rooms"></div>
+                <div class="field-group"><label for="mvni-tech">Technical, Power &amp; AV</label><input type="text" id="mvni-tech" value="${esc(info.technicalPowerAv || '')}" placeholder="Generator, 3-phase power, Wi-Fi, projector/LED, mics"></div>
+                <div class="field-group"><label for="mvni-catering">Food &amp; Crew Hospitality</label><input type="text" id="mvni-catering" value="${esc(info.cateringAndCrewSupport || '')}" placeholder="Pantry, crew meals/tea, drinking water"></div>
+                <div class="field-group"><label for="mvni-parking">Parking, Truck Bay &amp; Security</label><input type="text" id="mvni-parking" value="${esc(info.parkingAccessSecurity || '')}" placeholder="Vanity &amp; truck parking, CCTV, guards, first-aid"></div>
+                <div class="field-group" style="grid-column:1/-1;"><label for="mvni-terms">Booking Terms, Extra Services &amp; Updates</label><textarea id="mvni-terms" rows="2" placeholder="Shift rate, deposit %, overtime rules, permits included">${esc(info.bookingTermsAndUpdates || '')}</textarea></div>
+                <div class="field-group"><label for="mvni-contact">Site Manager Contact</label><input type="text" id="mvni-contact" value="${esc(info.coordinatorContact || '')}" placeholder="Name, Phone / WhatsApp"></div>
+                <div class="field-group"><label for="mvni-format">Share Format</label><select id="mvni-format">${formats.map((f) => `<option value="${esc(f)}"${(info.shareFormat || 'WhatsApp Quote / Brief') === f ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+                <div style="grid-column:1/-1;" class="btn-row">
+                    <button type="submit" class="btn-sm btn-primary">Save &amp; Publish Venue Info</button>
+                    <button type="button" id="mvni-copy" class="btn-sm btn-secondary">📋 Copy Client Brief</button>
+                </div>
+            </form>
+        `);
+        const readPayload = () => ({
+            serviceOrVenueNameType: document.getElementById('mvni-name-type')?.value.trim() || '',
+            availabilityAndHours: document.getElementById('mvni-hours')?.value.trim() || '',
+            locationAndMapOrCoverage: document.getElementById('mvni-loc')?.value.trim() || '',
+            spaceAndSetupFacilities: document.getElementById('mvni-space')?.value.trim() || '',
+            technicalPowerAv: document.getElementById('mvni-tech')?.value.trim() || '',
+            cateringAndCrewSupport: document.getElementById('mvni-catering')?.value.trim() || '',
+            parkingAccessSecurity: document.getElementById('mvni-parking')?.value.trim() || '',
+            bookingTermsAndUpdates: document.getElementById('mvni-terms')?.value.trim() || '',
+            coordinatorContact: document.getElementById('mvni-contact')?.value.trim() || '',
+            shareFormat: document.getElementById('mvni-format')?.value || 'WhatsApp Quote / Brief'
+        });
+        document.getElementById('mvni-copy')?.addEventListener('click', async () => {
+            const p = readPayload();
+            const txt = [
+                `🎬 Venue & Facilities — ${p.serviceOrVenueNameType || v.venueName}`,
+                p.availabilityAndHours ? `⏰ Hours: ${p.availabilityAndHours}` : '',
+                p.locationAndMapOrCoverage ? `📍 Location: ${p.locationAndMapOrCoverage}` : '',
+                p.spaceAndSetupFacilities ? `🏢 Space & Setup: ${p.spaceAndSetupFacilities}` : '',
+                p.technicalPowerAv ? `⚡ Tech & Power: ${p.technicalPowerAv}` : '',
+                p.cateringAndCrewSupport ? `☕ Crew Hospitality: ${p.cateringAndCrewSupport}` : '',
+                p.parkingAccessSecurity ? `🚚 Parking & Security: ${p.parkingAccessSecurity}` : '',
+                p.bookingTermsAndUpdates ? `📋 Terms & Updates: ${p.bookingTermsAndUpdates}` : '',
+                p.coordinatorContact ? `📞 Coordinator: ${p.coordinatorContact}` : ''
+            ].filter(Boolean).join('\n');
+            try { await navigator.clipboard.writeText(txt); notify('Venue brief copied.'); } catch (_) { notify('Copy ready.'); }
+        });
+        document.getElementById('vn-ci-modal-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await api(`/api/vendor/venues/${v.id}/customer-info`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(readPayload())
+                });
+                document.getElementById('ew-modal').hidden = true;
+                notify('Venue client & facility information published!');
+                await loadVenues();
+            } catch (err) { notify(err.message, 'error'); }
+        });
     }
 
     function fillVenueForm(v) {
@@ -558,6 +764,7 @@
         const cat = (v.venueCategory || 'Indoor') === 'Outdoor' ? 'Outdoor' : 'Indoor';
         const radio = document.querySelector(`input[name="vn-category"][value="${cat}"]`);
         if (radio) radio.checked = true;
+        populateVenueClientInfoForm(v.customerUpdateInfo || {});
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -568,6 +775,7 @@
         populateStateDropdown('India');
         document.getElementById('venue-form-error').hidden = true;
         document.getElementById('venue-form-title').textContent = 'Add New Venue';
+        populateVenueClientInfoForm({});
         updateMapPreview();
     }
 
@@ -579,8 +787,11 @@
     });
     document.getElementById('open-add-venue-btn')?.addEventListener('click', () => {
         resetVenueForm();
-        document.getElementById('venue-form-card').hidden = false;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        const card = document.getElementById('venue-form-card');
+        if (card) {
+            card.hidden = false;
+            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     });
 
     function validateVenuePayload(p) {
@@ -635,7 +846,8 @@
             mapLink: document.getElementById('vn-map').value,
             contactCountryCode: document.getElementById('vn-phone-code').value,
             contactNumber: document.getElementById('vn-phone').value,
-            venueCategory: catEl ? catEl.value : ''
+            venueCategory: catEl ? catEl.value : '',
+            customerUpdateInfo: readVenueClientInfoForm()
         };
 
         const validationError = validateVenuePayload(payload);
@@ -869,9 +1081,21 @@
     document.getElementById('cal-mode-week')?.addEventListener('click', () => { calMode = 'week'; renderCalendar(); });
 
     // ==================== 7. ENQUIRIES ====================
+    function formatLinkInline(val) {
+        const s = String(val || '').trim();
+        if (!s) return '';
+        const url = /^www\./i.test(s) ? 'https://' + s : s;
+        return /^https?:\/\//i.test(url)
+            ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:#be123c;font-weight:600;">${esc(s)} ↗</a>`
+            : esc(s);
+    }
+
     async function loadEnquiries() {
         try {
-            const rows = await api('/api/vendor/enquiries');
+            const [rows, studios] = await Promise.all([
+                api('/api/vendor/enquiries'),
+                (window.EWCastingShowcase ? window.EWCastingShowcase.fetchStudios(false).catch(() => []) : Promise.resolve([]))
+            ]);
             const tbody = document.getElementById('enquiries-tbody');
             if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7">No booking enquiries yet.</td></tr>'; return; }
             tbody.innerHTML = '';
@@ -881,20 +1105,32 @@
                 const canReview = !isClosed && st !== 'UNDER_REVIEW';
                 const canQuote = !isClosed;
                 const canReject = !isClosed;
+                const emailLower = String(e.customerEmail || '').trim().toLowerCase();
+                const studioMatch = (studios || []).find((s) =>
+                    String(s.companyEmail || '').trim().toLowerCase() === emailLower
+                    || String(s.companyName || '').trim().toLowerCase() === String(e.customerName || '').trim().toLowerCase());
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td><strong>${esc(e.enquiryCode)}</strong></td>
-                    <td>${esc(e.customerName)}<br><small>${esc(e.customerEmail)}</small></td>
+                    <td><strong>${esc(e.enquiryCode)}</strong>${e.requestingModule === 'CASTING' ? '<br><span class="module-tag">Casting Studio</span>' : ''}</td>
+                    <td><strong>${esc(e.customerName)}</strong><br><small>${esc(e.customerEmail)}</small>${e.eventName ? `<br><small>🎬 ${esc(e.eventName)}</small>` : ''}</td>
                     <td>${esc(e.venueName)}</td>
-                    <td>${esc(e.eventDate)}<br><small>${esc(e.eventType)}</small></td>
+                    <td>${esc(e.eventDate)}${e.eventEndDate ? ` → ${esc(e.eventEndDate)}` : ''}<br><small>${esc(e.eventType)}</small>${e.meetingScheduledAt ? `<br><small>📅 Recce/Meet: ${esc(e.meetingScheduledAt.replace('T', ' ').slice(0, 16))}</small>` : ''}${e.meetingLinkOrPlace ? `<br><small>🔗 ${formatLinkInline(e.meetingLinkOrPlace)}</small>` : ''}${e.message ? `<br><small style="color:#475569;">Note: ${esc(e.message)}</small>` : ''}</td>
                     <td>${e.guestCount || '-'} guests<br><small>₹${Number(e.budget || 0).toLocaleString('en-IN')}</small></td>
                     <td><span class="pill">${esc(e.status)}</span></td>
                     <td class="btn-row">
+                        ${studioMatch ? `<button type="button" class="btn-sm btn-secondary e-company">Explore Company →</button>` : ''}
                         <button type="button" class="btn-sm btn-secondary e-rev" ${canReview ? '' : 'disabled'}>${st === 'UNDER_REVIEW' ? 'Reviewed' : 'Review'}</button>
                         <button type="button" class="btn-sm btn-primary e-qtn" ${canQuote ? '' : 'disabled'}>${st === 'QUOTATION_SENT' ? 'Quote Sent' : 'Send Quotation'}</button>
                         <button type="button" class="btn-sm btn-danger e-rej" ${canReject ? '' : 'disabled'}>${st === 'REJECTED' ? 'Rejected' : 'Reject'}</button>
                     </td>
                 `;
+                if (studioMatch) {
+                    tr.querySelector('.e-company')?.addEventListener('click', () => {
+                        if (window.EWCastingShowcase?.openStudioProfileById) {
+                            window.EWCastingShowcase.openStudioProfileById(studioMatch.id);
+                        }
+                    });
+                }
                 const lockRowBtns = (busy) => tr.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
                 tr.querySelector('.e-rev').addEventListener('click', async () => {
                     if (!canReview) return;
@@ -1559,14 +1795,35 @@
                 list.innerHTML = '<p class="brand-subtitle">No service packages added yet. Add your first package above.</p>';
                 return;
             }
-            list.innerHTML = items.map((s) => `
-                <article class="studio-work-card">
-                    <span class="module-tag">${esc(s.category || 'Service')}</span>
+            list.innerHTML = '';
+            items.forEach((s) => {
+                const photos = Array.isArray(s.photos) ? s.photos : [];
+                const videos = Array.isArray(s.videos) ? s.videos : [];
+                const cover = photos[0] || s.imageUrl || '';
+                const el = document.createElement('article');
+                el.className = 'studio-work-card';
+                el.innerHTML = `
+                    ${(cover || videos.length) ? `<div style="position:relative;margin:-0.25rem -0.25rem 0.65rem;border-radius:10px;overflow:hidden;background:#0f172a;cursor:pointer;" class="vcs-media-open">
+                        ${cover ? `<img src="${esc(cover)}" alt="${esc(s.serviceName)}" style="width:100%;height:130px;object-fit:cover;display:block;">` : `<div style="width:100%;height:130px;display:grid;place-items:center;color:#fff;font-weight:700;">🎬 ${videos.length} Video(s)</div>`}
+                        <div style="position:absolute;bottom:6px;right:6px;display:flex;gap:4px;">
+                            ${photos.length ? `<span style="background:rgba(15,23,42,0.8);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;">📷 ${photos.length}</span>` : ''}
+                            ${videos.length ? `<span style="background:rgba(190,18,60,0.88);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;">🎬 ${videos.length}</span>` : ''}
+                        </div>
+                    </div>` : ''}
+                    <span class="module-tag">${esc(s.vendorCategory || s.category || 'Service')}${s.customerUpdateInfo?.hasInfo ? ' • 📋 Info Updated' : ''}</span>
                     <h3>${esc(s.serviceName)}</h3>
                     <p><strong>₹${Number(s.price || 0).toLocaleString('en-IN')}</strong> <small>${esc(s.pricingUnit || 'per day')}</small></p>
                     <p><small>${esc(s.description || '')}</small></p>
-                </article>
-            `).join('');
+                    <div class="btn-row">
+                        <button type="button" class="btn-sm btn-secondary vcs-media-btn">📷 Photos &amp; Videos</button>
+                        <button type="button" class="btn-sm btn-primary vcs-info-btn">📋 Update Service Info</button>
+                    </div>
+                `;
+                el.querySelector('.vcs-media-open')?.addEventListener('click', () => window.VCM_TOOLS?.openServiceMediaModal(s, loadCategoryServicesList));
+                el.querySelector('.vcs-media-btn')?.addEventListener('click', () => window.VCM_TOOLS?.openServiceMediaModal(s, loadCategoryServicesList));
+                el.querySelector('.vcs-info-btn')?.addEventListener('click', () => window.VCM_TOOLS?.openServiceClientInfoModal(s, loadCategoryServicesList));
+                list.appendChild(el);
+            });
         } catch (_) {
             list.innerHTML = '<p class="brand-subtitle">Save your category above first, then add bookable packages here.</p>';
         }
@@ -1658,6 +1915,9 @@
             notify(err.message, 'error');
         }
     });
+
+    // Expose section navigation for multi-category workspace script
+    window.EWVendorDashboard = { openSection, loadVenues, loadOverview };
 
     // Initial boot
     loadOverview();

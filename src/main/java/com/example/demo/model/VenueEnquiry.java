@@ -54,6 +54,13 @@ public class VenueEnquiry {
     @Column(nullable = false)
     private LocalDate eventDate;
 
+    private LocalDate eventEndDate;
+
+    private LocalDateTime meetingScheduledAt;
+
+    @Column(length = 500)
+    private String meetingLinkOrPlace;
+
     @Column(length = 50)
     private String eventTime;
 
@@ -99,6 +106,12 @@ public class VenueEnquiry {
     public void setEventType(String eventType) { this.eventType = eventType; }
     public LocalDate getEventDate() { return eventDate; }
     public void setEventDate(LocalDate eventDate) { this.eventDate = eventDate; }
+    public LocalDate getEventEndDate() { return eventEndDate; }
+    public void setEventEndDate(LocalDate eventEndDate) { this.eventEndDate = eventEndDate; }
+    public LocalDateTime getMeetingScheduledAt() { return meetingScheduledAt; }
+    public void setMeetingScheduledAt(LocalDateTime meetingScheduledAt) { this.meetingScheduledAt = meetingScheduledAt; }
+    public String getMeetingLinkOrPlace() { return meetingLinkOrPlace; }
+    public void setMeetingLinkOrPlace(String meetingLinkOrPlace) { this.meetingLinkOrPlace = meetingLinkOrPlace; }
     public String getEventTime() { return eventTime; }
     public void setEventTime(String eventTime) { this.eventTime = eventTime; }
     public Integer getGuestCount() { return guestCount; }

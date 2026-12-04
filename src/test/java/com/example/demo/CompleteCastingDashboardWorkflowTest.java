@@ -683,6 +683,267 @@ class CompleteCastingDashboardWorkflowTest {
                 .andExpect(jsonPath("$.actors[?(@.artistId==" + artist.getId() + ")].payments[0].title").value("50% Signing Advance"));
     }
 
+    @Test
+    void castingTeamMemberCanConfigureCredentialsAndLogin() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        CastingCompany studio = new CastingCompany();
+        studio.setRepresentativeName("Manager " + suffix);
+        studio.setOrganizationType("Production House");
+        studio.setCompanyName("Moonlight Cinema " + suffix);
+        studio.setCompanyLogoPath("/uploads/logos/test.png");
+        studio.setCompanyEmail("studio-tm-" + suffix + "@example.org");
+        studio.setContactNumber("+91 9845009988");
+        studio.setPasswordHash(passwordService.hash("Secret123!"));
+        studio.setCompanyAddress("Indiranagar");
+        studio.setCity("Bengaluru");
+        studio.setState("Karnataka");
+        studio.setCountry("India");
+        studio.setCompanyDescription("Feature films");
+        studio.setAccountStatus("Approved");
+        studio.setVerifiedBadge(true);
+        studio.setSubscriptionActive(true);
+        studio.setSubscriptionExpiry(LocalDate.now().plusDays(60));
+        studio.setActivePassCode("PASS_3_SUBSCRIPTION");
+        studio.setActivePassName("Subscription Pass");
+        studio = castingCompanyRepository.save(studio);
+
+        MockHttpSession companySession = loginCompany(mockMvc, studio.getCompanyEmail());
+
+        // Seed two projects under this studio; assign ONLY Project 1 ("hongkong") to the team member
+        MvcResult p1Res = mockMvc.perform(multipart("/api/dashboard/projects")
+                        .session(companySession)
+                        .param("projectTitle", "hongkong " + suffix)
+                        .param("projectType", "Movie")
+                        .param("productionHouseName", studio.getCompanyName())
+                        .param("castingCompanyName", studio.getCompanyName())
+                        .param("projectDetails", "Action thriller in HK")
+                        .param("projectLanguage", "Hindi")
+                        .param("projectStage", "Pre-production")
+                        .param("targetCategory", "Actor"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long assignedProjId = objectMapper.readTree(p1Res.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult p2Res = mockMvc.perform(multipart("/api/dashboard/projects")
+                        .session(companySession)
+                        .param("projectTitle", "Coastal Mystery " + suffix)
+                        .param("projectType", "Web Series")
+                        .param("productionHouseName", studio.getCompanyName())
+                        .param("castingCompanyName", studio.getCompanyName())
+                        .param("projectDetails", "Restricted unassigned project")
+                        .param("projectLanguage", "English")
+                        .param("projectStage", "Pre-production")
+                        .param("targetCategory", "Actor"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long unassignedProjId = objectMapper.readTree(p2Res.getResponse().getContentAsString()).get("id").asLong();
+
+        String memberLoginId = "deekshith." + suffix;
+        MvcResult createRes = mockMvc.perform(post("/api/dashboard/ops/team")
+                        .session(companySession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Deekshith K R\",\"email\":\"deekshith-" + suffix + "@example.org\",\"loginId\":\"" + memberLoginId + "\",\"password\":\"TeamPass123!\",\"roleTitle\":\"Talent Scout\",\"assignedProjectIds\":\"" + assignedProjId + "\",\"permissionsJson\":\"VIEW_APPLICATIONS,SHORTLIST_ARTISTS\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.loginId").value(memberLoginId.toLowerCase()))
+                .andExpect(jsonPath("$.hasCredentials").value(true))
+                .andReturn();
+        String createBody = createRes.getResponse().getContentAsString();
+        assertFalse(createBody.contains("passwordHash"));
+        long memberId = objectMapper.readTree(createBody).get("id").asLong();
+
+        // Team member logs in via /api/auth/login with custom loginId
+        MvcResult memberLoginRes = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + memberLoginId + "\",\"password\":\"TeamPass123!\",\"portal\":\"COMPANY\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("CASTING_COMPANY"))
+                .andExpect(jsonPath("$.redirectTarget").value("/dashboard.html"))
+                .andExpect(jsonPath("$.teamMember.fullName").value("Deekshith K R"))
+                .andExpect(jsonPath("$.teamMember.loginId").value(memberLoginId.toLowerCase()))
+                .andReturn();
+        MockHttpSession memberSession = (MockHttpSession) memberLoginRes.getRequest().getSession(false);
+
+        mockMvc.perform(get("/api/auth/me").session(memberSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authenticated").value(true))
+                .andExpect(jsonPath("$.teamMember.roleTitle").value("Talent Scout"));
+
+        mockMvc.perform(get("/api/dashboard/overview").session(memberSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.teamMember.fullName").value("Deekshith K R"))
+                .andExpect(jsonPath("$.totalProjectsCount").value(1));
+
+        // Verify project list is scoped strictly to assignedProjId ("hongkong")
+        mockMvc.perform(get("/api/dashboard/projects").session(memberSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(assignedProjId));
+
+        // Allowed project applications succeed; unassigned project is blocked (403)
+        mockMvc.perform(get("/api/dashboard/applications").session(memberSession).param("projectId", String.valueOf(assignedProjId)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/dashboard/applications").session(memberSession).param("projectId", String.valueOf(unassignedProjId)))
+                .andExpect(status().isForbidden());
+
+        // Owner-only & unpermitted modules return 403 Forbidden
+        mockMvc.perform(get("/api/dashboard/ops/team").session(memberSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/dashboard/ops/contracts").session(memberSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/dashboard/transactions").session(memberSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/dashboard/production/budget").session(memberSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(multipart("/api/dashboard/projects")
+                        .session(memberSession)
+                        .param("projectTitle", "Unauthorized Project")
+                        .param("projectType", "Movie")
+                        .param("productionHouseName", "Test")
+                        .param("castingCompanyName", "Test")
+                        .param("projectDetails", "Blocked without MANAGE_PROJECTS")
+                        .param("projectLanguage", "Hindi")
+                        .param("projectStage", "Pre-production")
+                        .param("targetCategory", "Actor"))
+                .andExpect(status().isForbidden());
+
+        // Disable team member -> active session & login are both blocked (403 Forbidden)
+        mockMvc.perform(put("/api/dashboard/ops/team/" + memberId)
+                        .session(companySession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+
+        mockMvc.perform(get("/api/dashboard/projects").session(memberSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + memberLoginId + "\",\"password\":\"TeamPass123!\",\"portal\":\"COMPANY\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void castingQuotationHoldAndAdvancePaymentSyncsToVendorDashboard() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        CastingCompany studio = new CastingCompany();
+        studio.setRepresentativeName("Producer " + suffix);
+        studio.setOrganizationType("Production House");
+        studio.setCompanyName("Luna Studio " + suffix);
+        studio.setCompanyLogoPath("/uploads/logos/test.png");
+        studio.setCompanyEmail("luna-" + suffix + "@example.org");
+        studio.setContactNumber("+91 9845007766");
+        studio.setPasswordHash(passwordService.hash("Secret123!"));
+        studio.setCompanyAddress("MG Road");
+        studio.setCity("Bengaluru");
+        studio.setState("Karnataka");
+        studio.setCountry("India");
+        studio.setCompanyDescription("Feature films");
+        studio.setAccountStatus("Approved");
+        studio.setVerifiedBadge(true);
+        studio.setSubscriptionActive(true);
+        studio.setSubscriptionExpiry(LocalDate.now().plusDays(60));
+        studio.setActivePassCode("PASS_3_SUBSCRIPTION");
+        studio.setActivePassName("Subscription Pass");
+        studio = castingCompanyRepository.save(studio);
+        MockHttpSession companySession = loginCompany(mockMvc, studio.getCompanyEmail());
+
+        UserAccount vendorOwner = new UserAccount("Rob Gear " + suffix, "rob-" + suffix + "@example.org", "Secret123!", UserRole.VENDOR);
+        vendorOwner.setOrganizationName("Rob Camera Rentals " + suffix);
+        vendorOwner.setVerificationStatus(VerificationStatus.APPROVED);
+        vendorOwner.setCity("Bengaluru");
+        vendorOwner = userAccountRepository.save(vendorOwner);
+
+        CategoryVendorProfile vProf = new CategoryVendorProfile();
+        vProf.setUserAccount(vendorOwner);
+        vProf.setBusinessName("Rob Camera Rentals " + suffix);
+        vProf.setContactPerson("Rob Gear " + suffix);
+        vProf.setEmail(vendorOwner.getEmail());
+        vProf.setVendorCategory("Photography & Videography");
+        vProf.setCity("Bengaluru");
+        vProf.setProfileVisible(true);
+        categoryVendorProfileRepository.save(vProf);
+
+        MockHttpSession vendorSession = loginJson(mockMvc, "/api/auth/vendors/login", vendorOwner.getEmail());
+
+        // Casting sends enquiry to service vendor
+        MvcResult enqRes = mockMvc.perform(post("/api/dashboard/vendor-coordination/enquiries/" + vendorOwner.getId())
+                        .session(companySession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventName\":\"Feature Shoot " + suffix + "\",\"eventDate\":\"" + LocalDate.now().plusDays(14) + "\",\"requirements\":\"ARRI Alexa + lenses\",\"expectedBudget\":20000}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long bookingId = objectMapper.readTree(enqRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Vendor sends quotation with ₹5,000 advance required out of ₹20,000
+        MvcResult qRes = mockMvc.perform(post("/api/category-vendors/quotations")
+                        .session(vendorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookingId\":" + bookingId + ",\"customerName\":\"" + studio.getCompanyName() + "\",\"customerEmail\":\"" + studio.getCompanyEmail() + "\",\"serviceName\":\"MM camera\",\"quantity\":1,\"unitPrice\":20000,\"taxAmount\":0,\"advanceAmount\":5000,\"validUntil\":\"" + LocalDate.now().plusDays(7) + "\",\"notes\":\"25% advance required\",\"status\":\"SENT\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.advanceRequired").value(5000))
+                .andReturn();
+        long quotationId = objectMapper.readTree(qRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 1. Casting places quotation on HOLD
+        mockMvc.perform(post("/api/dashboard/vendor-coordination/quotations/" + quotationId + "/respond")
+                        .session(companySession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"HOLD\",\"note\":\"Holding dates until schedule lock\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ON_HOLD"));
+
+        // Verify Vendor Dashboard reflects ON_HOLD
+        mockMvc.perform(get("/api/vendor/multi/quotations").session(vendorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + quotationId + ")].status").value("ON_HOLD"));
+        mockMvc.perform(get("/api/vendor/multi/bookings").session(vendorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + bookingId + " && @.source=='CATEGORY_BOOKING')].status").value("ON_HOLD"));
+
+        // 2. Casting confirms & pays ₹5,000 advance
+        mockMvc.perform(post("/api/dashboard/vendor-coordination/quotations/" + quotationId + "/respond")
+                        .session(companySession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"CONFIRM_AND_PAY\",\"advancePaidAmount\":5000,\"paymentMethod\":\"UPI\",\"note\":\"Advance released\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.paidAmount").value(5000))
+                .andExpect(jsonPath("$.paymentStatus").value("PARTIALLY_PAID"));
+
+        // Verify Vendor Dashboard reflects CONFIRMED + PARTIALLY_PAID + advancePaid=5000
+        mockMvc.perform(get("/api/vendor/multi/bookings").session(vendorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + bookingId + " && @.source=='CATEGORY_BOOKING')].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$[?(@.id==" + bookingId + " && @.source=='CATEGORY_BOOKING')].paymentStatus").value("PARTIALLY_PAID"));
+        mockMvc.perform(get("/api/vendor/multi/quotations").session(vendorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + quotationId + ")].paymentStatus").value("PARTIALLY_PAID"));
+
+        // 3. Verify Razorpay public config & Casting Company transaction endpoint
+        mockMvc.perform(get("/api/payments/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true));
+        mockMvc.perform(get("/api/payments/my").session(companySession))
+                .andExpect(status().isOk());
+
+        // 4. Casting pays remaining ₹15,000 balance via Razorpay reference
+        mockMvc.perform(post("/api/dashboard/vendor-coordination/quotations/" + quotationId + "/respond")
+                        .session(companySession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"CONFIRM_AND_PAY\",\"advancePaidAmount\":15000,\"paymentMethod\":\"RAZORPAY\",\"razorpayPaymentId\":\"pay_test_999111\",\"note\":\"Final balance settled\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paidAmount").value(20000))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+
+        mockMvc.perform(get("/api/dashboard/vendor-coordination/payments").session(companySession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.relatedRecordId==" + bookingId + ")].paymentMethod").value("RAZORPAY"));
+    }
+
     private MockHttpSession loginJson(MockMvc mockMvc, String url, String email) throws Exception {
         MvcResult res = mockMvc.perform(post(url)
                         .contentType(MediaType.APPLICATION_JSON)
