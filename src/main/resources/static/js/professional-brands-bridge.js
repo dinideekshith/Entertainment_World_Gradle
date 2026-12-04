@@ -65,6 +65,37 @@
                 <h3 style="margin:0 0 0.5rem;">5. Brand Promotional Videos</h3>
                 <div id="pro-br-videos-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.75rem;"></div>
             </div>
+            <div id="pro-br-chat-section" style="margin-top:1.25rem;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;background:#f8fafc;">
+                <h3 style="margin:0 0 0.35rem;">6. Direct Messages with Brands</h3>
+                <p style="margin:0 0 0.75rem;font-size:0.84rem;color:#64748b;">Message any Brand directly — messages appear immediately in the Brand Dashboard Messages inbox.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+                    <select id="pro-br-chat-select" style="flex:1;min-width:220px;padding:0.5rem 0.75rem;border-radius:8px;border:1px solid #cbd5e1;background:#fff;"></select>
+                    <button type="button" id="pro-br-chat-refresh" class="btn-sm btn-secondary">Refresh Chat</button>
+                </div>
+                <div id="pro-br-chat-messages" style="min-height:140px;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:0.75rem;display:flex;flex-direction:column;gap:0.5rem;"></div>
+                <form id="pro-br-chat-form" style="display:flex;gap:0.5rem;margin-top:0.65rem;">
+                    <input id="pro-br-chat-input" type="text" required placeholder="Write a message to this Brand..." style="flex:1;padding:0.55rem 0.8rem;border-radius:8px;border:1px solid #cbd5e1;">
+                    <button type="submit" class="btn-sm btn-primary">Send to Brand</button>
+                </form>
+            </div>
+            <div id="pro-br-squad-chat-section" style="margin-top:1.25rem;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;background:#f8fafc;">
+                <h3 style="margin:0 0 0.35rem;">7. Influencer Team Group Chats</h3>
+                <p style="margin:0 0 0.75rem;font-size:0.84rem;color:#64748b;">Group chats for Brand Influencer Teams — share messages, links, and photos with your team.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+                    <select id="pro-br-squad-select" style="flex:1;min-width:220px;padding:0.5rem 0.75rem;border-radius:8px;border:1px solid #cbd5e1;background:#fff;"></select>
+                    <button type="button" id="pro-br-squad-refresh" class="btn-sm btn-secondary">Refresh Group</button>
+                </div>
+                <div id="pro-br-squad-messages" style="min-height:140px;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:0.75rem;display:flex;flex-direction:column;gap:0.5rem;"></div>
+                <form id="pro-br-squad-form" style="display:grid;gap:0.5rem;margin-top:0.65rem;">
+                    <input id="pro-br-squad-input" type="text" placeholder="Write a group message..." style="padding:0.55rem 0.8rem;border-radius:8px;border:1px solid #cbd5e1;">
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                        <input id="pro-br-squad-link" type="url" placeholder="Link URL (https://...)" style="flex:1;min-width:160px;padding:0.5rem 0.75rem;border-radius:8px;border:1px solid #cbd5e1;">
+                        <input id="pro-br-squad-photo-url" type="url" placeholder="Photo URL (https://...)" style="flex:1;min-width:160px;padding:0.5rem 0.75rem;border-radius:8px;border:1px solid #cbd5e1;">
+                        <input id="pro-br-squad-photo-file" type="file" accept="image/*" style="font-size:0.8rem;">
+                        <button type="submit" class="btn-sm btn-primary">Send to Group</button>
+                    </div>
+                </form>
+            </div>
         `;
         document.getElementById('pro-br-refresh-btn').addEventListener('click', loadAll);
     }
@@ -233,10 +264,153 @@
         `).join('');
     }
 
+    async function loadBrandChatThreads() {
+        const sel = document.getElementById('pro-br-chat-select');
+        if (!sel) return;
+        const prev = sel.value;
+        const threads = await api('/api/professional/brand-chat/threads').catch(() => []);
+        if (!threads.length) {
+            sel.innerHTML = '<option value="">No brands available yet</option>';
+            return;
+        }
+        sel.innerHTML = threads.map(t => `<option value="${t.brandId}">${esc(t.brandName)}${t.industryCategory ? ' · ' + esc(t.industryCategory) : ''}${t.messageCount ? ' (' + t.messageCount + ' msgs)' : ''}</option>`).join('');
+        if (prev && threads.some(t => String(t.brandId) === String(prev))) sel.value = prev;
+        await loadBrandChatMessages();
+    }
+
+    async function loadBrandChatMessages() {
+        const sel = document.getElementById('pro-br-chat-select');
+        const box = document.getElementById('pro-br-chat-messages');
+        if (!sel || !box) return;
+        const brandId = sel.value;
+        if (!brandId) {
+            box.innerHTML = '<p style="color:#64748b;margin:0;">Select a Brand to view or send messages.</p>';
+            return;
+        }
+        const rows = await api(`/api/professional/brand-chat/${brandId}`).catch(() => []);
+        if (!rows.length) {
+            box.innerHTML = '<p style="color:#64748b;margin:0;">No messages with this Brand yet. Send a message below!</p>';
+            return;
+        }
+        box.innerHTML = rows.map(m => {
+            const isMe = String(m.senderType || '').toUpperCase() !== 'BRAND';
+            return `<div style="align-self:${isMe ? 'flex-end' : 'flex-start'};max-width:78%;padding:0.5rem 0.75rem;border-radius:10px;background:${isMe ? '#be123c' : '#f1f5f9'};color:${isMe ? '#fff' : '#0f172a'};font-size:0.86rem;">
+                <div>${esc(m.message)}</div>
+                <div style="font-size:0.72rem;opacity:0.78;margin-top:2px;">${isMe ? 'You' : 'Brand'} &bull; ${esc((m.sentAt || '').replace('T', ' ').slice(0, 16))}</div>
+            </div>`;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function bindBrandChatEvents() {
+        document.getElementById('pro-br-chat-select')?.addEventListener('change', loadBrandChatMessages);
+        document.getElementById('pro-br-chat-refresh')?.addEventListener('click', loadBrandChatMessages);
+        document.getElementById('pro-br-chat-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const sel = document.getElementById('pro-br-chat-select');
+            const inp = document.getElementById('pro-br-chat-input');
+            const brandId = sel?.value;
+            const message = inp?.value?.trim();
+            if (!brandId || !message) return;
+            try {
+                await api(`/api/professional/brand-chat/${brandId}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ message })
+                });
+                inp.value = '';
+                showMsg('Message sent to Brand!');
+                await loadBrandChatMessages();
+            } catch (err) {
+                showMsg(err.message, true);
+            }
+        });
+    }
+
+    async function loadSquadGroups() {
+        const sel = document.getElementById('pro-br-squad-select');
+        if (!sel) return;
+        const prev = sel.value;
+        const groups = await api('/api/professional/squad-groups').catch(() => []);
+        if (!groups.length) {
+            sel.innerHTML = '<option value="">Not added to any Influencer Team group yet</option>';
+            return;
+        }
+        sel.innerHTML = groups.map(g => `<option value="${g.id}">${esc(g.squadName || 'Team Group')} (${esc(g.brandName)}) &bull; ${g.memberCount} members</option>`).join('');
+        if (prev && groups.some(g => String(g.id) === String(prev))) sel.value = prev;
+        await loadSquadGroupMessages();
+    }
+
+    async function loadSquadGroupMessages() {
+        const sel = document.getElementById('pro-br-squad-select');
+        const box = document.getElementById('pro-br-squad-messages');
+        if (!sel || !box) return;
+        const squadId = sel.value;
+        if (!squadId) {
+            box.innerHTML = '<p style="color:#64748b;margin:0;">Select a team group to view or send messages, links, and photos.</p>';
+            return;
+        }
+        const rows = await api(`/api/professional/squad-groups/${squadId}/messages`).catch(() => []);
+        if (!rows.length) {
+            box.innerHTML = '<p style="color:#64748b;margin:0;">No group messages yet. Send a message, link, or photo below!</p>';
+            return;
+        }
+        box.innerHTML = rows.map(m => {
+            const isBrand = String(m.senderRole || '').toUpperCase() === 'BRAND';
+            return `<div style="align-self:${isBrand ? 'flex-start' : 'flex-end'};max-width:80%;padding:0.55rem 0.8rem;border-radius:10px;background:${isBrand ? '#f1f5f9' : '#be123c'};color:${isBrand ? '#0f172a' : '#fff'};font-size:0.86rem;">
+                <div style="font-weight:700;font-size:0.78rem;margin-bottom:2px;">${esc(m.senderName || 'Member')} (${isBrand ? 'Brand' : 'Creator'})</div>
+                ${m.message ? `<div>${esc(m.message)}</div>` : ''}
+                ${m.linkUrl ? `<div style="margin-top:4px;"><a href="${esc(m.linkUrl)}" target="_blank" rel="noopener noreferrer" style="color:${isBrand ? '#be123c' : '#fde68a'};font-weight:700;text-decoration:underline;">🔗 ${esc(m.linkUrl)}</a></div>` : ''}
+                ${m.photoUrl ? `<div style="margin-top:6px;"><a href="${esc(m.photoUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(m.photoUrl)}" alt="Group photo" style="max-width:220px;max-height:170px;border-radius:8px;object-fit:cover;display:block;"></a></div>` : ''}
+                <div style="font-size:0.7rem;opacity:0.75;margin-top:3px;">${esc((m.sentAt || '').replace('T', ' ').slice(0, 16))}</div>
+            </div>`;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function bindSquadGroupEvents() {
+        document.getElementById('pro-br-squad-select')?.addEventListener('change', loadSquadGroupMessages);
+        document.getElementById('pro-br-squad-refresh')?.addEventListener('click', loadSquadGroupMessages);
+        document.getElementById('pro-br-squad-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const squadId = document.getElementById('pro-br-squad-select')?.value;
+            const message = document.getElementById('pro-br-squad-input')?.value?.trim() || '';
+            const linkUrl = document.getElementById('pro-br-squad-link')?.value?.trim() || '';
+            const photoUrl = document.getElementById('pro-br-squad-photo-url')?.value?.trim() || '';
+            const file = document.getElementById('pro-br-squad-photo-file')?.files?.[0];
+            if (!squadId || (!message && !linkUrl && !photoUrl && !file)) return;
+            try {
+                if (file) {
+                    const fd = new FormData();
+                    fd.append('photo', file);
+                    fd.append('message', message);
+                    fd.append('linkUrl', linkUrl);
+                    const r = await fetch(`/api/professional/squad-groups/${squadId}/messages/upload`, {
+                        method: 'POST', credentials: 'same-origin', body: fd
+                    });
+                    if (!r.ok) {
+                        const d = await r.json().catch(() => ({}));
+                        throw new Error(d.message || 'Upload failed');
+                    }
+                } else {
+                    await api(`/api/professional/squad-groups/${squadId}/messages`, {
+                        method: 'POST', body: JSON.stringify({ message, linkUrl, photoUrl })
+                    });
+                }
+                e.target.reset();
+                showMsg('Sent to Influencer Team group!');
+                await loadSquadGroupMessages();
+            } catch (err) {
+                showMsg(err.message, true);
+            }
+        });
+    }
+
     async function loadAll() {
         try {
             renderShell();
-            await Promise.all([loadSummary(), loadCampaigns(), loadInvitations(), loadDeliverables(), loadContractsAndPayments(), loadBrandVideos()]);
+            bindBrandChatEvents();
+            bindSquadGroupEvents();
+            await Promise.all([loadSummary(), loadCampaigns(), loadInvitations(), loadDeliverables(), loadContractsAndPayments(), loadBrandVideos(), loadBrandChatThreads(), loadSquadGroups()]);
         } catch (err) {
             console.warn('Phase 7 pro brands bridge:', err.message);
         }

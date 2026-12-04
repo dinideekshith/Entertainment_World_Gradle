@@ -36,6 +36,10 @@ out/
 ### VS Code ###
 .vscode/
 
+### Local Secrets ###
+.env
+.env.local
+
 ### Environment Secrets ###
 .env
 .env.local

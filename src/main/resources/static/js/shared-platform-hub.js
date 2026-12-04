@@ -1266,5 +1266,11 @@
     document.addEventListener('DOMContentLoaded', () => {
         mountLauncherAndDrawer();
         setTimeout(refreshBadge, 600);
+        if (!window.__ewAiChatbotInitialized && !document.getElementById('ew-ai-chatbot-script')) {
+            const aiScript = document.createElement('script');
+            aiScript.id = 'ew-ai-chatbot-script';
+            aiScript.src = '/js/ai-chatbot.js?v=8';
+            document.body.appendChild(aiScript);
+        }
     });
 })();
