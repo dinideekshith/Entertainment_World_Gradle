@@ -3,251 +3,257 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vendors Management Login — Entertainment World</title>
-    <link rel="stylesheet" href="/css/auth.css">
+    <title>Vendor Portal — Entertainment World</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/vendor-auth.css?v=3">
 </head>
-<body data-role="VENDOR" data-endpoint="/api/auth/vendors" data-mode="document-verification">
-    <main class="pro-auth-shell">
-        <!-- Left Cinema Showcase Panel (Matches Professional Login Portal) -->
-        <aside class="pro-showcase" aria-label="Vendors Management portal overview">
-            <div class="pro-showcase-bg" aria-hidden="true"></div>
-            <div class="pro-showcase-inner">
-                <div class="pro-showcase-top">
-                    <a href="/index.html" class="pro-back-pill">&larr; All Modules</a>
-                    <div class="pro-brand-lockup">
-                        <span class="pro-brand-logo" aria-hidden="true">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="#fbbf24">
-                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                            </svg>
-                        </span>
-                        <div>
-                            <span class="pro-brand-name">Entertainment World</span>
-                            <span class="pro-brand-sub">VENDOR &amp; VENUE PORTAL</span>
-                        </div>
+<body class="vendor-auth-page" data-role="VENDOR" data-endpoint="/api/auth/vendors" data-mode="document-verification">
+    <main class="vendor-auth-shell">
+        <canvas id="vendor-3d-canvas" class="vendor-3d-canvas" aria-hidden="true"></canvas>
+        <div class="vendor-cursor-glow" aria-hidden="true"></div>
+        <aside class="vendor-auth-visual" aria-label="Entertainment World Vendor Portal">
+            <div class="vendor-spotlight-beams" aria-hidden="true"></div>
+
+            <div class="vendor-auth-top">
+                <a href="/index.html" class="vendor-auth-back">&larr; All Modules</a>
+            </div>
+
+            <div class="vendor-auth-copy">
+                <div class="vendor-auth-brand">
+                    <span class="vendor-auth-brand-mark" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="#D6AE64"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <span class="vendor-auth-brand-name">Entertainment World</span>
+                        <span class="vendor-auth-brand-sub">VENDOR PORTAL</span>
                     </div>
                 </div>
 
-                <div class="pro-showcase-copy">
-                    <span class="pro-eyebrow">VERIFIED VENUES &amp; PRODUCTION PARTNERS</span>
-                    <h1>Showcase your <em>venues</em> to every production.</h1>
-                    <p>Manage banquet halls, auditoriums, shooting locations, pricing, live availability, and confirmed bookings in one unified workspace.</p>
-
-                    <div class="pro-highlights">
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">01</span>
-                            <div>
-                                <strong>Venues, 360° Tours &amp; Multi-Location Control</strong>
-                                <span>Showcase halls, studios, and city branches with rich galleries</span>
-                            </div>
-                        </div>
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">02</span>
-                            <div>
-                                <strong>Live Availability &amp; Instant Quotations</strong>
-                                <span>Prevent overlapping dates and send itemized PDF quotes</span>
-                            </div>
-                        </div>
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">03</span>
-                            <div>
-                                <strong>Enquiries, Bookings &amp; Revenue Analytics</strong>
-                                <span>Track leads, team permissions, and monthly revenue in real time</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <button type="button" id="open-video-tour" class="pro-tour-card">
-                    <img src="/images/vendor-slide-1.jpg" alt="Platform Video Tour preview" class="pro-tour-thumb">
-                    <div class="pro-tour-card-text">
-                        <span class="pro-tour-badge">VIDEO TOUR • 0:28</span>
-                        <strong>Watch Vendor Dashboard Tour</strong>
-                        <span>See how Venues &amp; Productions work together</span>
-                    </div>
-                    <span class="pro-tour-play" aria-hidden="true">&#9654;</span>
-                </button>
+                <h1 class="vendor-auth-headline">
+                    Your Business.<br>
+                    <span>Your Spotlight.</span>
+                </h1>
+                <p class="vendor-auth-supporting">
+                    Connect with productions, event organizers and entertainment opportunities through one unified platform.
+                </p>
             </div>
         </aside>
 
-        <!-- Right Auth Card (Warm Cream & Crimson/Gold Theme Matching Professional Login) -->
-        <section class="pro-auth-pane">
-            <section class="auth-card pro-auth-card" aria-labelledby="module-title">
-                <header class="pro-card-header">
-                    <span class="pro-portal-pill">Venues &bull; Studios &bull; Event Locations</span>
-                    <h2 id="module-title">Sign in to your workspace</h2>
-                    <p>Access your Vendor &amp; Venue Dashboard or register your business.</p>
+        <section class="vendor-auth-panel">
+            <section class="vendor-auth-box" id="vendor-auth-box" aria-labelledby="module-title">
+                <header class="vendor-auth-header">
+                    <h2 id="module-title">Welcome Back</h2>
+                    <p id="module-subtitle">Sign in to your vendor workspace.</p>
                 </header>
 
-                <div class="tab-bar" role="tablist" aria-label="Vendors Management authentication">
+                <div class="vendor-auth-tabs" role="tablist" aria-label="Vendor Portal authentication">
                     <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-login" data-tab="login">Sign In</button>
                     <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-register" data-tab="register">Registration</button>
                 </div>
 
                 <div id="status-banner" class="status-banner" role="alert" hidden></div>
 
-                <form id="panel-login" class="auth-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
-                    <div class="field-group">
+                <form id="panel-login" class="vendor-auth-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+                    <div class="vendor-auth-field">
                         <label for="login-email">Vendor Email</label>
-                        <input type="email" id="login-email" placeholder="vendor@company.com" autocomplete="email" required>
+                        <input type="email" id="login-email" class="vendor-auth-input" placeholder="vendor@company.com" autocomplete="email" required>
                     </div>
-                    <div class="field-group">
+
+                    <div class="vendor-auth-field">
                         <label for="login-password">Password</label>
-                        <div class="password-wrapper">
-                            <input type="password" id="login-password" placeholder="Enter password" autocomplete="current-password" required>
+                        <div class="vendor-auth-password-wrap">
+                            <input type="password" id="login-password" class="vendor-auth-input" placeholder="Enter your password" autocomplete="current-password" required>
                             <button type="button" class="toggle-password" data-target="login-password" aria-label="Show password">Show</button>
                         </div>
                     </div>
-                    <button type="submit" class="submit-btn" id="login-submit">Sign In to Vendor Dashboard</button>
+
+                    <button type="submit" class="vendor-auth-button" id="login-submit">Sign In</button>
+
+                    <p class="vendor-auth-footer">
+                        Don&rsquo;t have a vendor account?
+                        <button type="button" id="vendor-goto-register" class="vendor-auth-switch-link">Create Account</button>
+                    </p>
                 </form>
 
-                <form id="panel-register" class="auth-form" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
-                    <p style="margin: 0 0 4px; font-size: 0.78rem; color: #9ca3af;">Fields marked with <span style="color: #e11d48; font-weight: 700;">*</span> are mandatory.</p>
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-name">Owner / Contact Person Name <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-name" placeholder="Full Name" autocomplete="name" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="register-designation">Designation</label>
-                            <input type="text" id="register-designation" placeholder="e.g. Founder / Owner">
-                        </div>
-                    </div>
+                <form id="panel-register" class="vendor-auth-form" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
+                    <p class="vendor-auth-reg-note">Fields marked with <span class="vendor-auth-req">*</span> are mandatory.</p>
 
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-org">Business / Company Name <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-org" placeholder="Royal Events & Entertainment" autocomplete="organization" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="register-email">Email Address <span style="color: #e11d48;">*</span></label>
-                            <input type="email" id="register-email" placeholder="contact@company.com" autocomplete="email" required>
-                        </div>
-                    </div>
+                    <div class="vendor-auth-reg-scroll">
+                        <div class="vendor-auth-reg-section">
+                            <h3 class="vendor-auth-section-title">1. Contact &amp; Business Details</h3>
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-name">Owner / Contact Person Name <span class="vendor-auth-req">*</span></label>
+                                    <input type="text" id="register-name" class="vendor-auth-input" placeholder="Full Name" autocomplete="name" required>
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-designation">Designation</label>
+                                    <input type="text" id="register-designation" class="vendor-auth-input" placeholder="e.g. Founder / Owner">
+                                </div>
+                            </div>
 
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-phone">Mobile Number <span style="color: #e11d48;">*</span></label>
-                            <input type="tel" id="register-phone" placeholder="+91 9876543210" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="register-alt-phone">Alternate Phone</label>
-                            <input type="tel" id="register-alt-phone" placeholder="+91 9123456780">
-                        </div>
-                    </div>
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-org">Business / Company Name <span class="vendor-auth-req">*</span></label>
+                                    <input type="text" id="register-org" class="vendor-auth-input" placeholder="Royal Events &amp; Entertainment" autocomplete="organization" required>
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-email">Email Address <span class="vendor-auth-req">*</span></label>
+                                    <input type="email" id="register-email" class="vendor-auth-input" placeholder="contact@company.com" autocomplete="email" required>
+                                </div>
+                            </div>
 
-                    <div class="field-group">
-                        <label for="register-address">Business Address <span style="color: #e11d48;">*</span></label>
-                        <input type="text" id="register-address" placeholder="Street, building, landmark" required>
-                    </div>
-
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-country">Country <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-country" value="India" placeholder="India" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="register-state">State <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-state" placeholder="Telangana" required>
-                        </div>
-                    </div>
-
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-city">City <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-city" placeholder="Hyderabad" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="register-area">Area / Locality <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-area" placeholder="Madhapur" required>
-                        </div>
-                    </div>
-
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-pincode">Pincode <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-pincode" placeholder="500081" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="register-website">Business Website URL</label>
-                            <input type="url" id="register-website" placeholder="https://yourcompany.com">
-                        </div>
-                    </div>
-
-                    <div class="field-group">
-                        <label for="register-about">Business Description <span style="color: #e11d48;">*</span></label>
-                        <textarea id="register-about" rows="2" placeholder="Describe your business. You will select your categories & services after login." required></textarea>
-                    </div>
-
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-logo-file">Logo Image Upload</label>
-                            <input type="file" id="register-logo-file" accept=".png,.jpg,.jpeg,.webp">
-                        </div>
-                        <div class="field-group">
-                            <label for="register-cover-file">Cover Image Upload</label>
-                            <input type="file" id="register-cover-file" accept=".png,.jpg,.jpeg,.webp">
-                        </div>
-                    </div>
-
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-doc-type">Document Type <span style="color: #e11d48;">*</span></label>
-                            <select id="register-doc-type" required>
-                                <option value="">-- Select --</option>
-                                <option value="Business License">Business License</option>
-                                <option value="GST / Tax Certificate">GST / Tax Certificate</option>
-                                <option value="Equipment Ownership / Permit">Equipment Ownership / Permit</option>
-                            </select>
-                        </div>
-                        <div class="field-group">
-                            <label for="register-doc-number">Document Number <span style="color: #e11d48;">*</span></label>
-                            <input type="text" id="register-doc-number" placeholder="VND-2026-001" required>
-                        </div>
-                    </div>
-
-                    <div class="field-group">
-                        <label for="register-doc-file">Upload Verification Document (PDF / Image) <span style="color: #e11d48;">*</span></label>
-                        <input type="file" id="register-doc-file" accept=".pdf,.png,.jpg,.jpeg" required>
-                    </div>
-
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label for="register-password">Password <span style="color: #e11d48;">*</span></label>
-                            <div class="password-wrapper">
-                                <input type="password" id="register-password" placeholder="Minimum 6 characters" autocomplete="new-password" required>
-                                <button type="button" class="toggle-password" data-target="register-password" aria-label="Show password">Show</button>
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-phone">Mobile Number <span class="vendor-auth-req">*</span></label>
+                                    <input type="tel" id="register-phone" class="vendor-auth-input" placeholder="+91 9876543210" required>
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-alt-phone">Alternate Phone</label>
+                                    <input type="tel" id="register-alt-phone" class="vendor-auth-input" placeholder="+91 9123456780">
+                                </div>
                             </div>
                         </div>
-                        <div class="field-group">
-                            <label for="register-confirm">Confirm Password <span style="color: #e11d48;">*</span></label>
-                            <div class="password-wrapper">
-                                <input type="password" id="register-confirm" placeholder="Re-enter password" autocomplete="new-password" required>
-                                <button type="button" class="toggle-password" data-target="register-confirm" aria-label="Show password">Show</button>
+
+                        <div class="vendor-auth-reg-section">
+                            <h3 class="vendor-auth-section-title">2. Location &amp; Business Profile</h3>
+                            <div class="vendor-auth-field">
+                                <label for="register-address">Business Address <span class="vendor-auth-req">*</span></label>
+                                <input type="text" id="register-address" class="vendor-auth-input" placeholder="Street, building, landmark" required>
                             </div>
+
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-country">Country <span class="vendor-auth-req">*</span></label>
+                                    <input type="text" id="register-country" class="vendor-auth-input" value="India" placeholder="India" required>
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-state">State <span class="vendor-auth-req">*</span></label>
+                                    <input type="text" id="register-state" class="vendor-auth-input" placeholder="Telangana" required>
+                                </div>
+                            </div>
+
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-city">City <span class="vendor-auth-req">*</span></label>
+                                    <input type="text" id="register-city" class="vendor-auth-input" placeholder="Hyderabad" required>
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-area">Area / Locality <span class="vendor-auth-req">*</span></label>
+                                    <input type="text" id="register-area" class="vendor-auth-input" placeholder="Madhapur" required>
+                                </div>
+                            </div>
+
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-pincode">Pincode <span class="vendor-auth-req">*</span></label>
+                                    <input type="text" id="register-pincode" class="vendor-auth-input" placeholder="500081" required>
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-website">Business Website URL</label>
+                                    <input type="url" id="register-website" class="vendor-auth-input" placeholder="https://yourcompany.com">
+                                </div>
+                            </div>
+
+                            <div class="vendor-auth-field">
+                                <label for="register-about">Business Description <span class="vendor-auth-req">*</span></label>
+                                <textarea id="register-about" class="vendor-auth-input" rows="2" placeholder="Describe your business. You will select your categories &amp; services after login." required></textarea>
+                            </div>
+                        </div>
+
+                        <div class="vendor-auth-reg-section">
+                            <h3 class="vendor-auth-section-title">3. Media &amp; Verification Documents</h3>
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-logo-file">Logo Image Upload</label>
+                                    <input type="file" id="register-logo-file" class="vendor-auth-input" accept=".png,.jpg,.jpeg,.webp">
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-cover-file">Cover Image Upload</label>
+                                    <input type="file" id="register-cover-file" class="vendor-auth-input" accept=".png,.jpg,.jpeg,.webp">
+                                </div>
+                            </div>
+
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-doc-type">Document Type <span class="vendor-auth-req">*</span></label>
+                                    <select id="register-doc-type" class="vendor-auth-input" required>
+                                        <option value="">-- Select --</option>
+                                        <option value="Business License">Business License</option>
+                                        <option value="GST / Tax Certificate">GST / Tax Certificate</option>
+                                        <option value="Equipment Ownership / Permit">Equipment Ownership / Permit</option>
+                                    </select>
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-doc-number">Document Number <span class="vendor-auth-req">*</span></label>
+                                    <input type="text" id="register-doc-number" class="vendor-auth-input" placeholder="VND-2026-001" required>
+                                </div>
+                            </div>
+
+                            <div class="vendor-auth-field">
+                                <label for="register-doc-file">Upload Verification Document (PDF / Image) <span class="vendor-auth-req">*</span></label>
+                                <input type="file" id="register-doc-file" class="vendor-auth-input" accept=".pdf,.png,.jpg,.jpeg" required>
+                            </div>
+                        </div>
+
+                        <div class="vendor-auth-reg-section">
+                            <h3 class="vendor-auth-section-title">4. Security &amp; Agreements</h3>
+                            <div class="vendor-auth-field-row">
+                                <div class="vendor-auth-field">
+                                    <label for="register-password">Password <span class="vendor-auth-req">*</span></label>
+                                    <div class="vendor-auth-password-wrap">
+                                        <input type="password" id="register-password" class="vendor-auth-input" placeholder="Minimum 6 characters" autocomplete="new-password" required>
+                                        <button type="button" class="toggle-password" data-target="register-password" aria-label="Show password">Show</button>
+                                    </div>
+                                </div>
+                                <div class="vendor-auth-field">
+                                    <label for="register-confirm">Confirm Password <span class="vendor-auth-req">*</span></label>
+                                    <div class="vendor-auth-password-wrap">
+                                        <input type="password" id="register-confirm" class="vendor-auth-input" placeholder="Re-enter password" autocomplete="new-password" required>
+                                        <button type="button" class="toggle-password" data-target="register-confirm" aria-label="Show password">Show</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="vendor-auth-field">
+                                <label for="register-referral-code">Referral Code (Optional)</label>
+                                <input type="text" id="register-referral-code" class="vendor-auth-input" placeholder="Enter referral code (e.g. EW-A1B2C3)" autocomplete="off">
+                            </div>
+
+                            <div class="vendor-auth-terms-row">
+                                <input type="checkbox" id="register-terms" required>
+                                <label for="register-terms">I agree to the <button type="button" class="terms-link" data-open-terms>Terms &amp; Conditions</button> <span class="vendor-auth-req">*</span></label>
+                            </div>
+                            <div class="vendor-auth-terms-row">
+                                <input type="checkbox" id="register-privacy" required>
+                                <label for="register-privacy">I agree to the Privacy Policy <span class="vendor-auth-req">*</span></label>
+                            </div>
+
+                            <span class="vendor-auth-hint">Register your vendor account once. After Admin approval, sign in to select your business categories &amp; services.</span>
                         </div>
                     </div>
 
-                    <div class="field-group">
-                        <label for="register-referral-code">Referral Code (Optional)</label>
-                        <input type="text" id="register-referral-code" placeholder="Enter referral code (e.g. EW-A1B2C3)" autocomplete="off">
-                    </div>
+                    <button type="submit" class="vendor-auth-button" id="register-submit">Create Vendor Account</button>
 
-                    <div class="terms-row">
-                        <input type="checkbox" id="register-terms" required>
-                        <label for="register-terms">I agree to the <button type="button" class="terms-link" data-open-terms>Terms &amp; Conditions</button> <span style="color: #e11d48;">*</span></label>
-                    </div>
-                    <div class="terms-row">
-                        <input type="checkbox" id="register-privacy" required>
-                        <label for="register-privacy">I agree to the Privacy Policy <span style="color: #e11d48;">*</span></label>
-                    </div>
-
-                    <span class="demo-hint">Register your vendor account once. After Admin approval, sign in to select your business categories &amp; services.</span>
-                    <button type="submit" class="submit-btn" id="register-submit">Create Vendor Account</button>
+                    <p class="vendor-auth-footer">
+                        Already registered?
+                        <button type="button" id="vendor-goto-login" class="vendor-auth-switch-link">Sign In</button>
+                    </p>
                 </form>
             </section>
         </section>
     </main>
 
+<<<<<<< HEAD
+    <script src="https://unpkg.com/three@0.160.0/build/three.min.js" defer></script>
+    <script src="/js/vendor-auth-3d.js?v=2" defer></script>
+    <script src="/js/email-otp-verification.js?v=2"></script>
+    <script src="/js/module-auth.js?v=6"></script>
+=======
     <!-- Vendor Dashboard Video Tour Modal -->
     <div id="tour-modal" class="terms-modal" role="dialog" aria-modal="true" aria-labelledby="tour-modal-title" hidden>
         <div class="terms-modal-card tour-modal-card">
@@ -287,9 +293,95 @@
         </div>
     </div>
 
-    <script src="/js/email-otp-verification.js?v=2"></script>
-    <script src="/js/module-auth.js?v=6"></script>
+    <script src="/js/email-otp-verification.js?v=3"></script>
+    <script src="/js/module-auth.js?v=7"></script>
+>>>>>>> ff87936bf4a12601ae52ae72735e060377f0f84a
     <script src="/js/forgot-password.js?v=1"></script>
     <script src="/js/ew-terms.js?v=1"></script>
+    <script>
+        (() => {
+            const box = document.getElementById('vendor-auth-box');
+            const titleEl = document.getElementById('module-title');
+            const subtitleEl = document.getElementById('module-subtitle');
+            const tabLogin = document.getElementById('tab-login');
+            const tabRegister = document.getElementById('tab-register');
+
+            document.getElementById('vendor-goto-register')?.addEventListener('click', () => tabRegister?.click());
+            document.getElementById('vendor-goto-login')?.addEventListener('click', () => tabLogin?.click());
+
+            document.addEventListener('ew:tabchange', (e) => {
+                const isReg = e.detail?.tab === 'register';
+                box?.classList.toggle('is-register', isReg);
+                if (titleEl) titleEl.textContent = isReg ? 'Create Vendor Account' : 'Welcome Back';
+                if (subtitleEl) {
+                    subtitleEl.textContent = isReg
+                        ? 'Register your business for Entertainment World verification.'
+                        : 'Sign in to your vendor workspace.';
+                }
+            });
+
+            const bindLoadingLabel = (id, busyText, idleText) => {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                new MutationObserver(() => {
+                    btn.textContent = btn.disabled ? busyText : idleText;
+                }).observe(btn, { attributes: true, attributeFilter: ['disabled'] });
+            };
+            bindLoadingLabel('login-submit', 'Signing in...', 'Sign In');
+            bindLoadingLabel('register-submit', 'Creating account...', 'Create Vendor Account');
+
+            const fpModal = document.getElementById('ew-fp-modal');
+            if (fpModal) {
+                fpModal.style.background = 'rgba(7, 7, 9, 0.78)';
+                const fpCard = fpModal.querySelector(':scope > div');
+                if (fpCard) {
+                    fpCard.style.background = '#17171B';
+                    fpCard.style.color = '#F5F2EC';
+                    fpCard.style.border = '1px solid rgba(214, 174, 100, 0.28)';
+                    fpCard.style.boxShadow = '0 28px 72px rgba(0, 0, 0, 0.72)';
+                }
+                fpModal.querySelectorAll('p').forEach((p) => { p.style.color = '#96918A'; });
+                fpModal.querySelectorAll('input').forEach((inp) => {
+                    inp.style.background = '#0D0D10';
+                    inp.style.color = '#F5F2EC';
+                    inp.style.borderColor = 'rgba(214, 174, 100, 0.25)';
+                });
+                const fpClose = document.getElementById('ew-fp-close');
+                if (fpClose) { fpClose.style.background = '#0D0D10'; fpClose.style.color = '#F5F2EC'; fpClose.style.border = '1px solid rgba(214, 174, 100, 0.25)'; }
+                const fpSend = document.getElementById('ew-fp-send-btn');
+                if (fpSend) fpSend.style.background = '#E91E4D';
+                const fpVerify = document.getElementById('ew-fp-verify-btn');
+                if (fpVerify) { fpVerify.style.background = '#D6AE64'; fpVerify.style.color = '#0D0D10'; }
+                const fpSubmit = document.getElementById('ew-fp-submit-btn');
+                if (fpSubmit) fpSubmit.style.background = 'linear-gradient(135deg, #E91E4D, #C8153F)';
+            }
+
+            const otpModal = document.getElementById('panel-register-otp-modal');
+            if (otpModal) {
+                otpModal.style.background = 'rgba(7, 7, 9, 0.78)';
+                const otpCard = otpModal.querySelector(':scope > div');
+                if (otpCard) {
+                    otpCard.style.background = '#17171B';
+                    otpCard.style.color = '#F5F2EC';
+                    otpCard.style.border = '1px solid rgba(214, 174, 100, 0.28)';
+                    otpCard.style.boxShadow = '0 28px 72px rgba(0, 0, 0, 0.72)';
+                }
+                const desc = otpModal.querySelector('.ew-otp-modal-desc');
+                if (desc) desc.style.color = '#96918A';
+                const otpInput = otpModal.querySelector('.ew-otp-modal-input');
+                if (otpInput) {
+                    otpInput.style.background = '#0D0D10';
+                    otpInput.style.color = '#F5F2EC';
+                    otpInput.style.borderColor = 'rgba(214, 174, 100, 0.35)';
+                }
+                const cancelBtn = otpModal.querySelector('.ew-otp-modal-cancel');
+                if (cancelBtn) { cancelBtn.style.background = '#0D0D10'; cancelBtn.style.color = '#F5F2EC'; cancelBtn.style.borderColor = 'rgba(255,255,255,0.12)'; }
+                const resendBtn = otpModal.querySelector('.ew-otp-modal-resend');
+                if (resendBtn) { resendBtn.style.background = '#17171B'; resendBtn.style.color = '#D6AE64'; resendBtn.style.borderColor = 'rgba(214, 174, 100, 0.35)'; }
+                const verifyBtn = otpModal.querySelector('.ew-otp-modal-verify');
+                if (verifyBtn) verifyBtn.style.background = '#E91E4D';
+            }
+        })();
+    </script>
 </body>
 </html>

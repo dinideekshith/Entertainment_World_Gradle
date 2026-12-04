@@ -417,8 +417,10 @@ public class RazorpayPaymentService {
                 }
                 SubscriptionPlan plan = subscriptionPlanRepository.findById(planId)
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subscription plan not found."));
-                String cycle = "ANNUAL".equalsIgnoreCase(str(metadata.get("billingCycle"))) ? "ANNUAL" : "MONTHLY";
-                BigDecimal base = "ANNUAL".equals(cycle) ? plan.getAnnualPrice() : plan.getMonthlyPrice();
+                String cycle = SubscriptionService.normalizeBillingCycle(str(metadata.get("billingCycle")));
+                BigDecimal base = "ANNUAL".equals(cycle) && plan.getAnnualPrice() != null
+                        ? plan.getAnnualPrice()
+                        : SubscriptionService.computeCyclePrice(plan.getMonthlyPrice(), cycle);
                 BigDecimal taxPct = plan.getTaxPercent() == null ? new BigDecimal("18.00") : plan.getTaxPercent();
                 BigDecimal tax = base.multiply(taxPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
                 yield base.add(tax).setScale(2, RoundingMode.HALF_UP);
@@ -500,11 +502,23 @@ public class RazorpayPaymentService {
                 yield breakdown[2];
             }
             case "EVENT_PASS" -> {
+                if (payer.user() != null) {
+                    int maxPasses = subscriptionService.maxEventPassesForUser(payer.user());
+                    long activePasses = audienceBookingRepository.findByUserAccountOrderByIdDesc(payer.user()).stream()
+                            .filter(b -> "EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && !"CANCELLED_REFUNDED".equalsIgnoreCase(b.getStatus()))
+                            .count();
+                    if (activePasses >= maxPasses) {
+                        throw new ResponseStatusException(
+                                HttpStatus.FORBIDDEN,
+                                "Event pass limit reached (" + activePasses + "/" + maxPasses + ") for your current plan. Upgrade your plan to book more passes."
+                        );
+                    }
+                }
                 Long eventId = parseLong(metadata.get("targetId"));
                 if (eventId != null) {
                     Event ev = eventRepository.findById(eventId).orElse(null);
-                    if (ev != null && ev.getBudget() != null && ev.getBudget().compareTo(BigDecimal.ZERO) > 0) {
-                        yield ev.getBudget().setScale(2, RoundingMode.HALF_UP);
+                    if (ev != null && ev.getPassPrice() != null && ev.getPassPrice().compareTo(BigDecimal.ZERO) > 0) {
+                        yield ev.getPassPrice().setScale(2, RoundingMode.HALF_UP);
                     }
                 }
                 yield requestedAmount;

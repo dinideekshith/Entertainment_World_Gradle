@@ -1,6 +1,7 @@
 package com.example.demo.model;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -60,6 +61,12 @@ public class OrganizerProfile {
     @Column(length = 500)
     private String socialLinks;
 
+    @Column(precision = 14, scale = 2)
+    private BigDecimal budgetMin;
+
+    @Column(precision = 14, scale = 2)
+    private BigDecimal budgetMax;
+
     private LocalDateTime updatedAt;
 
     public OrganizerProfile() {}
@@ -97,6 +104,10 @@ public class OrganizerProfile {
     public void setWebsite(String website) { this.website = website; }
     public String getSocialLinks() { return socialLinks; }
     public void setSocialLinks(String socialLinks) { this.socialLinks = socialLinks; }
+    public BigDecimal getBudgetMin() { return budgetMin; }
+    public void setBudgetMin(BigDecimal budgetMin) { this.budgetMin = budgetMin; }
+    public BigDecimal getBudgetMax() { return budgetMax; }
+    public void setBudgetMax(BigDecimal budgetMax) { this.budgetMax = budgetMax; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

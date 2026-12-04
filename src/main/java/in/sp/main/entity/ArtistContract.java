@@ -65,6 +65,10 @@ public class ArtistContract {
     @Column(length = 140)
     private String actorSignatureName;
 
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String actorSignatureData;
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -127,4 +131,7 @@ public class ArtistContract {
 
     public String getActorSignatureName() { return actorSignatureName; }
     public void setActorSignatureName(String actorSignatureName) { this.actorSignatureName = actorSignatureName; }
+
+    public String getActorSignatureData() { return actorSignatureData; }
+    public void setActorSignatureData(String actorSignatureData) { this.actorSignatureData = actorSignatureData; }
 }

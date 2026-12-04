@@ -37,9 +37,11 @@
                             <span class="module-tag">${esc(data.roleDisplayName)}</span>
                             <h2>My Subscription</h2>
                         </div>
-                        <div class="btn-row">
+                        <div class="btn-row" style="flex-wrap:wrap;gap:6px;">
                             <button type="button" id="ew-sub-m" class="btn-sm ${billingCycle === 'MONTHLY' ? 'btn-primary' : 'btn-secondary'}">Monthly</button>
-                            <button type="button" id="ew-sub-a" class="btn-sm ${billingCycle === 'ANNUAL' ? 'btn-primary' : 'btn-secondary'}">Yearly (20% off)</button>
+                            <button type="button" id="ew-sub-q" class="btn-sm ${billingCycle === 'QUARTERLY' ? 'btn-primary' : 'btn-secondary'}">3 Months (5% OFF)</button>
+                            <button type="button" id="ew-sub-h" class="btn-sm ${billingCycle === 'HALF_YEARLY' ? 'btn-primary' : 'btn-secondary'}">6 Months (10% OFF)</button>
+                            <button type="button" id="ew-sub-a" class="btn-sm ${billingCycle === 'ANNUAL' ? 'btn-primary' : 'btn-secondary'}">Yearly (20% OFF)</button>
                         </div>
                     </div>
                     <div id="ew-sub-banner" class="status-banner" hidden></div>
@@ -58,18 +60,19 @@
                         <h3 style="margin:0 0 0.65rem;">Subscription Billing History</h3>
                         <div class="table-wrap">
                             <table class="data-table">
-                                <thead><tr><th>Invoice</th><th>Plan</th><th>Cycle</th><th>Total (incl. GST)</th><th>Status</th><th>Valid Until</th></tr></thead>
+                                <thead><tr><th>Invoice</th><th>Plan</th><th>Cycle</th><th>Total (incl. GST)</th><th>Status</th><th>Valid Until</th><th>PDF</th></tr></thead>
                                 <tbody>
-                                    ${history.length ? history.map((h) => `
+                                    ${history.length ? history.map((h, idx) => `
                                         <tr>
                                             <td><strong>${esc(h.invoiceNumber)}</strong></td>
                                             <td>${esc(h.planName)} (${esc(h.tier)})</td>
                                             <td>${esc(h.billingCycle)}</td>
-                                            <td>INR ${h.totalPaid}</td>
+                                            <td>₹${Number(h.totalPaid || 0).toLocaleString('en-IN')}</td>
                                             <td><span class="pill pill-${h.status === 'ACTIVE' ? 'APPROVED' : 'CANCELLED'}">${esc(h.status)}</span></td>
                                             <td>${esc(h.endDate)}</td>
+                                            <td><button type="button" class="btn-sm btn-secondary ew-sub-inv-pdf" data-idx="${idx}">Download PDF</button></td>
                                         </tr>
-                                    `).join('') : '<tr><td colspan="6">No subscription history yet.</td></tr>'}
+                                    `).join('') : '<tr><td colspan="7">No subscription history yet.</td></tr>'}
                                 </tbody>
                             </table>
                         </div>
@@ -82,10 +85,29 @@
                 window.EWRazorpay.renderHistoryPanel(subRoot.querySelector('#ew-sub-rzp-history'), 'Razorpay Payment Receipts');
             }
 
+            subRoot.querySelectorAll('.ew-sub-inv-pdf').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const h = history[Number(btn.dataset.idx)];
+                    if (!h || !window.EWInvoicePdf) return;
+                    window.EWInvoicePdf.download({
+                        ...h,
+                        customerRole: data.roleDisplayName || data.role || ''
+                    });
+                });
+            });
+
+            const cycleSuffixMap = { MONTHLY: 'mo', QUARTERLY: '3 mo', HALF_YEARLY: '6 mo', ANNUAL: 'yr' };
+            const cyclePrice = (p) => {
+                const m = Number(p.monthlyPrice || 0);
+                if (billingCycle === 'QUARTERLY') return Number(p.quarterlyPrice ?? (m * 3 * 0.95).toFixed(2));
+                if (billingCycle === 'HALF_YEARLY') return Number(p.halfYearlyPrice ?? (m * 6 * 0.90).toFixed(2));
+                if (billingCycle === 'ANNUAL') return Number(p.annualPrice ?? (m * 12 * 0.80).toFixed(2));
+                return m;
+            };
             const grid = subRoot.querySelector('#ew-sub-plans-grid');
             plans.forEach((p) => {
-                const isCurrent = active && active.planId === p.id && active.status === 'ACTIVE';
-                const price = Number(billingCycle === 'ANNUAL' ? p.annualPrice : p.monthlyPrice || 0);
+                const isCurrent = active && active.planId === p.id && active.status === 'ACTIVE' && String(active.billingCycle || 'MONTHLY').toUpperCase() === billingCycle;
+                const price = cyclePrice(p);
                 const taxPct = Number(p.taxPercent != null ? p.taxPercent : 18);
                 const totalInclGst = Number((price * (1 + taxPct / 100)).toFixed(2));
                 const card = document.createElement('article');
@@ -94,7 +116,7 @@
                 card.innerHTML = `
                     <span class="module-tag">${esc(p.tier)}</span>
                     <h3>${esc(p.planName)}</h3>
-                    <p style="font-size:1.35rem; font-weight:800; color:#141219;">INR ${price} <small style="font-size:0.8rem; color:#5c5966;">/${billingCycle === 'ANNUAL' ? 'yr' : 'mo'}${price > 0 ? ' + GST' : ''}</small></p>
+                    <p style="font-size:1.35rem; font-weight:800; color:#141219;">₹${price.toLocaleString('en-IN', { minimumFractionDigits: price % 1 ? 2 : 0, maximumFractionDigits: 2 })} <small style="font-size:0.8rem; color:#5c5966;">/${cycleSuffixMap[billingCycle] || 'mo'}${price > 0 && taxPct > 0 ? ' + GST' : ''}</small></p>
                     <p><small>Limit: ${p.usageLimit} | Team: ${p.teamAccountsLimit}</small></p>
                     <ul style="margin:0.4rem 0; padding-left:1rem; font-size:0.82rem; color:#4b4754;">
                         ${(p.features || []).map((f) => `<li>${esc(f)}</li>`).join('')}
@@ -157,6 +179,8 @@
             });
 
             subRoot.querySelector('#ew-sub-m')?.addEventListener('click', () => { billingCycle = 'MONTHLY'; loadSubscriptions(); });
+            subRoot.querySelector('#ew-sub-q')?.addEventListener('click', () => { billingCycle = 'QUARTERLY'; loadSubscriptions(); });
+            subRoot.querySelector('#ew-sub-h')?.addEventListener('click', () => { billingCycle = 'HALF_YEARLY'; loadSubscriptions(); });
             subRoot.querySelector('#ew-sub-a')?.addEventListener('click', () => { billingCycle = 'ANNUAL'; loadSubscriptions(); });
             subRoot.querySelector('#ew-sub-cancel')?.addEventListener('click', async () => {
                 await api('/api/subscriptions/cancel', { method: 'POST' });

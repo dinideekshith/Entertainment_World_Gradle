@@ -70,6 +70,12 @@ public class Event {
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal budget = BigDecimal.ZERO;
 
+    @Column(precision = 14, scale = 2)
+    private BigDecimal budgetMin;
+
+    @Column(precision = 14, scale = 2)
+    private BigDecimal budgetMax;
+
     @Column(nullable = false)
     private Integer expectedGuests = 100;
 
@@ -78,6 +84,14 @@ public class Event {
 
     @Column(nullable = false, length = 20)
     private String status = "DRAFT"; // DRAFT, PUBLISHED, ONGOING, COMPLETED, CANCELLED
+
+    @Column(nullable = false)
+    private boolean passesPublished = false;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal passPrice = BigDecimal.ZERO;
+
+    private Integer passTotalQuantity = 100;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -121,12 +135,22 @@ public class Event {
     public void setEndTime(String endTime) { this.endTime = endTime; }
     public BigDecimal getBudget() { return budget; }
     public void setBudget(BigDecimal budget) { this.budget = budget; }
+    public BigDecimal getBudgetMin() { return budgetMin; }
+    public void setBudgetMin(BigDecimal budgetMin) { this.budgetMin = budgetMin; }
+    public BigDecimal getBudgetMax() { return budgetMax; }
+    public void setBudgetMax(BigDecimal budgetMax) { this.budgetMax = budgetMax; }
     public Integer getExpectedGuests() { return expectedGuests; }
     public void setExpectedGuests(Integer expectedGuests) { this.expectedGuests = expectedGuests; }
     public String getRequirements() { return requirements; }
     public void setRequirements(String requirements) { this.requirements = requirements; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public boolean isPassesPublished() { return passesPublished; }
+    public void setPassesPublished(boolean passesPublished) { this.passesPublished = passesPublished; }
+    public BigDecimal getPassPrice() { return passPrice; }
+    public void setPassPrice(BigDecimal passPrice) { this.passPrice = passPrice; }
+    public Integer getPassTotalQuantity() { return passTotalQuantity; }
+    public void setPassTotalQuantity(Integer passTotalQuantity) { this.passTotalQuantity = passTotalQuantity; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

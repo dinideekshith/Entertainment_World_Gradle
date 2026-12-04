@@ -235,6 +235,12 @@ public class EventOrganizerController {
         return eventService.updateEventStatus(org, id, body.get("status"));
     }
 
+    @PostMapping("/events/{id}/passes/publish")
+    public Map<String, Object> publishEventPasses(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return eventService.publishEventPasses(org, id, body);
+    }
+
     @DeleteMapping("/events/{id}")
     public Map<String, Boolean> deleteEvent(@PathVariable Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);

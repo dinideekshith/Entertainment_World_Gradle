@@ -9,6 +9,265 @@
         return data ?? res;
     }
 
+    let cachedArtistContracts = [];
+    let cachedCastingContracts = [];
+    let mcFilter = 'ALL';
+
+    function renderMovieContractsModule() {
+        const listEl = document.getElementById('movie-contracts-list');
+        const badgeEl = document.getElementById('movie-contracts-nav-badge');
+        const allItems = [
+            ...cachedArtistContracts.map((c) => {
+                const status = String(c.contractStatus || 'SENT').toUpperCase();
+                const isSigned = ['SIGNED', 'ACTIVE', 'COMPLETED', 'ACCEPTED'].includes(status);
+                return {
+                    kind: 'ARTIST',
+                    id: c.id,
+                    title: c.contractTitle || 'Studio Artist Agreement',
+                    subtitle: `${c.companyName || 'Studio'} — ${c.projectTitle || 'Movie Project'}`,
+                    companyName: c.companyName || 'Studio',
+                    projectTitle: c.projectTitle || 'Movie Project',
+                    roleName: c.roleName || 'Artist',
+                    paymentTerms: c.paymentTerms || 'Standard terms',
+                    shootingDates: c.shootingDates || 'TBD',
+                    actorSignedAt: c.actorSignedAt || '',
+                    amount: c.compensationAmount,
+                    meta: `${c.paymentTerms || 'Standard terms'} • Shoot Dates: ${c.shootingDates || 'TBD'}`,
+                    conditions: c.workingConditions || '',
+                    signedBy: c.actorSignatureName || '',
+                    signedData: c.actorSignatureData || '',
+                    documentPath: c.documentPath || '',
+                    status,
+                    isSigned
+                };
+            }),
+            ...cachedCastingContracts.map((c) => {
+                const status = String(c.contractStatus || 'SENT').toUpperCase();
+                const isSigned = ['SIGNED', 'ACTIVE', 'COMPLETED', 'ACCEPTED'].includes(status);
+                return {
+                    kind: 'CASTING',
+                    id: c.id,
+                    title: c.contractNumber || `Contract #${c.id}`,
+                    subtitle: c.serviceDetails || 'Movie / Casting Contract',
+                    amount: c.agreedAmount,
+                    meta: 'Production agreement & fee terms',
+                    conditions: '',
+                    signedBy: '',
+                    documentPath: '',
+                    status,
+                    isSigned
+                };
+            })
+        ];
+
+        const pendingCount = allItems.filter((x) => !x.isSigned).length;
+        if (badgeEl) badgeEl.textContent = String(pendingCount > 0 ? pendingCount : allItems.length);
+        if (!listEl) return;
+
+        const q = (document.getElementById('movie-contracts-search')?.value || '').trim().toLowerCase();
+        const filtered = allItems.filter((item) => {
+            if (mcFilter === 'PENDING' && item.isSigned) return false;
+            if (mcFilter === 'SIGNED' && !item.isSigned) return false;
+            if (q && ![item.title, item.subtitle, item.meta, item.conditions, item.status].join(' ').toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        if (!filtered.length) {
+            listEl.innerHTML = '<div class="ew-panel"><p class="ew-app-meta" style="margin:0;">No movie contracts match your filter yet.</p></div>';
+            return;
+        }
+
+        listEl.innerHTML = filtered.map((c) => `
+            <article class="ew-panel ew-bridge-row">
+                <div class="ew-bridge-row-info">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <strong>${esc(c.title)}</strong>
+                        <span class="ew-badge ${c.isSigned ? 'shortlisted' : 'audition'}">${esc(c.status)}</span>
+                    </div>
+                    <div class="ew-app-meta" style="margin-top:4px;"><strong>${esc(c.subtitle)}</strong></div>
+                    <div class="ew-app-meta">Fee: ₹${Number(c.amount || 0).toLocaleString('en-IN')} • ${esc(c.meta)}</div>
+                    ${c.conditions ? `<div class="ew-app-meta">Working Conditions: ${esc(c.conditions)}</div>` : ''}
+                    ${c.signedBy ? `<div class="ew-app-meta" style="color:#059669;font-weight:600;margin-top:4px;">✍ Signed as ${esc(c.signedBy)}</div>` : ''}
+                    ${c.signedData ? `<div style="margin-top:6px;"><img src="${esc(c.signedData)}" alt="Digital signature" style="max-height:54px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;padding:4px;"></div>` : ''}
+                </div>
+                <div class="ew-bridge-row-actions">
+                    ${c.documentPath ? `<a href="${esc(c.documentPath)}" target="_blank" class="ew-btn ew-btn-outline ew-btn-sm">View Agreement ↗</a>` : ''}
+                    ${c.isSigned && c.kind === 'ARTIST' ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm mc-pdf-artist" data-id="${c.id}">⬇ Download Signed PDF</button>` : ''}
+                    ${!c.isSigned && c.kind === 'ARTIST' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm mc-sign-artist" data-id="${c.id}">Sign Agreement →</button>` : ''}
+                    ${!c.isSigned && c.kind === 'CASTING' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm mc-accept-casting" data-id="${c.id}">Accept Contract</button>` : ''}
+                </div>
+            </article>
+        `).join('');
+
+        listEl.querySelectorAll('.mc-pdf-artist').forEach((b) => b.addEventListener('click', () => {
+            const contract = allItems.find((x) => x.kind === 'ARTIST' && String(x.id) === String(b.dataset.id));
+            if (contract && window.EWInvoicePdf?.downloadSignedContract) {
+                window.EWInvoicePdf.downloadSignedContract(contract);
+            }
+        }));
+
+        listEl.querySelectorAll('.mc-sign-artist').forEach((b) => b.addEventListener('click', () => {
+            const contract = allItems.find((x) => x.kind === 'ARTIST' && String(x.id) === String(b.dataset.id));
+            if (contract) openDigitalSignatureModal(contract);
+        }));
+
+        listEl.querySelectorAll('.mc-accept-casting').forEach((b) => b.addEventListener('click', async () => {
+            await api(`/api/platform/contracts/${b.dataset.id}/status`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'ACCEPTED' })
+            });
+            await loadLiveAuditionsAndContracts();
+        }));
+    }
+
+    document.getElementById('movie-contracts-filters')?.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-mc-filter]');
+        if (!chip) return;
+        document.querySelectorAll('#movie-contracts-filters .ew-chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        mcFilter = chip.dataset.mcFilter || 'ALL';
+        renderMovieContractsModule();
+    });
+    document.getElementById('movie-contracts-search')?.addEventListener('input', renderMovieContractsModule);
+    document.getElementById('movie-contracts-refresh')?.addEventListener('click', loadLiveAuditionsAndContracts);
+
+    function openDigitalSignatureModal(contract) {
+        let backdrop = document.getElementById('ew-digital-sig-backdrop');
+        if (!backdrop) {
+            backdrop = document.createElement('div');
+            backdrop.id = 'ew-digital-sig-backdrop';
+            document.body.appendChild(backdrop);
+        }
+        backdrop.style.cssText = 'position:fixed;inset:0;z-index:9995;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:16px;';
+        backdrop.innerHTML = `
+            <div role="dialog" aria-modal="true" style="width:min(100%,540px);background:#ffffff;color:#0f172a;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.35);overflow:hidden;max-height:92vh;overflow-y:auto;">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+                    <h2 style="margin:0;font-size:18px;font-weight:800;">Digital Contract Signature</h2>
+                    <button type="button" id="ew-sig-close" aria-label="Close" style="background:none;border:0;font-size:24px;line-height:1;cursor:pointer;color:#475569;">&times;</button>
+                </div>
+                <div style="padding:18px 20px;display:grid;gap:12px;">
+                    <div style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;">
+                        <strong>${esc(contract.title)}</strong>
+                        <div class="ew-app-meta">${esc(contract.subtitle)} • Fee: ₹${Number(contract.amount || 0).toLocaleString('en-IN')}</div>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">Full Legal Name <span style="color:#be123c;">*</span></label>
+                        <input type="text" id="ew-sig-name" class="ew-input" placeholder="Enter your full legal name" required>
+                    </div>
+                    <div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                            <label style="font-size:13px;font-weight:700;">Draw Your Signature Below <span style="color:#be123c;">*</span></label>
+                            <button type="button" id="ew-sig-clear" class="ew-btn ew-btn-outline ew-btn-sm">Clear Pad</button>
+                        </div>
+                        <canvas id="ew-sig-canvas" width="480" height="150" style="width:100%;height:150px;border:1.5px dashed #94a3b8;border-radius:10px;background:#fff;cursor:crosshair;touch-action:none;"></canvas>
+                    </div>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                        <input type="checkbox" id="ew-sig-agree">
+                        <span>I have read the contract terms and agree to sign digitally.</span>
+                    </label>
+                    <p id="ew-sig-err" class="ew-app-meta" style="color:#be123c;margin:0;" hidden></p>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" id="ew-sig-cancel" class="ew-btn ew-btn-outline ew-btn-sm">Cancel</button>
+                        <button type="button" id="ew-sig-submit" class="ew-btn ew-btn-primary ew-btn-sm">Sign &amp; Submit Contract</button>
+                    </div>
+                </div>
+            </div>`;
+        backdrop.hidden = false;
+
+        const canvas = document.getElementById('ew-sig-canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        let drawing = false;
+        let hasDrawn = false;
+        const getPos = (ev) => {
+            const rect = canvas.getBoundingClientRect();
+            const touch = ev.touches ? ev.touches[0] : ev;
+            return {
+                x: ((touch.clientX - rect.left) / rect.width) * canvas.width,
+                y: ((touch.clientY - rect.top) / rect.height) * canvas.height
+            };
+        };
+        const startDraw = (ev) => {
+            ev.preventDefault();
+            drawing = true;
+            const p = getPos(ev);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+        };
+        const moveDraw = (ev) => {
+            if (!drawing) return;
+            ev.preventDefault();
+            const p = getPos(ev);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            hasDrawn = true;
+        };
+        const endDraw = () => { drawing = false; };
+
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', moveDraw);
+        window.addEventListener('mouseup', endDraw);
+        canvas.addEventListener('touchstart', startDraw, { passive: false });
+        canvas.addEventListener('touchmove', moveDraw, { passive: false });
+        canvas.addEventListener('touchend', endDraw);
+
+        const closeSigModal = () => {
+            backdrop.style.display = 'none';
+            backdrop.hidden = true;
+        };
+        document.getElementById('ew-sig-close').onclick = closeSigModal;
+        document.getElementById('ew-sig-cancel').onclick = closeSigModal;
+        document.getElementById('ew-sig-clear').onclick = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            hasDrawn = false;
+        };
+
+        document.getElementById('ew-sig-submit').onclick = async () => {
+            const errEl = document.getElementById('ew-sig-err');
+            const submitBtn = document.getElementById('ew-sig-submit');
+            const nameVal = (document.getElementById('ew-sig-name')?.value || '').trim();
+            const agreed = Boolean(document.getElementById('ew-sig-agree')?.checked);
+            errEl.hidden = true;
+            if (!nameVal) {
+                errEl.textContent = 'Please enter your full legal name.';
+                errEl.hidden = false;
+                return;
+            }
+            if (!hasDrawn) {
+                errEl.textContent = 'Please draw your digital signature on the signature pad.';
+                errEl.hidden = false;
+                return;
+            }
+            if (!agreed) {
+                errEl.textContent = 'Please confirm that you agree to sign the contract.';
+                errEl.hidden = false;
+                return;
+            }
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Signing...';
+            try {
+                const signatureDataUrl = canvas.toDataURL('image/png');
+                await api(`/api/professional/casting/artist-contracts/${contract.id}/sign`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ signatureName: nameVal, signatureDataUrl })
+                });
+                closeSigModal();
+                await loadLiveAuditionsAndContracts();
+            } catch (err) {
+                errEl.textContent = err.message || 'Could not sign contract.';
+                errEl.hidden = false;
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Sign & Submit Contract';
+            }
+        };
+    }
+
     async function loadLiveAuditionsAndContracts() {
         const box = document.getElementById('pro-live-casting-panel');
         if (!box) return;
@@ -22,6 +281,9 @@
                 api('/api/professional/casting/studio-messages').catch(() => []),
                 api('/api/professional/casting/shoot-schedules').catch(() => [])
             ]);
+            cachedArtistContracts = artistContracts || [];
+            cachedCastingContracts = contracts || [];
+            renderMovieContractsModule();
             box.innerHTML = `
                 <div class="ew-bridge-stack">
                     <div class="ew-panel ew-bridge-card">

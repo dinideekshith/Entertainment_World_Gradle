@@ -565,6 +565,7 @@ public class ProfessionalWorkspaceController {
             m.put("notes", c.getNotes());
             m.put("actorSignedAt", c.getActorSignedAt() != null ? c.getActorSignedAt().toString() : "");
             m.put("actorSignatureName", c.getActorSignatureName());
+            m.put("actorSignatureData", c.getActorSignatureData());
             return m;
         }).toList();
     }
@@ -583,8 +584,14 @@ public class ProfessionalWorkspaceController {
 
         String sigName = body != null && body.get("signatureName") != null && !body.get("signatureName").isBlank()
                 ? body.get("signatureName").trim() : me.getFullName();
+        String sigData = body != null && body.get("signatureDataUrl") != null && !body.get("signatureDataUrl").isBlank()
+                ? body.get("signatureDataUrl").trim() : null;
+        if (sigData != null && !sigData.startsWith("data:image/")) {
+            sigData = null;
+        }
         contract.setContractStatus("SIGNED");
         contract.setActorSignatureName(sigName);
+        contract.setActorSignatureData(sigData);
         contract.setActorSignedAt(LocalDateTime.now());
         ArtistContract saved = artistContractRepo.save(contract);
 

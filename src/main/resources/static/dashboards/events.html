@@ -18,7 +18,7 @@
         </a>
         <div class="ew-nav-links">
             <a href="/index.html">All Modules</a>
-            <a href="/pricing.html">Organizer Passes</a>
+            <a href="#" data-jump="organizer-passes">Organizer Passes</a>
             <a href="#" data-jump="create-event">Create Event</a>
             <a href="#" data-jump="venues">Venue Search</a>
             <a href="#" data-jump="professionals">Hire Talent</a>
@@ -45,6 +45,7 @@
                 <button type="button" class="nav-item" data-view="posts"><span class="nav-item-label">📰 Event Posts</span></button>
                 <button type="button" class="nav-item" data-view="create-event"><span class="nav-item-label">➕ Create Event</span></button>
                 <button type="button" class="nav-item" data-view="manage-events"><span class="nav-item-label">📅 Manage Events</span></button>
+                <button type="button" class="nav-item" data-view="organizer-passes"><span class="nav-item-label">🎫 Organizer Passes</span></button>
                 <button type="button" class="nav-item" data-view="professionals"><span class="nav-item-label">🎭 Professional Search</span></button>
                 <button type="button" class="nav-item" data-view="casting-studios"><span class="nav-item-label">🎬 Casting Studios &amp; Reels</span></button>
                 <button type="button" class="nav-item" data-view="brand-campaigns"><span class="nav-item-label">📢 Brand Campaigns</span></button>
@@ -123,6 +124,13 @@
                         <div class="field-group" style="grid-column:1/-1;"><label for="op-address">Address</label><input type="text" id="op-address"></div>
                         <div class="field-group"><label for="op-web">Website</label><input type="url" id="op-web"></div>
                         <div class="field-group"><label for="op-social">Social Media Links</label><input type="text" id="op-social"></div>
+                        <div class="field-group" style="grid-column:1/-1;">
+                            <label>Event Budget Range (₹)</label>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+                                <input type="number" id="op-budget-min" min="0" placeholder="From (₹) e.g. 100000">
+                                <input type="number" id="op-budget-max" min="0" placeholder="To (₹) e.g. 1000000">
+                            </div>
+                        </div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="op-bio">Bio</label><input type="text" id="op-bio"></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="op-about">About Us</label><textarea id="op-about" rows="3"></textarea></div>
                         <div style="grid-column:1/-1;"><button type="submit" class="btn-sm btn-primary">Save Organizer Profile</button></div>
@@ -168,7 +176,13 @@
                         <div class="field-group"><label for="ev-start">Start Time</label><input type="time" id="ev-start" value="09:00"></div>
                         <div class="field-group"><label for="ev-end">End Time</label><input type="time" id="ev-end" value="22:00"></div>
                         <div class="field-group"><label for="ev-guests">Expected Guests *</label><input type="number" id="ev-guests" value="500" min="1" required></div>
-                        <div class="field-group"><label for="ev-budget">Event Budget (₹) *</label><input type="number" id="ev-budget" value="1000000" min="0" required></div>
+                        <div class="field-group">
+                            <label>Event Budget Range (₹) *</label>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                                <input type="number" id="ev-budget-min" value="500000" min="0" placeholder="From (₹)" required aria-label="Budget From">
+                                <input type="number" id="ev-budget-max" value="1000000" min="0" placeholder="To (₹)" required aria-label="Budget To">
+                            </div>
+                        </div>
                         <div class="field-group"><label for="ev-country">Country</label><input type="text" id="ev-country" value="India"></div>
                         <div class="field-group"><label for="ev-state">State</label><input type="text" id="ev-state" value="Telangana"></div>
                         <div class="field-group"><label for="ev-city">City *</label><input type="text" id="ev-city" value="Hyderabad" required></div>
@@ -223,6 +237,19 @@
                 <div class="panel-card">
                     <div class="panel-header"><h2>Manage My Events</h2></div>
                     <div id="manage-events-grid" class="dashboard-grid"></div>
+                </div>
+            </section>
+
+            <!-- 5b. ORGANIZER PASSES -->
+            <section id="view-organizer-passes" class="view-section" hidden>
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div>
+                            <h2>Organizer Passes — Issue &amp; Publish Event Passes</h2>
+                            <p class="brand-subtitle" style="margin:4px 0 0;">Publish passes for your saved events here. Only events published from Organizer Passes appear in the User Dashboard under Events &amp; Passes for booking.</p>
+                        </div>
+                    </div>
+                    <div id="organizer-passes-grid" class="dashboard-grid"></div>
                 </div>
             </section>
 
@@ -484,6 +511,7 @@
     </div>
 
     <script src="/js/dashboard.js?v=5"></script>
+    <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/subscription-widget.js?v=5"></script>
     <script src="/js/casting-showcase-widget.js?v=3"></script>
