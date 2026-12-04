@@ -222,11 +222,21 @@
             }
         });
 
+        const lockUserField = (el, noteEl, hasVal) => {
+            if (!el) return;
+            if ('readOnly' in el) el.readOnly = hasVal;
+            el.disabled = hasVal;
+            if (noteEl) noteEl.textContent = hasVal ? '(Locked)' : '(Locks after saving)';
+        };
+
         if ($('#up-full-name')) $('#up-full-name').value = p.fullName || '';
+        lockUserField($('#up-full-name'), $('#up-name-lock-note'), Boolean((p.fullName || '').trim()));
         if ($('#up-email')) $('#up-email').value = p.email || '';
         if ($('#up-phone')) $('#up-phone').value = p.phone || '';
         if ($('#up-dob')) $('#up-dob').value = p.dob || '';
+        lockUserField($('#up-dob'), $('#up-dob-lock-note'), Boolean((p.dob || '').trim()));
         if ($('#up-gender')) $('#up-gender').value = p.gender || '';
+        lockUserField($('#up-gender'), $('#up-gender-lock-note'), Boolean((p.gender || '').trim()));
         if ($('#up-city')) $('#up-city').value = p.city || '';
         if ($('#up-languages')) $('#up-languages').value = p.bio || '';
         if ($('#up-bio')) $('#up-bio').value = p.bio || '';
@@ -388,12 +398,13 @@
         }
     }
 
-    function movieCardHtml(m) {
+    function movieCardHtml(m, opts = {}) {
         const saved = isSaved('USER_WISHLIST_MOVIE', m.id);
         const dl = state.downloadedMovies[Number(m.id)];
         const avg = Number(m.avgRating || 0).toFixed(1);
         const rCount = Number(m.ratingCount || 0);
         const cCount = Number(m.commentCount || 0);
+        const wishBtnLabel = opts.inWishlist ? 'Remove' : (saved ? 'In Wishlist ✓' : 'Add to Wishlist');
         return `
             <article class="ew-panel">
                 <div class="ew-media-thumb" style="background:linear-gradient(135deg,#0f172a,#312e81); ${m.thumbUrl ? `background-image:linear-gradient(180deg,rgba(15,23,42,0.35),rgba(15,23,42,0.88)),url('${esc(m.thumbUrl)}');background-size:cover;background-position:center;` : ''}">
@@ -414,7 +425,7 @@
                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-remove-download="${m.id}">Remove</button>`
                         : `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-download-movie="${m.id}">⬇ Download</button>`}
                     ${m.companyId && m.movieId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-rate-movie="${m.id}">★ Rate &amp; Comment</button>` : ''}
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_MOVIE" data-id="${m.id}" data-title="${esc(m.title)}" data-sub="${esc(m.studio)}">${saved ? 'Saved ✓' : 'Save'}</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_MOVIE" data-id="${m.id}" data-title="${esc(m.title)}" data-sub="${esc(m.studio)}">${wishBtnLabel}</button>
                 </div>
             </article>`;
     }
@@ -681,26 +692,7 @@
             if (tab === 'offers') return Boolean(p.offerCode);
             return true;
         });
-        const promoCards = items.map((p) => {
-            const saveTargetId = Number(p.saveId || p.id);
-            const followTargetId = Number(p.brandId || p.id);
-            const saved = isSaved('USER_WISHLIST_PROMO', saveTargetId);
-            const following = isSaved('USER_FOLLOW_BRAND', followTargetId);
-            return `
-                <article class="ew-panel">
-                    <div class="ew-media-thumb" style="background:linear-gradient(135deg,#059669,#10b981); ${p.thumbUrl ? `background-image:linear-gradient(180deg,rgba(6,78,59,0.35),rgba(6,78,59,0.88)),url('${esc(p.thumbUrl)}');background-size:cover;background-position:center;` : ''}">
-                        <span class="ew-media-pill">${esc(p.brand)}${p.videoUrl ? ' · Promo Video' : ''}</span>
-                        <strong>${esc(p.title)}</strong>
-                    </div>
-                    <p style="font-size:13px;">${esc(p.desc || '')}</p>
-                    <p class="ew-meta-note" style="margin-top:6px;">${p.offerCode ? `Code: <strong>${esc(p.offerCode)}</strong> • ` : ''}${esc(p.targetLocations || '')}</p>
-                    <div class="ew-card-actions">
-                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-view-brand-promo="${esc(p.id)}">${p.videoUrl ? '▶ Watch Promo' : 'View Promo'}</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_FOLLOW_BRAND" data-id="${followTargetId}" data-title="${esc(p.brand)}" data-sub="${esc(p.title)}">${following ? 'Following Brand' : 'Follow Brand'}</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_PROMO" data-id="${saveTargetId}" data-title="${esc(p.title)}" data-sub="${esc(p.brand)}">${saved ? 'Saved ✓' : 'Save'}</button>
-                    </div>
-                </article>`;
-        });
+        const promoCards = items.map((p) => promoCardHtml(p, { inWishlist: false }));
         const videoCards = (tab === 'all' ? state.brandVideos : []).map((v) => `
             <article class="ew-panel">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
@@ -715,20 +707,54 @@
         grid.innerHTML = combined.length ? combined.join('') : '<p class="ew-meta-note">No active brand promotion campaigns published yet.</p>';
     }
 
-    function eventCardHtml(e) {
+    function promoCardHtml(p, opts = {}) {
+        const saveTargetId = Number(p.saveId || p.id);
+        const followTargetId = Number(p.brandId || p.id);
+        const saved = isSaved('USER_WISHLIST_PROMO', saveTargetId);
+        const following = isSaved('USER_FOLLOW_BRAND', followTargetId);
+        const wishBtnLabel = opts.inWishlist ? 'Remove' : (saved ? 'In Wishlist ✓' : 'Add to Wishlist');
+        return `
+            <article class="ew-panel">
+                <div class="ew-media-thumb" style="background:linear-gradient(135deg,#059669,#10b981); ${p.thumbUrl ? `background-image:linear-gradient(180deg,rgba(6,78,59,0.35),rgba(6,78,59,0.88)),url('${esc(p.thumbUrl)}');background-size:cover;background-position:center;` : ''}">
+                    <span class="ew-media-pill">${esc(p.brand)}${p.videoUrl ? ' · Promo Video' : ''}</span>
+                    <strong>${esc(p.title)}</strong>
+                </div>
+                <p style="font-size:13px;">${esc(p.desc || '')}</p>
+                <p class="ew-meta-note" style="margin-top:6px;">${p.offerCode ? `Code: <strong>${esc(p.offerCode)}</strong> • ` : ''}${esc(p.targetLocations || '')}</p>
+                <div class="ew-card-actions">
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-view-brand-promo="${esc(p.id)}">${p.videoUrl ? '▶ Watch Promo' : 'View Promo'}</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_FOLLOW_BRAND" data-id="${followTargetId}" data-title="${esc(p.brand)}" data-sub="${esc(p.title)}">${following ? 'Following Brand' : 'Follow Brand'}</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_PROMO" data-id="${saveTargetId}" data-title="${esc(p.title)}" data-sub="${esc(p.brand)}">${wishBtnLabel}</button>
+                </div>
+            </article>`;
+    }
+
+    function companyLogoHtml(logoUrl, name, size = 40) {
+        const initials = esc((name || 'EW').slice(0, 2).toUpperCase());
+        if (logoUrl) {
+            return `<img src="${esc(logoUrl)}" alt="${esc(name)}" style="width:${size}px;height:${size}px;border-radius:10px;object-fit:cover;flex-shrink:0;border:1px solid #e2e8f0;background:#fff;">`;
+        }
+        return `<span style="width:${size}px;height:${size}px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:${Math.round(size * 0.36)}px;background:linear-gradient(135deg,#1e1b4b,#4338ca);color:#fff;flex-shrink:0;">${initials}</span>`;
+    }
+
+    function eventCardHtml(e, opts = {}) {
         const saved = isSaved('USER_WISHLIST_EVENT', e.id);
+        const wishBtnLabel = opts.inWishlist ? 'Remove' : (saved ? 'In Wishlist ✓' : 'Add to Wishlist');
         return `
             <article class="ew-panel" data-event-card="${e.id}" style="cursor:pointer;">
                 <div class="ew-media-thumb" style="background:linear-gradient(135deg,#1e1b4b,#6366f1);" title="Click to view company profile">
                     <span class="ew-media-pill">${esc(e.city || 'India')} • ${esc(e.date || '')}</span>
                     <strong>${esc(e.title)}</strong>
                 </div>
-                <p class="ew-meta-note">${esc(e.venue || '')} • Organized by <button type="button" class="ew-link-btn" data-view-event-company="${e.id}" style="font-weight:700;">${esc(e.organizer)}</button></p>
+                <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+                    ${companyLogoHtml(e.logoUrl, e.organizer, 36)}
+                    <p class="ew-meta-note" style="margin:0;">${esc(e.venue || '')} • Organized by <button type="button" class="ew-link-btn" data-view-event-company="${e.id}" style="font-weight:700;">${esc(e.organizer)}</button></p>
+                </div>
                 <p style="font-size:13px; margin-top:6px;">${esc(e.desc || '')}</p>
                 <div class="ew-card-actions">
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-book-event="${e.id}">Book Event Pass</button>
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-event-company="${e.id}">Company Profile</button>
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_EVENT" data-id="${e.id}" data-title="${esc(e.title)}" data-sub="${esc(e.city)}">${saved ? 'Saved ✓' : 'Save'}</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_EVENT" data-id="${e.id}" data-title="${esc(e.title)}" data-sub="${esc(e.city)}">${wishBtnLabel}</button>
                 </div>
             </article>`;
     }
@@ -737,8 +763,13 @@
         const tier = String(state.subscription?.tier || 'STANDARD').toUpperCase();
         const fallbackLimit = tier === 'PRO' ? 15 : (tier === 'PREMIUM' ? 10 : 5);
         const limit = Number(state.eventPassLimit || fallbackLimit);
-        const used = state.bookings.filter((b) => b.bookingType === 'EVENT_PASS' && b.status !== 'CANCELLED_REFUNDED').length;
-        return { used, limit };
+        const used = state.bookings
+            .filter((b) => b.bookingType === 'EVENT_PASS' && b.status !== 'CANCELLED_REFUNDED')
+            .reduce((sum, b) => {
+                const m = String(b.notes || '').match(/Guests:\s*(\d+)/i);
+                return sum + (m ? Math.max(1, Number(m[1])) : 1);
+            }, 0);
+        return { tier, used, limit, remaining: Math.max(0, limit - used) };
     }
 
     function renderEvents() {
@@ -775,9 +806,11 @@
         grid.innerHTML = filtered.length ? filtered.map(eventCardHtml).join('') : '<p class="ew-meta-note">No upcoming public events available yet.</p>';
     }
 
-    function talentCardHtml(t) {
+    function talentCardHtml(t, opts = {}) {
         const following = Boolean(t.following);
         const liked = Boolean(t.liked);
+        const saved = isSaved('USER_WISHLIST_TALENT', t.id);
+        const wishBtnLabel = opts.inWishlist ? 'Remove' : (saved ? 'In Wishlist ✓' : 'Add to Wishlist');
         const followersCount = Number(t.followersCount || 0);
         const likesCount = Number(t.likesCount || 0);
         const reelsCount = Array.isArray(t.videos) ? t.videos.length : Number(t.videosCount || 0);
@@ -799,6 +832,7 @@
                     <button type="button" class="ew-btn ${following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm" data-follow-talent="${t.id}">${following ? 'Following ✓' : 'Follow'}</button>
                     <button type="button" class="ew-btn ${liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm" data-like-talent="${t.id}">${liked ? '♥ Liked' : '♡ Like'} (${likesCount})</button>
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-talent="${t.id}">View Profile</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_TALENT" data-id="${t.id}" data-title="${esc(t.name)}" data-sub="${esc((t.role || '') + (t.city ? ' • ' + t.city : ''))}">${wishBtnLabel}</button>
                 </div>
             </article>`;
     }
@@ -917,29 +951,35 @@
             return;
         }
         const items = state.managers.filter((m) => !q || [m.name, m.city, m.specialization, ...(m.facilities || [])].join(' ').toLowerCase().includes(q));
-        grid.innerHTML = items.length ? items.map((m) => {
-            const following = isSaved('USER_FOLLOW_MANAGER', m.id);
-            const saved = isSaved('USER_WISHLIST_MANAGER', m.id);
-            const isComp = state.compareManagers.includes(Number(m.id));
-            const priceLabel = Number(m.startingPrice || 0) > 0 ? `Starting ₹${Number(m.startingPrice).toLocaleString('en-IN')}` : 'Price on Enquiry';
-            const facs = Array.isArray(m.facilities) ? m.facilities.slice(0, 4) : [];
-            return `
-                <article class="ew-panel">
-                    <div data-view-manager="${m.id}" style="cursor:pointer;" title="Click to view event profile">
-                        <h3 style="text-decoration:underline;text-decoration-color:rgba(190,18,60,0.35);text-underline-offset:3px;">${esc(m.name)}</h3>
-                        <p class="ew-meta-note">${esc(m.city)} • ${esc(m.specialization)} • <strong>${priceLabel}</strong></p>
+        grid.innerHTML = items.length ? items.map((m) => managerCardHtml(m, { inWishlist: false })).join('') : '<p class="ew-meta-note">No verified event management companies available yet.</p>';
+    }
+
+    function managerCardHtml(m, opts = {}) {
+        const following = isSaved('USER_FOLLOW_MANAGER', m.id);
+        const saved = isSaved('USER_WISHLIST_MANAGER', m.id);
+        const isComp = state.compareManagers.includes(Number(m.id));
+        const priceLabel = Number(m.startingPrice || 0) > 0 ? `Starting ₹${Number(m.startingPrice).toLocaleString('en-IN')}` : 'Price on Enquiry';
+        const facs = Array.isArray(m.facilities) ? m.facilities.slice(0, 4) : [];
+        const wishBtnLabel = opts.inWishlist ? 'Remove' : (saved ? 'In Wishlist ✓' : 'Add to Wishlist');
+        return `
+            <article class="ew-panel">
+                <div data-view-manager="${m.id}" style="cursor:pointer;display:flex;align-items:center;gap:12px;" title="Click to view event profile">
+                    ${companyLogoHtml(m.logoUrl, m.name, 46)}
+                    <div style="min-width:0;">
+                        <h3 style="margin:0;text-decoration:underline;text-decoration-color:rgba(190,18,60,0.35);text-underline-offset:3px;">${esc(m.name)}</h3>
+                        <p class="ew-meta-note" style="margin:3px 0 0;">${esc(m.city)} • ${esc(m.specialization)} • <strong>${priceLabel}</strong></p>
                     </div>
-                    <p style="font-size:13px; margin-top:8px;">${esc(m.desc || '')}</p>
-                    ${facs.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${facs.map((f) => `<span class="ew-media-pill" style="background:#f1f5f9;color:#334155;">${esc(f)}</span>`).join('')}</div>` : ''}
-                    <div class="ew-card-actions">
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-manager="${m.id}">View Profile</button>
-                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-enquire-mgr="${m.id}">Send Enquiry</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-compare-mgr="${m.id}">${isComp ? 'Comparing ✓' : 'Compare'}</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_FOLLOW_MANAGER" data-id="${m.id}" data-title="${esc(m.name)}" data-sub="${esc(m.city)}">${following ? 'Following' : 'Follow'}</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_MANAGER" data-id="${m.id}" data-title="${esc(m.name)}" data-sub="${esc(m.city)}">${saved ? 'Saved ✓' : 'Save'}</button>
-                    </div>
-                </article>`;
-        }).join('') : '<p class="ew-meta-note">No verified event management companies available yet.</p>';
+                </div>
+                <p style="font-size:13px; margin-top:8px;">${esc(m.desc || '')}</p>
+                ${facs.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${facs.map((f) => `<span class="ew-media-pill" style="background:#f1f5f9;color:#334155;">${esc(f)}</span>`).join('')}</div>` : ''}
+                <div class="ew-card-actions">
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-manager="${m.id}">View Profile</button>
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-enquire-mgr="${m.id}">Send Enquiry</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-compare-mgr="${m.id}">${isComp ? 'Comparing ✓' : 'Compare'}</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_FOLLOW_MANAGER" data-id="${m.id}" data-title="${esc(m.name)}" data-sub="${esc(m.city)}">${following ? 'Following' : 'Follow'}</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="USER_WISHLIST_MANAGER" data-id="${m.id}" data-title="${esc(m.name)}" data-sub="${esc(m.city)}">${wishBtnLabel}</button>
+                </div>
+            </article>`;
     }
 
     function renderBookings() {
@@ -952,20 +992,25 @@
             if (tab === 'enquiry') return b.bookingType === 'MANAGER_ENQUIRY';
             return true;
         });
-        list.innerHTML = items.length ? items.map((b) => `
+        list.innerHTML = items.length ? items.map((b) => {
+            const gMatch = String(b.notes || '').match(/Guests:\s*(\d+)/i);
+            const gCount = gMatch ? Math.max(1, Number(gMatch[1])) : 1;
+            const passBtnText = gCount > 1 ? `⬇ Download Event Passes (${gCount})` : '⬇ Download Event Pass';
+            return `
             <article class="ew-panel">
                 <h3>${esc(b.title)}</h3>
                 <p class="ew-meta-note">${esc(b.bookingCode)} • ${esc(b.venueOrHost)} ${b.scheduledSlot ? '• ' + esc(b.scheduledSlot) : ''}</p>
-                <p style="margin-top:8px;">Amount: <strong>₹${Number(b.amount || 0).toLocaleString('en-IN')}</strong> • Status: <strong>${esc(b.status)}</strong></p>
+                <p style="margin-top:8px;">Amount: <strong>₹${Number(b.amount || 0).toLocaleString('en-IN')}</strong> • Status: <strong>${esc(b.status)}</strong>${gCount > 1 ? ` • Passes: <strong>${gCount}</strong>` : ''}</p>
                 ${b.ticketCode ? `<p class="ew-meta-note">Ticket Code: <strong>${esc(b.ticketCode)}</strong></p>` : ''}
                 ${b.notes ? `<p class="ew-meta-note">${esc(b.notes)}</p>` : ''}
                 ${b.refundNote ? `<p class="ew-meta-note">${esc(b.refundNote)}</p>` : ''}
                 ${b.status !== 'CANCELLED_REFUNDED' ? `
                     <div class="ew-card-actions">
-                        ${(b.bookingType === 'EVENT_PASS' || b.ticketCode) ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-download-pass="${b.id}">⬇ Download Event Pass</button>` : ''}
+                        ${(b.bookingType === 'EVENT_PASS' || b.ticketCode) ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-download-pass="${b.id}">${passBtnText}</button>` : ''}
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-cancel-booking="${b.id}">Cancel Booking</button>
                     </div>` : ''}
-            </article>`).join('') : '<p class="ew-meta-note">No bookings or event enquiries in your account yet.</p>';
+            </article>`;
+        }).join('') : '<p class="ew-meta-note">No bookings or event enquiries in your account yet.</p>';
     }
 
     function renderSavedTab(gridSel, prefixMap, activeTab) {
@@ -973,14 +1018,36 @@
         if (!grid) return;
         const targetType = prefixMap[activeTab];
         const items = state.savedItems.filter((s) => s.itemType === targetType);
-        grid.innerHTML = items.length ? items.map((s) => `
+        grid.innerHTML = items.length ? items.map((s) => {
+            if (targetType === 'USER_WISHLIST_MOVIE') {
+                const mov = state.movies.find((m) => Number(m.id) === Number(s.targetId));
+                if (mov) return movieCardHtml(mov, { inWishlist: true });
+            }
+            if (targetType === 'USER_WISHLIST_EVENT') {
+                const ev = state.events.find((e) => Number(e.id) === Number(s.targetId));
+                if (ev) return eventCardHtml(ev, { inWishlist: true });
+            }
+            if (targetType === 'USER_WISHLIST_PROMO') {
+                const pr = state.promotions.find((p) => Number(p.saveId || p.id) === Number(s.targetId));
+                if (pr) return promoCardHtml(pr, { inWishlist: true });
+            }
+            if (targetType === 'USER_WISHLIST_TALENT') {
+                const tl = state.talent.find((t) => Number(t.id) === Number(s.targetId));
+                if (tl) return talentCardHtml(tl, { inWishlist: true });
+            }
+            if (targetType === 'USER_WISHLIST_MANAGER') {
+                const mgr = state.managers.find((m) => Number(m.id) === Number(s.targetId));
+                if (mgr) return managerCardHtml(mgr, { inWishlist: true });
+            }
+            return `
             <article class="ew-panel">
                 <h3>${esc(s.title)}</h3>
                 <p class="ew-meta-note">${esc(s.subtitle)}</p>
                 <div class="ew-card-actions">
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-toggle-save="${esc(s.itemType)}" data-id="${s.targetId}" data-title="${esc(s.title)}" data-sub="${esc(s.subtitle)}">Remove</button>
                 </div>
-            </article>`).join('') : '<p class="ew-meta-note">No saved items in this category yet.</p>';
+            </article>`;
+        }).join('') : '<p class="ew-meta-note">No saved items in this category yet.</p>';
     }
 
     function renderNotifications() {
@@ -1616,51 +1683,179 @@
             const ev = state.events.find((x) => Number(x.id) === Number(bookBtn.dataset.bookEvent));
             if (!ev) return;
             const quota = getEventPassQuota();
-            if (quota.used >= quota.limit) {
+            const remaining = Math.max(0, quota.limit - quota.used);
+            if (remaining <= 0) {
                 showToast(`Event pass limit reached (${quota.used}/${quota.limit}). Upgrade your plan in My Subscription to book more passes.`);
                 return;
             }
-            const amount = Number(ev.price || 0);
-            try {
-                if (amount > 0) {
-                    if (!window.EWRazorpay) {
-                        throw new Error('Razorpay checkout script is not loaded.');
-                    }
-                    await window.EWRazorpay.checkout({
-                        amount,
-                        currency: 'INR',
-                        receipt: `evt_pass_${ev.id}`,
-                        description: `Event Pass: ${ev.title}`,
-                        buttonEl: bookBtn,
-                        metadata: {
-                            moduleType: 'EVENT_PASS',
-                            targetId: ev.id,
-                            title: ev.title,
-                            venueOrHost: `${ev.venue} (${ev.organizer})`,
-                            scheduledSlot: `${ev.date} ${ev.time}`.trim()
-                        }
+            const p = state.profile || {};
+            const unitPrice = Number(ev.price || 0);
+            openModal(`Book Event Pass — ${ev.title}`, `
+                <form id="book-event-pass-form" class="ew-form-grid">
+                    <div class="ew-field ew-field-full">
+                        <p class="ew-meta-note" style="margin:0;">${esc(ev.venue || ev.city || '')} • ${esc(ev.date || '')} ${esc(ev.time || '')} • <strong>${unitPrice > 0 ? '₹' + unitPrice.toLocaleString('en-IN') + ' / pass' : 'Free Pass'}</strong></p>
+                        <p class="ew-meta-note" style="margin:4px 0 0;color:#4338ca;font-weight:700;">Plan Quota (${esc(quota.tier)}): ${remaining} of ${quota.limit} passes remaining</p>
+                    </div>
+                    <div class="ew-field ew-field-full">
+                        <label for="bep-guests">Number of Guests (Max ${remaining} per your ${esc(quota.tier)} plan) *</label>
+                        <input id="bep-guests" class="ew-input" type="number" min="1" max="${remaining}" value="1" required>
+                    </div>
+                    <div id="bep-members-container" class="ew-field ew-field-full" style="display:flex;flex-direction:column;gap:12px;"></div>
+                    <div class="ew-field ew-field-full" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:6px;border-top:1px solid #e2e8f0;">
+                        <strong id="bep-total-summary" style="font-size:14px;">${unitPrice > 0 ? `Total: ₹${unitPrice.toLocaleString('en-IN')} (1 Pass)` : 'Total: Free (1 Pass)'}</strong>
+                        <div style="display:flex;gap:8px;">
+                            <button type="button" id="bep-cancel-btn" class="ew-btn ew-btn-outline ew-btn-sm">Cancel</button>
+                            <button type="submit" id="bep-submit-btn" class="ew-btn ew-btn-primary ew-btn-sm">${unitPrice > 0 ? `Pay ₹${unitPrice.toLocaleString('en-IN')} & Book` : 'Confirm Event Pass'}</button>
+                        </div>
+                    </div>
+                </form>
+            `);
+
+            const membersContainer = document.getElementById('bep-members-container');
+            const guestsInput = document.getElementById('bep-guests');
+            const totalEl = document.getElementById('bep-total-summary');
+            const submitBtnEl = document.getElementById('bep-submit-btn');
+
+            const renderMemberForms = (count) => {
+                const n = Math.max(1, Math.min(remaining, Number(count || 1)));
+                const prevValues = [];
+                if (membersContainer) {
+                    membersContainer.querySelectorAll('[data-member-idx]').forEach((box) => {
+                        const idx = Number(box.dataset.memberIdx);
+                        prevValues[idx] = {
+                            name: box.querySelector('.bep-m-name')?.value || '',
+                            phone: box.querySelector('.bep-m-phone')?.value || '',
+                            email: box.querySelector('.bep-m-email')?.value || '',
+                            note: box.querySelector('.bep-m-note')?.value || ''
+                        };
                     });
-                    showToast('Razorpay payment verified & Event Pass confirmed!');
-                } else {
-                    await api('/api/users/dashboard/bookings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            bookingType: 'EVENT_PASS',
-                            targetId: ev.id,
-                            title: ev.title,
-                            venueOrHost: `${ev.venue} (${ev.organizer})`,
-                            scheduledSlot: `${ev.date} ${ev.time}`.trim(),
-                            amount: 0
-                        })
-                    });
-                    showToast('Free event pass confirmed!');
+                    membersContainer.innerHTML = Array.from({ length: n }, (_, i) => {
+                        const prev = prevValues[i] || {};
+                        const defName = prev.name || (i === 0 ? (p.fullName || '') : '');
+                        const defPhone = prev.phone || (i === 0 ? (p.phone || '') : '');
+                        const defEmail = prev.email || (i === 0 ? (p.email || '') : '');
+                        const defNote = prev.note || '';
+                        return `
+                            <div data-member-idx="${i}" style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                                <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:#0f172a;">Member ${i + 1}${i === 0 ? ' (Primary)' : ''}</div>
+                                <div class="ew-form-grid">
+                                    <div class="ew-field">
+                                        <label>Full Name *</label>
+                                        <input class="ew-input bep-m-name" type="text" required value="${esc(defName)}" placeholder="Member ${i + 1} full name">
+                                    </div>
+                                    <div class="ew-field">
+                                        <label>Mobile Number *</label>
+                                        <input class="ew-input bep-m-phone" type="tel" required value="${esc(defPhone)}" placeholder="Mobile number">
+                                    </div>
+                                    <div class="ew-field">
+                                        <label>Email Address ${i === 0 ? '*' : ''}</label>
+                                        <input class="ew-input bep-m-email" type="email" ${i === 0 ? 'required' : ''} value="${esc(defEmail)}" placeholder="Email address">
+                                    </div>
+                                    <div class="ew-field">
+                                        <label>ID Proof / Note</label>
+                                        <input class="ew-input bep-m-note" type="text" value="${esc(defNote)}" placeholder="e.g., Govt ID / Seat note">
+                                    </div>
+                                </div>
+                            </div>`;
+                    }).join('');
                 }
-                await loadOverview();
-            } catch (err) {
-                if (err && err.cancelled) return;
-                showToast(err.message);
-            }
+                const total = unitPrice * n;
+                const passWord = n === 1 ? 'Pass' : 'Passes';
+                if (totalEl) {
+                    totalEl.textContent = unitPrice > 0
+                        ? `Total: ₹${total.toLocaleString('en-IN')} (${n} ${passWord})`
+                        : `Total: Free (${n} ${passWord})`;
+                }
+                if (submitBtnEl) {
+                    submitBtnEl.textContent = unitPrice > 0
+                        ? `Pay ₹${total.toLocaleString('en-IN')} & Book (${n})`
+                        : `Confirm ${n} Event ${passWord}`;
+                }
+            };
+
+            renderMemberForms(1);
+            guestsInput?.addEventListener('input', () => renderMemberForms(guestsInput.value));
+            guestsInput?.addEventListener('change', () => {
+                const clamped = Math.max(1, Math.min(remaining, Number(guestsInput.value || 1)));
+                guestsInput.value = String(clamped);
+                renderMemberForms(clamped);
+            });
+
+            document.getElementById('bep-cancel-btn')?.addEventListener('click', closeModal);
+            document.getElementById('book-event-pass-form')?.addEventListener('submit', async (formEv) => {
+                formEv.preventDefault();
+                const guestCount = Math.max(1, Math.min(remaining, Number(guestsInput?.value || 1)));
+                const members = [];
+                membersContainer?.querySelectorAll('[data-member-idx]').forEach((box, idx) => {
+                    members.push({
+                        index: idx + 1,
+                        name: (box.querySelector('.bep-m-name')?.value || '').trim(),
+                        phone: (box.querySelector('.bep-m-phone')?.value || '').trim(),
+                        email: (box.querySelector('.bep-m-email')?.value || '').trim(),
+                        note: (box.querySelector('.bep-m-note')?.value || '').trim()
+                    });
+                });
+                const primary = members[0] || { name: p.fullName || 'Guest', phone: p.phone || '', email: p.email || '', note: '' };
+                if (!primary.name) return;
+                const extraMembers = members.slice(1).map((m) =>
+                    `Member ${m.index}: ${m.name} (${m.phone}${m.email ? ', ' + m.email : ''}${m.note ? ', ' + m.note : ''})`
+                );
+                const notesSummary = [
+                    `Guests: ${guestCount}`,
+                    `Attendee: ${primary.name}`,
+                    primary.phone ? `Phone: ${primary.phone}` : '',
+                    primary.email ? `Email: ${primary.email}` : '',
+                    primary.note ? `Note: ${primary.note}` : '',
+                    ...extraMembers
+                ].filter(Boolean).join(' | ');
+
+                const totalAmount = unitPrice > 0 ? unitPrice * guestCount : 0;
+                closeModal();
+                try {
+                    if (totalAmount > 0) {
+                        if (!window.EWRazorpay) {
+                            throw new Error('Razorpay checkout script is not loaded.');
+                        }
+                        await window.EWRazorpay.checkout({
+                            amount: totalAmount,
+                            currency: 'INR',
+                            receipt: `evt_pass_${ev.id}`,
+                            description: `Event Pass (${guestCount}): ${ev.title}`,
+                            buttonEl: bookBtn,
+                            metadata: {
+                                moduleType: 'EVENT_PASS',
+                                targetId: ev.id,
+                                title: ev.title,
+                                venueOrHost: `${ev.venue} (${ev.organizer})`,
+                                scheduledSlot: `${ev.date} ${ev.time}`.trim(),
+                                guestCount,
+                                notes: notesSummary
+                            }
+                        });
+                        showToast(`Razorpay payment verified & ${guestCount} Event Pass(es) confirmed!`);
+                    } else {
+                        await api('/api/users/dashboard/bookings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                bookingType: 'EVENT_PASS',
+                                targetId: ev.id,
+                                title: ev.title,
+                                venueOrHost: `${ev.venue} (${ev.organizer})`,
+                                scheduledSlot: `${ev.date} ${ev.time}`.trim(),
+                                guestCount,
+                                amount: 0,
+                                notes: notesSummary
+                            })
+                        });
+                        showToast(`${guestCount} free event pass(es) confirmed!`);
+                    }
+                    await loadOverview();
+                } catch (err) {
+                    if (err && err.cancelled) return;
+                    showToast(err.message);
+                }
+            });
             return;
         }
 
@@ -1730,24 +1925,113 @@
         if (enqBtn) {
             const m = state.managers.find((x) => Number(x.id) === Number(enqBtn.dataset.enquireMgr));
             if (!m) return;
-            const slot = prompt(`Preferred date for ${m.name}:`, new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
-            if (!slot) return;
-            try {
-                await api('/api/users/dashboard/bookings', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        bookingType: 'MANAGER_ENQUIRY',
-                        targetId: m.id,
-                        title: `Event Enquiry — ${m.name}`,
-                        venueOrHost: m.name,
-                        scheduledSlot: slot,
-                        amount: 0
-                    })
-                });
-                showToast('Event manager enquiry sent!');
-                await loadOverview();
-            } catch (err) { showToast(err.message); }
+            const p = state.profile || {};
+            const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+            openModal(`Send Enquiry — ${m.name}`, `
+                <form id="mgr-enquiry-form" class="ew-form-grid">
+                    <div class="ew-field ew-field-full">
+                        <p class="ew-meta-note" style="margin:0;">Fill in your event details. This enquiry will be sent directly to <strong>${esc(m.name)}</strong>.</p>
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-name">Your Name *</label>
+                        <input id="enq-name" class="ew-input" type="text" required value="${esc(p.fullName || '')}" placeholder="Full name">
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-phone">Phone Number *</label>
+                        <input id="enq-phone" class="ew-input" type="tel" required value="${esc(p.phone || '')}" placeholder="Mobile number">
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-email">Email Address *</label>
+                        <input id="enq-email" class="ew-input" type="email" required value="${esc(p.email || '')}" placeholder="Email">
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-type">Event Type *</label>
+                        <select id="enq-type" class="ew-select" required>
+                            <option value="Wedding">Wedding</option>
+                            <option value="Corporate Event">Corporate Event</option>
+                            <option value="Birthday / Private Party">Birthday / Private Party</option>
+                            <option value="Concert / Live Show">Concert / Live Show</option>
+                            <option value="Film Premiere / Launch">Film Premiere / Launch</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-date">Preferred Event Date *</label>
+                        <input id="enq-date" class="ew-input" type="date" required value="${defaultDate}">
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-city">City / Venue *</label>
+                        <input id="enq-city" class="ew-input" type="text" required value="${esc(p.city || m.city || '')}" placeholder="Event city or venue">
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-location-url">Location Map / URL Link</label>
+                        <input id="enq-location-url" class="ew-input" type="url" placeholder="https://maps.google.com/...">
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-guests">Expected Guests</label>
+                        <input id="enq-guests" class="ew-input" type="number" min="1" value="150" placeholder="e.g., 150">
+                    </div>
+                    <div class="ew-field">
+                        <label for="enq-budget">Estimated Budget (₹ INR)</label>
+                        <input id="enq-budget" class="ew-input" type="number" min="0" value="${Number(m.startingPrice || 50000)}" placeholder="e.g., 50000">
+                    </div>
+                    <div class="ew-field ew-field-full">
+                        <label for="enq-notes">Requirements / Message</label>
+                        <textarea id="enq-notes" class="ew-textarea" rows="3" placeholder="Stage, sound, decor, catering, or special requests..."></textarea>
+                    </div>
+                    <div class="ew-field ew-field-full" style="display:flex;gap:8px;justify-content:flex-end;">
+                        <button type="button" id="enq-cancel-btn" class="ew-btn ew-btn-outline ew-btn-sm">Cancel</button>
+                        <button type="submit" id="enq-submit-btn" class="ew-btn ew-btn-primary ew-btn-sm">Submit Enquiry</button>
+                    </div>
+                </form>
+            `);
+            document.getElementById('enq-cancel-btn')?.addEventListener('click', closeModal);
+            document.getElementById('mgr-enquiry-form')?.addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                const submitBtn = document.getElementById('enq-submit-btn');
+                if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending...'; }
+                const clientName = (document.getElementById('enq-name')?.value || '').trim();
+                const clientPhone = (document.getElementById('enq-phone')?.value || '').trim();
+                const clientEmail = (document.getElementById('enq-email')?.value || '').trim();
+                const eventType = document.getElementById('enq-type')?.value || 'Event';
+                const slot = document.getElementById('enq-date')?.value || defaultDate;
+                const city = (document.getElementById('enq-city')?.value || '').trim();
+                const locationUrl = (document.getElementById('enq-location-url')?.value || '').trim();
+                const guests = document.getElementById('enq-guests')?.value || '';
+                const budget = Number(document.getElementById('enq-budget')?.value || 0);
+                const msg = (document.getElementById('enq-notes')?.value || '').trim();
+                const notesSummary = [
+                    `Client: ${clientName}`,
+                    clientPhone ? `Phone: ${clientPhone}` : '',
+                    clientEmail ? `Email: ${clientEmail}` : '',
+                    `Type: ${eventType}`,
+                    guests ? `Guests: ${guests}` : '',
+                    city ? `Venue/City: ${city}` : '',
+                    locationUrl ? `Location URL: ${locationUrl}` : '',
+                    msg ? `Notes: ${msg}` : ''
+                ].filter(Boolean).join(' | ');
+                try {
+                    await api('/api/users/dashboard/bookings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            bookingType: 'MANAGER_ENQUIRY',
+                            targetId: m.id,
+                            title: `${eventType} Enquiry — ${m.name}`,
+                            venueOrHost: city ? `${city} (${m.name})` : m.name,
+                            scheduledSlot: slot,
+                            amount: budget,
+                            notes: notesSummary
+                        })
+                    });
+                    closeModal();
+                    showToast(`Enquiry sent to ${m.name}!`);
+                    await loadOverview();
+                } catch (err) {
+                    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Submit Enquiry'; }
+                    showToast(err.message);
+                }
+            });
             return;
         }
 
@@ -1774,9 +2058,19 @@
         if (dlPassBtn) {
             const b = state.bookings.find((x) => Number(x.id) === Number(dlPassBtn.dataset.downloadPass));
             if (b && window.EWInvoicePdf?.downloadEventPass) {
+                const rawNotes = String(b.notes || '');
+                const pick = (label) => {
+                    const m = rawNotes.match(new RegExp(`${label}:\\s*([^|]+)`, 'i'));
+                    return m ? m[1].trim() : '';
+                };
+                const p = state.profile || {};
                 window.EWInvoicePdf.downloadEventPass({
                     ...b,
-                    attendeeName: state.profile?.fullName || 'Entertainment World Guest'
+                    attendeeName: pick('Attendee') || p.fullName || 'Entertainment World Guest',
+                    attendeePhone: pick('Phone') || p.phone || '',
+                    attendeeEmail: pick('Email') || p.email || '',
+                    guestCount: pick('Guests') || '',
+                    entryNote: pick('Note') || ''
                 });
             }
             return;

@@ -6,6 +6,7 @@
     <title>Event Management Dashboard — Entertainment World</title>
     <link rel="stylesheet" href="/css/auth.css?v=4">
     <link rel="stylesheet" href="/css/vendor-portal.css?v=4">
+    <link rel="stylesheet" href="/css/events-dashboard.css?v=1">
 </head>
 <body class="vendor-shell" data-role="EVENT_MANAGEMENT" data-login="/events-login.html">
     <nav class="ew-navbar">
@@ -49,7 +50,8 @@
                 <button type="button" class="nav-item" data-view="professionals"><span class="nav-item-label">🎭 Professional Search</span></button>
                 <button type="button" class="nav-item" data-view="casting-studios"><span class="nav-item-label">🎬 Casting Studios &amp; Reels</span></button>
                 <button type="button" class="nav-item" data-view="brand-campaigns"><span class="nav-item-label">📢 Brand Campaigns</span></button>
-                <button type="button" class="nav-item" data-view="prof-bookings"><span class="nav-item-label">🤝 Hire &amp; Responses</span></button>
+                <button type="button" class="nav-item" data-view="prof-bookings"><span class="nav-item-label">🤝 Hire &amp; Responses</span><span id="org-prof-resp-badge" class="badge-count" hidden>0</span></button>
+                <button type="button" class="nav-item" data-view="client-enquiries"><span class="nav-item-label">📩 Client Enquiries</span><span id="org-client-enq-badge" class="badge-count" hidden>0</span></button>
                 <button type="button" class="nav-item" data-view="shortlist"><span class="nav-item-label">⭐ Shortlist &amp; Compare</span></button>
                 <button type="button" class="nav-item" data-view="venues"><span class="nav-item-label">🏛️ Venue Search &amp; Booking</span></button>
                 <button type="button" class="nav-item" data-view="service-vendors"><span class="nav-item-label">🎬 Service Vendors &amp; Quotes</span></button>
@@ -187,6 +189,7 @@
                         <div class="field-group"><label for="ev-area">Area</label><input type="text" id="ev-area"></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="ev-addr">Complete Address</label><input type="text" id="ev-addr"></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="ev-map">Google Maps Location URL</label><input type="url" id="ev-map"></div>
+                        <div id="ev-type-specific-fields" class="form-grid" style="grid-column:1/-1;"></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="ev-desc">Event Description</label><textarea id="ev-desc" rows="3"></textarea></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="ev-req">Event Requirements</label><textarea id="ev-req" rows="2"></textarea></div>
                         <div style="grid-column:1/-1;" class="btn-row">
@@ -240,10 +243,18 @@
             <section id="view-prof-bookings" class="view-section" hidden>
                 <div class="panel-card">
                     <div class="panel-header"><h2>Professional Booking Requests &amp; Responses</h2></div>
+                    <div id="prof-bookings-grid" class="card-grid"></div>
+                </div>
+            </section>
+
+            <!-- 7B. CLIENT ENQUIRIES (FROM USERS DASHBOARD) -->
+            <section id="view-client-enquiries" class="view-section" hidden>
+                <div class="panel-card">
+                    <div class="panel-header"><h2>Client Event Enquiries</h2></div>
                     <div class="table-wrap">
                         <table class="data-table">
-                            <thead><tr><th>Code</th><th>Event</th><th>Professional</th><th>Date</th><th>Offered / Counter</th><th>Status</th><th>Actions</th></tr></thead>
-                            <tbody id="prof-bookings-tbody"></tbody>
+                            <thead><tr><th>Code</th><th>Client</th><th>Event &amp; Venue</th><th>Date</th><th>Budget</th><th>Details</th><th>Status</th><th>Actions</th></tr></thead>
+                            <tbody id="client-enquiries-tbody"></tbody>
                         </table>
                     </div>
                 </div>
@@ -482,9 +493,9 @@
     <script src="/js/subscription-widget.js?v=5"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
     <style>button:disabled,select:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(25%);}</style>
-    <script src="/js/events-dashboard.js?v=7"></script>
-    <script src="/js/brand-pitch-bridge.js?v=1"></script>
-    <script src="/js/organizer-professionals-bridge.js?v=1"></script>
-    <script src="/js/shared-platform-hub.js?v=10"></script>
+    <script src="/js/events-dashboard.js?v=18"></script>
+    <script src="/js/brand-pitch-bridge.js?v=2"></script>
+    <script src="/js/organizer-professionals-bridge.js?v=3"></script>
+    <script src="/js/shared-platform-hub.js?v=24"></script>
 </body>
 </html>

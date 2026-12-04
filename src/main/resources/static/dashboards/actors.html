@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Professional Dashboard — Entertainment World</title>
-    <link rel="stylesheet" href="/css/professional-dashboard.css?v=8">
+    <link rel="stylesheet" href="/css/professional-dashboard.css?v=9">
 </head>
 <body data-role="ACTOR" data-login="/actors-login.html">
     <!-- Top Header -->
@@ -279,7 +279,7 @@
 
                     <form id="profile-form" class="ew-form-grid">
                         <div class="ew-field">
-                            <label for="profile-full-name">Full Name</label>
+                            <label for="profile-full-name">Full Name <span class="ew-meta-note" id="profile-name-lock-note" style="font-size:0.75rem;">(Locked)</span></label>
                             <input id="profile-full-name" class="ew-input" type="text" required>
                         </div>
                         <div class="ew-field">
@@ -287,7 +287,7 @@
                             <input id="profile-email" class="ew-input" type="email" disabled>
                         </div>
                         <div class="ew-field">
-                            <label for="profile-category-input">Primary Category</label>
+                            <label for="profile-category-input">Primary Category <span class="ew-meta-note" id="profile-cat-lock-note" style="font-size:0.75rem;">(Locks after saving)</span></label>
                             <input id="profile-category-input" class="ew-input" type="text">
                         </div>
                         <div class="ew-field">
@@ -303,7 +303,7 @@
                             <input id="profile-dob" class="ew-input" type="date" readonly>
                         </div>
                         <div class="ew-field">
-                            <label for="profile-gender">Gender</label>
+                            <label for="profile-gender">Gender <span class="ew-meta-note" id="profile-gender-lock-note" style="font-size:0.75rem;">(Locks after saving)</span></label>
                             <select id="profile-gender" class="ew-select">
                                 <option value="">-- Select Gender --</option>
                                 <option value="Male">Male</option>
@@ -1286,10 +1286,10 @@
     <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
-    <script src="/js/professional-dashboard.js?v=31"></script>
+    <script src="/js/professional-dashboard.js?v=36"></script>
     <script src="/js/professional-casting-bridge.js?v=4"></script>
     <script src="/js/professional-events-bridge.js?v=1"></script>
     <script src="/js/professional-brands-bridge.js?v=1"></script>
-    <script src="/js/shared-platform-hub.js?v=10"></script>
+    <script src="/js/shared-platform-hub.js?v=24"></script>
 </body>
 </html>

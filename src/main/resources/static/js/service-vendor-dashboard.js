@@ -326,7 +326,7 @@
                         <button type="button" class="btn-sm btn-secondary cb-q">Send Quote</button>
                         <button type="button" class="btn-sm btn-primary cb-c">Confirm</button>
                         <button type="button" class="btn-sm btn-secondary cb-d">Complete</button>
-                        <button type="button" class="btn-sm btn-secondary cb-msg">Message</button>
+                        <button type="button" class="btn-sm btn-secondary cb-msg" data-ew-connect-booking="${b.id}">🤝 Mutual Connect</button>
                         <button type="button" class="btn-sm btn-danger cb-x">Cancel</button>
                     </td>
                 `;
@@ -348,7 +348,11 @@
                 });
                 tr.querySelector('.cb-c').addEventListener('click', () => upd('CONFIRMED'));
                 tr.querySelector('.cb-d').addEventListener('click', () => upd('COMPLETED'));
-                tr.querySelector('.cb-msg').addEventListener('click', async () => {
+                tr.querySelector('.cb-msg').addEventListener('click', async (e) => {
+                    if (window.EWWorkflowChat?.mutualConnect) {
+                        window.EWWorkflowChat.mutualConnect({ categoryVendorBookingId: b.id }, e.currentTarget);
+                        return;
+                    }
                     const renderChat = async () => {
                         const msgs = await api(`/api/category-vendors/bookings/${b.id}/messages`);
                         document.getElementById('cv-modal-title').textContent = `Messages — ${b.bookingCode} (${b.customerName})`;

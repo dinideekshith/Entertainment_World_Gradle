@@ -322,8 +322,31 @@
         const venue = pass.venueOrHost || 'Official Venue';
         const slot = pass.scheduledSlot || pass.date || 'Upcoming Schedule';
         const attendee = pass.attendeeName || 'Verified Guest';
+        const attendeeEmail = pass.attendeeEmail || '';
+        const attendeePhone = pass.attendeePhone || '';
+        const guestCount = pass.guestCount || '';
+        const entryNote = pass.entryNote || '';
+        const extraMembers = String(pass.notes || '')
+            .split('|')
+            .map((s) => s.trim())
+            .filter((s) => /^Member\s+\d+:/i.test(s));
+        const parsedExtras = extraMembers.map((raw) => {
+            const m = raw.match(/^Member\s+\d+:\s*([^(]+?)(?:\s*\((.*)\))?$/i);
+            const name = m ? m[1].trim() : raw;
+            const inner = m && m[2] ? m[2].split(',').map((p) => p.trim()).filter(Boolean) : [];
+            const phone = inner[0] || '';
+            const email = inner.find((p) => p.includes('@')) || '';
+            const note = inner.filter((p, idx) => idx > 0 && p !== email).join(', ');
+            return { name, phone, email, note };
+        });
+        const totalGuests = Math.max(1, Number(guestCount || 1), 1 + parsedExtras.length);
+        const members = [{ name: attendee, phone: attendeePhone, email: attendeeEmail, note: entryNote }, ...parsedExtras];
+        while (members.length < totalGuests) {
+            members.push({ name: `Guest ${members.length + 1} (${attendee})`, phone: attendeePhone, email: '', note: '' });
+        }
         const status = String(pass.status || 'CONFIRMED').toUpperCase();
         const amount = Number(pass.amount || 0);
+        const perPassAmount = amount > 0 ? amount / members.length : 0;
 
         return `<!DOCTYPE html>
 <html lang="en">
@@ -346,7 +369,9 @@
             overflow: hidden;
             border: 1px solid #e2e8f0;
             box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+            page-break-inside: avoid;
         }
+        .pass-card.page-break { page-break-after: always; }
         .pass-head {
             background: linear-gradient(135deg, #0f172a 0%, #312e81 55%, #be123c 100%);
             color: #ffffff;
@@ -425,22 +450,27 @@
     </style>
 </head>
 <body>
-    <div class="pass-card">
+    ${members.map((mem, idx) => {
+        const memCode = members.length > 1 ? `${ticketCode}-${idx + 1}` : ticketCode;
+        const pageBreakCls = idx < members.length - 1 ? ' page-break' : '';
+        const passLabel = members.length > 1 ? `Official Event Pass • Pass ${idx + 1} of ${members.length}` : 'Official Event Pass • Admit One';
+        return `
+    <div class="pass-card${pageBreakCls}">
         <div class="pass-head">
             <div>
-                <span class="pass-pill">Official Event Pass • Admit One</span>
+                <span class="pass-pill">${esc(passLabel)}</span>
                 <h1 class="pass-title">${esc(title)}</h1>
                 <div class="pass-venue">${esc(venue)}</div>
             </div>
             <div class="pass-code-box">
                 <div class="pass-code-label">Ticket Pass Code</div>
-                <div class="pass-code-val">${esc(ticketCode)}</div>
+                <div class="pass-code-val">${esc(memCode)}</div>
             </div>
         </div>
         <div class="pass-body">
             <div class="pass-field">
                 <div class="pass-field-label">Attendee Name</div>
-                <div class="pass-field-val">${esc(attendee)}</div>
+                <div class="pass-field-val">${esc(mem.name || attendee)}</div>
             </div>
             <div class="pass-field">
                 <div class="pass-field-label">Date &amp; Time Slot</div>
@@ -452,12 +482,27 @@
             </div>
             <div class="pass-field">
                 <div class="pass-field-label">Pass Amount</div>
-                <div class="pass-field-val">${amount > 0 ? esc(fmtInr(amount)) : 'Complimentary / Free'}</div>
+                <div class="pass-field-val">${perPassAmount > 0 ? esc(fmtInr(perPassAmount)) : 'Complimentary / Free'}</div>
             </div>
+            ${mem.email ? `
+            <div class="pass-field">
+                <div class="pass-field-label">Attendee Email</div>
+                <div class="pass-field-val">${esc(mem.email)}</div>
+            </div>` : ''}
+            ${mem.phone ? `
+            <div class="pass-field">
+                <div class="pass-field-label">Contact Phone</div>
+                <div class="pass-field-val">${esc(mem.phone)}</div>
+            </div>` : ''}
+            ${mem.note ? `
+            <div class="pass-field" style="grid-column:1/-1;">
+                <div class="pass-field-label">ID / Entry Note</div>
+                <div class="pass-field-val">${esc(mem.note)}</div>
+            </div>` : ''}
         </div>
         <div class="pass-tear">
             <div style="display:flex;align-items:center;gap:14px;">
-                ${buildQrSvg(ticketCode)}
+                ${buildQrSvg(memCode)}
                 <div>
                     <div style="font-weight:700;color:#0f172a;margin-bottom:2px;">Venue Check-In Verification</div>
                     <div>Present this pass at the venue entrance • Entertainment World</div>
@@ -465,7 +510,8 @@
             </div>
             <span class="pass-status">${esc(status)}</span>
         </div>
-    </div>
+    </div>`;
+    }).join('')}
 </body>
 </html>`;
     }

@@ -168,15 +168,28 @@ public class ProfessionalWorkspaceController {
         return portalBridgeService.toSessionUserMap(requireProfessional(request));
     }
 
+    private static String rejectIfLockedChanged(String existing, String incoming, String fieldLabel) {
+        String ex = existing == null ? "" : existing.trim();
+        String in = incoming == null ? "" : incoming.trim();
+        if (!ex.isEmpty() && !in.isEmpty() && !ex.equalsIgnoreCase(in)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, fieldLabel + " cannot be changed once saved.");
+        }
+        return ex.isEmpty() ? (in.isEmpty() ? null : in) : ex;
+    }
+
     @PutMapping("/profile")
     public Map<String, Object> updateProfile(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
-        String fullName = str(body.get("fullName"));
-        if (!fullName.isBlank()) me.setFullName(fullName);
-        String category = str(body.get("professionalCategory"));
-        if (!category.isBlank()) me.setProfessionalCategory(category);
-        if ((me.getDateOfBirth() == null || me.getDateOfBirth().isBlank()) && body.containsKey("dateOfBirth")) {
-            me.setDateOfBirth(strOrNull(body.get("dateOfBirth")));
+        if (body.containsKey("fullName")) {
+            String nextName = rejectIfLockedChanged(me.getFullName(), str(body.get("fullName")), "Full Name");
+            if (nextName != null) me.setFullName(nextName);
+        }
+        if (body.containsKey("professionalCategory")) {
+            String nextCat = rejectIfLockedChanged(me.getProfessionalCategory(), str(body.get("professionalCategory")), "Primary Category");
+            if (nextCat != null) me.setProfessionalCategory(nextCat);
+        }
+        if (body.containsKey("dateOfBirth")) {
+            me.setDateOfBirth(rejectIfLockedChanged(me.getDateOfBirth(), str(body.get("dateOfBirth")), "Date of Birth"));
         }
         String computedExp = computeExperienceFromDob(me.getDateOfBirth(), me.getActingStartAge());
         if (computedExp != null) {
@@ -184,7 +197,9 @@ public class ProfessionalWorkspaceController {
         } else if (body.containsKey("experienceCategory")) {
             me.setExperienceCategory(strOrNull(body.get("experienceCategory")));
         }
-        if (body.containsKey("gender")) me.setGender(strOrNull(body.get("gender")));
+        if (body.containsKey("gender")) {
+            me.setGender(rejectIfLockedChanged(me.getGender(), str(body.get("gender")), "Gender"));
+        }
         if (body.containsKey("phone")) me.setPhone(strOrNull(body.get("phone")));
         if (body.containsKey("city")) me.setCity(strOrNull(body.get("city")));
         if (body.containsKey("portfolioOrBio")) me.setPortfolioOrBio(strOrNull(body.get("portfolioOrBio")));

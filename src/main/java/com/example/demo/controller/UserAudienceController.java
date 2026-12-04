@@ -190,14 +190,26 @@ public class UserAudienceController {
 
         boolean isEnquiry = "MANAGER_ENQUIRY".equals(bookingType);
         if (!isEnquiry) {
+            int guestCount = 1;
+            if (body.get("guestCount") != null) {
+                try { guestCount = Math.max(1, Integer.parseInt(String.valueOf(body.get("guestCount")).trim())); } catch (NumberFormatException ignored) {}
+            }
             int maxPasses = subscriptionService.maxEventPassesForUser(user);
             long activePasses = bookingRepo.findByUserAccountOrderByIdDesc(user).stream()
                     .filter(b -> "EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && !"CANCELLED_REFUNDED".equalsIgnoreCase(b.getStatus()))
-                    .count();
-            if (activePasses >= maxPasses) {
+                    .mapToLong(b -> {
+                        if (b.getNotes() == null) return 1L;
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Guests:\\s*(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(b.getNotes());
+                        if (m.find()) {
+                            try { return Math.max(1L, Long.parseLong(m.group(1))); } catch (NumberFormatException ignored) {}
+                        }
+                        return 1L;
+                    })
+                    .sum();
+            if (activePasses + guestCount > maxPasses) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
-                        "Event pass limit reached (" + activePasses + "/" + maxPasses + ") for your current plan. Upgrade your plan to book more passes."
+                        "Event pass limit exceeded (" + activePasses + " used + " + guestCount + " requested > " + maxPasses + " allowed for your plan). Upgrade your plan to book more passes."
                 );
             }
             Event ev = eventRepo.findById(targetId)
@@ -234,7 +246,7 @@ public class UserAudienceController {
         booking.setAmount(amount);
         booking.setStatus(isEnquiry ? "ENQUIRY_SENT" : "CONFIRMED");
         booking.setTicketCode(isEnquiry ? null : "EW-PASS-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
-        booking.setNotes(truncate(str(body.get("notes")), 500));
+        booking.setNotes(truncate(str(body.get("notes")), 4000));
         booking.setCreatedAt(LocalDateTime.now());
 
         UserAudienceBooking saved = bookingRepo.save(booking);
@@ -250,12 +262,22 @@ public class UserAudienceController {
         );
         notificationRepo.save(notif);
 
+        if (isEnquiry && targetId != null) {
+            userAccountRepo.findById(targetId).ifPresent(org -> {
+                notificationRepo.save(new VendorNotification(
+                        org,
+                        "New Client Enquiry: " + saved.getBookingCode(),
+                        "From " + user.getFullName() + " • " + saved.getTitle() + " (" + nonBlank(saved.getScheduledSlot(), "TBD") + ")",
+                        "CLIENT_ENQUIRY",
+                        saved.getId()
+                ));
+                if (smsWhatsAppNotificationService != null) {
+                    smsWhatsAppNotificationService.sendEnquiryAlertToOrganizer(org, user, saved);
+                }
+            });
+        }
         if (smsWhatsAppNotificationService != null) {
             smsWhatsAppNotificationService.sendBookingAlert(user, saved);
-            if (isEnquiry && targetId != null) {
-                userAccountRepo.findById(targetId).ifPresent(org ->
-                        smsWhatsAppNotificationService.sendEnquiryAlertToOrganizer(org, user, saved));
-            }
         }
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toBookingMap(saved));
@@ -276,15 +298,32 @@ public class UserAudienceController {
         return toBookingMap(saved);
     }
 
+    private static String rejectIfLockedChanged(String existing, String incoming, String fieldLabel) {
+        String ex = existing == null ? "" : existing.trim();
+        String in = incoming == null ? "" : incoming.trim();
+        if (!ex.isEmpty() && !in.isEmpty() && !ex.equalsIgnoreCase(in)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, fieldLabel + " cannot be changed once saved.");
+        }
+        return ex.isEmpty() ? in : ex;
+    }
+
     @PutMapping("/profile")
     @Transactional
     public Map<String, Object> updateProfile(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount user = requireSubscribedUser(request);
-        String fullName = str(body.get("fullName"));
-        if (!fullName.isBlank()) user.setFullName(truncate(fullName, 120));
+        if (body.containsKey("fullName")) {
+            String nextName = rejectIfLockedChanged(user.getFullName(), str(body.get("fullName")), "Full Name");
+            if (!nextName.isBlank()) user.setFullName(truncate(nextName, 120));
+        }
         if (body.containsKey("phone")) user.setPhone(truncate(str(body.get("phone")), 30));
-        if (body.containsKey("dateOfBirth")) user.setDateOfBirth(truncate(str(body.get("dateOfBirth")), 20));
-        if (body.containsKey("gender")) user.setGender(truncate(str(body.get("gender")), 30));
+        if (body.containsKey("dateOfBirth")) {
+            String nextDob = rejectIfLockedChanged(user.getDateOfBirth(), str(body.get("dateOfBirth")), "Date of Birth");
+            user.setDateOfBirth(truncate(nextDob, 20));
+        }
+        if (body.containsKey("gender")) {
+            String nextGender = rejectIfLockedChanged(user.getGender(), str(body.get("gender")), "Gender");
+            user.setGender(truncate(nextGender, 30));
+        }
         if (body.containsKey("city")) user.setCity(truncate(str(body.get("city")), 80));
         if (body.containsKey("bio")) user.setPortfolioOrBio(truncate(str(body.get("bio")), 500));
         if (body.containsKey("publicProfile")) user.setPublicProfile(Boolean.TRUE.equals(body.get("publicProfile")));
@@ -464,6 +503,11 @@ public class UserAudienceController {
                                     ? nonBlank(op.getCompanyName(), nonBlank(org.getOrganizationName(), org.getFullName()))
                                     : nonBlank(org.getOrganizationName(), org.getFullName()))
                             : "Organizer";
+                    String logoUrl = op != null && op.getLogoFileName() != null && !op.getLogoFileName().isBlank()
+                            ? "/api/organizer/media/" + op.getLogoFileName()
+                            : (org != null && org.getProfilePhotoFileName() != null && !org.getProfilePhotoFileName().isBlank()
+                                    ? "/api/auth/actors/photo/" + org.getProfilePhotoFileName()
+                                    : "");
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", e.getId());
                     m.put("title", e.getEventName());
@@ -474,6 +518,7 @@ public class UserAudienceController {
                     m.put("time", nonBlank(e.getStartTime(), "TBA"));
                     m.put("organizerId", org != null ? org.getId() : null);
                     m.put("organizer", orgName);
+                    m.put("logoUrl", logoUrl);
                     m.put("price", e.getPassPrice() != null ? e.getPassPrice() : BigDecimal.ZERO);
                     m.put("passTotalQuantity", e.getPassTotalQuantity() != null ? e.getPassTotalQuantity() : 100);
                     m.put("desc", nonBlank(e.getDescription(), ""));
@@ -626,6 +671,12 @@ public class UserAudienceController {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", u.getId());
                     m.put("name", op != null ? nonBlank(op.getCompanyName(), u.getFullName()) : nonBlank(u.getOrganizationName(), u.getFullName()));
+                    String logoUrl = op != null && op.getLogoFileName() != null && !op.getLogoFileName().isBlank()
+                            ? "/api/organizer/media/" + op.getLogoFileName()
+                            : (u.getProfilePhotoFileName() != null && !u.getProfilePhotoFileName().isBlank()
+                                    ? "/api/auth/actors/photo/" + u.getProfilePhotoFileName()
+                                    : "");
+                    m.put("logoUrl", logoUrl);
                     m.put("city", op != null ? nonBlank(op.getCity(), nonBlank(u.getCity(), "India")) : nonBlank(u.getCity(), "India"));
                     m.put("area", op != null ? nonBlank(op.getArea(), "") : "");
                     m.put("address", op != null ? nonBlank(op.getAddress(), "") : "");
@@ -682,6 +733,7 @@ public class UserAudienceController {
         m.put("amount", b.getAmount() != null ? b.getAmount() : BigDecimal.ZERO);
         m.put("status", b.getStatus());
         m.put("ticketCode", nonBlank(b.getTicketCode(), ""));
+        m.put("notes", nonBlank(b.getNotes(), ""));
         m.put("refundNote", nonBlank(b.getRefundNote(), ""));
         return m;
     }

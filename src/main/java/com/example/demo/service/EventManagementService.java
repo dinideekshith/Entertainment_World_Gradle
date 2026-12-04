@@ -43,6 +43,12 @@ public class EventManagementService {
     private final VenueRepository venueRepository;
     private final SubscriptionService subscriptionService;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private NetworkConnectionRepository networkConnectionRepository;
+
     public EventManagementService(
             OrganizerProfileRepository profileRepository,
             EventRepository eventRepository,
@@ -148,7 +154,9 @@ public class EventManagementService {
         res.put("unreadNotifications", unreadNotifs);
         res.put("planLimits", limits);
         res.put("upcomingEventsList", events.stream().filter(e -> !e.getEventDate().isBefore(today)).limit(5).map(this::toEventMap).toList());
-        res.put("pendingRequests", profBookings.stream().filter(b -> "PENDING".equals(b.getStatus())).limit(5).map(this::toProfBookingMap).toList());
+        res.put("pendingRequests", profBookings.stream()
+                .filter(b -> "PENDING".equals(b.getStatus()) || "COUNTEROFFER".equals(b.getStatus()))
+                .limit(5).map(this::toProfBookingMap).toList());
         res.put("upcomingSchedule", scheduleRepository.findByOrganizerOrderByScheduleDateAscStartTimeAsc(org).stream().limit(5).map(this::toScheduleMap).toList());
         res.put("recentPayments", payments.stream().limit(5).map(this::toPaymentMap).toList());
         return res;
@@ -450,9 +458,22 @@ public class EventManagementService {
     public void deleteDraftEvent(UserAccount org, Long id) {
         Event ev = eventRepository.findByIdAndOrganizer(id, org)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
-        if (!"DRAFT".equals(ev.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only DRAFT events can be deleted. Cancel published events instead.");
-        }
+        entityManager.createQuery("DELETE FROM EventOpportunityApplication a WHERE a.event = :ev")
+                .setParameter("ev", ev).executeUpdate();
+        entityManager.createQuery("DELETE FROM EventOpportunity o WHERE o.event = :ev")
+                .setParameter("ev", ev).executeUpdate();
+        entityManager.createQuery("DELETE FROM EventPaymentRecord p WHERE p.event = :ev")
+                .setParameter("ev", ev).executeUpdate();
+        entityManager.createQuery("DELETE FROM EventProfessionalBooking b WHERE b.event = :ev")
+                .setParameter("ev", ev).executeUpdate();
+        entityManager.createQuery("DELETE FROM EventExpense e WHERE e.event = :ev")
+                .setParameter("ev", ev).executeUpdate();
+        entityManager.createQuery("DELETE FROM EventScheduleItem s WHERE s.event = :ev")
+                .setParameter("ev", ev).executeUpdate();
+        entityManager.createQuery("DELETE FROM EventTeamMember t WHERE t.event = :ev")
+                .setParameter("ev", ev).executeUpdate();
+        entityManager.createQuery("DELETE FROM ProfessionalShortlist s WHERE s.event = :ev")
+                .setParameter("ev", ev).executeUpdate();
         eventRepository.delete(ev);
     }
 
@@ -1007,7 +1028,88 @@ public class EventManagementService {
         m.put("message", b.getMessage());
         m.put("status", b.getStatus());
         m.put("historyLog", b.getHistoryLog());
+        m.put("connectionStatus", resolveConnectionStatus(b.getOrganizer(), b.getProfessional()));
         return m;
+    }
+
+    private String resolveConnectionStatus(UserAccount me, UserAccount other) {
+        if (networkConnectionRepository == null || me == null || other == null || Objects.equals(me.getId(), other.getId())) {
+            return "NONE";
+        }
+        List<NetworkConnection> between = networkConnectionRepository.findBetweenUsers(me, other);
+        for (NetworkConnection nc : between) {
+            if ("ACCEPTED".equalsIgnoreCase(nc.getStatus())) {
+                return "ACCEPTED";
+            }
+        }
+        for (NetworkConnection nc : between) {
+            if ("PENDING".equalsIgnoreCase(nc.getStatus())) {
+                return Objects.equals(nc.getRequester().getId(), me.getId()) ? "PENDING_SENT" : "PENDING_RECEIVED";
+            }
+        }
+        return "NONE";
+    }
+
+    @Transactional
+    public Map<String, Object> mutualConnectForProfBooking(UserAccount org, Long bookingId) {
+        EventProfessionalBooking booking = profBookingRepository.findByIdAndOrganizer(bookingId, org)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));
+        UserAccount prof = booking.getProfessional();
+        if (prof == null || Objects.equals(org.getId(), prof.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot connect to this professional.");
+        }
+        if (networkConnectionRepository == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Networking service is unavailable.");
+        }
+
+        List<NetworkConnection> existing = networkConnectionRepository.findBetweenUsers(org, prof);
+        for (NetworkConnection nc : existing) {
+            if ("ACCEPTED".equalsIgnoreCase(nc.getStatus())) {
+                return Map.of(
+                        "ok", true,
+                        "bookingId", bookingId,
+                        "professionalId", prof.getId(),
+                        "professionalName", prof.getFullName(),
+                        "connectionStatus", "ACCEPTED"
+                );
+            }
+        }
+        for (NetworkConnection nc : existing) {
+            if ("PENDING".equalsIgnoreCase(nc.getStatus())) {
+                if (Objects.equals(nc.getRecipient().getId(), org.getId())) {
+                    nc.setStatus("ACCEPTED");
+                    nc.setRespondedAt(LocalDateTime.now());
+                    networkConnectionRepository.save(nc);
+                    return Map.of(
+                            "ok", true,
+                            "bookingId", bookingId,
+                            "professionalId", prof.getId(),
+                            "professionalName", prof.getFullName(),
+                            "connectionStatus", "ACCEPTED"
+                    );
+                }
+                return Map.of(
+                        "ok", true,
+                        "bookingId", bookingId,
+                        "professionalId", prof.getId(),
+                        "professionalName", prof.getFullName(),
+                        "connectionStatus", "PENDING_SENT"
+                );
+            }
+        }
+
+        NetworkConnection created = new NetworkConnection();
+        created.setRequester(org);
+        created.setRecipient(prof);
+        created.setStatus("PENDING");
+        networkConnectionRepository.save(created);
+        return Map.of(
+                "ok", true,
+                "bookingId", bookingId,
+                "professionalId", prof.getId(),
+                "professionalName", prof.getFullName(),
+                "connectionStatus", "PENDING_SENT"
+        );
     }
 
     private Map<String, Object> toShortlistMap(ProfessionalShortlist s) {

@@ -3613,3 +3613,112 @@ button:disabled,
 .ew-table tbody tr:hover {
     background: #fcfaf7;
 }
+
+/* Smart & User-Friendly Polish for Professional & Users Dashboards */
+.ew-sidebar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(20, 20, 24, 0.16) transparent;
+}
+
+.ew-nav-item {
+    border-radius: 10px;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.ew-nav-item.active {
+    box-shadow: inset 3px 0 0 var(--ew-crimson), 0 2px 8px rgba(225, 29, 72, 0.08);
+}
+
+.ew-topbar {
+    backdrop-filter: blur(10px);
+    box-shadow: 0 2px 16px rgba(15, 16, 20, 0.18);
+}
+
+.ew-field label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #374151;
+}
+
+.ew-meta-note {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #6b7280;
+    background: #f3f4f6;
+    padding: 2px 7px;
+    border-radius: 999px;
+}
+
+.ew-input,
+.ew-select,
+.ew-textarea {
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.ew-input:focus,
+.ew-select:focus,
+.ew-textarea:focus {
+    outline: none;
+    border-color: var(--ew-crimson);
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+}
+
+.ew-input:disabled,
+.ew-input[readonly],
+.ew-select:disabled {
+    background: #f4f1ec;
+    color: #4b5563;
+    border-color: #e4ddd3;
+    cursor: not-allowed;
+}
+
+.ew-btn {
+    transition: transform 0.13s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ew-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.ew-btn-primary:hover:not(:disabled) {
+    box-shadow: 0 6px 16px rgba(225, 29, 72, 0.28);
+}
+
+.ew-stat-card,
+.ew-net-card,
+.ew-app-card {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.ew-stat-card:hover,
+.ew-net-card:hover,
+.ew-app-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ew-shadow-md);
+}
+
+.ew-stat-card strong,
+.ew-badge,
+.ew-nav-badge {
+    font-variant-numeric: tabular-nums;
+}
+
+.ew-toast {
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(15, 16, 20, 0.24);
+    backdrop-filter: blur(8px);
+}
+
+@media (max-width: 768px) {
+    .ew-form-grid {
+        grid-template-columns: 1fr;
+    }
+    .ew-panel {
+        padding: 16px;
+    }
+}

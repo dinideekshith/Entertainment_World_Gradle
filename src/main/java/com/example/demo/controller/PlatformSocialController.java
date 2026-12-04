@@ -40,6 +40,12 @@ public class PlatformSocialController {
     @Autowired(required = false)
     private ProfessionalAvailabilityRepository availabilityRepository;
 
+    @Autowired(required = false)
+    private in.sp.main.repository.ArtistProfileRepository artistProfileRepository;
+
+    @Autowired(required = false)
+    private CategoryVendorBookingRepository categoryVendorBookingRepository;
+
     public PlatformSocialController(
             SessionAuthService sessionAuthService,
             UserAccountRepository userAccountRepository,
@@ -392,6 +398,159 @@ public class PlatformSocialController {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found."));
+        return connectAccounts(me, target);
+    }
+
+    @PostMapping("/network/connect-entity")
+    public Map<String, Object> requestEntityConnection(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
+        UserAccount me = sessionAuthService.requireUser(request);
+        if (body == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Target identifier is required.");
+        }
+        UserAccount target = resolveTargetUser(me, body);
+        Map<String, Object> res = new LinkedHashMap<>(connectAccounts(me, target));
+        res.put("targetUserId", target.getId());
+        res.put("targetName", target.getOrganizationName() != null && !target.getOrganizationName().isBlank()
+                ? target.getOrganizationName() : target.getFullName());
+        return res;
+    }
+
+    @PostMapping("/network/statuses")
+    public Map<String, Object> networkStatuses(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
+        UserAccount me = sessionAuthService.requireUser(request);
+        Map<Long, String> byUserId = new HashMap<>();
+        Long myId = me.getId();
+        for (NetworkConnection nc : networkConnectionRepository.findAll()) {
+            if (nc.getRequester() == null || nc.getRecipient() == null) continue;
+            Long reqId = nc.getRequester().getId();
+            Long recId = nc.getRecipient().getId();
+            Long otherId = myId.equals(reqId) ? recId : (myId.equals(recId) ? reqId : null);
+            if (otherId == null) continue;
+            String st = nc.getStatus();
+            if ("ACCEPTED".equalsIgnoreCase(st)) {
+                byUserId.put(otherId, "ACCEPTED");
+            } else if ("PENDING".equalsIgnoreCase(st) && !"ACCEPTED".equals(byUserId.get(otherId))) {
+                byUserId.put(otherId, myId.equals(reqId) ? "PENDING_SENT" : "PENDING_RECEIVED");
+            }
+        }
+
+        Map<String, String> userStatuses = new LinkedHashMap<>();
+        for (Long uid : parseLongList(body == null ? null : body.get("userIds"))) {
+            userStatuses.put(String.valueOf(uid), byUserId.getOrDefault(uid, "NONE"));
+        }
+        Map<String, String> talentStatuses = new LinkedHashMap<>();
+        for (Long tid : parseLongList(body == null ? null : body.get("talentIds"))) {
+            Long uid = resolveUserIdByTalentId(tid);
+            talentStatuses.put(String.valueOf(tid), uid == null ? "NONE" : byUserId.getOrDefault(uid, "NONE"));
+        }
+        Map<String, String> artistStatuses = new LinkedHashMap<>();
+        for (Long aid : parseLongList(body == null ? null : body.get("artistIds"))) {
+            Long uid = resolveUserIdByArtistId(aid);
+            artistStatuses.put(String.valueOf(aid), uid == null ? "NONE" : byUserId.getOrDefault(uid, "NONE"));
+        }
+        Map<String, String> bookingStatuses = new LinkedHashMap<>();
+        for (Long bid : parseLongList(body == null ? null : body.get("bookingIds"))) {
+            Long uid = resolveUserIdByBookingId(me, bid);
+            bookingStatuses.put(String.valueOf(bid), uid == null ? "NONE" : byUserId.getOrDefault(uid, "NONE"));
+        }
+        return Map.of(
+                "userStatuses", userStatuses,
+                "talentStatuses", talentStatuses,
+                "artistStatuses", artistStatuses,
+                "bookingStatuses", bookingStatuses
+        );
+    }
+
+    private List<Long> parseLongList(Object raw) {
+        if (!(raw instanceof Collection<?> col)) return List.of();
+        List<Long> out = new ArrayList<>();
+        for (Object item : col) {
+            Long v = parseNullableLong(item);
+            if (v != null) out.add(v);
+        }
+        return out;
+    }
+
+    private Optional<UserAccount> findUserByEmail(String emailRaw) {
+        String email = emailRaw == null ? "" : emailRaw.trim().toLowerCase(Locale.ROOT);
+        if (email.isEmpty()) return Optional.empty();
+        return userAccountRepository.findByEmailAndRole(email, UserRole.ACTOR)
+                .or(() -> userAccountRepository.findByEmailAndRole(email, UserRole.INFLUENCER))
+                .or(() -> userAccountRepository.findFirstByEmailIgnoreCase(email));
+    }
+
+    private Long resolveUserIdByTalentId(Long talentId) {
+        if (talentId == null || talentProfileRepository == null) return null;
+        return talentProfileRepository.findById(talentId)
+                .flatMap(tp -> findUserByEmail(tp.getAccountEmail()))
+                .map(UserAccount::getId)
+                .orElse(null);
+    }
+
+    private Long resolveUserIdByArtistId(Long artistId) {
+        if (artistId == null || artistProfileRepository == null) return null;
+        return artistProfileRepository.findById(artistId)
+                .flatMap(ap -> findUserByEmail(ap.getEmail()))
+                .map(UserAccount::getId)
+                .orElse(null);
+    }
+
+    private Long resolveUserIdByBookingId(UserAccount me, Long bookingId) {
+        if (bookingId == null || categoryVendorBookingRepository == null) return null;
+        return categoryVendorBookingRepository.findById(bookingId)
+                .map(b -> {
+                    boolean isVendor = b.getVendor() != null && b.getVendor().getId().equals(me.getId());
+                    UserAccount other = isVendor ? b.getOrganizer() : b.getVendor();
+                    return other == null ? null : other.getId();
+                })
+                .orElse(null);
+    }
+
+    private UserAccount resolveTargetUser(UserAccount me, Map<String, Object> body) {
+        Long targetUserId = parseNullableLong(body.get("targetUserId"));
+        if (targetUserId != null) {
+            return userAccountRepository.findById(targetUserId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found."));
+        }
+        Long talentId = parseNullableLong(body.get("talentId"));
+        if (talentId != null) {
+            Long uid = resolveUserIdByTalentId(talentId);
+            if (uid != null) {
+                return userAccountRepository.findById(uid)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Creator user account not found."));
+            }
+        }
+        Long artistId = parseNullableLong(body.get("artistId"));
+        if (artistId != null) {
+            Long uid = resolveUserIdByArtistId(artistId);
+            if (uid != null) {
+                return userAccountRepository.findById(uid)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Artist user account not found."));
+            }
+        }
+        Long cvBookingId = parseNullableLong(body.get("categoryVendorBookingId"));
+        if (cvBookingId != null) {
+            Long uid = resolveUserIdByBookingId(me, cvBookingId);
+            if (uid != null) {
+                return userAccountRepository.findById(uid)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking user account not found."));
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Member account not found for Mutual Connect.");
+    }
+
+    private static Long parseNullableLong(Object v) {
+        if (v == null) return null;
+        String s = String.valueOf(v).trim();
+        if (s.isEmpty() || "null".equalsIgnoreCase(s) || "undefined".equalsIgnoreCase(s)) return null;
+        try {
+            return Long.valueOf(s);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private Map<String, Object> connectAccounts(UserAccount me, UserAccount target) {
         if (me.getId().equals(target.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot connect with yourself.");
         }

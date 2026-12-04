@@ -257,17 +257,21 @@
         return 'Senior / Veteran (7+ years)';
     }
 
+    function lockOnceSaved(el, noteEl, hasValue) {
+        if (!el) return;
+        if ('readOnly' in el) el.readOnly = hasValue;
+        el.disabled = hasValue;
+        if (noteEl) noteEl.textContent = hasValue ? '(Locked)' : '(Locks after saving)';
+    }
+
     function syncDobLockAndExperience(u) {
         const dobEl = $('#profile-dob');
         const expEl = $('#profile-experience');
-        const lockNote = $('#profile-dob-lock-note');
         const dobVal = (dobEl?.value || u?.dateOfBirth || '').trim();
-        const hasSavedDob = Boolean(u?.dateOfBirth);
-        if (dobEl) {
-            dobEl.readOnly = hasSavedDob;
-            dobEl.disabled = hasSavedDob;
-            if (lockNote) lockNote.textContent = hasSavedDob ? '(Locked)' : '(Locks after saving)';
-        }
+        lockOnceSaved($('#profile-full-name'), $('#profile-name-lock-note'), Boolean((u?.fullName || '').trim()));
+        lockOnceSaved($('#profile-category-input'), $('#profile-cat-lock-note'), Boolean((u?.professionalCategory || '').trim()));
+        lockOnceSaved(dobEl, $('#profile-dob-lock-note'), Boolean((u?.dateOfBirth || '').trim()));
+        lockOnceSaved($('#profile-gender'), $('#profile-gender-lock-note'), Boolean((u?.gender || '').trim()));
         if (!expEl) return;
         const age = calculateAgeFromDob(dobVal);
         const startAge = Number(u?.actingStartAge || 0);
@@ -978,12 +982,29 @@
         });
     });
 
+    function openCompanyProfileForApplication(companyId) {
+        if (!companyId) {
+            showToast('Company profile unavailable for this application.');
+            return;
+        }
+        window.EWCastingShowcase?.openStudioProfileById(Number(companyId), {
+            allowApply: true,
+            appliedProjectIds: new Set(state.applications.map((a) => String(a.backendProjectId))),
+            onApplied: async () => {
+                await Promise.all([loadApplications(), loadOverview()]);
+                renderOpportunities();
+                renderOverviewOpportunities();
+                renderAuditionCastingCalls();
+            }
+        }).catch((err) => showToast(err.message || 'Could not load company profile'));
+    }
+
     function renderApplicationsLists() {
         const recentBox = $('#recent-applications-list');
         if (recentBox) {
             const top = state.applications.slice(0, 4);
             recentBox.innerHTML = top.length ? top.map((a) => `
-                <article class="ew-app-card">
+                <article class="ew-app-card" ${a.companyId ? `data-company-id="${escapeHtml(a.companyId)}" style="cursor:pointer;" title="Click to view company profile"` : ''}>
                     <div class="ew-app-info">
                         <h3>${escapeHtml(a.title)} <span class="module-tag">${escapeHtml(a.category)}</span></h3>
                         <div class="ew-app-meta">${escapeHtml(a.company)} • ${escapeHtml(a.location)} • Applied ${escapeHtml(a.appliedAt)}</div>
@@ -991,6 +1012,9 @@
                     <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
                 </article>
             `).join('') : '<div class="ew-panel"><p>No casting applications yet. Browse live opportunities to apply.</p></div>';
+            recentBox.querySelectorAll('.ew-app-card[data-company-id]').forEach((card) => {
+                card.addEventListener('click', () => openCompanyProfileForApplication(card.dataset.companyId));
+            });
         }
         renderAllApplications();
     }
@@ -1244,7 +1268,7 @@
                 const st = String(a.status || '').toUpperCase();
                 const canWithdraw = !['CONFIRMED', 'CONTRACT_SIGNED', 'WITHDRAWN', 'REJECTED', 'OFFER_DECLINED'].includes(st);
                 return `
-                <article class="ew-app-card" style="flex-direction:column;align-items:stretch;">
+                <article class="ew-app-card" ${a.companyId ? `data-company-id="${escapeHtml(a.companyId)}" title="Click to view company profile"` : ''} style="flex-direction:column;align-items:stretch;${a.companyId ? 'cursor:pointer;' : ''}">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
                         <div class="ew-app-info" style="display:flex;gap:12px;align-items:center;">
                             ${a.projectPosterPath ? `<img src="${escapeHtml(a.projectPosterPath)}" alt="Poster" style="width:48px;height:48px;border-radius:10px;object-fit:cover;">` : ''}
@@ -1257,6 +1281,7 @@
                         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                             ${a.completed ? '<span class="ew-badge accepted">Completed</span>' : ''}
                             <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
+                            ${a.companyId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-company-btn" data-company-id="${escapeHtml(a.companyId)}">Company Profile</button>` : ''}
                             ${canWithdraw ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm withdraw-app-btn" data-app-id="${a.applicationId}">Withdraw</button>` : ''}
                         </div>
                     </div>
@@ -1264,6 +1289,18 @@
                 </article>`;
             }).join('') : '<div class="ew-panel"><p>No applications match this filter.</p></div>';
 
+            box.querySelectorAll('.ew-app-card[data-company-id]').forEach((card) => {
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('button, a')) return;
+                    openCompanyProfileForApplication(card.dataset.companyId);
+                });
+            });
+            box.querySelectorAll('.view-company-btn').forEach((btn) => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openCompanyProfileForApplication(btn.dataset.companyId);
+                });
+            });
             box.querySelectorAll('.withdraw-app-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     btn.disabled = true;
@@ -1635,7 +1672,7 @@
             ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
                 <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-brand-details-btn">Company Details</button>
-                ${(!item.blocked && company.brandUserId) ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-msg="${item.id}">Message${Number(item.chatCount || 0) > 0 ? ' (' + Number(item.chatCount) + ')' : ''}</button>` : ''}
+                ${(!item.blocked && company.brandUserId) ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-msg="${item.id}" data-ew-connect-user="${company.brandUserId}">🤝 Mutual Connect</button>` : ''}
                 ${(!item.blocked && (item.status === 'PENDING_RESPONSE' || item.status === 'NEGOTIATING')) ? `
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-br-act="ACCEPTED">Accept Offer</button>
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-negotiate="${item.id}">Negotiate Price</button>
@@ -1648,18 +1685,10 @@
         card.querySelectorAll('.view-brand-btn, .view-brand-details-btn').forEach((btn) => {
             btn.addEventListener('click', () => openBrandCompanyModal(item));
         });
-        card.querySelector('[data-br-msg]')?.addEventListener('click', () => {
+        card.querySelector('[data-br-msg]')?.addEventListener('click', (e) => {
             const brandUserId = company.brandUserId;
             if (!brandUserId) return;
-            openChatModal({
-                id: brandUserId,
-                fullName: item.brandName || 'Brand Partner',
-                role: 'BRAND',
-                roleDisplayName: 'Brand Company',
-                city: item.city || '',
-                canChat: true,
-                connectionStatus: 'ACCEPTED'
-            });
+            window.EWWorkflowChat?.mutualConnect({ targetUserId: Number(brandUserId) }, e.currentTarget);
         });
         card.querySelector('[data-br-block]')?.addEventListener('click', async (e) => {
             const uid = e.currentTarget.dataset.brBlock;
@@ -2082,6 +2111,10 @@
             const res = await api(`/api/platform/network/connect/${person.id}`, { method: 'POST' });
             await reloadNetworkAndDirectory();
             showToast(res.mutual ? `You and ${person.fullName} are now mutually connected! Chat unlocked.` : `Connection request sent to ${person.fullName}.`);
+            if (window.EWWorkflowChat) {
+                if (res.mutual) await window.EWWorkflowChat.openWith(person.id);
+                else await window.EWWorkflowChat.openConnect();
+            }
         } catch (err) {
             showToast(err.message || 'Could not send connection request');
         }
@@ -2275,7 +2308,7 @@
                         </div>
                     </div>
                     <div class="ew-net-card-actions">
-                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm chat-btn">Message</button>
+                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm chat-btn" data-ew-connect-user="${p.id}">🤝 Connected</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-profile-btn">Profile</button>
                         <button type="button" class="ew-btn ${p.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm like-btn">${p.liked ? '♥' : '♡'} ${p.likesCount || 0}</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm follow-btn">${p.following ? 'Unfollow' : 'Follow'}</button>
@@ -2286,7 +2319,13 @@
                 card.querySelector('.view-profile-btn')?.addEventListener('click', () => openPersonModal(enrichPerson(p)));
                 card.querySelector('.like-btn').addEventListener('click', () => toggleLike(p));
                 card.querySelector('.follow-btn').addEventListener('click', () => toggleFollow(p));
-                card.querySelector('.chat-btn').addEventListener('click', () => openChatModal(p));
+                card.querySelector('.chat-btn').addEventListener('click', (e) => {
+                    if (window.EWWorkflowChat?.mutualConnect) {
+                        window.EWWorkflowChat.mutualConnect({ targetUserId: Number(p.id) }, e.currentTarget);
+                    } else {
+                        openChatModal(p);
+                    }
+                });
                 card.querySelector('.remove-conn-btn').addEventListener('click', () => removeNetworkConnection(p));
                 netBox.appendChild(card);
             });

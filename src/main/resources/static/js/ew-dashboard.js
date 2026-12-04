@@ -2665,7 +2665,7 @@
             <button type="button" onclick="verifyArtistProfile(${a.id}, 'Verified')" class="btn btn-dark btn-sm">✓ Verify Profile</button>
             <button type="button" onclick="verifyArtistProfile(${a.id}, 'Rejected')" class="btn btn-outline-dark btn-sm">Reject Verification</button>
             <button type="button" onclick="closeArtistModal(); EW_OPS.openScheduleAuditionModal(${a.id})" class="btn btn-outline-dark btn-sm">📅 Schedule Audition</button>
-            <button type="button" onclick="closeArtistModal(); EW_OPS.openMessageModal(${a.id})" class="btn btn-outline-dark btn-sm">✉ Message</button>
+            <button type="button" data-ew-connect-artist="${a.id}" onclick="closeArtistModal(); window.EWWorkflowChat?.mutualConnect({ artistId: ${a.id} }, this)" class="btn btn-outline-dark btn-sm">🤝 Mutual Connect</button>
           </div>
         </div>
       </div>

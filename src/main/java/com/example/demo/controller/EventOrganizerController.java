@@ -39,6 +39,12 @@ public class EventOrganizerController {
     private final CategoryVendorService categoryVendorService;
     private final CastingCoordinationService castingCoordinationService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.demo.repository.UserAudienceBookingRepository audienceBookingRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.demo.repository.VendorNotificationRepository vendorNotificationRepository;
+
     public EventOrganizerController(
             SessionAuthService sessionAuthService,
             EventManagementService eventService,
@@ -227,6 +233,12 @@ public class EventOrganizerController {
     public Map<String, Object> updateProfBooking(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.updateProfBookingStatus(org, id, body);
+    }
+
+    @PostMapping("/organizer/bookings/{id}/mutual-connect")
+    public Map<String, Object> mutualConnectProfBooking(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return eventService.mutualConnectForProfBooking(org, id);
     }
 
     // ==================== VENUE SEARCH, ENQUIRY, QUOTATION & BOOKING INTEGRATION ====================
@@ -554,5 +566,61 @@ public class EventOrganizerController {
     ) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return castingCoordinationService.uploadCoordinationDocument(null, org, id, file);
+    }
+
+    @GetMapping("/organizer/client-enquiries")
+    public List<Map<String, Object>> listClientEnquiries(HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        if (audienceBookingRepository == null) return List.of();
+        return audienceBookingRepository.findAll().stream()
+                .filter(b -> "MANAGER_ENQUIRY".equalsIgnoreCase(b.getBookingType()) && org.getId().equals(b.getTargetId()))
+                .sorted(java.util.Comparator.comparing(com.example.demo.model.UserAudienceBooking::getId, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
+                .map(b -> {
+                    Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    UserAccount client = b.getUserAccount();
+                    m.put("id", b.getId());
+                    m.put("bookingCode", b.getBookingCode());
+                    m.put("title", b.getTitle());
+                    m.put("venueOrHost", b.getVenueOrHost());
+                    m.put("scheduledSlot", b.getScheduledSlot());
+                    m.put("amount", b.getAmount());
+                    m.put("notes", b.getNotes() == null ? "" : b.getNotes());
+                    m.put("status", b.getStatus());
+                    m.put("createdAt", b.getCreatedAt() != null ? b.getCreatedAt().toString() : "");
+                    m.put("clientUserId", client != null ? client.getId() : null);
+                    m.put("clientName", client != null ? client.getFullName() : "Guest User");
+                    m.put("clientEmail", client != null ? client.getEmail() : "");
+                    m.put("clientPhone", client != null && client.getPhone() != null ? client.getPhone() : "");
+                    return m;
+                })
+                .toList();
+    }
+
+    @PatchMapping("/organizer/client-enquiries/{id}")
+    public Map<String, Object> updateClientEnquiryStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        if (audienceBookingRepository == null) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND, "Enquiry repository unavailable.");
+        }
+        com.example.demo.model.UserAudienceBooking booking = audienceBookingRepository.findById(id)
+                .filter(b -> "MANAGER_ENQUIRY".equalsIgnoreCase(b.getBookingType()) && org.getId().equals(b.getTargetId()))
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND, "Client enquiry not found."));
+        String nextStatus = body != null && body.get("status") != null ? body.get("status").trim().toUpperCase(java.util.Locale.ROOT) : "REVIEWED";
+        booking.setStatus(nextStatus);
+        com.example.demo.model.UserAudienceBooking saved = audienceBookingRepository.save(booking);
+        if (vendorNotificationRepository != null && saved.getUserAccount() != null) {
+            vendorNotificationRepository.save(new com.example.demo.model.VendorNotification(
+                    saved.getUserAccount(),
+                    "Enquiry Update: " + saved.getBookingCode(),
+                    "Your enquiry (" + saved.getTitle() + ") was marked " + nextStatus + " by " + org.getFullName() + ".",
+                    "USER_BOOKING",
+                    saved.getId()
+            ));
+        }
+        return Map.of("id", saved.getId(), "status", saved.getStatus());
     }
 }
