@@ -120,7 +120,7 @@ public class BrandCampaignController {
     }
 
     @DeleteMapping("/api/v1/brand/promotional-posts/{id}")
-    public Map<String, Object> deletePromotionalPost(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> deletePromotionalPost(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         BrandPromotionalPost post = promoPostRepo.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Promotional post not found."));
@@ -168,13 +168,13 @@ public class BrandCampaignController {
     @GetMapping("/api/v1/brand/campaigns")
     public List<Map<String, Object>> listCampaigns(
             HttpServletRequest request,
-            @RequestParam(required = false) String status) {
+            @RequestParam(value = "status", required = false) String status) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.listBrandCampaigns(brand, status);
     }
 
     @GetMapping("/api/v1/brand/campaigns/{id}")
-    public Map<String, Object> getCampaign(HttpServletRequest request, @PathVariable Long id) {
+    public Map<String, Object> getCampaign(HttpServletRequest request, @PathVariable("id") Long id) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.getBrandCampaign(brand, id);
     }
@@ -188,7 +188,7 @@ public class BrandCampaignController {
     @PutMapping("/api/v1/brand/campaigns/{id}")
     public Map<String, Object> updateCampaign(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.updateCampaign(brand, id, body);
@@ -197,7 +197,7 @@ public class BrandCampaignController {
     @PatchMapping("/api/v1/brand/campaigns/{id}/status")
     public Map<String, Object> updateCampaignStatus(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.updateCampaignStatus(brand, id, String.valueOf(body.getOrDefault("status", "")));
@@ -208,11 +208,11 @@ public class BrandCampaignController {
     @GetMapping("/api/v1/brand/professionals/discover")
     public List<Map<String, Object>> discoverProfessionals(
             HttpServletRequest request,
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) String city,
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String experience,
-            @RequestParam(required = false) Boolean verifiedOnly) {
+            @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "city", required = false) String city,
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "experience", required = false) String experience,
+            @RequestParam(value = "verifiedOnly", required = false) Boolean verifiedOnly) {
         sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.discoverProfessionals(category, city, q, experience, verifiedOnly);
     }
@@ -220,10 +220,10 @@ public class BrandCampaignController {
     @GetMapping("/api/v1/brand/vendors/discover")
     public List<Map<String, Object>> discoverVendors(
             HttpServletRequest request,
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) String city,
-            @RequestParam(required = false) BigDecimal maxBudget,
-            @RequestParam(required = false) String q) {
+            @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "city", required = false) String city,
+            @RequestParam(value = "maxBudget", required = false) BigDecimal maxBudget,
+            @RequestParam(value = "q", required = false) String q) {
         sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.discoverVendors(category, city, maxBudget, q);
     }
@@ -233,7 +233,7 @@ public class BrandCampaignController {
     @GetMapping("/api/v1/brand/invitations")
     public List<Map<String, Object>> listInvitations(
             HttpServletRequest request,
-            @RequestParam(required = false) Long campaignId) {
+            @RequestParam(value = "campaignId", required = false) Long campaignId) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.listBrandInvitations(brand, campaignId);
     }
@@ -241,14 +241,14 @@ public class BrandCampaignController {
     @PostMapping("/api/v1/brand/campaigns/{id}/invitations")
     public Map<String, Object> sendInvitation(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.sendInvitation(brand, id, body);
     }
 
     @PostMapping("/api/v1/brand/invitations/{id}/cancel")
-    public Map<String, Object> cancelInvitation(HttpServletRequest request, @PathVariable Long id) {
+    public Map<String, Object> cancelInvitation(HttpServletRequest request, @PathVariable("id") Long id) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.cancelInvitation(brand, id);
     }
@@ -256,7 +256,7 @@ public class BrandCampaignController {
     @GetMapping("/api/v1/brand/applications")
     public List<Map<String, Object>> listApplications(
             HttpServletRequest request,
-            @RequestParam(required = false) Long campaignId) {
+            @RequestParam(value = "campaignId", required = false) Long campaignId) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.listBrandApplications(brand, campaignId);
     }
@@ -264,7 +264,7 @@ public class BrandCampaignController {
     @PatchMapping("/api/v1/brand/applications/{id}/status")
     public Map<String, Object> updateApplicationStatus(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.updateApplicationStatus(brand, id, body);
@@ -273,7 +273,7 @@ public class BrandCampaignController {
     @GetMapping("/api/v1/brand/participants")
     public List<Map<String, Object>> listParticipants(
             HttpServletRequest request,
-            @RequestParam(required = false) Long campaignId) {
+            @RequestParam(value = "campaignId", required = false) Long campaignId) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.listCampaignParticipants(brand, campaignId);
     }
@@ -283,7 +283,7 @@ public class BrandCampaignController {
     @GetMapping("/api/v1/brand/deliverables")
     public List<Map<String, Object>> listDeliverables(
             HttpServletRequest request,
-            @RequestParam(required = false) Long campaignId) {
+            @RequestParam(value = "campaignId", required = false) Long campaignId) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.listBrandDeliverables(brand, campaignId);
     }
@@ -291,7 +291,7 @@ public class BrandCampaignController {
     @PostMapping("/api/v1/brand/campaigns/{id}/deliverables")
     public Map<String, Object> assignDeliverable(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.assignDeliverable(brand, id, body);
@@ -300,14 +300,14 @@ public class BrandCampaignController {
     @PatchMapping("/api/v1/brand/deliverables/{id}/review")
     public Map<String, Object> reviewDeliverable(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.reviewDeliverable(brand, id, body);
     }
 
     @GetMapping("/api/v1/brand/deliverables/{id}/history")
-    public List<Map<String, Object>> brandDeliverableHistory(HttpServletRequest request, @PathVariable Long id) {
+    public List<Map<String, Object>> brandDeliverableHistory(HttpServletRequest request, @PathVariable("id") Long id) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.listDeliverableHistory(brand, id);
     }
@@ -317,7 +317,7 @@ public class BrandCampaignController {
     @PostMapping("/api/v1/brand/vendors/{vendorId}/enquiries")
     public Map<String, Object> sendVendorEnquiry(
             HttpServletRequest request,
-            @PathVariable Long vendorId,
+            @PathVariable("vendorId") Long vendorId,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.sendVendorEnquiry(brand, vendorId, body);
@@ -338,7 +338,7 @@ public class BrandCampaignController {
     @PostMapping("/api/v1/brand/vendors/quotations/{id}/respond")
     public Map<String, Object> respondToVendorQuotation(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.respondToVendorQuotation(
@@ -356,7 +356,7 @@ public class BrandCampaignController {
     @PostMapping("/api/v1/brand/campaigns/{id}/contracts")
     public Map<String, Object> createContract(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.createCampaignContract(brand, id, body);
@@ -371,7 +371,7 @@ public class BrandCampaignController {
     @PostMapping("/api/v1/brand/campaigns/{id}/payments")
     public Map<String, Object> createPayment(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.createCampaignPayment(brand, id, body);
@@ -380,7 +380,7 @@ public class BrandCampaignController {
     @PatchMapping("/api/v1/brand/payments/{id}/status")
     public Map<String, Object> updatePaymentStatus(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.updateCampaignPaymentStatus(brand, id, body);
@@ -409,9 +409,9 @@ public class BrandCampaignController {
     @GetMapping("/api/professional/campaigns/discover")
     public List<Map<String, Object>> discoverPublishedCampaigns(
             HttpServletRequest request,
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) String location,
-            @RequestParam(required = false) String q) {
+            @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "location", required = false) String location,
+            @RequestParam(value = "q", required = false) String q) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR);
         return brandCampaignService.discoverPublishedCampaigns(prof, category, location, q);
     }
@@ -419,7 +419,7 @@ public class BrandCampaignController {
     @PostMapping("/api/professional/campaigns/{id}/apply")
     public Map<String, Object> applyToCampaign(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR);
         return brandCampaignService.applyToCampaign(prof, id, body);
@@ -432,7 +432,7 @@ public class BrandCampaignController {
     }
 
     @PostMapping("/api/professional/campaigns/applications/{id}/withdraw")
-    public Map<String, Object> withdrawApplication(HttpServletRequest request, @PathVariable Long id) {
+    public Map<String, Object> withdrawApplication(HttpServletRequest request, @PathVariable("id") Long id) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR);
         return brandCampaignService.withdrawApplication(prof, id);
     }
@@ -446,7 +446,7 @@ public class BrandCampaignController {
     @PostMapping("/api/professional/campaigns/invitations/{id}/respond")
     public Map<String, Object> respondToInvitation(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR);
         return brandCampaignService.respondToInvitation(prof, id, body);
@@ -461,14 +461,14 @@ public class BrandCampaignController {
     @PostMapping("/api/professional/campaigns/deliverables/{id}/submit")
     public Map<String, Object> submitDeliverable(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR);
         return brandCampaignService.submitDeliverable(prof, id, body);
     }
 
     @GetMapping("/api/professional/campaigns/deliverables/{id}/history")
-    public List<Map<String, Object>> professionalDeliverableHistory(HttpServletRequest request, @PathVariable Long id) {
+    public List<Map<String, Object>> professionalDeliverableHistory(HttpServletRequest request, @PathVariable("id") Long id) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR);
         return brandCampaignService.listDeliverableHistory(prof, id);
     }

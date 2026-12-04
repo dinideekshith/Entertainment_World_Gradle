@@ -65,7 +65,7 @@ public class WorkspaceGovernanceController {
 
     @PostMapping("/{brandId}/team-invites")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> inviteMember(@PathVariable Long brandId,
+    public Map<String, Object> inviteMember(@PathVariable("brandId") Long brandId,
                                             @RequestBody Map<String, String> body,
                                             HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.ADMIN);
@@ -139,8 +139,8 @@ public class WorkspaceGovernanceController {
     }
 
     @PatchMapping("/{brandId}/team-members/{memberId}/role")
-    public TeamMember updateMemberRole(@PathVariable Long brandId,
-                                       @PathVariable Long memberId,
+    public TeamMember updateMemberRole(@PathVariable("brandId") Long brandId,
+                                       @PathVariable("memberId") Long memberId,
                                        @RequestBody Map<String, String> body,
                                        HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.ADMIN);
@@ -172,8 +172,8 @@ public class WorkspaceGovernanceController {
     }
 
     @DeleteMapping("/{brandId}/team-members/{memberId}")
-    public Map<String, Object> revokeMember(@PathVariable Long brandId,
-                                            @PathVariable Long memberId,
+    public Map<String, Object> revokeMember(@PathVariable("brandId") Long brandId,
+                                            @PathVariable("memberId") Long memberId,
                                             HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.ADMIN);
         TeamMember target = members.findById(memberId)
@@ -197,7 +197,7 @@ public class WorkspaceGovernanceController {
     }
 
     @GetMapping("/invites/{token}")
-    public Map<String, Object> inspectInvite(@PathVariable String token) {
+    public Map<String, Object> inspectInvite(@PathVariable("token") String token) {
         TeamMember invite = members.findByInviteToken(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invite link is invalid or already used."));
         if (!"PENDING".equalsIgnoreCase(invite.getStatus())) {
@@ -218,7 +218,7 @@ public class WorkspaceGovernanceController {
     }
 
     @PostMapping("/invites/{token}/accept")
-    public Map<String, Object> acceptInvite(@PathVariable String token,
+    public Map<String, Object> acceptInvite(@PathVariable("token") String token,
                                             @RequestBody Map<String, String> body,
                                             HttpServletRequest httpRequest) {
         TeamMember invite = members.findByInviteToken(token)
@@ -268,16 +268,16 @@ public class WorkspaceGovernanceController {
     }
 
     @PostMapping("/{brandId}/campaigns/{campaignId}/submit-review")
-    public Campaign submitForReview(@PathVariable Long brandId,
-                                    @PathVariable Long campaignId,
+    public Campaign submitForReview(@PathVariable("brandId") Long brandId,
+                                    @PathVariable("campaignId") Long campaignId,
                                     HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         return workflowService.submitForReview(brandId, campaignId, membership.user(), membership.role());
     }
 
     @PostMapping("/{brandId}/campaigns/{campaignId}/request-changes")
-    public Campaign requestChanges(@PathVariable Long brandId,
-                                   @PathVariable Long campaignId,
+    public Campaign requestChanges(@PathVariable("brandId") Long brandId,
+                                   @PathVariable("campaignId") Long campaignId,
                                    @RequestBody(required = false) Map<String, String> body,
                                    HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.APPROVER, WorkspaceRole.ADMIN);
@@ -286,8 +286,8 @@ public class WorkspaceGovernanceController {
     }
 
     @PostMapping("/{brandId}/campaigns/{campaignId}/approve")
-    public Campaign approveCampaign(@PathVariable Long brandId,
-                                    @PathVariable Long campaignId,
+    public Campaign approveCampaign(@PathVariable("brandId") Long brandId,
+                                    @PathVariable("campaignId") Long campaignId,
                                     @RequestBody(required = false) Map<String, String> body,
                                     HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.APPROVER, WorkspaceRole.ADMIN);
@@ -296,8 +296,8 @@ public class WorkspaceGovernanceController {
     }
 
     @PostMapping("/{brandId}/campaigns/{campaignId}/publish")
-    public Campaign publishCampaign(@PathVariable Long brandId,
-                                    @PathVariable Long campaignId,
+    public Campaign publishCampaign(@PathVariable("brandId") Long brandId,
+                                    @PathVariable("campaignId") Long campaignId,
                                     HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.ADMIN);
         guard.requireCampaignSlot(brandId);
@@ -305,15 +305,15 @@ public class WorkspaceGovernanceController {
     }
 
     @PostMapping("/{brandId}/campaigns/{campaignId}/release-payout")
-    public Campaign releasePayout(@PathVariable Long brandId,
-                                  @PathVariable Long campaignId,
+    public Campaign releasePayout(@PathVariable("brandId") Long brandId,
+                                  @PathVariable("campaignId") Long campaignId,
                                   HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.ADMIN);
         return workflowService.markCompletedPaid(brandId, campaignId, membership.user(), membership.role());
     }
 
     @GetMapping("/{brandId}/audit-logs")
-    public List<WorkspaceAuditLog> auditLogs(@PathVariable Long brandId, HttpServletRequest request) {
+    public List<WorkspaceAuditLog> auditLogs(@PathVariable("brandId") Long brandId, HttpServletRequest request) {
         accessService.requireAccess(request, brandId, WorkspaceRole.ADMIN, WorkspaceRole.APPROVER);
         return auditService.recentForBrand(brandId);
     }

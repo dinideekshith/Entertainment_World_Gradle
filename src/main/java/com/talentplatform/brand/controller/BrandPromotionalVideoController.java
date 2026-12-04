@@ -58,14 +58,14 @@ public class BrandPromotionalVideoController {
     }
 
     @GetMapping("/api/v1/brand/{brandId}/videos")
-    public List<BrandPromotionalVideo> listBrandVideos(@PathVariable Long brandId, HttpServletRequest request) {
+    public List<BrandPromotionalVideo> listBrandVideos(@PathVariable("brandId") Long brandId, HttpServletRequest request) {
         requireOwnedBrand(brandId, request);
         return videoRepository.findByBrandIdOrderByCreatedAtDescIdDesc(brandId);
     }
 
     @PostMapping("/api/v1/brand/{brandId}/videos")
     @ResponseStatus(HttpStatus.CREATED)
-    public BrandPromotionalVideo addVideoByUrl(@PathVariable Long brandId,
+    public BrandPromotionalVideo addVideoByUrl(@PathVariable("brandId") Long brandId,
                                                @RequestBody Map<String, String> body,
                                                HttpServletRequest request) {
         var membership = accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
@@ -92,7 +92,7 @@ public class BrandPromotionalVideoController {
 
     @PostMapping("/api/v1/brand/{brandId}/videos/upload")
     @ResponseStatus(HttpStatus.CREATED)
-    public BrandPromotionalVideo uploadVideoFile(@PathVariable Long brandId,
+    public BrandPromotionalVideo uploadVideoFile(@PathVariable("brandId") Long brandId,
                                                  @RequestParam("file") MultipartFile file,
                                                  @RequestParam("title") String title,
                                                  @RequestParam(value = "description", required = false, defaultValue = "") String description,
@@ -132,7 +132,7 @@ public class BrandPromotionalVideoController {
     }
 
     @DeleteMapping("/api/v1/brand/{brandId}/videos/{videoId}")
-    public Map<String, Boolean> deleteVideo(@PathVariable Long brandId, @PathVariable Long videoId, HttpServletRequest request) {
+    public Map<String, Boolean> deleteVideo(@PathVariable("brandId") Long brandId, @PathVariable("videoId") Long videoId, HttpServletRequest request) {
         accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         BrandPromotionalVideo video = videoRepository.findById(videoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found."));

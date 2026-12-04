@@ -60,8 +60,8 @@ public class SquadGroupChatController {
     }
 
     @GetMapping("/api/v1/brand/{brandId}/squads/{squadId}/messages")
-    public List<SquadGroupMessage> listBrandSquadMessages(@PathVariable Long brandId,
-                                                          @PathVariable Long squadId,
+    public List<SquadGroupMessage> listBrandSquadMessages(@PathVariable("brandId") Long brandId,
+                                                          @PathVariable("squadId") Long squadId,
                                                           HttpServletRequest request) {
         requireOwnedSquad(brandId, squadId, request);
         return messageRepo.findBySquadIdOrderBySentAtAscIdAsc(squadId);
@@ -69,8 +69,8 @@ public class SquadGroupChatController {
 
     @PostMapping("/api/v1/brand/{brandId}/squads/{squadId}/messages")
     @ResponseStatus(HttpStatus.CREATED)
-    public SquadGroupMessage postBrandSquadMessage(@PathVariable Long brandId,
-                                                   @PathVariable Long squadId,
+    public SquadGroupMessage postBrandSquadMessage(@PathVariable("brandId") Long brandId,
+                                                   @PathVariable("squadId") Long squadId,
                                                    @RequestBody Map<String, String> body,
                                                    HttpServletRequest request) {
         BrandProfile profile = requireOwnedBrand(brandId, request);
@@ -85,8 +85,8 @@ public class SquadGroupChatController {
 
     @PostMapping("/api/v1/brand/{brandId}/squads/{squadId}/messages/upload")
     @ResponseStatus(HttpStatus.CREATED)
-    public SquadGroupMessage uploadBrandSquadPhoto(@PathVariable Long brandId,
-                                                   @PathVariable Long squadId,
+    public SquadGroupMessage uploadBrandSquadPhoto(@PathVariable("brandId") Long brandId,
+                                                   @PathVariable("squadId") Long squadId,
                                                    @RequestParam(value = "photo", required = false) MultipartFile photo,
                                                    @RequestParam(value = "message", required = false, defaultValue = "") String message,
                                                    @RequestParam(value = "linkUrl", required = false, defaultValue = "") String linkUrl,
@@ -128,14 +128,14 @@ public class SquadGroupChatController {
     }
 
     @GetMapping("/api/professional/squad-groups/{squadId}/messages")
-    public List<SquadGroupMessage> listProSquadMessages(@PathVariable Long squadId, HttpServletRequest request) {
+    public List<SquadGroupMessage> listProSquadMessages(@PathVariable("squadId") Long squadId, HttpServletRequest request) {
         requireMemberSquad(squadId, request);
         return messageRepo.findBySquadIdOrderBySentAtAscIdAsc(squadId);
     }
 
     @PostMapping("/api/professional/squad-groups/{squadId}/messages")
     @ResponseStatus(HttpStatus.CREATED)
-    public SquadGroupMessage postProSquadMessage(@PathVariable Long squadId,
+    public SquadGroupMessage postProSquadMessage(@PathVariable("squadId") Long squadId,
                                                  @RequestBody Map<String, String> body,
                                                  HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
@@ -149,7 +149,7 @@ public class SquadGroupChatController {
 
     @PostMapping("/api/professional/squad-groups/{squadId}/messages/upload")
     @ResponseStatus(HttpStatus.CREATED)
-    public SquadGroupMessage uploadProSquadPhoto(@PathVariable Long squadId,
+    public SquadGroupMessage uploadProSquadPhoto(@PathVariable("squadId") Long squadId,
                                                  @RequestParam(value = "photo", required = false) MultipartFile photo,
                                                  @RequestParam(value = "message", required = false, defaultValue = "") String message,
                                                  @RequestParam(value = "linkUrl", required = false, defaultValue = "") String linkUrl,

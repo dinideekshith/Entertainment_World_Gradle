@@ -82,7 +82,7 @@ public class ProfessionalBrandChatController {
     }
 
     @GetMapping("/{brandId}")
-    public List<ChatMessage> getMessages(@PathVariable Long brandId, HttpServletRequest request) {
+    public List<ChatMessage> getMessages(@PathVariable("brandId") Long brandId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         TalentProfile talent = resolveTalent(me);
         return brandChatRepo.findByBrandIdAndTalentIdOrderBySentAtAsc(brandId, talent.getId());
@@ -90,7 +90,7 @@ public class ProfessionalBrandChatController {
 
     @PostMapping("/{brandId}")
     @ResponseStatus(HttpStatus.CREATED)
-    public ChatMessage sendMessage(@PathVariable Long brandId,
+    public ChatMessage sendMessage(@PathVariable("brandId") Long brandId,
                                    @RequestBody Map<String, String> body,
                                    HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);

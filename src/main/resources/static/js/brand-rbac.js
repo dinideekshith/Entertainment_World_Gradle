@@ -60,14 +60,21 @@
         });
 
         const header = document.querySelector('header.top');
+        const c = roleColor(role);
         if (header && !document.getElementById('ew-rbac-badge')) {
-            const c = roleColor(role);
             const badge = document.createElement('span');
             badge.id = 'ew-rbac-badge';
             badge.style.cssText = `display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:${c.bg};color:${c.fg};border:1px solid ${c.border};margin-left:10px;`;
             badge.textContent = `Role: ${role}`;
             const target = header.querySelector('div') || header;
             target.appendChild(badge);
+        }
+        const heroRoleBadge = document.getElementById('ovHeroRoleBadge');
+        if (heroRoleBadge) {
+            heroRoleBadge.textContent = `Role: ${role}`;
+            heroRoleBadge.style.background = c.bg;
+            heroRoleBadge.style.color = c.fg;
+            heroRoleBadge.style.borderColor = c.border;
         }
 
         const main = document.getElementById('workspaceMain');
