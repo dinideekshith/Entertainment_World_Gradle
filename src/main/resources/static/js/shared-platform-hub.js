@@ -52,9 +52,9 @@
                 </div>
             </div>
             <div style="display:flex;gap:4px;padding:8px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;">
-                <button type="button" class="ew-hub-tab" data-tab="notifications" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Notifications</button>
-                <button type="button" class="ew-hub-tab" data-tab="support" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Support</button>
-                <button type="button" class="ew-hub-tab" data-tab="referral" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Referral</button>
+                <button type="button" class="ew-hub-tab" data-tab="notifications" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Notifications</button>
+                <button type="button" class="ew-hub-tab" data-tab="support" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Support</button>
+                <button type="button" class="ew-hub-tab" data-tab="referral" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Referral</button>
             </div>
             <div id="ew-hub-status" style="display:none;padding:8px 14px;font-size:12px;font-weight:600;"></div>
             <div id="ew-hub-body" style="padding:14px;overflow-y:auto;flex:1;font-size:13px;"></div>
@@ -102,6 +102,14 @@
                 await loadActiveTab();
             });
         });
+
+        window.EWPlatformHub = {
+            openTab: async (tab) => {
+                if (tab) activeTab = tab;
+                hasLoadedInitialTab = true;
+                await setHubState('OPEN');
+            }
+        };
     }
 
     function showHubMsg(msg, isErr) {
@@ -365,6 +373,9 @@
     let wfChatOpen = false;
     let wfPollTimer = null;
     let wfBgBadgeTimer = null;
+    let wfActiveTab = 'chats';
+    let wfChatView = 'list'; // 'list' | 'thread'
+    let lastListSignature = '';
     let lastThreadSignature = '';
     let selectedCameraFile = null;
 
@@ -511,6 +522,85 @@
                 background: #e11d48;
                 color: #ffffff;
             }
+            .ew-wa-chat-row {
+                display: flex;
+                align-items: center;
+                gap: 11px;
+                padding: 11px 14px;
+                background: #fff;
+                border-bottom: 1px solid #f1f5f9;
+                cursor: pointer;
+                transition: background .15s;
+            }
+            .ew-wa-chat-row:hover {
+                background: #f5f6f6;
+            }
+            .ew-wa-thread-wrap {
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+                min-height: 0;
+                background-color: #efeae2;
+                background-image: radial-gradient(rgba(7,94,84,0.06) 1px, transparent 1px);
+                background-size: 16px 16px;
+            }
+            .ew-wa-thread {
+                flex: 1;
+                overflow-y: auto;
+                padding: 12px 14px;
+                min-height: 0;
+            }
+            .ew-wa-date-sep {
+                display: flex;
+                justify-content: center;
+                margin: 10px 0 12px;
+            }
+            .ew-wa-date-pill {
+                background: rgba(255,255,255,0.92);
+                color: #54656f;
+                font-size: 11px;
+                font-weight: 600;
+                padding: 4px 11px;
+                border-radius: 8px;
+                box-shadow: 0 1px 2px rgba(11,20,26,0.13);
+            }
+            .ew-wa-bubble {
+                max-width: 80%;
+                padding: 7px 10px 6px;
+                border-radius: 8px;
+                color: #111b21;
+                font-size: 13px;
+                line-height: 1.38;
+                box-shadow: 0 1px 2px rgba(11,20,26,0.13);
+            }
+            .ew-wa-bubble.mine {
+                background: #d9fdd3;
+                border-top-right-radius: 2px;
+            }
+            .ew-wa-bubble.theirs {
+                background: #ffffff;
+                border-top-left-radius: 2px;
+            }
+            .ew-wa-composer {
+                background: #f0f2f5;
+                padding: 8px 10px;
+                display: flex;
+                gap: 6px;
+                align-items: center;
+                border-top: 1px solid #e2e8f0;
+            }
+            .ew-wa-back-btn {
+                display: inline-flex;
+                align-items: center;
+                padding: 5px 9px;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                background: #fff;
+                color: #0f172a;
+                font-weight: 700;
+                font-size: 13px;
+                cursor: pointer;
+            }
         `;
         document.head.appendChild(st);
     }
@@ -529,7 +619,7 @@
         const chatDrawer = document.createElement('div');
         chatDrawer.id = 'ew-wf-chat-drawer';
         chatDrawer.hidden = true;
-        chatDrawer.style.cssText = 'position:fixed;bottom:74px;right:20px;z-index:9992;width:min(440px,calc(100vw - 24px));max-height:80vh;background:#fff;border:1px solid rgba(15,23,42,0.12);border-radius:20px;box-shadow:0 24px 60px rgba(15,23,42,0.28),0 6px 18px rgba(7,94,84,0.18);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
+        chatDrawer.style.cssText = 'position:fixed;bottom:74px;right:20px;z-index:9992;width:min(440px,calc(100vw - 24px));height:min(540px,80vh);background:#fff;border:1px solid rgba(15,23,42,0.12);border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.28),0 6px 18px rgba(7,94,84,0.18);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
         chatDrawer.innerHTML = `
             <div style="padding:13px 16px;background:linear-gradient(135deg,#075e54 0%,#0f766e 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;">
                 <div>
@@ -541,12 +631,57 @@
                     <button type="button" id="ew-wf-chat-close" title="Close" aria-label="Close Chat" style="background:rgba(255,255,255,0.16);border:none;color:#fff;width:28px;height:28px;border-radius:8px;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;">&times;</button>
                 </div>
             </div>
+            <div style="display:flex;gap:6px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+                <button type="button" class="ew-wf-tab" data-wf-tab="chats" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#0f766e;color:#fff;cursor:pointer;font-size:12px;font-weight:700;">💬 Chats</button>
+                <button type="button" class="ew-wf-tab" data-wf-tab="connect" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;cursor:pointer;font-size:12px;font-weight:700;">🤝 Mutual Connect</button>
+            </div>
+            <div id="ew-wf-chat-status" style="display:none;padding:7px 12px;font-size:12px;font-weight:600;"></div>
             <div id="ew-wf-chat-body" style="padding:12px;overflow-y:auto;flex:1;font-size:13px;background:#efeae2;"></div>
         `;
         document.body.appendChild(chatDrawer);
 
+        const showChatStatus = (msg, isErr) => {
+            const el = document.getElementById('ew-wf-chat-status');
+            if (!el) return;
+            el.textContent = msg;
+            el.style.display = 'block';
+            el.style.background = isErr ? '#fee2e2' : '#dcfce7';
+            el.style.color = isErr ? '#991b1b' : '#166534';
+            setTimeout(() => { el.style.display = 'none'; }, 3500);
+        };
+        const renderChatActiveTab = async () => {
+            const body = document.getElementById('ew-wf-chat-body');
+            if (!body) return;
+            chatDrawer.querySelectorAll('.ew-wf-tab').forEach((t) => {
+                const isAct = t.dataset.wfTab === wfActiveTab;
+                t.style.background = isAct ? '#0f766e' : '#fff';
+                t.style.color = isAct ? '#fff' : '#0f172a';
+            });
+            if (wfActiveTab === 'connect') {
+                body.style.padding = '12px';
+                body.style.overflowY = 'auto';
+                body.style.background = '#f8fafc';
+                try {
+                    await renderMutualConnect(body, showChatStatus);
+                } catch (err) {
+                    body.innerHTML = `<p style="color:#b91c1c;padding:12px;">Unable to load connections. (${esc(err.message)})</p>`;
+                }
+            } else {
+                body.style.padding = '0';
+                body.style.overflowY = 'auto';
+                body.style.background = '#fff';
+                lastThreadSignature = '';
+                try {
+                    await renderMessages(body, false);
+                } catch (err) {
+                    body.innerHTML = `<p style="color:#b91c1c;padding:12px;">Unable to load chats. (${esc(err.message)})</p>`;
+                }
+            }
+        };
+
         const setChatOpen = async (open) => {
             wfChatOpen = open;
+            if (open) chatBtn.style.display = 'flex';
             chatDrawer.hidden = !open;
             chatDrawer.style.display = open ? 'flex' : 'none';
             if (open) {
@@ -558,18 +693,50 @@
             }
             clearInterval(wfPollTimer);
             if (open) {
-                lastThreadSignature = '';
-                await renderMessages(document.getElementById('ew-wf-chat-body'));
+                await renderChatActiveTab();
                 wfPollTimer = setInterval(() => {
-                    if (wfChatOpen && activePartnerId) {
+                    if (!wfChatOpen || wfActiveTab !== 'chats') return;
+                    if (wfChatView === 'thread' && activePartnerId) {
                         loadThread(true).catch(() => {});
+                    } else if (wfChatView === 'list') {
+                        Promise.all([
+                            api('/api/platform/messages/conversations'),
+                            api('/api/platform/messages/contacts')
+                        ]).then(([convos, contacts]) => {
+                            const sig = JSON.stringify({
+                                c: (convos || []).map(c => [c.partnerId, c.lastSentAt, c.unreadCount, c.lastRead]),
+                                u: (contacts || []).map(c => c.id)
+                            });
+                            if (sig !== lastListSignature) {
+                                lastListSignature = sig;
+                                const bodyEl = document.getElementById('ew-wf-chat-body');
+                                if (bodyEl) renderMessages(bodyEl, true);
+                            }
+                        }).catch(() => {});
                     }
                 }, 2500);
             }
         };
 
+        chatDrawer.querySelectorAll('.ew-wf-tab').forEach((t) => {
+            t.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                wfActiveTab = t.dataset.wfTab;
+                if (wfActiveTab === 'chats') {
+                    wfChatView = 'list';
+                    activePartnerId = null;
+                }
+                await renderChatActiveTab();
+            });
+        });
+
         chatBtn.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (!wfChatOpen) {
+                wfActiveTab = 'chats';
+                wfChatView = 'list';
+                activePartnerId = null;
+            }
             setChatOpen(!wfChatOpen);
         });
         document.getElementById('ew-wf-chat-minimize')?.addEventListener('click', (e) => {
@@ -583,13 +750,100 @@
 
         window.EWWorkflowChat = {
             openWith: async function (partnerId) {
+                wfActiveTab = 'chats';
                 await refreshWorkflowChatWidget();
-                if (!wfContacts.length) return;
-                if (partnerId) activePartnerId = partnerId;
+                if (!wfContacts.length) {
+                    wfActiveTab = 'connect';
+                } else if (partnerId) {
+                    activePartnerId = partnerId;
+                    wfChatView = 'thread';
+                } else {
+                    wfChatView = 'list';
+                }
                 await setChatOpen(true);
             },
+            openConnect: async function () {
+                wfActiveTab = 'connect';
+                await setChatOpen(true);
+            },
+            mutualConnect: async function (target, btnEl) {
+                const payload = (target && typeof target === 'object') ? target : { targetUserId: target };
+                if (btnEl) {
+                    btnEl.disabled = true;
+                }
+                try {
+                    const res = await api('/api/platform/network/connect-entity', {
+                        method: 'POST',
+                        body: JSON.stringify(payload)
+                    });
+                    await refreshWorkflowChatWidget();
+                    if (res.mutual || res.status === 'ACCEPTED') {
+                        if (btnEl) {
+                            btnEl.disabled = false;
+                            btnEl.textContent = '🤝 Connected';
+                        }
+                        await window.EWWorkflowChat.openWith(res.targetUserId || payload.targetUserId);
+                    } else {
+                        if (btnEl) {
+                            btnEl.textContent = '✓ Request Sent';
+                        }
+                        wfActiveTab = 'connect';
+                        await setChatOpen(true);
+                        showChatStatus(`Mutual connect request sent${res.targetName ? ' to ' + res.targetName : ''}!`, false);
+                    }
+                    syncConnectButtons().catch(() => {});
+                    return res;
+                } catch (err) {
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                    }
+                    wfActiveTab = 'connect';
+                    await setChatOpen(true);
+                    showChatStatus(err.message || 'Use Mutual Connect below to connect.', true);
+                    return null;
+                }
+            },
+            syncConnectButtons: syncConnectButtons,
             refresh: refreshWorkflowChatWidget
         };
+    }
+
+    let syncConnectTimer = null;
+    async function syncConnectButtons() {
+        const userEls = Array.from(document.querySelectorAll('[data-ew-connect-user]'));
+        const talentEls = Array.from(document.querySelectorAll('[data-ew-connect-talent]'));
+        const artistEls = Array.from(document.querySelectorAll('[data-ew-connect-artist]'));
+        const bookingEls = Array.from(document.querySelectorAll('[data-ew-connect-booking]'));
+        if (!userEls.length && !talentEls.length && !artistEls.length && !bookingEls.length) return;
+        try {
+            const res = await api('/api/platform/network/statuses', {
+                method: 'POST',
+                body: JSON.stringify({
+                    userIds: userEls.map(e => Number(e.dataset.ewConnectUser)).filter(Boolean),
+                    talentIds: talentEls.map(e => Number(e.dataset.ewConnectTalent)).filter(Boolean),
+                    artistIds: artistEls.map(e => Number(e.dataset.ewConnectArtist)).filter(Boolean),
+                    bookingIds: bookingEls.map(e => Number(e.dataset.ewConnectBooking)).filter(Boolean)
+                })
+            });
+            const applyStatus = (el, status) => {
+                if (status === 'ACCEPTED') {
+                    el.textContent = '🤝 Connected';
+                    el.disabled = false;
+                } else if (status === 'PENDING_SENT') {
+                    el.textContent = '✓ Request Sent';
+                    el.disabled = true;
+                } else if (status === 'PENDING_RECEIVED') {
+                    el.textContent = '🤝 Accept Connect';
+                    el.disabled = false;
+                }
+            };
+            userEls.forEach(el => applyStatus(el, res?.userStatuses?.[el.dataset.ewConnectUser]));
+            talentEls.forEach(el => applyStatus(el, res?.talentStatuses?.[el.dataset.ewConnectTalent]));
+            artistEls.forEach(el => applyStatus(el, res?.artistStatuses?.[el.dataset.ewConnectArtist]));
+            bookingEls.forEach(el => applyStatus(el, res?.bookingStatuses?.[el.dataset.ewConnectBooking]));
+        } catch (_) {
+            // ignore if unauthenticated or endpoint unavailable
+        }
     }
 
     async function refreshWorkflowChatWidget() {
@@ -631,7 +885,7 @@
                         wfContacts = Array.isArray(cList) ? cList : [];
                         const c = Number((u && u.unreadCount) || 0);
                         const hasContacts = wfContacts.length > 0;
-                        chatBtn.style.display = hasContacts ? 'flex' : 'none';
+                        chatBtn.style.display = 'flex';
                         syncTriggerButtons(hasContacts, c);
                         const b = document.getElementById('ew-wf-chat-badge');
                         if (b) {
@@ -643,10 +897,7 @@
             };
 
             if (wfContacts.length === 0) {
-                chatBtn.style.display = 'none';
-                chatDrawer.hidden = true;
-                chatDrawer.style.display = 'none';
-                wfChatOpen = false;
+                chatBtn.style.display = 'flex';
                 syncTriggerButtons(false, 0);
                 startBgTimer();
                 return;
@@ -666,6 +917,136 @@
                 trig.style.display = 'none';
             });
         }
+    }
+
+    async function renderMutualConnect(body, notifyFn) {
+        const toast = notifyFn || showHubMsg;
+        const net = await api('/api/platform/network');
+        const connections = Array.isArray(net?.connections) ? net.connections : [];
+        const incoming = Array.isArray(net?.incomingRequests) ? net.incomingRequests : [];
+        const outgoing = Array.isArray(net?.outgoingRequests) ? net.outgoingRequests : [];
+        const discover = Array.isArray(net?.discover) ? net.discover : [];
+
+        const draw = (qVal = '', roleVal = 'ALL') => {
+            const ql = qVal.trim().toLowerCase();
+            const match = (p) => {
+                const mQ = !ql || [p.fullName, p.organizationName, p.roleDisplayName, p.role, p.professionalCategory, p.city].join(' ').toLowerCase().includes(ql);
+                const mR = roleVal === 'ALL' || String(p.role || '').toUpperCase() === roleVal;
+                return mQ && mR;
+            };
+            const fIn = incoming.filter(match);
+            const fConn = connections.filter(match);
+            const fOut = outgoing.filter(match);
+            const fDisc = discover.filter(match);
+
+            const rowCard = (p, actionHtml) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1px solid #e2e8f0;border-radius:11px;background:#fff;margin-bottom:7px;">
+                    <div style="min-width:0;">
+                        <div style="font-weight:700;font-size:13px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.organizationName || p.fullName)}</div>
+                        <div style="font-size:11.5px;color:#64748b;">${esc(p.roleDisplayName || p.role)}${p.city ? ' • ' + esc(p.city) : ''}</div>
+                    </div>
+                    <div style="display:flex;gap:5px;flex-shrink:0;">${actionHtml}</div>
+                </div>`;
+
+            body.innerHTML = `
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                    <input id="ew-mc-search" type="search" value="${esc(qVal)}" placeholder="Search people across all portals..." style="flex:1;padding:7px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:12.5px;">
+                    <select id="ew-mc-role" style="padding:7px 8px;border:1px solid #cbd5e1;border-radius:9px;font-size:12px;background:#fff;">
+                        <option value="ALL" ${roleVal === 'ALL' ? 'selected' : ''}>All Portals</option>
+                        <option value="ACTOR" ${roleVal === 'ACTOR' ? 'selected' : ''}>Actors</option>
+                        <option value="INFLUENCER" ${roleVal === 'INFLUENCER' ? 'selected' : ''}>Influencers</option>
+                        <option value="CASTING" ${roleVal === 'CASTING' ? 'selected' : ''}>Casting</option>
+                        <option value="BRAND" ${roleVal === 'BRAND' ? 'selected' : ''}>Brands</option>
+                        <option value="EVENT_MANAGEMENT" ${roleVal === 'EVENT_MANAGEMENT' ? 'selected' : ''}>Event Organizers</option>
+                        <option value="INVESTOR" ${roleVal === 'INVESTOR' ? 'selected' : ''}>Investors</option>
+                        <option value="VENDOR" ${roleVal === 'VENDOR' ? 'selected' : ''}>Vendors</option>
+                        <option value="USER" ${roleVal === 'USER' ? 'selected' : ''}>Users</option>
+                    </select>
+                </div>
+
+                ${fIn.length ? `
+                    <div style="margin-bottom:12px;">
+                        <div style="font-size:11.5px;font-weight:800;color:#be123c;text-transform:uppercase;margin-bottom:6px;">Incoming Requests (${fIn.length})</div>
+                        ${fIn.map(p => rowCard(p, `
+                            <button type="button" class="ew-mc-accept" data-req-id="${p.requestId}" style="padding:5px 10px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">Accept</button>
+                            <button type="button" class="ew-mc-reject" data-req-id="${p.requestId}" style="padding:5px 9px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#475569;font-weight:600;font-size:11.5px;cursor:pointer;">Decline</button>
+                        `)).join('')}
+                    </div>` : ''}
+
+                <div style="margin-bottom:12px;">
+                    <div style="font-size:11.5px;font-weight:800;color:#059669;text-transform:uppercase;margin-bottom:6px;">Mutual Connections — Chat Ready (${fConn.length})</div>
+                    ${fConn.length ? fConn.map(p => rowCard(p, `
+                        <button type="button" class="ew-mc-chat" data-uid="${p.id}" style="padding:5px 10px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">💬 Chat</button>
+                    `)).join('') : '<p style="font-size:12px;color:#64748b;margin:0 0 8px;">No mutual connections yet. Send a Mutual Connect request below!</p>'}
+                </div>
+
+                ${fOut.length ? `
+                    <div style="margin-bottom:12px;">
+                        <div style="font-size:11.5px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:6px;">Pending Sent (${fOut.length})</div>
+                        ${fOut.map(p => rowCard(p, `<span style="font-size:11px;color:#64748b;font-weight:600;padding:4px 8px;background:#f1f5f9;border-radius:8px;">Pending</span>`)).join('')}
+                    </div>` : ''}
+
+                <div>
+                    <div style="font-size:11.5px;font-weight:800;color:#0f172a;text-transform:uppercase;margin-bottom:6px;">Discover Across All Portals (${fDisc.length})</div>
+                    ${fDisc.length ? fDisc.slice(0, 30).map(p => rowCard(p, `
+                        <button type="button" class="ew-mc-send" data-uid="${p.id}" style="padding:5px 10px;border:none;border-radius:8px;background:#0f172a;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">🤝 Mutual Connect</button>
+                    `)).join('') : '<p style="font-size:12px;color:#64748b;margin:0;">No other members match your filter.</p>'}
+                </div>
+            `;
+
+            body.querySelector('#ew-mc-search')?.addEventListener('input', (e) => draw(e.target.value, body.querySelector('#ew-mc-role')?.value || 'ALL'));
+            body.querySelector('#ew-mc-role')?.addEventListener('change', (e) => draw(body.querySelector('#ew-mc-search')?.value || '', e.target.value));
+
+            body.querySelectorAll('.ew-mc-send').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/platform/network/connect/${btn.dataset.uid}`, { method: 'POST' });
+                        toast('Mutual connection request sent!', false);
+                        await renderMutualConnect(body, toast);
+                    } catch (err) {
+                        btn.disabled = false;
+                        toast(err.message, true);
+                    }
+                });
+            });
+
+            body.querySelectorAll('.ew-mc-accept').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/platform/network/requests/${btn.dataset.reqId}/accept`, { method: 'POST' });
+                        toast('Mutual connection accepted! Added to Chats.', false);
+                        await refreshWorkflowChatWidget();
+                        await renderMutualConnect(body, toast);
+                    } catch (err) {
+                        btn.disabled = false;
+                        toast(err.message, true);
+                    }
+                });
+            });
+
+            body.querySelectorAll('.ew-mc-reject').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/platform/network/requests/${btn.dataset.reqId}/decline`, { method: 'POST' });
+                        toast('Request declined.', false);
+                        await renderMutualConnect(body, toast);
+                    } catch (err) {
+                        btn.disabled = false;
+                        toast(err.message, true);
+                    }
+                });
+            });
+
+            body.querySelectorAll('.ew-mc-chat').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    await window.EWWorkflowChat?.openWith(btn.dataset.uid);
+                });
+            });
+        };
+        draw();
     }
 
     async function renderNotifications(body) {
@@ -907,49 +1288,191 @@
         return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
-    async function renderMessages(body) {
+    function formatTimeLabel(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const diffDays = Math.round((startOfToday - startOfTarget) / 86400000);
+        if (diffDays === 0) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (diffDays === 1) return 'Yesterday';
+        return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    }
+
+    async function renderMessages(body, isPoll) {
         if (!body) return;
-        const [convos, contacts] = await Promise.all([
+        const [convos, contacts, net] = await Promise.all([
             api('/api/platform/messages/conversations'),
-            api('/api/platform/messages/contacts')
+            api('/api/platform/messages/contacts'),
+            api('/api/platform/network').catch(() => ({ connections: [] }))
         ]);
-        wfContacts = Array.isArray(contacts) ? contacts : [];
+        const contactMap = new Map((Array.isArray(contacts) ? contacts : []).map(c => [String(c.id), c]));
+        (Array.isArray(net?.connections) ? net.connections : []).forEach(c => {
+            if (!contactMap.has(String(c.id))) {
+                contactMap.set(String(c.id), {
+                    id: c.id,
+                    fullName: c.fullName,
+                    displayName: c.organizationName || c.fullName,
+                    role: c.role,
+                    roleDisplay: c.roleDisplayName || c.role,
+                    city: c.city || ''
+                });
+            }
+        });
+        (Array.isArray(convos) ? convos : []).forEach(cv => {
+            if (!contactMap.has(String(cv.partnerId))) {
+                contactMap.set(String(cv.partnerId), {
+                    id: cv.partnerId,
+                    fullName: cv.partnerName,
+                    displayName: cv.partnerName,
+                    role: cv.partnerRole || '',
+                    roleDisplay: cv.partnerRole || 'Member',
+                    city: ''
+                });
+            }
+        });
+        wfContacts = Array.from(contactMap.values());
         if (!wfContacts.length) {
-            body.innerHTML = '<p style="color:#64748b;margin:0;background:#fff;padding:12px;border-radius:10px;">Chat is enabled only after you have an active workflow connection (enquiry, quotation, booking, or campaign).</p>';
+            body.style.padding = '16px';
+            body.style.background = '#f8fafc';
+            body.innerHTML = `
+                <div style="background:#fff;padding:18px;border-radius:12px;border:1px solid #e2e8f0;text-align:center;">
+                    <p style="color:#475569;margin:0 0 12px;line-height:1.45;">Chat is enabled once both sides accept a <strong>Mutual Connection</strong> (or have an active workflow connection).</p>
+                    <button type="button" id="ew-wf-open-connect" style="padding:8px 16px;border:none;border-radius:10px;background:#075e54;color:#fff;font-weight:700;cursor:pointer;font-size:12.5px;">🤝 Mutual Connect</button>
+                </div>`;
+            document.getElementById('ew-wf-open-connect')?.addEventListener('click', () => {
+                window.EWWorkflowChat?.openConnect();
+            });
             return;
         }
         const validIds = new Set(wfContacts.map(c => String(c.id)));
-        if (!activePartnerId || !validIds.has(String(activePartnerId))) {
-            const firstConvo = convos.find(c => validIds.has(String(c.partnerId)));
-            activePartnerId = firstConvo ? firstConvo.partnerId : wfContacts[0].id;
+        if (activePartnerId && !validIds.has(String(activePartnerId))) {
+            activePartnerId = null;
+        }
+        const convoMap = new Map((Array.isArray(convos) ? convos : []).map(c => [String(c.partnerId), c]));
+        lastListSignature = JSON.stringify({
+            c: (Array.isArray(convos) ? convos : []).map(c => [c.partnerId, c.lastSentAt, c.unreadCount, c.lastRead]),
+            u: wfContacts.map(c => c.id)
+        });
+
+        const sortedContacts = [...wfContacts].map(c => {
+            const cv = convoMap.get(String(c.id)) || {};
+            return {
+                ...c,
+                lastMessage: cv.lastMessage || '',
+                lastSentAt: cv.lastSentAt || '',
+                lastMine: Boolean(cv.lastMine),
+                lastRead: Boolean(cv.lastRead),
+                unreadCount: Number(cv.unreadCount || 0)
+            };
+        }).sort((a, b) => {
+            const aUnread = a.unreadCount > 0;
+            const bUnread = b.unreadCount > 0;
+            if (aUnread !== bUnread) return aUnread ? -1 : 1;
+            if (a.lastSentAt && b.lastSentAt) {
+                const ta = Date.parse(a.lastSentAt);
+                const tb = Date.parse(b.lastSentAt);
+                if (!Number.isNaN(ta) && !Number.isNaN(tb) && tb !== ta) return tb - ta;
+                return b.lastSentAt.localeCompare(a.lastSentAt);
+            }
+            if (a.lastSentAt) return -1;
+            if (b.lastSentAt) return 1;
+            return String(a.displayName || '').localeCompare(String(b.displayName || ''));
+        });
+
+        const totalUnread = sortedContacts.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+        const chatsTabBtn = document.querySelector('#ew-wf-chat-drawer .ew-wf-tab[data-wf-tab="chats"]');
+        if (chatsTabBtn) {
+            chatsTabBtn.innerHTML = totalUnread > 0
+                ? `💬 Chats <span style="background:#e11d48;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;margin-left:3px;">${totalUnread}</span>`
+                : '💬 Chats';
         }
 
+        if (wfChatView !== 'thread' || !activePartnerId || !validIds.has(String(activePartnerId))) {
+            wfChatView = 'list';
+            body.style.padding = '0';
+            body.style.overflowY = 'auto';
+            body.style.background = '#fff';
+            body.innerHTML = `<div id="ew-wf-chat-list" style="background:#fff;">${sortedContacts.map(c => {
+                const initials = esc((c.displayName || 'U').slice(0, 2).toUpperCase());
+                const timeStr = c.lastSentAt ? formatTimeLabel(c.lastSentAt) : '';
+                let preview = `<span style="color:#64748b;">${esc(c.roleDisplay)}${c.city ? ' • ' + esc(c.city) : ''} • Tap to chat</span>`;
+                if (c.lastMessage) {
+                    const tick = c.lastMine
+                        ? (c.lastRead
+                            ? '<span style="color:#0284c7;font-weight:800;letter-spacing:-1px;margin-right:4px;">✓✓</span>'
+                            : '<span style="color:#64748b;font-weight:700;margin-right:4px;">✓</span>')
+                        : '';
+                    preview = `${tick}<span style="${c.unreadCount > 0 ? 'font-weight:700;color:#111b21;' : ''}">${esc(c.lastMessage)}</span>`;
+                }
+                return `
+                    <div class="ew-wa-chat-row" data-partner-id="${c.id}">
+                        <span style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#075e54,#10b981);color:#fff;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${initials}</span>
+                        <div style="flex:1;min-width:0;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                                <strong style="font-size:13.5px;color:#111b21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.displayName)}</strong>
+                                <span style="font-size:11px;color:${c.unreadCount > 0 ? '#00a884' : '#667781'};font-weight:${c.unreadCount > 0 ? '700' : '500'};flex-shrink:0;">${esc(timeStr)}</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px;">
+                                <div style="font-size:12px;color:#667781;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${preview}</div>
+                                ${c.unreadCount > 0 ? `<span style="background:#25d366;color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800;flex-shrink:0;">${c.unreadCount}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('')}</div>`;
+
+            body.querySelectorAll('.ew-wa-chat-row').forEach(row => {
+                row.addEventListener('click', async () => {
+                    activePartnerId = row.dataset.partnerId;
+                    wfChatView = 'thread';
+                    lastThreadSignature = '';
+                    await renderMessages(body, false);
+                });
+            });
+            return;
+        }
+
+        const activeContact = sortedContacts.find(c => String(c.id) === String(activePartnerId)) || sortedContacts[0];
+        const activeInitials = esc((activeContact.displayName || 'U').slice(0, 2).toUpperCase());
+        body.style.padding = '0';
+        body.style.overflowY = 'hidden';
+        body.style.background = '#efeae2';
         body.innerHTML = `
-            <div style="display:flex;gap:6px;margin-bottom:8px;">
-                <select id="ew-msg-partner" style="flex:1;padding:7px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-weight:600;">
-                    ${wfContacts.map(c => `<option value="${c.id}" ${String(c.id) === String(activePartnerId) ? 'selected' : ''}>${esc(c.displayName)} (${esc(c.roleDisplay)})</option>`).join('')}
-                </select>
+            <div class="ew-wa-thread-wrap">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#f0f2f5;border-bottom:1px solid #e2e8f0;">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                        <button type="button" id="ew-wf-back-to-list" class="ew-wa-back-btn">&larr;</button>
+                        <span style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#075e54,#10b981);color:#fff;font-weight:800;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${activeInitials}</span>
+                        <div style="min-width:0;">
+                            <div style="font-weight:700;font-size:13.5px;color:#111b21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(activeContact.displayName)}</div>
+                            <div style="font-size:11px;color:#667781;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(activeContact.roleDisplay)}${activeContact.city ? ' • ' + esc(activeContact.city) : ''}</div>
+                        </div>
+                    </div>
+                    <button type="button" id="ew-wf-chat-block-btn" style="padding:5px 10px;border:1px solid #fecdd3;border-radius:8px;background:#fff1f2;color:#be123c;font-weight:700;font-size:11.5px;cursor:pointer;flex-shrink:0;">🚫 Block</button>
+                </div>
+                <div id="ew-wf-block-banner" style="display:none;padding:6px 12px;background:#fef2f2;color:#991b1b;font-size:11.5px;font-weight:600;border-bottom:1px solid #fecaca;text-align:center;"></div>
+                <div id="ew-msg-thread" class="ew-wa-thread"></div>
+                <div id="ew-msg-attach-preview" style="display:none;align-items:center;justify-content:space-between;background:#fff;border-top:1px solid #e2e8f0;padding:6px 12px;font-size:12px;">
+                    <span id="ew-msg-attach-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;"></span>
+                    <button type="button" id="ew-msg-attach-clear" style="border:none;background:transparent;color:#dc2626;font-weight:700;cursor:pointer;">&times;</button>
+                </div>
+                <div id="ew-msg-emoji-pop" style="display:none;background:#fff;border-top:1px solid #e2e8f0;padding:8px;flex-wrap:wrap;gap:5px;max-height:130px;overflow-y:auto;">
+                    ${CHAT_EMOJIS.map(em => `<button type="button" class="ew-emoji-pick" data-emoji="${em}" style="border:none;background:#f8fafc;border-radius:7px;padding:4px 6px;font-size:18px;cursor:pointer;">${em}</button>`).join('')}
+                </div>
+                <form id="ew-msg-form" class="ew-wa-composer">
+                    <button type="button" id="ew-msg-emoji-btn" title="Emojis" style="border:none;background:transparent;font-size:18px;cursor:pointer;padding:4px;">😊</button>
+                    <button type="button" id="ew-msg-cam-btn" title="Take Camera Photo" style="border:none;background:transparent;font-size:18px;cursor:pointer;padding:4px;">📷</button>
+                    <input id="ew-msg-camera-fallback" type="file" accept="image/*" capture="environment" style="display:none;">
+                    <label for="ew-msg-file" title="Attach Picture or PDF" style="border:none;background:transparent;font-size:18px;cursor:pointer;padding:4px;margin:0;">📎</label>
+                    <input id="ew-msg-file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,image/*,application/pdf" style="display:none;">
+                    <input id="ew-msg-input" placeholder="Type a message" autocomplete="off" style="flex:1;padding:8px 14px;border:none;border-radius:20px;background:#fff;font-size:13px;outline:none;">
+                    <button type="submit" id="ew-msg-send-btn" title="Send" style="width:36px;height:36px;border-radius:50%;border:none;background:#00a884;color:#fff;font-weight:800;font-size:15px;cursor:pointer;display:grid;place-items:center;flex-shrink:0;">&#10148;</button>
+                </form>
             </div>
-            <div id="ew-msg-thread" style="border:1px solid #e2e8f0;border-radius:12px;padding:10px;min-height:190px;max-height:260px;overflow-y:auto;background:#efeae2;margin-bottom:8px;"></div>
-            <div id="ew-msg-attach-preview" style="display:none;align-items:center;justify-content:space-between;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:12px;">
-                <span id="ew-msg-attach-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;"></span>
-                <button type="button" id="ew-msg-attach-clear" style="border:none;background:transparent;color:#dc2626;font-weight:700;cursor:pointer;">&times;</button>
-            </div>
-            <div id="ew-msg-emoji-pop" style="display:none;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:8px;margin-bottom:6px;flex-wrap:wrap;gap:5px;max-height:135px;overflow-y:auto;box-shadow:0 8px 20px rgba(15,23,42,0.12);">
-                ${CHAT_EMOJIS.map(em => `<button type="button" class="ew-emoji-pick" data-emoji="${em}" style="border:none;background:#f8fafc;border-radius:7px;padding:4px 6px;font-size:18px;cursor:pointer;">${em}</button>`).join('')}
-            </div>
-            <form id="ew-msg-form" style="display:flex;gap:5px;align-items:center;">
-                <button type="button" id="ew-msg-emoji-btn" title="Emojis" style="padding:7px 8px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-size:16px;cursor:pointer;">😊</button>
-                <button type="button" id="ew-msg-cam-btn" title="Take Camera Photo" style="padding:7px 8px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-size:16px;cursor:pointer;">📷</button>
-                <input id="ew-msg-camera-fallback" type="file" accept="image/*" capture="environment" style="display:none;">
-                <label for="ew-msg-file" title="Attach Picture or PDF" style="padding:7px 8px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-size:16px;cursor:pointer;margin:0;">📎</label>
-                <input id="ew-msg-file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,image/*,application/pdf" style="display:none;">
-                <input id="ew-msg-input" placeholder="Type a message..." autocomplete="off" style="flex:1;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
-                <button type="submit" id="ew-msg-send-btn" style="padding:8px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#075e54,#059669);color:#fff;font-weight:700;cursor:pointer;">Send</button>
-            </form>
         `;
 
-        const sel = document.getElementById('ew-msg-partner');
         const fileInput = document.getElementById('ew-msg-file');
         const camFallback = document.getElementById('ew-msg-camera-fallback');
         const previewBox = document.getElementById('ew-msg-attach-preview');
@@ -967,11 +1490,79 @@
             }
         }
 
-        sel?.addEventListener('change', async () => {
-            activePartnerId = sel.value;
+        document.getElementById('ew-wf-back-to-list')?.addEventListener('click', async () => {
+            wfChatView = 'list';
+            activePartnerId = null;
             lastThreadSignature = '';
-            await loadThread(false);
+            await renderMessages(body, false);
         });
+
+        let threadBlockState = { blocked: false, blockedByMe: false, blockedByOther: false };
+        const syncThreadBlockUi = async () => {
+            const blkBtn = document.getElementById('ew-wf-chat-block-btn');
+            const blkBanner = document.getElementById('ew-wf-block-banner');
+            const msgForm = document.getElementById('ew-msg-form');
+            const sendBtn = document.getElementById('ew-msg-send-btn');
+            if (!activePartnerId) return;
+            try {
+                threadBlockState = await api(`/api/platform/block-status/${activePartnerId}`);
+            } catch (_) {
+                threadBlockState = { blocked: false, blockedByMe: false, blockedByOther: false };
+            }
+            if (blkBtn) {
+                if (threadBlockState.blockedByMe) {
+                    blkBtn.hidden = false;
+                    blkBtn.textContent = 'Unblock';
+                    blkBtn.style.background = '#dcfce7';
+                    blkBtn.style.color = '#166534';
+                    blkBtn.style.borderColor = '#bbf7d0';
+                } else if (threadBlockState.blockedByOther) {
+                    blkBtn.hidden = true;
+                } else {
+                    blkBtn.hidden = false;
+                    blkBtn.textContent = '🚫 Block';
+                    blkBtn.style.background = '#fff1f2';
+                    blkBtn.style.color = '#be123c';
+                    blkBtn.style.borderColor = '#fecdd3';
+                }
+            }
+            const isBlocked = Boolean(threadBlockState.blocked);
+            if (blkBanner) {
+                blkBanner.style.display = isBlocked ? 'block' : 'none';
+                blkBanner.textContent = threadBlockState.blockedByMe
+                    ? 'You blocked this contact. Click Unblock to send messages.'
+                    : (threadBlockState.blockedByOther ? 'This contact has blocked messaging.' : '');
+            }
+            if (textInput) {
+                textInput.disabled = isBlocked;
+                textInput.placeholder = isBlocked ? 'Messaging is blocked' : 'Type a message';
+            }
+            if (sendBtn) sendBtn.disabled = isBlocked;
+            if (msgForm) msgForm.style.opacity = isBlocked ? '0.6' : '1';
+        };
+
+        document.getElementById('ew-wf-chat-block-btn')?.addEventListener('click', async () => {
+            if (!activePartnerId) return;
+            const blkBtn = document.getElementById('ew-wf-chat-block-btn');
+            if (blkBtn) blkBtn.disabled = true;
+            try {
+                const action = threadBlockState.blockedByMe ? 'unblock' : 'block';
+                await api(`/api/platform/${action}/${activePartnerId}`, { method: 'POST' });
+                await syncThreadBlockUi();
+            } catch (err) {
+                const statusEl = document.getElementById('ew-wf-chat-status');
+                if (statusEl) {
+                    statusEl.textContent = err.message || 'Unable to update block status.';
+                    statusEl.style.display = 'block';
+                    statusEl.style.background = '#fee2e2';
+                    statusEl.style.color = '#991b1b';
+                    setTimeout(() => { statusEl.style.display = 'none'; }, 3000);
+                }
+            } finally {
+                if (blkBtn) blkBtn.disabled = false;
+            }
+        });
+        syncThreadBlockUi();
 
         document.getElementById('ew-msg-emoji-btn')?.addEventListener('click', () => {
             if (!emojiPop) return;
@@ -1082,13 +1673,31 @@
         if (isPoll && sig === lastThreadSignature) return;
         lastThreadSignature = sig;
 
+        let lastDateKey = '';
         box.innerHTML = msgs.length
             ? msgs.map(m => {
-                const bubbleBg = m.mine ? '#d9fdd3' : '#ffffff';
+                let dateSep = '';
+                if (m.sentAt) {
+                    const d = new Date(m.sentAt);
+                    if (!Number.isNaN(d.getTime())) {
+                        const dateKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+                        if (dateKey !== lastDateKey) {
+                            lastDateKey = dateKey;
+                            const now = new Date();
+                            const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                            const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+                            const diffDays = Math.round((startOfToday - startOfTarget) / 86400000);
+                            const label = diffDays === 0
+                                ? 'Today'
+                                : (diffDays === 1 ? 'Yesterday' : d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }));
+                            dateSep = `<div class="ew-wa-date-sep"><span class="ew-wa-date-pill">${esc(label)}</span></div>`;
+                        }
+                    }
+                }
                 let attachHtml = '';
                 if (m.attachmentUrl) {
                     if (m.attachmentType === 'IMAGE') {
-                        attachHtml = `<div style="margin-bottom:4px;"><a href="${esc(m.attachmentUrl)}" target="_blank" rel="noopener"><img src="${esc(m.attachmentUrl)}" alt="${esc(m.attachmentName || 'Image')}" style="max-width:210px;max-height:180px;border-radius:8px;display:block;object-fit:cover;"></a></div>`;
+                        attachHtml = `<div style="margin-bottom:4px;"><a href="${esc(m.attachmentUrl)}" target="_blank" rel="noopener"><img src="${esc(m.attachmentUrl)}" alt="${esc(m.attachmentName || 'Image')}" style="max-width:210px;max-height:180px;border-radius:6px;display:block;object-fit:cover;"></a></div>`;
                     } else if (m.attachmentType === 'PDF') {
                         attachHtml = `<div style="margin-bottom:4px;"><a href="${esc(m.attachmentUrl)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;color:#0f172a;text-decoration:none;font-weight:600;font-size:12px;">📄 ${esc(m.attachmentName || 'Document.pdf')}</a></div>`;
                     }
@@ -1096,20 +1705,34 @@
                 const textHtml = m.messageText ? `<div style="white-space:pre-wrap;word-break:break-word;">${esc(m.messageText)}</div>` : '';
                 const ticks = m.mine
                     ? (m.read
-                        ? '<span title="Seen by recipient" style="color:#0284c7;font-weight:800;letter-spacing:-1px;">✓✓</span>'
-                        : '<span title="Sent (not seen yet)" style="color:#64748b;font-weight:700;">✓</span>')
+                        ? '<span title="Seen by recipient" style="color:#53bdeb;font-weight:800;letter-spacing:-1px;">✓✓</span>'
+                        : '<span title="Sent (not seen yet)" style="color:#667781;font-weight:700;">✓</span>')
                     : '';
                 const time = formatChatTime(m.sentAt);
-                return `<div class="ew-chat-bubble-row" style="margin-bottom:8px;display:flex;justify-content:${m.mine ? 'flex-end' : 'flex-start'};">
-                    <div style="max-width:82%;padding:8px 11px;border-radius:12px;background:${bubbleBg};color:#0f172a;box-shadow:0 2px 6px rgba(15,23,42,.1);">
+                return `${dateSep}<div class="ew-chat-bubble-row" style="margin-bottom:6px;display:flex;justify-content:${m.mine ? 'flex-end' : 'flex-start'};">
+                    <div class="ew-wa-bubble ${m.mine ? 'mine' : 'theirs'}">
                         ${attachHtml}
                         ${textHtml}
-                        <div style="font-size:10px;color:#64748b;text-align:right;margin-top:3px;display:flex;justify-content:flex-end;align-items:center;gap:4px;"><span>${esc(time)}</span>${ticks}</div>
+                        <div style="font-size:10px;color:#667781;text-align:right;margin-top:2px;display:flex;justify-content:flex-end;align-items:center;gap:4px;"><span>${esc(time)}</span>${ticks}</div>
                     </div>
                 </div>`;
             }).join('')
-            : '<p style="color:#64748b;text-align:center;margin:24px 0;">No messages yet. Say hello! 👋</p>';
+            : '<p style="color:#54656f;text-align:center;margin:28px 0;font-size:12.5px;">No messages yet. Say hello! 👋</p>';
         box.scrollTop = box.scrollHeight;
+        api('/api/platform/messages/unread-count').then((u) => {
+            const c = Number((u && u.unreadCount) || 0);
+            const b = document.getElementById('ew-wf-chat-badge');
+            if (b) {
+                b.textContent = String(c);
+                b.style.display = c > 0 ? 'inline-block' : 'none';
+            }
+            const chatsTabBtn = document.querySelector('#ew-wf-chat-drawer .ew-wf-tab[data-wf-tab="chats"]');
+            if (chatsTabBtn) {
+                chatsTabBtn.innerHTML = c > 0
+                    ? `💬 Chats <span style="background:#e11d48;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;margin-left:3px;">${c}</span>`
+                    : '💬 Chats';
+            }
+        }).catch(() => {});
     }
 
     async function renderSupport(body) {
@@ -1265,12 +1888,26 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         mountLauncherAndDrawer();
+<<<<<<< HEAD
+        ensureWorkflowChatWidgets();
+        setTimeout(() => {
+            refreshBadge();
+            syncConnectButtons();
+        }, 600);
+        if (document.body) {
+            const obs = new MutationObserver(() => {
+                clearTimeout(syncConnectTimer);
+                syncConnectTimer = setTimeout(() => { syncConnectButtons(); }, 180);
+            });
+            obs.observe(document.body, { childList: true, subtree: true });
+=======
         setTimeout(refreshBadge, 600);
         if (!window.__ewAiChatbotInitialized && !document.getElementById('ew-ai-chatbot-script')) {
             const aiScript = document.createElement('script');
             aiScript.id = 'ew-ai-chatbot-script';
             aiScript.src = '/js/ai-chatbot.js?v=8';
             document.body.appendChild(aiScript);
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
         }
     });
 })();

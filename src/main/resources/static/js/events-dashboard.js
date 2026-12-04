@@ -49,6 +49,7 @@
         if (view === 'professionals') loadProfessionals();
         if (view === 'casting-studios') loadCastingStudios(true);
         if (view === 'prof-bookings') loadProfBookings();
+        if (view === 'client-enquiries') loadClientEnquiries();
         if (view === 'shortlist') loadShortlist();
         if (view === 'venues') loadVenuesWorkflow();
         if (view === 'service-vendors') loadServiceVendorsWorkflow();
@@ -92,13 +93,32 @@
 
             const nb = document.getElementById('org-notif-badge');
             if (d.unreadNotifications > 0) { nb.textContent = d.unreadNotifications; nb.hidden = false; } else nb.hidden = true;
+            const pbBadge = document.getElementById('org-prof-resp-badge');
+            if (pbBadge) {
+                const pCnt = Number(d.pendingProfessionalRequests || 0);
+                pbBadge.textContent = String(pCnt);
+                pbBadge.hidden = pCnt <= 0;
+            }
+            api('/api/organizer/client-enquiries').then((enqs) => {
+                const pendingCount = (enqs || []).filter((q) => String(q.status || '').toUpperCase() === 'ENQUIRY_SENT').length;
+                const ceBadge = document.getElementById('org-client-enq-badge');
+                if (ceBadge) {
+                    ceBadge.textContent = String(pendingCount);
+                    ceBadge.hidden = pendingCount <= 0;
+                }
+            }).catch(() => {});
 
+<<<<<<< HEAD
+            document.getElementById('ov-events').innerHTML = (d.upcomingEventsList || []).map((e) => `<p><strong>${esc(e.eventName)}</strong> (${esc(e.eventDate)}) <span class="pill">${esc(e.status)}</span></p>`).join('') || '<p class="brand-subtitle">No upcoming events.</p>';
+            document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)}${r.counterOfferFee ? ` — <strong style="color:#b45309;">Counter: ₹${Number(r.counterOfferFee).toLocaleString('en-IN')}</strong>` : ''} <span class="pill pill-${esc(r.status)}">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
+=======
             document.getElementById('ov-events').innerHTML = (d.upcomingEventsList || []).map((e) => `
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
                     ${e.imageUrl ? `<img src="${esc(e.imageUrl)}" alt="${esc(e.eventName)}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">` : ''}
                     <p style="margin:0;"><strong>${esc(e.eventName)}</strong> (${esc(e.eventDate)}) <span class="pill">${esc(e.status)}</span></p>
                 </div>`).join('') || '<p class="brand-subtitle">No upcoming events.</p>';
             document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)} <span class="pill">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
             document.getElementById('ov-schedule').innerHTML = (d.upcomingSchedule || []).map((s) => `<p><strong>${esc(s.scheduleDate)} ${esc(s.startTime)}</strong> — ${esc(s.title)}</p>`).join('') || '<p class="brand-subtitle">No schedule entries.</p>';
             document.getElementById('ov-payments').innerHTML = (d.recentPayments || []).map((p) => `<p><strong>${esc(p.bookingReference)}</strong> — ${esc(p.payeeName)} (₹${p.bookingAmount}) <span class="pill">${esc(p.paymentStatus)}</span></p>`).join('') || '<p class="brand-subtitle">No payment records.</p>';
             loadCastingStudiosOverview();
@@ -416,6 +436,183 @@
         } catch (err) { notify(err.message, 'error'); }
     });
 
+<<<<<<< HEAD
+    // 4 & 5. CREATE & MANAGE EVENTS
+    const EVENT_TYPE_CONFIG = {
+        'Wedding': {
+            namePlaceholder: 'Grand Royal Wedding Celebration',
+            guestsLabel: 'Expected Guests *',
+            guestsDefault: 500, budgetMin: 500000, budgetMax: 1500000,
+            descPlaceholder: 'Describe wedding rituals, decor theme, and hospitality flow...',
+            reqPlaceholder: 'Mandap decor, sangeet stage, catering, bridal entry...',
+            fields: [
+                { id: 'ceremony', label: 'Ceremony Type', type: 'select', options: ['Traditional Wedding', 'Reception', 'Haldi & Sangeet', 'Destination Wedding'] },
+                { id: 'catering', label: 'Catering Style', type: 'select', options: ['Pure Veg', 'Veg & Non-Veg', 'Live Counters', 'Custom Menu'] },
+                { id: 'decor', label: 'Mandap / Floral Setup', type: 'select', options: ['Required', 'Venue Provided', 'Not Required'] }
+            ]
+        },
+        'Birthday': {
+            namePlaceholder: 'Milestone Birthday Bash',
+            guestsLabel: 'Expected Guests *',
+            guestsDefault: 120, budgetMin: 50000, budgetMax: 200000,
+            descPlaceholder: 'Describe party vibe, age group, and celebration highlights...',
+            reqPlaceholder: 'Theme balloons, custom cake table, DJ / magician...',
+            fields: [
+                { id: 'ageGroup', label: 'Celebrant Age Group', type: 'select', options: ['Kids (1-12)', 'Teens (13-19)', 'Adults (20-49)', 'Milestone (50+)'] },
+                { id: 'theme', label: 'Party Theme', type: 'text', placeholder: 'e.g., Neon Glow, Bollywood, Minimal Gold' },
+                { id: 'entertainment', label: 'Entertainment', type: 'select', options: ['DJ & Host', 'Magician / Games', 'Live Acoustic', 'Photo Booth Only'] }
+            ]
+        },
+        'Corporate Event': {
+            namePlaceholder: 'Annual Leadership Summit 2026',
+            guestsLabel: 'Expected Attendees *',
+            guestsDefault: 300, budgetMin: 250000, budgetMax: 800000,
+            descPlaceholder: 'Outline conference agenda, keynote speakers, and networking...',
+            reqPlaceholder: 'LED wall, wireless mics, registration desk, gala dinner...',
+            fields: [
+                { id: 'company', label: 'Company / Organization', type: 'text', placeholder: 'e.g., Acme Corp India' },
+                { id: 'format', label: 'Event Format', type: 'select', options: ['Conference / Summit', 'Annual Day', 'Team Offsite', 'Gala Dinner'] },
+                { id: 'avSetup', label: 'AV & Streaming', type: 'select', options: ['LED Wall + Live Stream', 'Projector & PA System', 'Standard Audio'] }
+            ]
+        },
+        'Concert': {
+            namePlaceholder: 'Live Arena Music Concert',
+            guestsLabel: 'Expected Attendees *',
+            guestsDefault: 2000, budgetMin: 800000, budgetMax: 2500000,
+            descPlaceholder: 'Describe performing artists, gates open time, and stage experience...',
+            reqPlaceholder: 'Line array sound rig, truss lighting, barricading, green rooms...',
+            fields: [
+                { id: 'headliner', label: 'Headliner / Artist', type: 'text', placeholder: 'Main performing artist or band' },
+                { id: 'stageRig', label: 'Stage & Sound Rig', type: 'select', options: ['Outdoor Festival Rig', 'Indoor Arena Sound', 'Club / Amphitheatre'] },
+                { id: 'ticketing', label: 'Ticketing Mode', type: 'select', options: ['Paid Passes (VIP + GA)', 'Paid General Entry', 'Invite / Free Entry'] }
+            ]
+        },
+        'College Event': {
+            namePlaceholder: 'Annual Cultural & Tech Fest',
+            guestsLabel: 'Expected Students / Attendees *',
+            guestsDefault: 1500, budgetMin: 150000, budgetMax: 600000,
+            descPlaceholder: 'Describe fest competitions, pro-night concert, and campus schedule...',
+            reqPlaceholder: 'Main stage sound, DJ night, stall tents, campus security...',
+            fields: [
+                { id: 'college', label: 'College / University Name', type: 'text', placeholder: 'e.g., IIT / NIT / Symbiosis' },
+                { id: 'festType', label: 'Fest Category', type: 'select', options: ['Cultural Fest', 'Tech Fest', 'Freshers / Farewell', 'Sports & Music Night'] },
+                { id: 'coordinator', label: 'Student Coordinator', type: 'text', placeholder: 'Coordinator name & contact' }
+            ]
+        },
+        'Exhibition': {
+            namePlaceholder: 'Design & Lifestyle Expo',
+            guestsLabel: 'Expected Visitors *',
+            guestsDefault: 1000, budgetMin: 200000, budgetMax: 700000,
+            descPlaceholder: 'Describe exhibitor categories, visitor flow, and showcase zones...',
+            reqPlaceholder: 'Octanorm stalls, booth power supply, registration badges...',
+            fields: [
+                { id: 'stalls', label: 'Number of Stalls / Booths', type: 'number', placeholder: 'e.g., 40' },
+                { id: 'expoCat', label: 'Exhibition Category', type: 'select', options: ['Lifestyle & Fashion', 'Art & Craft', 'Tech & Auto', 'B2B Trade Expo'] },
+                { id: 'power', label: 'Stall Power & Partitioning', type: 'select', options: ['Full Octanorm + Power', 'Open Floor Space', 'Custom Pavilions'] }
+            ]
+        },
+        'Award Function': {
+            namePlaceholder: 'Excellence & Cinema Awards Night',
+            guestsLabel: 'Expected Guests *',
+            guestsDefault: 600, budgetMin: 500000, budgetMax: 1800000,
+            descPlaceholder: 'Describe award categories, celebrity guests, and red carpet schedule...',
+            reqPlaceholder: 'Red carpet media wall, teleprompter, spotlight stage, trophies...',
+            fields: [
+                { id: 'showTitle', label: 'Award Show Title', type: 'text', placeholder: 'e.g., Golden Stage Awards' },
+                { id: 'redCarpet', label: 'Red Carpet & Press Zone', type: 'select', options: ['Yes — Full Press Wall', 'VIP Photo Booth Only', 'Not Required'] },
+                { id: 'production', label: 'Stage Production', type: 'select', options: ['Broadcast LED Stage', 'Ballroom Award Setup', 'Auditorium'] }
+            ]
+        },
+        'Fashion Show': {
+            namePlaceholder: 'Autumn Couture Runway Show',
+            guestsLabel: 'Expected Guests *',
+            guestsDefault: 400, budgetMin: 350000, budgetMax: 1200000,
+            descPlaceholder: 'Describe designer collections, runway format, and VIP seating...',
+            reqPlaceholder: 'Elevated ramp, runway lighting, backstage makeup & changing rooms...',
+            fields: [
+                { id: 'ramp', label: 'Runway / Ramp Length', type: 'text', placeholder: 'e.g., 60 ft T-ramp' },
+                { id: 'designers', label: 'Designer / Sequence Count', type: 'number', placeholder: 'e.g., 6' },
+                { id: 'backstage', label: 'Backstage Hair & Makeup', type: 'select', options: ['Included by Organizer', 'Agency Managed', 'Designer Managed'] }
+            ]
+        },
+        'Music Event': {
+            namePlaceholder: 'Indie & Sufi Live Night',
+            guestsLabel: 'Expected Attendees *',
+            guestsDefault: 500, budgetMin: 150000, budgetMax: 500000,
+            descPlaceholder: 'Describe lineup, acoustic/band setup, and audience seating...',
+            reqPlaceholder: 'Backline instruments, stage monitors, mood lighting...',
+            fields: [
+                { id: 'genre', label: 'Music Genre', type: 'select', options: ['Live Band / Indie', 'Classical / Sufi', 'Electronic / DJ', 'Acoustic Unplugged'] },
+                { id: 'backline', label: 'Backline & Sound', type: 'select', options: ['Full Band Backline', 'DJ Console + Subwoofers', 'Acoustic PA'] }
+            ]
+        },
+        'Product Launch': {
+            namePlaceholder: 'Next-Gen Brand Product Launch',
+            guestsLabel: 'Expected Invitees *',
+            guestsDefault: 250, budgetMin: 300000, budgetMax: 900000,
+            descPlaceholder: 'Describe product reveal moment, media brief, and demo experience...',
+            reqPlaceholder: 'Reveal stage mechanism, influencer zone, press kits, LED backdrop...',
+            fields: [
+                { id: 'brandProduct', label: 'Brand & Product Name', type: 'text', placeholder: 'e.g., Nova X1 Launch' },
+                { id: 'media', label: 'Media & Influencer Invites', type: 'select', options: ['Press + Influencers', 'Dealers & Partners', 'Invite-Only VIP'] },
+                { id: 'demoZone', label: 'Interactive Demo Zone', type: 'select', options: ['Yes — Experience Booths', 'Stage Reveal Only'] }
+            ]
+        },
+        'Private Party': {
+            namePlaceholder: 'Exclusive Rooftop Soiree',
+            guestsLabel: 'Expected Guests *',
+            guestsDefault: 80, budgetMin: 75000, budgetMax: 250000,
+            descPlaceholder: 'Describe party theme, music vibe, and hospitality preferences...',
+            reqPlaceholder: 'DJ console, cocktail bar setup, lounge seating, valet...',
+            fields: [
+                { id: 'dressCode', label: 'Theme / Dress Code', type: 'text', placeholder: 'e.g., All White, Cocktail Chic' },
+                { id: 'vibe', label: 'Music & Bar Setup', type: 'select', options: ['DJ + Mocktail/Cocktail Bar', 'Live Acoustic + Dinner', 'Poolside Lounge'] }
+            ]
+        },
+        'Other': {
+            namePlaceholder: 'Custom Special Event',
+            guestsLabel: 'Expected Guests *',
+            guestsDefault: 200, budgetMin: 100000, budgetMax: 400000,
+            descPlaceholder: 'Describe your custom event format, timeline, and goals...',
+            reqPlaceholder: 'Specify stage, seating, vendor, or logistics requirements...',
+            fields: [
+                { id: 'customCat', label: 'Custom Event Category', type: 'text', placeholder: 'e.g., Charity Gala, Film Screening' },
+                { id: 'logistics', label: 'Special Logistics Notes', type: 'text', placeholder: 'Any special permits or equipment' }
+            ]
+        }
+    };
+
+    function applyEventTypeForm(preserveDefaults) {
+        const typeEl = document.getElementById('ev-type');
+        const box = document.getElementById('ev-type-specific-fields');
+        if (!typeEl || !box) return;
+        const cfg = EVENT_TYPE_CONFIG[typeEl.value] || EVENT_TYPE_CONFIG['Other'];
+        const nameEl = document.getElementById('ev-name');
+        const guestsEl = document.getElementById('ev-guests');
+        const guestsLbl = document.querySelector('label[for="ev-guests"]');
+        const minEl = document.getElementById('ev-budget-min');
+        const maxEl = document.getElementById('ev-budget-max');
+        const descEl = document.getElementById('ev-desc');
+        const reqEl = document.getElementById('ev-req');
+        if (nameEl) nameEl.placeholder = cfg.namePlaceholder;
+        if (guestsLbl) guestsLbl.textContent = cfg.guestsLabel;
+        if (descEl) descEl.placeholder = cfg.descPlaceholder;
+        if (reqEl) reqEl.placeholder = cfg.reqPlaceholder;
+        if (!preserveDefaults && !document.getElementById('ev-id')?.value) {
+            if (guestsEl) guestsEl.value = cfg.guestsDefault;
+            if (minEl) minEl.value = cfg.budgetMin;
+            if (maxEl) maxEl.value = cfg.budgetMax;
+        }
+        box.innerHTML = (cfg.fields || []).map((f) => {
+            if (f.type === 'select') {
+                return `<div class="field-group"><label for="ev-dyn-${f.id}">${esc(f.label)}</label><select id="ev-dyn-${f.id}" data-dyn-label="${esc(f.label)}">${f.options.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
+            }
+            return `<div class="field-group"><label for="ev-dyn-${f.id}">${esc(f.label)}</label><input type="${f.type || 'text'}" id="ev-dyn-${f.id}" data-dyn-label="${esc(f.label)}" placeholder="${esc(f.placeholder || '')}"></div>`;
+        }).join('');
+    }
+    document.getElementById('ev-type')?.addEventListener('change', () => applyEventTypeForm(false));
+    applyEventTypeForm(true);
+=======
     // 4 & 5. CREATE & MANAGE EVENTS (WITH MULTI-PHOTO + VIDEO GALLERY)
     let pendingPhotoFiles = [];
     let existingEventPhotos = [];
@@ -696,6 +893,7 @@
         populateCustomerInfoForm(ev.customerUpdateInfo || {});
         openSection('create-event');
     }
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
 
     async function saveEventWithStatus(status) {
         const id = document.getElementById('ev-id').value;
@@ -705,13 +903,21 @@
             showToast('Maximum budget must be greater than or equal to minimum budget', true);
             return;
         }
+        const evType = document.getElementById('ev-type').value;
+        const dynParts = Array.from(document.querySelectorAll('#ev-type-specific-fields [data-dyn-label]'))
+            .map((el) => el.value && el.value.trim() ? `${el.dataset.dynLabel}: ${el.value.trim()}` : '')
+            .filter(Boolean);
+        const baseReq = document.getElementById('ev-req').value.trim();
+        const combinedReq = dynParts.length
+            ? (baseReq ? `${baseReq}\n[${evType} Specs] ${dynParts.join(' | ')}` : `[${evType} Specs] ${dynParts.join(' | ')}`)
+            : baseReq;
         try {
             const savedEv = await api(id ? `/api/events/${id}` : '/api/events', {
                 method: id ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     eventName: document.getElementById('ev-name').value,
-                    eventType: document.getElementById('ev-type').value,
+                    eventType: evType,
                     eventDate: document.getElementById('ev-date').value,
                     startTime: document.getElementById('ev-start').value,
                     endTime: document.getElementById('ev-end').value,
@@ -726,8 +932,12 @@
                     address: document.getElementById('ev-addr').value,
                     mapLink: document.getElementById('ev-map').value,
                     description: document.getElementById('ev-desc').value,
+<<<<<<< HEAD
+                    requirements: combinedReq,
+=======
                     requirements: document.getElementById('ev-req').value,
                     customerUpdateInfo: readCustomerInfoForm(),
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
                     status
                 })
             });
@@ -744,7 +954,13 @@
                 await api(`/api/events/${savedEv.id}/videos`, { method: 'POST', body: vfd });
             }
             notify(`Event saved (${status}).`);
+<<<<<<< HEAD
+            document.getElementById('event-form').reset();
+            document.getElementById('ev-id').value = '';
+            applyEventTypeForm(false);
+=======
             resetEventFormState();
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
             openSection('manage-events');
         } catch (err) { notify(err.message, 'error'); }
     }
@@ -780,7 +996,8 @@
                     <button type="button" class="btn-sm btn-secondary ev-info">📋 Update Event Info</button>
                     <button type="button" class="btn-sm btn-secondary ev-edit">Edit / Media</button>
                     ${ev.status === 'DRAFT' ? '<button type="button" class="btn-sm btn-secondary ev-pub">Publish</button>' : ''}
-                    ${ev.status === 'DRAFT' ? '<button type="button" class="btn-sm btn-danger ev-del">Delete</button>' : ''}
+                    ${(ev.status !== 'COMPLETED' && ev.status !== 'CANCELLED') ? '<button type="button" class="btn-sm btn-success ev-comp">Complete</button>' : ''}
+                    <button type="button" class="btn-sm btn-danger ev-del">Delete</button>
                 </div>
             `;
             c.querySelector('.ev-info').addEventListener('click', () => openCustomerInfoModal(ev));
@@ -819,12 +1036,29 @@
                 }));
             });
             c.querySelector('.ev-pub')?.addEventListener('click', async () => {
-                try { await api(`/api/events/${ev.id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'PUBLISHED' }) }); loadEvents(); } catch (err) { notify(err.message, 'error'); }
+                try {
+                    await api(`/api/events/${ev.id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'PUBLISHED' }) });
+                    notify('Event published.');
+                    await loadEvents();
+                    loadOverview();
+                } catch (err) { notify(err.message, 'error'); }
+            });
+            c.querySelector('.ev-comp')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/events/${ev.id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'COMPLETED' }) });
+                    notify('Event marked as Completed.');
+                    await loadEvents();
+                    loadOverview();
+                } catch (err) { notify(err.message, 'error'); }
             });
             c.querySelector('.ev-del')?.addEventListener('click', async () => {
-                if (!confirm('Delete draft event?')) return;
-                await api(`/api/events/${ev.id}`, { method: 'DELETE' });
-                loadEvents();
+                if (!confirm(`Delete event "${ev.eventName}"?`)) return;
+                try {
+                    await api(`/api/events/${ev.id}`, { method: 'DELETE' });
+                    notify('Event deleted.');
+                    await loadEvents();
+                    loadOverview();
+                } catch (err) { notify(err.message, 'error'); }
             });
             grid.appendChild(c);
         });
@@ -1069,20 +1303,149 @@
     document.getElementById('pr-search-btn')?.addEventListener('click', loadProfessionals);
     document.getElementById('pr-clear-btn')?.addEventListener('click', () => { document.getElementById('pr-q').value = ''; document.getElementById('pr-cat').value = ''; document.getElementById('pr-city').value = ''; loadProfessionals(); });
 
+    function formatBookingConnectLabel(status) {
+        const s = String(status || '').toUpperCase();
+        if (s === 'ACCEPTED') return '🤝 Connected';
+        if (s === 'PENDING_SENT') return '✓ Request Sent';
+        if (s === 'PENDING_RECEIVED') return '🤝 Accept Connect';
+        return '🤝 Mutual Connect';
+    }
+
     async function loadProfBookings() {
         const rows = await api('/api/organizer/bookings');
-        const tbody = document.getElementById('prof-bookings-tbody');
-        tbody.innerHTML = rows.length ? '' : '<tr><td colspan="7">No professional bookings yet.</td></tr>';
+        const grid = document.getElementById('prof-bookings-grid');
+        if (!grid) return;
+        grid.innerHTML = rows.length ? '' : '<p style="color:#6b6878;">No professional bookings yet.</p>';
         rows.forEach((b) => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><strong>${esc(b.bookingCode)}</strong></td><td>${esc(b.eventName)}</td><td>${esc(b.professionalName)}</td>
-                <td>${esc(b.eventDate)}</td><td>₹${b.offeredFee}${b.counterOfferFee ? ` / Counter ₹${b.counterOfferFee}` : ''}</td>
-                <td><span class="pill">${esc(b.status)}</span></td>
-                <td class="btn-row"><button type="button" class="btn-sm btn-primary pb-conf">Confirm</button><button type="button" class="btn-sm btn-secondary pb-comp">Complete</button></td>
+            const card = document.createElement('div');
+            card.className = 'card';
+            const isCounter = String(b.status || '').toUpperCase() === 'COUNTEROFFER';
+            const connStatus = String(b.connectionStatus || 'NONE').toUpperCase();
+            const isConnected = connStatus === 'ACCEPTED';
+            const isPendingSent = connStatus === 'PENDING_SENT';
+            const offeredStr = `₹${Number(b.offeredFee || 0).toLocaleString('en-IN')}`;
+            const counterStr = b.counterOfferFee ? `<div style="margin-top:4px;color:#b45309;font-weight:700;">Counter Offer: ₹${Number(b.counterOfferFee).toLocaleString('en-IN')}</div>` : '';
+            const timeLoc = [b.eventDate, b.startTime, b.eventLocation].filter(Boolean).join(' • ');
+            card.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
+                    <div>
+                        <div style="font-size:0.78rem;color:#6b6878;font-weight:600;">${esc(b.bookingCode)} • ${esc(b.eventName)}</div>
+                        <h3 style="margin:2px 0 0;">${esc(b.professionalName)}</h3>
+                        <div style="font-size:0.82rem;color:#5c5966;">${esc(b.requiredCategory || 'Professional')}</div>
+                    </div>
+                    <span class="pill pill-${esc(b.status)}" ${isCounter ? 'style="background:#fef3c7;color:#b45309;"' : ''}>${esc(b.status)}</span>
+                </div>
+                <div style="font-size:0.84rem;color:#4a4754;margin-bottom:6px;">${esc(timeLoc || 'Date TBD')}</div>
+                <div style="font-size:0.86rem;margin-bottom:6px;"><strong>Offered Fee:</strong> ${offeredStr}${counterStr}</div>
+                ${b.message ? `<p style="font-size:0.82rem;color:#5c5966;margin:0 0 8px;">${esc(b.message)}</p>` : ''}
+                <div class="btn-row" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;">
+                    ${isCounter ? '<button type="button" class="btn-sm btn-primary pb-acc-counter">Accept Counter</button>' : '<button type="button" class="btn-sm btn-primary pb-conf">Confirm</button>'}
+                    <button type="button" class="btn-sm btn-secondary pb-comp">Complete</button>
+                    ${b.professionalId ? `<button type="button" class="btn-sm ${isConnected ? 'btn-primary' : 'btn-secondary'} pb-connect" data-ew-connect-user="${b.professionalId}" ${isPendingSent ? 'disabled' : ''}>${formatBookingConnectLabel(connStatus)}</button>` : ''}
+                </div>
             `;
-            tr.querySelector('.pb-conf').addEventListener('click', async () => { await api(`/api/organizer/bookings/${b.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'CONFIRMED' }) }); loadProfBookings(); });
-            tr.querySelector('.pb-comp').addEventListener('click', async () => { await api(`/api/organizer/bookings/${b.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'COMPLETED' }) }); loadProfBookings(); });
+            card.querySelector('.pb-connect')?.addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                btn.disabled = true;
+                try {
+                    const res = await api(`/api/organizer/bookings/${b.id}/mutual-connect`, { method: 'POST' });
+                    const nextStatus = String(res.connectionStatus || 'PENDING_SENT').toUpperCase();
+                    btn.textContent = formatBookingConnectLabel(nextStatus);
+                    btn.classList.toggle('btn-primary', nextStatus === 'ACCEPTED');
+                    btn.classList.toggle('btn-secondary', nextStatus !== 'ACCEPTED');
+                    btn.disabled = nextStatus === 'PENDING_SENT';
+                    if (nextStatus === 'ACCEPTED') {
+                        notify(`Connected with ${b.professionalName}!`);
+                        window.EWWorkflowChat?.openWith?.({ id: Number(b.professionalId), name: b.professionalName });
+                    } else {
+                        notify(`Mutual Connect request sent to ${b.professionalName}.`);
+                    }
+                    window.EWWorkflowChat?.syncConnectButtons?.();
+                } catch (err) {
+                    btn.disabled = false;
+                    notify(err.message, 'error');
+                }
+            });
+            card.querySelector('.pb-acc-counter')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/organizer/events/bookings/${b.id}/lifecycle`, {
+                        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'ACCEPT_COUNTEROFFER' })
+                    });
+                    notify(`Accepted counter offer (₹${Number(b.counterOfferFee || b.offeredFee || 0).toLocaleString('en-IN')}) for ${b.professionalName}.`);
+                    await loadProfBookings();
+                    loadOverview();
+                } catch (err) { notify(err.message, 'error'); }
+            });
+            card.querySelector('.pb-conf')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/organizer/bookings/${b.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'CONFIRMED' }) });
+                    await loadProfBookings();
+                    loadOverview();
+                } catch (err) { notify(err.message, 'error'); }
+            });
+            card.querySelector('.pb-comp')?.addEventListener('click', async () => {
+                try {
+                    await api(`/api/organizer/bookings/${b.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'COMPLETED' }) });
+                    await loadProfBookings();
+                    loadOverview();
+                } catch (err) { notify(err.message, 'error'); }
+            });
+            grid.appendChild(card);
+        });
+    }
+
+    async function loadClientEnquiries() {
+        const rows = await api('/api/organizer/client-enquiries').catch(() => []);
+        const pendingCount = rows.filter((q) => String(q.status || '').toUpperCase() === 'ENQUIRY_SENT').length;
+        const ceBadge = document.getElementById('org-client-enq-badge');
+        if (ceBadge) {
+            ceBadge.textContent = String(pendingCount);
+            ceBadge.hidden = pendingCount <= 0;
+        }
+        const tbody = document.getElementById('client-enquiries-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = rows.length ? '' : '<tr><td colspan="8">No client enquiries received yet.</td></tr>';
+        rows.forEach((q) => {
+            const tr = document.createElement('tr');
+            const st = String(q.status || 'ENQUIRY_SENT').toUpperCase();
+            const budget = Number(q.amount || 0) > 0 ? `₹${Number(q.amount).toLocaleString('en-IN')}` : 'On Enquiry';
+            const locMatch = String(q.notes || '').match(/Location URL:\s*(https?:\/\/[^\s|]+)/i);
+            const locLinkHtml = locMatch ? `<div style="margin-top:4px;"><a href="${esc(locMatch[1])}" target="_blank" rel="noopener noreferrer" style="color:#be123c;font-weight:700;">📍 Open Location Link ↗</a></div>` : '';
+            tr.innerHTML = `
+                <td><strong>${esc(q.bookingCode)}</strong></td>
+                <td><div><strong>${esc(q.clientName)}</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">${esc(q.clientPhone || '')}${q.clientEmail ? ' • ' + esc(q.clientEmail) : ''}</div></td>
+                <td><div><strong>${esc(q.title)}</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">${esc(q.venueOrHost || '')}</div></td>
+                <td>${esc(q.scheduledSlot || 'TBD')}</td>
+                <td>${budget}</td>
+                <td style="max-width:260px;font-size:0.82rem;">${esc(q.notes || '—')}${locLinkHtml}</td>
+                <td><span class="pill">${esc(st)}</span></td>
+                <td>
+                    <button type="button" class="btn-sm btn-primary ce-act" data-st="CONFIRMED">Confirm</button>
+                    <button type="button" class="btn-sm btn-secondary ce-act" data-st="REVIEWED">Reviewed</button>
+                    <button type="button" class="btn-sm btn-danger ce-act" data-st="DECLINED">Decline</button>
+                    ${q.clientUserId ? `<button type="button" class="btn-sm btn-secondary ce-connect" data-ew-connect-user="${q.clientUserId}">🤝 Mutual Connect</button>` : ''}
+                </td>`;
+            tr.querySelector('.ce-connect')?.addEventListener('click', (e) => {
+                window.EWWorkflowChat?.mutualConnect({ targetUserId: Number(q.clientUserId) }, e.currentTarget);
+            });
+            tr.querySelectorAll('.ce-act').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/organizer/client-enquiries/${q.id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: btn.dataset.st })
+                        });
+                        notify(`Enquiry ${q.bookingCode} marked ${btn.dataset.st}`);
+                        await loadClientEnquiries();
+                    } catch (err) {
+                        btn.disabled = false;
+                        notify(err.message || 'Could not update enquiry', 'error');
+                    }
+                });
+            });
             tbody.appendChild(tr);
         });
     }
@@ -1616,11 +1979,17 @@
                 <td>₹${b.quotedAmount || 0}<br><small>${esc(b.paymentStatus || 'NOT_PAID')}</small></td>
                 <td><span class="pill">${esc(b.status)}</span></td>
                 <td class="btn-row">
-                    <button type="button" class="btn-sm btn-secondary svb-msg">Message</button>
+                    <button type="button" class="btn-sm btn-secondary svb-msg" data-ew-connect-booking="${b.id}">🤝 Mutual Connect</button>
                     ${b.status === 'COMPLETED' ? '<button type="button" class="btn-sm btn-primary svb-rev">Review</button>' : ''}
                 </td>
             `;
-            tr.querySelector('.svb-msg').addEventListener('click', () => openServiceChatModal(b));
+            tr.querySelector('.svb-msg').addEventListener('click', (e) => {
+                if (window.EWWorkflowChat?.mutualConnect) {
+                    window.EWWorkflowChat.mutualConnect({ categoryVendorBookingId: b.id }, e.currentTarget);
+                } else {
+                    openServiceChatModal(b);
+                }
+            });
             tr.querySelector('.svb-rev')?.addEventListener('click', () => {
                 openModal(`Review ${b.vendorName}`, `
                     <form id="sv-rev-form" class="form-grid">
@@ -1652,14 +2021,56 @@
         const now = new Date();
         const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         ['ev-date', 'sc-date'].forEach((id) => { const el = document.getElementById(id); if (el) el.min = today; });
-        setInterval(() => {
-            if (document.hidden) return;
-            const active = document.querySelector('.nav-item.active')?.dataset?.view;
+        function refreshActiveView() {
+            const modal = document.getElementById('org-modal');
+            if (modal && !modal.hidden) return;
+            const active = document.querySelector('.nav-item.active')?.dataset?.view || 'overview';
             if (active === 'overview') loadOverview();
+            else if (active === 'posts') loadPosts();
+            else if (active === 'manage-events') loadEvents();
+            else if (active === 'organizer-passes') loadOrganizerPasses();
+            else if (active === 'casting-studios') loadCastingRequests();
+            else if (active === 'prof-bookings') loadProfBookings();
+            else if (active === 'client-enquiries') loadClientEnquiries();
             else if (active === 'venues') loadVenuesWorkflow();
             else if (active === 'service-vendors') loadServiceVendorsWorkflow();
+            else if (active === 'reviews') loadReviews();
+            else if (active === 'payments') loadPayments();
+            else if (active === 'reports') loadReports();
             else if (active === 'settings') loadSettings();
-        }, 15000);
+
+            if (active !== 'overview') {
+                api('/api/organizer/dashboard').then((d) => {
+                    const nb = document.getElementById('org-notif-badge');
+                    if (nb) {
+                        if (d.unreadNotifications > 0) { nb.textContent = d.unreadNotifications; nb.hidden = false; }
+                        else nb.hidden = true;
+                    }
+                    const pbBadge = document.getElementById('org-prof-resp-badge');
+                    if (pbBadge) {
+                        const pCnt = Number(d.pendingProfessionalRequests || 0);
+                        pbBadge.textContent = String(pCnt);
+                        pbBadge.hidden = pCnt <= 0;
+                    }
+                }).catch(() => {});
+                api('/api/organizer/client-enquiries').then((enqs) => {
+                    const pendingCount = (enqs || []).filter((q) => String(q.status || '').toUpperCase() === 'ENQUIRY_SENT').length;
+                    const ceBadge = document.getElementById('org-client-enq-badge');
+                    if (ceBadge) {
+                        ceBadge.textContent = String(pendingCount);
+                        ceBadge.hidden = pendingCount <= 0;
+                    }
+                }).catch(() => {});
+            }
+            window.dispatchEvent(new CustomEvent('ew:events-sync', { detail: { view: active } }));
+        }
+
+        setInterval(() => {
+            if (document.hidden) return;
+            refreshActiveView();
+        }, 5000);
+        window.addEventListener('focus', () => { if (!document.hidden) refreshActiveView(); });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshActiveView(); });
     })();
 
     loadOverview();

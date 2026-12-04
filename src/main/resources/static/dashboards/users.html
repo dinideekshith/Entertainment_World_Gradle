@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>User Dashboard — Entertainment World</title>
-    <link rel="stylesheet" href="/css/professional-dashboard.css">
+    <link rel="stylesheet" href="/css/professional-dashboard.css?v=9">
     <link rel="stylesheet" href="/css/users-dashboard.css?v=1">
 </head>
 <body data-role="USER" data-login="/users-login.html">
@@ -299,8 +299,8 @@
             <section class="ew-view" data-view-panel="talent">
                 <div class="ew-page-header">
                     <div>
-                        <h1>Influencers &amp; Actors</h1>
-                        <p class="ew-page-subtitle">Search actors &amp; influencers, view profiles, follow stars, and see latest updates</p>
+                        <h1>Search for Professionals</h1>
+                        <p class="ew-page-subtitle">Search professionals, view profiles, follow stars, and see latest updates</p>
                     </div>
                 </div>
                 <div class="ew-subtabs" id="talent-subtabs">
@@ -312,6 +312,12 @@
                 </div>
                 <div class="ew-toolbar">
                     <input id="talent-search-input" class="ew-input ew-search-input" type="search" placeholder="Search actors or influencers by name, city, or niche...">
+                    <select id="talent-sort-select" class="ew-select" aria-label="Sort talent">
+                        <option value="followers_desc">Followers: Highest to Lowest</option>
+                        <option value="followers_asc">Followers: Lowest to Highest</option>
+                        <option value="likes_desc">Most Liked</option>
+                        <option value="name_asc">Name (A–Z)</option>
+                    </select>
                 </div>
                 <div id="talent-grid" class="ew-cards-grid"></div>
             </section>
@@ -365,7 +371,7 @@
                     <button type="button" class="ew-subtab active" data-wish-tab="movies">Saved Movies</button>
                     <button type="button" class="ew-subtab" data-wish-tab="events">Saved Events</button>
                     <button type="button" class="ew-subtab" data-wish-tab="promotions">Saved Promotions</button>
-                    <button type="button" class="ew-subtab" data-wish-tab="talent">Saved Actors &amp; Influencers</button>
+                    <button type="button" class="ew-subtab" data-wish-tab="talent">Saved Professionals</button>
                     <button type="button" class="ew-subtab" data-wish-tab="managers">Saved Event Enquires</button>
                 </div>
                 <div id="wishlist-grid" class="ew-cards-grid"></div>
@@ -433,7 +439,7 @@
 
                     <form id="user-profile-form" class="ew-form-grid">
                         <div class="ew-field">
-                            <label for="up-full-name">Full Name</label>
+                            <label for="up-full-name">Full Name <span class="ew-meta-note" id="up-name-lock-note" style="font-size:0.75rem;">(Locked)</span></label>
                             <input id="up-full-name" class="ew-input" type="text" required>
                         </div>
                         <div class="ew-field">
@@ -445,11 +451,11 @@
                             <input id="up-phone" class="ew-input" type="text">
                         </div>
                         <div class="ew-field">
-                            <label for="up-dob">Date of Birth</label>
+                            <label for="up-dob">Date of Birth <span class="ew-meta-note" id="up-dob-lock-note" style="font-size:0.75rem;">(Locks after saving)</span></label>
                             <input id="up-dob" class="ew-input" type="date">
                         </div>
                         <div class="ew-field">
-                            <label for="up-gender">Gender</label>
+                            <label for="up-gender">Gender <span class="ew-meta-note" id="up-gender-lock-note" style="font-size:0.75rem;">(Locks after saving)</span></label>
                             <select id="up-gender" class="ew-select">
                                 <option value="">Select</option>
                                 <option value="Male">Male</option>
@@ -547,7 +553,7 @@
                 <button type="button" class="ew-nav-item" data-view="downloaded-movies">4. Downloaded Movies</button>
                 <button type="button" class="ew-nav-item" data-view="promotions">5. Brand Promotions</button>
                 <button type="button" class="ew-nav-item" data-view="events">6. Events &amp; Passes</button>
-                <button type="button" class="ew-nav-item" data-view="talent">7. Influencers &amp; Actors</button>
+                <button type="button" class="ew-nav-item" data-view="talent">7. Search for Professionals</button>
                 <button type="button" class="ew-nav-item" data-view="event-managers">8. Event Enquires</button>
                 <button type="button" class="ew-nav-item" data-view="bookings">9. My Bookings</button>
                 <button type="button" class="ew-nav-item" data-view="wishlist">10. My Wishlist</button>
@@ -597,10 +603,15 @@
     <div id="ew-toast" class="ew-toast" role="status" aria-live="polite" hidden></div>
 
     <script src="/js/dashboard.js?v=5"></script>
-    <script src="/js/ew-invoice-pdf.js?v=1"></script>
+    <script src="/js/ew-invoice-pdf.js?v=4"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
+<<<<<<< HEAD
+    <script src="/js/users-dashboard.js?v=18"></script>
+    <script src="/js/shared-platform-hub.js?v=24"></script>
+=======
     <script src="/js/users-dashboard.js?v=6"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>
   <script src="/js/ai-chatbot.js"></script>
+>>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
 </body>
 </html>

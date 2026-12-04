@@ -45,7 +45,7 @@ public class UserAudienceBooking {
     @Column(length = 60)
     private String ticketCode;
 
-    @Column(length = 500)
+    @Column(columnDefinition = "TEXT")
     private String notes;
 
     @Column(length = 500)

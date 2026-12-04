@@ -195,10 +195,22 @@ public class SharedPlatformService {
         }
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.demo.repository.NetworkConnectionRepository networkConnectionRepository;
+
     public Set<Long> resolveWorkflowConnectedPartnerIds(UserAccount me) {
         Set<Long> ids = new LinkedHashSet<>();
         if (me == null || me.getId() == null) {
             return ids;
+        }
+        // Mutual Connections accepted by both sides across all portals
+        if (networkConnectionRepository != null) {
+            networkConnectionRepository.findAcceptedForUser(me).forEach(nc -> {
+                UserAccount other = nc.getRequester() != null && nc.getRequester().getId().equals(me.getId())
+                        ? nc.getRecipient()
+                        : nc.getRequester();
+                addPartnerId(ids, me, other);
+            });
         }
         // Venue Enquiries, Quotations, and Bookings (Organizer <-> Venue Vendor)
         venueEnquiryRepository.findByVendorOrderByIdDesc(me).forEach(e -> addPartnerId(ids, me, e.getRequester()));
@@ -248,21 +260,22 @@ public class SharedPlatformService {
                     });
         }
 
-        // Users / Audience Event Pass Bookings (User <-> Event Organizer)
+        // Users / Audience Event Pass Bookings & Manager Enquiries (User <-> Event Organizer)
         if (me.getRole() == UserRole.USER) {
             userAudienceBookingRepository.findByUserAccountOrderByIdDesc(me).forEach(b -> {
                 if ("EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && b.getTargetId() != null) {
                     eventRepository.findById(b.getTargetId()).ifPresent(ev -> addPartnerId(ids, me, ev.getOrganizer()));
+                } else if ("MANAGER_ENQUIRY".equalsIgnoreCase(b.getBookingType()) && b.getTargetId() != null) {
+                    addPartnerId(ids, me, b.getTargetId());
                 }
             });
         } else if (me.getRole() == UserRole.EVENT_MANAGEMENT) {
             Set<Long> myEventIds = eventRepository.findByOrganizerOrderByIdDesc(me).stream()
                     .map(Event::getId).collect(java.util.stream.Collectors.toSet());
-            if (!myEventIds.isEmpty()) {
-                userAudienceBookingRepository.findAll().stream()
-                        .filter(b -> "EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && b.getTargetId() != null && myEventIds.contains(b.getTargetId()))
-                        .forEach(b -> addPartnerId(ids, me, b.getUserAccount()));
-            }
+            userAudienceBookingRepository.findAll().stream()
+                    .filter(b -> ("EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && b.getTargetId() != null && myEventIds.contains(b.getTargetId()))
+                            || ("MANAGER_ENQUIRY".equalsIgnoreCase(b.getBookingType()) && me.getId().equals(b.getTargetId())))
+                    .forEach(b -> addPartnerId(ids, me, b.getUserAccount()));
         }
 
         // Investor <-> Casting Company (Investment Requests & Deals)
@@ -340,7 +353,6 @@ public class SharedPlatformService {
                         || containsIgnoreCase(u.getFullName(), qNorm)
                         || containsIgnoreCase(u.getOrganizationName(), qNorm)
                         || containsIgnoreCase(u.getProfessionalCategory(), qNorm))
-                .limit(60)
                 .map(u -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", u.getId());
@@ -375,7 +387,8 @@ public class SharedPlatformService {
                     Long partnerId = m.getSender().getId().equals(me.getId()) ? m.getRecipient().getId() : m.getSender().getId();
                     return connectedIds.contains(partnerId);
                 })
-                .sorted(Comparator.comparing(ChatMessage::getSentAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .sorted(Comparator.comparing(ChatMessage::getSentAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(ChatMessage::getId, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
 
         Map<Long, Map<String, Object>> byPartner = new LinkedHashMap<>();
@@ -388,8 +401,13 @@ public class SharedPlatformService {
                 entry.put("partnerName", partner.getOrganizationName() != null && !partner.getOrganizationName().isBlank()
                         ? partner.getOrganizationName() : partner.getFullName());
                 entry.put("partnerRole", partner.getRole().getDisplayName());
-                entry.put("lastMessage", m.getMessageText());
+                String preview = (m.getMessageText() != null && !m.getMessageText().isBlank())
+                        ? m.getMessageText()
+                        : (m.getAttachmentFileName() != null && !m.getAttachmentFileName().isBlank() ? "📎 Attachment" : "");
+                entry.put("lastMessage", preview);
                 entry.put("lastSentAt", m.getSentAt() != null ? m.getSentAt().toString() : null);
+                entry.put("lastMine", m.getSender().getId().equals(me.getId()));
+                entry.put("lastRead", m.isReadFlag());
                 entry.put("unreadCount", 0L);
                 byPartner.put(partner.getId(), entry);
             }
@@ -397,7 +415,19 @@ public class SharedPlatformService {
                 entry.put("unreadCount", ((Long) entry.get("unreadCount")) + 1L);
             }
         }
-        return new ArrayList<>(byPartner.values());
+        List<Map<String, Object>> result = new ArrayList<>(byPartner.values());
+        result.sort((a, b) -> {
+            long ua = ((Long) a.getOrDefault("unreadCount", 0L));
+            long ub = ((Long) b.getOrDefault("unreadCount", 0L));
+            if ((ua > 0) != (ub > 0)) return ua > 0 ? -1 : 1;
+            String sa = (String) a.get("lastSentAt");
+            String sb = (String) b.get("lastSentAt");
+            if (sa != null && sb != null) return sb.compareTo(sa);
+            if (sa != null) return -1;
+            if (sb != null) return 1;
+            return 0;
+        });
+        return result;
     }
 
     @Transactional
@@ -421,6 +451,12 @@ public class SharedPlatformService {
         return msgs.stream().map(m -> toChatMap(m, me.getId())).toList();
     }
 
+    private boolean isBlockedBetween(UserAccount a, UserAccount b) {
+        if (networkConnectionRepository == null || a == null || b == null) return false;
+        return networkConnectionRepository.findBetweenUsers(a, b).stream()
+                .anyMatch(nc -> "BLOCKED".equalsIgnoreCase(nc.getStatus()));
+    }
+
     @Transactional
     public Map<String, Object> sendMessageTo(UserAccount me, Long partnerId, Map<String, Object> body) {
         if (me.getId().equals(partnerId)) {
@@ -439,6 +475,12 @@ public class SharedPlatformService {
         UserAccount recipient = userAccountRepository.findById(partnerId)
                 .filter(u -> !u.isSuspended())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient not found."));
+        if (isBlockedBetween(me, recipient)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Messaging is blocked between these accounts.");
+        }
+        if (isBlockedBetween(me, recipient)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Messaging is blocked between these accounts.");
+        }
         String text = requireNonBlank(str(body.get("messageText")), "messageText");
         if (text.length() > 1000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot exceed 1000 characters.");
@@ -479,6 +521,9 @@ public class SharedPlatformService {
         UserAccount recipient = userAccountRepository.findById(partnerId)
                 .filter(u -> !u.isSuspended())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient not found."));
+        if (isBlockedBetween(me, recipient)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Messaging is blocked between these accounts.");
+        }
 
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image or PDF file to send.");

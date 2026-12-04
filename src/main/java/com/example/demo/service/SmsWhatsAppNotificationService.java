@@ -38,13 +38,13 @@ public class SmsWhatsAppNotificationService {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    @Value("${app.sms.enabled:true}")
+    @Value("${app.sms.enabled:false}")
     private boolean smsEnabled;
 
     @Value("${app.sms.provider:MOCK}")
     private String smsProvider;
 
-    @Value("${app.whatsapp.enabled:true}")
+    @Value("${app.whatsapp.enabled:false}")
     private boolean whatsappEnabled;
 
     @Value("${app.whatsapp.provider:MOCK}")
@@ -59,7 +59,7 @@ public class SmsWhatsAppNotificationService {
     @Value("${app.twilio.sms-from:}")
     private String twilioSmsFrom;
 
-    @Value("${app.twilio.whatsapp-from:whatsapp:+14155238886}")
+    @Value("${app.twilio.whatsapp-from:}")
     private String twilioWhatsappFrom;
 
     @Value("${app.fast2sms.api-key:}")

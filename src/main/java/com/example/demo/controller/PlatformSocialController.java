@@ -4,6 +4,7 @@ import com.example.demo.model.*;
 import com.example.demo.repository.*;
 import com.example.demo.service.SessionAuthService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,6 +27,24 @@ public class PlatformSocialController {
     private final ChatMessageRepository chatMessageRepository;
     private final SupportTicketRepository supportTicketRepository;
     private final VendorNotificationRepository notificationRepository;
+
+    @Autowired(required = false)
+    private com.talentplatform.brand.repository.ChatMessageRepository brandChatRepository;
+
+    @Autowired(required = false)
+    private com.talentplatform.brand.repository.BrandProfileRepository brandProfileRepository;
+
+    @Autowired(required = false)
+    private com.talentplatform.brand.repository.TalentProfileRepository talentProfileRepository;
+
+    @Autowired(required = false)
+    private ProfessionalAvailabilityRepository availabilityRepository;
+
+    @Autowired(required = false)
+    private in.sp.main.repository.ArtistProfileRepository artistProfileRepository;
+
+    @Autowired(required = false)
+    private CategoryVendorBookingRepository categoryVendorBookingRepository;
 
     public PlatformSocialController(
             SessionAuthService sessionAuthService,
@@ -96,17 +115,101 @@ public class PlatformSocialController {
     @GetMapping("/directory")
     public List<Map<String, Object>> directory(HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
+        DirectoryLookupContext ctx = buildLookupContext(me);
         return userAccountRepository.findAll().stream()
                 .filter(u -> !u.getId().equals(me.getId()))
                 .filter(u -> u.getRole() != UserRole.ADMIN && !u.isSuspended())
                 .filter(u -> u.getVerificationStatus() == VerificationStatus.APPROVED)
-                .map(u -> toMemberSummary(me, u))
+                .filter(UserAccount::isPublicProfile)
+                .map(u -> toMemberSummary(me, u, ctx))
                 .toList();
     }
 
-    private Map<String, Object> toMemberSummary(UserAccount me, UserAccount u) {
+    private static final class DirectoryLookupContext {
+        final Map<Long, Long> followerCounts = new HashMap<>();
+        final Set<Long> myFollowingIds = new HashSet<>();
+        final Map<Long, Long> likeCounts = new HashMap<>();
+        final Set<Long> myLikedIds = new HashSet<>();
+        final Map<Long, String> planTierByUserId = new HashMap<>();
+        final Map<Long, List<ProfessionalVideo>> videosByUserId = new HashMap<>();
+        final Map<Long, List<ProfessionalAvailability>> availByUserId = new HashMap<>();
+        final Map<Long, NetworkConnection> activeConnByOtherId = new HashMap<>();
+    }
+
+    private DirectoryLookupContext buildLookupContext(UserAccount me) {
+        DirectoryLookupContext ctx = new DirectoryLookupContext();
+        Long myId = me.getId();
+        for (UserFollow f : followRepository.findAll()) {
+            if (f.getFollowing() != null) {
+                Long targetId = f.getFollowing().getId();
+                ctx.followerCounts.merge(targetId, 1L, Long::sum);
+                if (f.getFollower() != null && myId.equals(f.getFollower().getId())) {
+                    ctx.myFollowingIds.add(targetId);
+                }
+            }
+        }
+        for (UserLike l : likeRepository.findAll()) {
+            if (l.getLikedUser() != null) {
+                Long targetId = l.getLikedUser().getId();
+                ctx.likeCounts.merge(targetId, 1L, Long::sum);
+                if (l.getLiker() != null && myId.equals(l.getLiker().getId())) {
+                    ctx.myLikedIds.add(targetId);
+                }
+            }
+        }
+        Map<Long, Long> bestSubId = new HashMap<>();
+        for (UserSubscription s : subscriptionRepository.findAll()) {
+            if (s.getUser() != null && "ACTIVE".equalsIgnoreCase(s.getStatus())) {
+                Long uid = s.getUser().getId();
+                Long prevId = bestSubId.get(uid);
+                if (prevId == null || (s.getId() != null && s.getId() > prevId)) {
+                    bestSubId.put(uid, s.getId());
+                    ctx.planTierByUserId.put(uid, s.getPlan() != null ? s.getPlan().getTier() : "FREE");
+                }
+            }
+        }
+        for (ProfessionalVideo v : videoRepository.findAll()) {
+            if (v.getUser() != null) {
+                ctx.videosByUserId.computeIfAbsent(v.getUser().getId(), k -> new ArrayList<>()).add(v);
+            }
+        }
+        ctx.videosByUserId.values().forEach(list -> list.sort(
+                Comparator.comparing(ProfessionalVideo::getUploadedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(ProfessionalVideo::getId, Comparator.nullsLast(Comparator.reverseOrder()))
+        ));
+        if (availabilityRepository != null) {
+            for (ProfessionalAvailability av : availabilityRepository.findAll()) {
+                if (av.getUser() != null) {
+                    ctx.availByUserId.computeIfAbsent(av.getUser().getId(), k -> new ArrayList<>()).add(av);
+                }
+            }
+            ctx.availByUserId.values().forEach(list -> list.sort(
+                    Comparator.comparing(ProfessionalAvailability::getAvailableDate, Comparator.nullsLast(Comparator.naturalOrder()))
+            ));
+        }
+        for (NetworkConnection nc : networkConnectionRepository.findAll()) {
+            if (nc.getRequester() == null || nc.getRecipient() == null) continue;
+            Long reqId = nc.getRequester().getId();
+            Long recId = nc.getRecipient().getId();
+            Long otherId = myId.equals(reqId) ? recId : (myId.equals(recId) ? reqId : null);
+            if (otherId == null) continue;
+            String st = nc.getStatus();
+            if ("ACCEPTED".equalsIgnoreCase(st)) {
+                ctx.activeConnByOtherId.put(otherId, nc);
+            } else if ("PENDING".equalsIgnoreCase(st)) {
+                NetworkConnection existing = ctx.activeConnByOtherId.get(otherId);
+                if (existing == null || !"ACCEPTED".equalsIgnoreCase(existing.getStatus())) {
+                    ctx.activeConnByOtherId.put(otherId, nc);
+                }
+            }
+        }
+        return ctx;
+    }
+
+    private Map<String, Object> toMemberSummary(UserAccount me, UserAccount u, DirectoryLookupContext ctx) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", u.getId());
+        Long uid = u.getId();
+        m.put("id", uid);
         m.put("fullName", u.getFullName());
         m.put("organizationName", u.getOrganizationName() == null ? "" : u.getOrganizationName());
         m.put("role", u.getRole().name());
@@ -116,15 +219,12 @@ public class PlatformSocialController {
         m.put("bio", u.getPortfolioOrBio() == null ? "" : u.getPortfolioOrBio());
         m.put("profilePhotoUrl", com.example.demo.service.PortalBridgeService.buildPhotoUrl(u.getProfilePhotoFileName()));
         m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
-        m.put("followersCount", followRepository.countByFollowing(u));
-        m.put("following", followRepository.findByFollowerAndFollowing(me, u).isPresent());
-        m.put("likesCount", likeRepository.countByLikedUser(u));
-        m.put("liked", likeRepository.findByLikerAndLikedUser(me, u).isPresent());
-        String planTier = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(u, "ACTIVE")
-                .map(s -> s.getPlan() != null ? s.getPlan().getTier() : "FREE")
-                .orElse("FREE");
-        m.put("planTier", planTier);
-        List<Map<String, Object>> reels = videoRepository.findByUserOrderByUploadedAtDescIdDesc(u).stream()
+        m.put("followersCount", ctx.followerCounts.getOrDefault(uid, 0L));
+        m.put("following", ctx.myFollowingIds.contains(uid));
+        m.put("likesCount", ctx.likeCounts.getOrDefault(uid, 0L));
+        m.put("liked", ctx.myLikedIds.contains(uid));
+        m.put("planTier", ctx.planTierByUserId.getOrDefault(uid, "FREE"));
+        List<Map<String, Object>> reels = ctx.videosByUserId.getOrDefault(uid, List.of()).stream()
                 .map(v -> Map.<String, Object>of(
                         "id", v.getId(),
                         "title", v.getTitle() == null ? "Showreel" : v.getTitle(),
@@ -136,8 +236,17 @@ public class PlatformSocialController {
                 .toList();
         m.put("videos", reels);
         m.put("videosCount", reels.size());
+        m.put("availabilityLabel", u.getAvailabilityLabel());
+        List<Map<String, Object>> calDates = ctx.availByUserId.getOrDefault(uid, List.of()).stream()
+                .map(av -> Map.<String, Object>of(
+                        "date", av.getAvailableDate().toString(),
+                        "status", av.getStatus() == null ? "AVAILABLE" : av.getStatus(),
+                        "note", av.getNote() == null ? "" : av.getNote()
+                ))
+                .toList();
+        m.put("availabilityDates", calDates);
 
-        NetworkConnection activeConn = resolveActiveConnection(me, u);
+        NetworkConnection activeConn = ctx.activeConnByOtherId.get(uid);
         if (activeConn == null) {
             m.put("connectionStatus", "NONE");
             m.put("connectionRequestId", null);
@@ -157,17 +266,6 @@ public class PlatformSocialController {
             m.put("canChat", false);
         }
         return m;
-    }
-
-    private NetworkConnection resolveActiveConnection(UserAccount me, UserAccount other) {
-        List<NetworkConnection> between = networkConnectionRepository.findBetweenUsers(me, other);
-        return between.stream()
-                .filter(nc -> "ACCEPTED".equalsIgnoreCase(nc.getStatus()))
-                .findFirst()
-                .orElseGet(() -> between.stream()
-                        .filter(nc -> "PENDING".equalsIgnoreCase(nc.getStatus()))
-                        .findFirst()
-                        .orElse(null));
     }
 
     @PostMapping("/follow/{targetId}")
@@ -236,6 +334,7 @@ public class PlatformSocialController {
     public Map<String, Object> networkOverview(HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
 
+        DirectoryLookupContext ctx = buildLookupContext(me);
         List<NetworkConnection> accepted = networkConnectionRepository.findAcceptedForUser(me);
         Set<Long> connectedUserIds = new LinkedHashSet<>();
         List<Map<String, Object>> connections = new ArrayList<>();
@@ -246,7 +345,7 @@ public class PlatformSocialController {
                     || !connectedUserIds.add(other.getId())) {
                 continue;
             }
-            Map<String, Object> row = toMemberSummary(me, other);
+            Map<String, Object> row = toMemberSummary(me, other, ctx);
             row.put("connectionId", nc.getId());
             row.put("connectedAt", String.valueOf(nc.getRespondedAt() != null ? nc.getRespondedAt() : nc.getCreatedAt()));
             connections.add(row);
@@ -256,7 +355,7 @@ public class PlatformSocialController {
                 .findByRecipientAndStatusOrderByCreatedAtDesc(me, "PENDING").stream()
                 .filter(nc -> !connectedUserIds.contains(nc.getRequester().getId()))
                 .map(nc -> {
-                    Map<String, Object> row = toMemberSummary(me, nc.getRequester());
+                    Map<String, Object> row = toMemberSummary(me, nc.getRequester(), ctx);
                     row.put("requestId", nc.getId());
                     row.put("requestedAt", String.valueOf(nc.getCreatedAt()));
                     return row;
@@ -267,7 +366,7 @@ public class PlatformSocialController {
                 .findByRequesterAndStatusOrderByCreatedAtDesc(me, "PENDING").stream()
                 .filter(nc -> !connectedUserIds.contains(nc.getRecipient().getId()))
                 .map(nc -> {
-                    Map<String, Object> row = toMemberSummary(me, nc.getRecipient());
+                    Map<String, Object> row = toMemberSummary(me, nc.getRecipient(), ctx);
                     row.put("requestId", nc.getId());
                     row.put("requestedAt", String.valueOf(nc.getCreatedAt()));
                     return row;
@@ -283,7 +382,7 @@ public class PlatformSocialController {
                 .filter(u -> u.getRole() != UserRole.ADMIN && !u.isSuspended())
                 .filter(u -> u.getVerificationStatus() == VerificationStatus.APPROVED)
                 .filter(u -> !connectedUserIds.contains(u.getId()) && !pendingIds.contains(u.getId()))
-                .map(u -> toMemberSummary(me, u))
+                .map(u -> toMemberSummary(me, u, ctx))
                 .toList();
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -299,6 +398,159 @@ public class PlatformSocialController {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found."));
+        return connectAccounts(me, target);
+    }
+
+    @PostMapping("/network/connect-entity")
+    public Map<String, Object> requestEntityConnection(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
+        UserAccount me = sessionAuthService.requireUser(request);
+        if (body == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Target identifier is required.");
+        }
+        UserAccount target = resolveTargetUser(me, body);
+        Map<String, Object> res = new LinkedHashMap<>(connectAccounts(me, target));
+        res.put("targetUserId", target.getId());
+        res.put("targetName", target.getOrganizationName() != null && !target.getOrganizationName().isBlank()
+                ? target.getOrganizationName() : target.getFullName());
+        return res;
+    }
+
+    @PostMapping("/network/statuses")
+    public Map<String, Object> networkStatuses(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
+        UserAccount me = sessionAuthService.requireUser(request);
+        Map<Long, String> byUserId = new HashMap<>();
+        Long myId = me.getId();
+        for (NetworkConnection nc : networkConnectionRepository.findAll()) {
+            if (nc.getRequester() == null || nc.getRecipient() == null) continue;
+            Long reqId = nc.getRequester().getId();
+            Long recId = nc.getRecipient().getId();
+            Long otherId = myId.equals(reqId) ? recId : (myId.equals(recId) ? reqId : null);
+            if (otherId == null) continue;
+            String st = nc.getStatus();
+            if ("ACCEPTED".equalsIgnoreCase(st)) {
+                byUserId.put(otherId, "ACCEPTED");
+            } else if ("PENDING".equalsIgnoreCase(st) && !"ACCEPTED".equals(byUserId.get(otherId))) {
+                byUserId.put(otherId, myId.equals(reqId) ? "PENDING_SENT" : "PENDING_RECEIVED");
+            }
+        }
+
+        Map<String, String> userStatuses = new LinkedHashMap<>();
+        for (Long uid : parseLongList(body == null ? null : body.get("userIds"))) {
+            userStatuses.put(String.valueOf(uid), byUserId.getOrDefault(uid, "NONE"));
+        }
+        Map<String, String> talentStatuses = new LinkedHashMap<>();
+        for (Long tid : parseLongList(body == null ? null : body.get("talentIds"))) {
+            Long uid = resolveUserIdByTalentId(tid);
+            talentStatuses.put(String.valueOf(tid), uid == null ? "NONE" : byUserId.getOrDefault(uid, "NONE"));
+        }
+        Map<String, String> artistStatuses = new LinkedHashMap<>();
+        for (Long aid : parseLongList(body == null ? null : body.get("artistIds"))) {
+            Long uid = resolveUserIdByArtistId(aid);
+            artistStatuses.put(String.valueOf(aid), uid == null ? "NONE" : byUserId.getOrDefault(uid, "NONE"));
+        }
+        Map<String, String> bookingStatuses = new LinkedHashMap<>();
+        for (Long bid : parseLongList(body == null ? null : body.get("bookingIds"))) {
+            Long uid = resolveUserIdByBookingId(me, bid);
+            bookingStatuses.put(String.valueOf(bid), uid == null ? "NONE" : byUserId.getOrDefault(uid, "NONE"));
+        }
+        return Map.of(
+                "userStatuses", userStatuses,
+                "talentStatuses", talentStatuses,
+                "artistStatuses", artistStatuses,
+                "bookingStatuses", bookingStatuses
+        );
+    }
+
+    private List<Long> parseLongList(Object raw) {
+        if (!(raw instanceof Collection<?> col)) return List.of();
+        List<Long> out = new ArrayList<>();
+        for (Object item : col) {
+            Long v = parseNullableLong(item);
+            if (v != null) out.add(v);
+        }
+        return out;
+    }
+
+    private Optional<UserAccount> findUserByEmail(String emailRaw) {
+        String email = emailRaw == null ? "" : emailRaw.trim().toLowerCase(Locale.ROOT);
+        if (email.isEmpty()) return Optional.empty();
+        return userAccountRepository.findByEmailAndRole(email, UserRole.ACTOR)
+                .or(() -> userAccountRepository.findByEmailAndRole(email, UserRole.INFLUENCER))
+                .or(() -> userAccountRepository.findFirstByEmailIgnoreCase(email));
+    }
+
+    private Long resolveUserIdByTalentId(Long talentId) {
+        if (talentId == null || talentProfileRepository == null) return null;
+        return talentProfileRepository.findById(talentId)
+                .flatMap(tp -> findUserByEmail(tp.getAccountEmail()))
+                .map(UserAccount::getId)
+                .orElse(null);
+    }
+
+    private Long resolveUserIdByArtistId(Long artistId) {
+        if (artistId == null || artistProfileRepository == null) return null;
+        return artistProfileRepository.findById(artistId)
+                .flatMap(ap -> findUserByEmail(ap.getEmail()))
+                .map(UserAccount::getId)
+                .orElse(null);
+    }
+
+    private Long resolveUserIdByBookingId(UserAccount me, Long bookingId) {
+        if (bookingId == null || categoryVendorBookingRepository == null) return null;
+        return categoryVendorBookingRepository.findById(bookingId)
+                .map(b -> {
+                    boolean isVendor = b.getVendor() != null && b.getVendor().getId().equals(me.getId());
+                    UserAccount other = isVendor ? b.getOrganizer() : b.getVendor();
+                    return other == null ? null : other.getId();
+                })
+                .orElse(null);
+    }
+
+    private UserAccount resolveTargetUser(UserAccount me, Map<String, Object> body) {
+        Long targetUserId = parseNullableLong(body.get("targetUserId"));
+        if (targetUserId != null) {
+            return userAccountRepository.findById(targetUserId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found."));
+        }
+        Long talentId = parseNullableLong(body.get("talentId"));
+        if (talentId != null) {
+            Long uid = resolveUserIdByTalentId(talentId);
+            if (uid != null) {
+                return userAccountRepository.findById(uid)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Creator user account not found."));
+            }
+        }
+        Long artistId = parseNullableLong(body.get("artistId"));
+        if (artistId != null) {
+            Long uid = resolveUserIdByArtistId(artistId);
+            if (uid != null) {
+                return userAccountRepository.findById(uid)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Artist user account not found."));
+            }
+        }
+        Long cvBookingId = parseNullableLong(body.get("categoryVendorBookingId"));
+        if (cvBookingId != null) {
+            Long uid = resolveUserIdByBookingId(me, cvBookingId);
+            if (uid != null) {
+                return userAccountRepository.findById(uid)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking user account not found."));
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Member account not found for Mutual Connect.");
+    }
+
+    private static Long parseNullableLong(Object v) {
+        if (v == null) return null;
+        String s = String.valueOf(v).trim();
+        if (s.isEmpty() || "null".equalsIgnoreCase(s) || "undefined".equalsIgnoreCase(s)) return null;
+        try {
+            return Long.valueOf(s);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private Map<String, Object> connectAccounts(UserAccount me, UserAccount target) {
         if (me.getId().equals(target.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot connect with yourself.");
         }
@@ -402,12 +654,77 @@ public class PlatformSocialController {
     }
 
     private void requireMutualConnection(UserAccount me, UserAccount other) {
-        if (me.getId().equals(other.getId()) || !networkConnectionRepository.existsAcceptedBetween(me, other)) {
+        if (me.getId().equals(other.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot chat with yourself.");
+        }
+        List<NetworkConnection> between = networkConnectionRepository.findBetweenUsers(me, other);
+        boolean isBlocked = between.stream().anyMatch(nc -> "BLOCKED".equalsIgnoreCase(nc.getStatus()));
+        if (isBlocked) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Messaging is blocked between these accounts.");
+        }
+        if (!networkConnectionRepository.existsAcceptedBetween(me, other)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Both members must mutually accept a connection in My Network before chatting."
             );
         }
+    }
+
+    @GetMapping("/block-status/{otherUserId}")
+    public Map<String, Object> getBlockStatus(@PathVariable Long otherUserId, HttpServletRequest request) {
+        UserAccount me = sessionAuthService.requireUser(request);
+        UserAccount other = userAccountRepository.findById(otherUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
+        List<NetworkConnection> between = networkConnectionRepository.findBetweenUsers(me, other);
+        NetworkConnection blocked = between.stream()
+                .filter(nc -> "BLOCKED".equalsIgnoreCase(nc.getStatus()))
+                .findFirst().orElse(null);
+        boolean isBlocked = blocked != null;
+        boolean blockedByMe = isBlocked && blocked.getRequester() != null && blocked.getRequester().getId().equals(me.getId());
+        return Map.of(
+                "blocked", isBlocked,
+                "blockedByMe", blockedByMe,
+                "blockedByOther", isBlocked && !blockedByMe,
+                "otherUserId", otherUserId
+        );
+    }
+
+    @PostMapping("/block/{otherUserId}")
+    public Map<String, Object> blockUser(@PathVariable Long otherUserId, HttpServletRequest request) {
+        UserAccount me = sessionAuthService.requireUser(request);
+        if (me.getId().equals(otherUserId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block your own account.");
+        }
+        UserAccount other = userAccountRepository.findById(otherUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
+        List<NetworkConnection> between = networkConnectionRepository.findBetweenUsers(me, other);
+        NetworkConnection nc = between.isEmpty() ? new NetworkConnection() : between.get(0);
+        nc.setRequester(me);
+        nc.setRecipient(other);
+        nc.setStatus("BLOCKED");
+        nc.setRespondedAt(LocalDateTime.now());
+        networkConnectionRepository.save(nc);
+        return Map.of("blocked", true, "blockedByMe", true, "blockedByOther", false, "otherUserId", otherUserId);
+    }
+
+    @PostMapping("/unblock/{otherUserId}")
+    public Map<String, Object> unblockUser(@PathVariable Long otherUserId, HttpServletRequest request) {
+        UserAccount me = sessionAuthService.requireUser(request);
+        UserAccount other = userAccountRepository.findById(otherUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
+        List<NetworkConnection> between = networkConnectionRepository.findBetweenUsers(me, other);
+        NetworkConnection blocked = between.stream()
+                .filter(nc -> "BLOCKED".equalsIgnoreCase(nc.getStatus()))
+                .findFirst().orElse(null);
+        if (blocked != null) {
+            if (blocked.getRequester() == null || !blocked.getRequester().getId().equals(me.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the account that blocked can unblock.");
+            }
+            blocked.setStatus("ACCEPTED");
+            blocked.setRespondedAt(LocalDateTime.now());
+            networkConnectionRepository.save(blocked);
+        }
+        return Map.of("blocked", false, "blockedByMe", false, "blockedByOther", false, "otherUserId", otherUserId);
     }
 
     // ==================== SHARED CHAT ====================
@@ -418,15 +735,43 @@ public class PlatformSocialController {
         UserAccount other = userAccountRepository.findById(otherUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient not found."));
         requireMutualConnection(me, other);
-        return chatMessageRepository.findConversation(me, other).stream()
-                .map(m -> Map.<String, Object>of(
-                        "id", m.getId(),
-                        "senderId", m.getSender().getId(),
-                        "senderName", m.getSender().getFullName(),
-                        "messageText", m.getMessageText(),
-                        "sentAt", String.valueOf(m.getSentAt())
-                ))
-                .toList();
+        List<Map<String, Object>> list = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (ChatMessage m : chatMessageRepository.findConversation(me, other)) {
+            list.add(Map.<String, Object>of(
+                    "id", m.getId(),
+                    "senderId", m.getSender().getId(),
+                    "senderName", m.getSender().getFullName(),
+                    "messageText", m.getMessageText(),
+                    "sentAt", String.valueOf(m.getSentAt())
+            ));
+            seen.add(m.getSender().getId() + "::" + m.getMessageText());
+        }
+        UserAccount brandUser = me.getRole() == UserRole.BRAND ? me : (other.getRole() == UserRole.BRAND ? other : null);
+        UserAccount profUser = (me.getRole() == UserRole.ACTOR || me.getRole() == UserRole.INFLUENCER)
+                ? me : ((other.getRole() == UserRole.ACTOR || other.getRole() == UserRole.INFLUENCER) ? other : null);
+        if (brandUser != null && profUser != null && brandChatRepository != null && brandProfileRepository != null && talentProfileRepository != null) {
+            var bpOpt = brandProfileRepository.findByAccountEmailIgnoreCase(brandUser.getEmail());
+            var tpOpt = talentProfileRepository.findByAccountEmailIgnoreCase(profUser.getEmail());
+            if (bpOpt.isPresent() && tpOpt.isPresent()) {
+                for (com.talentplatform.brand.model.ChatMessage bm :
+                        brandChatRepository.findByBrandIdAndTalentIdOrderBySentAtAsc(bpOpt.get().getId(), tpOpt.get().getId())) {
+                    if (!"BRAND".equalsIgnoreCase(bm.getSenderType())) continue;
+                    String key = brandUser.getId() + "::" + bm.getMessage();
+                    if (seen.add(key)) {
+                        list.add(Map.<String, Object>of(
+                                "id", "brand-" + bm.getId(),
+                                "senderId", brandUser.getId(),
+                                "senderName", bpOpt.get().getBrandName() != null ? bpOpt.get().getBrandName() : brandUser.getFullName(),
+                                "messageText", bm.getMessage() == null ? "" : bm.getMessage(),
+                                "sentAt", String.valueOf(bm.getSentAt())
+                        ));
+                    }
+                }
+                list.sort(Comparator.comparing(m -> String.valueOf(m.get("sentAt"))));
+            }
+        }
+        return list;
     }
 
     @PostMapping("/chat")

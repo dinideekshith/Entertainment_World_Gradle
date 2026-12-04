@@ -4,6 +4,7 @@ import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.repository.CategoryVendorBookingRepository;
 import com.example.demo.repository.ProductionCoordinationRequestRepository;
+import com.example.demo.repository.ProfessionalAvailabilityRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.service.InvestorWorkspaceService;
 import in.sp.main.entity.*;
@@ -70,6 +71,9 @@ public class RecruiterDashboardController {
     private final com.example.demo.repository.FundraisingRequestRepository fundraisingRepo;
     private final SimplePdfExportService pdfExportService;
     private final ProfessionalTypeHelper profTypeHelper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ProfessionalAvailabilityRepository availabilityRepo;
 
     public RecruiterDashboardController(CastingCompanyRepository companyRepo,
                                       CastingProjectRepository projectRepo,
@@ -1077,6 +1081,7 @@ public class RecruiterDashboardController {
         String kwLc = keyword.toLowerCase(Locale.ROOT);
 
         List<ArtistProfile> matched = artistRepo.findAll().stream()
+                .filter(this::isPublicProfileVisible)
                 .filter(a -> profTypeHelper.matchesFilter(a, roleByEmail, professionalType))
                 .filter(a -> "All".equalsIgnoreCase(category)
                         || (a.getCategory() != null && a.getCategory().equalsIgnoreCase(category))
@@ -1217,6 +1222,7 @@ public class RecruiterDashboardController {
                 : (projects.isEmpty() ? null : projects.get(0));
 
         List<ArtistProfile> all = artistRepo.findAll().stream()
+                .filter(this::isPublicProfileVisible)
                 .filter(a -> profTypeHelper.matchesFilter(a, roleByEmail, professionalType))
                 .toList();
         List<ArtistProfile> candidates;
@@ -1796,6 +1802,13 @@ public class RecruiterDashboardController {
                 .collect(Collectors.joining(",")) + "]";
     }
 
+    private boolean isPublicProfileVisible(ArtistProfile a) {
+        if (a == null || a.getEmail() == null || a.getEmail().isBlank()) return true;
+        return userAccountRepo.findFirstByEmailIgnoreCase(a.getEmail())
+                .map(UserAccount::isPublicProfile)
+                .orElse(true);
+    }
+
     private Map<String, Object> toArtistView(ArtistProfile a, boolean contactUnlocked, boolean saved) {
         return toArtistView(a, contactUnlocked, saved, profTypeHelper.loadRoleByEmail());
     }
@@ -1832,6 +1845,21 @@ public class RecruiterDashboardController {
         m.put("saved", saved);
         m.put("email", contactUnlocked ? a.getEmail() : maskEmail(a.getEmail()));
         m.put("phone", contactUnlocked ? a.getPhone() : maskPhone(a.getPhone()));
+        UserAccount linkedUser = a.getEmail() == null ? null : userAccountRepo.findFirstByEmailIgnoreCase(a.getEmail()).orElse(null);
+        if (linkedUser != null && availabilityRepo != null) {
+            List<Map<String, Object>> calDates = availabilityRepo.findByUserOrderByAvailableDateAsc(linkedUser).stream()
+                    .map(av -> Map.<String, Object>of(
+                            "date", av.getAvailableDate().toString(),
+                            "status", av.getStatus() == null ? "AVAILABLE" : av.getStatus(),
+                            "note", av.getNote() == null ? "" : av.getNote()
+                    ))
+                    .toList();
+            m.put("availabilityDates", calDates);
+            m.put("availabilityLabel", linkedUser.getAvailabilityLabel());
+        } else {
+            m.put("availabilityDates", List.of());
+            m.put("availabilityLabel", linkedUser != null ? linkedUser.getAvailabilityLabel() : "Not specified");
+        }
         return m;
     }
 

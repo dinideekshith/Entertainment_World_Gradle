@@ -509,15 +509,17 @@ public class RazorpayPaymentService {
                 yield breakdown[2];
             }
             case "EVENT_PASS" -> {
+                int guestCount = Math.max(1, parseInt(metadata.get("guestCount"), 1));
                 if (payer.user() != null) {
                     int maxPasses = subscriptionService.maxEventPassesForUser(payer.user());
                     long activePasses = audienceBookingRepository.findByUserAccountOrderByIdDesc(payer.user()).stream()
                             .filter(b -> "EVENT_PASS".equalsIgnoreCase(b.getBookingType()) && !"CANCELLED_REFUNDED".equalsIgnoreCase(b.getStatus()))
-                            .count();
-                    if (activePasses >= maxPasses) {
+                            .mapToLong(this::extractGuestCount)
+                            .sum();
+                    if (activePasses + guestCount > maxPasses) {
                         throw new ResponseStatusException(
                                 HttpStatus.FORBIDDEN,
-                                "Event pass limit reached (" + activePasses + "/" + maxPasses + ") for your current plan. Upgrade your plan to book more passes."
+                                "Event pass limit exceeded (" + activePasses + " used + " + guestCount + " requested > " + maxPasses + " allowed for your plan). Upgrade your plan to book more passes."
                         );
                     }
                 }
@@ -525,7 +527,7 @@ public class RazorpayPaymentService {
                 if (eventId != null) {
                     Event ev = eventRepository.findById(eventId).orElse(null);
                     if (ev != null && ev.getPassPrice() != null && ev.getPassPrice().compareTo(BigDecimal.ZERO) > 0) {
-                        yield ev.getPassPrice().setScale(2, RoundingMode.HALF_UP);
+                        yield ev.getPassPrice().multiply(BigDecimal.valueOf(guestCount)).setScale(2, RoundingMode.HALF_UP);
                     }
                 }
                 yield requestedAmount;
@@ -687,7 +689,8 @@ public class RazorpayPaymentService {
                 booking.setAmount(tx.getAmountInr());
                 booking.setStatus("CONFIRMED");
                 booking.setTicketCode("EW-PASS-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
-                booking.setNotes(truncate("Razorpay Payment ID: " + tx.getRazorpayPaymentId(), 500));
+                String metaNotes = str(metadata.get("notes"));
+                booking.setNotes(truncate((metaNotes.isBlank() ? "" : metaNotes + " | ") + "Razorpay Payment ID: " + tx.getRazorpayPaymentId(), 4000));
                 booking.setCreatedAt(LocalDateTime.now());
                 UserAudienceBooking savedBooking = audienceBookingRepository.save(booking);
 
@@ -1069,6 +1072,15 @@ public class RazorpayPaymentService {
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    private long extractGuestCount(UserAudienceBooking b) {
+        if (b == null || b.getNotes() == null) return 1L;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Guests:\\s*(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(b.getNotes());
+        if (m.find()) {
+            try { return Math.max(1L, Long.parseLong(m.group(1))); } catch (NumberFormatException ignored) {}
+        }
+        return 1L;
     }
 
     private static Long parseLong(Object v) {

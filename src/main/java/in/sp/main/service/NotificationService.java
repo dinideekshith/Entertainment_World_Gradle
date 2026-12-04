@@ -63,20 +63,22 @@ public class NotificationService {
         notificationRepo.save(n);
 
         if (mailEnabled && recipientEmail != null && !recipientEmail.isBlank()) {
-            try {
-                Class<?> senderClass = Class.forName("org.springframework.mail.javamail.JavaMailSender");
-                Object mailSender = applicationContext.getBeanProvider(senderClass).getIfAvailable();
-                if (mailSender != null) {
-                    Class<?> msgClass = Class.forName("org.springframework.mail.SimpleMailMessage");
-                    Object msg = msgClass.getDeclaredConstructor().newInstance();
-                    msgClass.getMethod("setTo", String.class).invoke(msg, recipientEmail);
-                    msgClass.getMethod("setSubject", String.class).invoke(msg, "Entertainment World - " + title);
-                    msgClass.getMethod("setText", String.class).invoke(msg, message);
-                    senderClass.getMethod("send", msgClass).invoke(mailSender, msg);
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                try {
+                    Class<?> senderClass = Class.forName("org.springframework.mail.javamail.JavaMailSender");
+                    Object mailSender = applicationContext.getBeanProvider(senderClass).getIfAvailable();
+                    if (mailSender != null) {
+                        Class<?> msgClass = Class.forName("org.springframework.mail.SimpleMailMessage");
+                        Object msg = msgClass.getDeclaredConstructor().newInstance();
+                        msgClass.getMethod("setTo", String.class).invoke(msg, recipientEmail);
+                        msgClass.getMethod("setSubject", String.class).invoke(msg, "Entertainment World - " + title);
+                        msgClass.getMethod("setText", String.class).invoke(msg, message);
+                        senderClass.getMethod("send", msgClass).invoke(mailSender, msg);
+                    }
+                } catch (Exception ex) {
+                    log.warn("Optional email dispatch skipped for {}: {}", recipientEmail, ex.getMessage());
                 }
-            } catch (Exception ex) {
-                log.warn("Optional email dispatch skipped for {}: {}", recipientEmail, ex.getMessage());
-            }
+            });
         }
     }
 }

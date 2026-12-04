@@ -101,5 +101,8 @@
     document.querySelectorAll('[data-view="brand-campaigns"]').forEach(btn => {
         btn.addEventListener('click', loadBrandCampaigns);
     });
+    window.addEventListener('ew:events-sync', (ev) => {
+        if (ev?.detail?.view === 'brand-campaigns') loadBrandCampaigns();
+    });
     loadBrandCampaigns();
 })();

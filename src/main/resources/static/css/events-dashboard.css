@@ -1,0 +1,262 @@
+/* Event Management Dashboard - Professional Studio Theme */
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] {
+    background: #f6f3ed;
+    color: #141219;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .ew-navbar {
+    background: rgba(20, 18, 25, 0.96);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 20px rgba(20, 18, 25, 0.14);
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .ew-nav-links a {
+    padding: 0.35rem 0.65rem;
+    border-radius: 8px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .ew-nav-links a:hover {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+/* Sidebar Polish */
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .sidebar {
+    background: #ffffff;
+    border-right: 1px solid #e7e2d9;
+    box-shadow: 2px 0 18px rgba(20, 18, 25, 0.04);
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .sidebar-nav .nav-item {
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.86rem;
+    padding: 0.62rem 0.85rem;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .sidebar-nav .nav-item:hover {
+    background: #f8f5f0;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .sidebar-nav .nav-item.active {
+    background: linear-gradient(135deg, #141219 0%, #262133 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 14px rgba(20, 18, 25, 0.16);
+}
+
+/* Topbar */
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .studio-topbar {
+    background: #ffffff;
+    border: 1px solid #e7e2d9;
+    border-radius: 16px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 4px 16px rgba(20, 18, 25, 0.04);
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .studio-topbar h1 {
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0.35rem 0 0;
+    color: #141219;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .cta-glow-btn {
+    background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 0.6rem 1.25rem;
+    font-weight: 700;
+    font-size: 0.86rem;
+    box-shadow: 0 6px 18px rgba(225, 29, 72, 0.28);
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .cta-glow-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(225, 29, 72, 0.36);
+}
+
+/* KPI Grid & Cards */
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .kpi-grid {
+    gap: 0.9rem;
+    margin-bottom: 1.25rem;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .kpi-card {
+    background: #ffffff;
+    border: 1px solid #e7e2d9;
+    border-radius: 14px;
+    padding: 1rem 1.15rem;
+    box-shadow: 0 2px 10px rgba(20, 18, 25, 0.04);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: #d6cfc2;
+    box-shadow: 0 8px 22px rgba(20, 18, 25, 0.07);
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .kpi-card span {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b6675;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .kpi-card strong {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: #141219;
+    margin-top: 0.25rem;
+}
+
+/* Panels */
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .panel-card {
+    background: #ffffff;
+    border: 1px solid #e7e2d9;
+    border-radius: 16px;
+    padding: 1.35rem 1.5rem;
+    box-shadow: 0 4px 18px rgba(20, 18, 25, 0.04);
+    margin-bottom: 1.25rem;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .panel-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid #f1ece3;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .panel-header h2 {
+    font-size: 1.12rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: #141219;
+    margin: 0;
+}
+
+/* Tables */
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .table-wrap {
+    border: 1px solid #ece7de;
+    border-radius: 12px;
+    overflow-x: auto;
+    background: #ffffff;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .data-table th {
+    background: #faf8f4;
+    padding: 0.82rem 0.85rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: #5c5966;
+    border-bottom: 1px solid #e7e2d9;
+    white-space: nowrap;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .data-table td {
+    padding: 0.85rem;
+    vertical-align: middle;
+    border-bottom: 1px solid #f2eee6;
+    color: #1f1c26;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .data-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .data-table td:last-child {
+    white-space: normal;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] #client-enquiries-tbody td:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+/* Buttons */
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .btn-sm {
+    border-radius: 999px;
+    padding: 0.44rem 0.88rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.2;
+    transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .btn-sm:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .btn-primary {
+    box-shadow: 0 3px 10px rgba(225, 29, 72, 0.22);
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .btn-secondary {
+    background: #f5f2eb;
+    border: 1px solid #ded7c8;
+    color: #1c1924;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .btn-secondary:hover:not(:disabled) {
+    background: #ebe6dc;
+}
+
+/* Form Controls */
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .field-group label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #4a4654;
+    margin-bottom: 0.3rem;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .field-group input,
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .field-group select,
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .field-group textarea {
+    border: 1px solid #d9d3c7;
+    border-radius: 10px;
+    background: #fdfcfa;
+    padding: 0.58rem 0.8rem;
+    font-size: 0.88rem;
+    color: #141219;
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .field-group input:focus,
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .field-group select:focus,
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .field-group textarea:focus {
+    outline: none;
+    border-color: #e11d48;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+}
+
+/* Modals */
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .ew-modal-backdrop {
+    backdrop-filter: blur(4px);
+}
+
+body.vendor-shell[data-role="EVENT_MANAGEMENT"] .ew-modal-card {
+    border-radius: 18px;
+    border: 1px solid #e7e2d9;
+    box-shadow: 0 24px 64px rgba(20, 18, 25, 0.24);
+}
+
+@media (max-width: 768px) {
+    body.vendor-shell[data-role="EVENT_MANAGEMENT"] .studio-topbar {
+        padding: 1rem 1.1rem;
+    }
+    body.vendor-shell[data-role="EVENT_MANAGEMENT"] .panel-card {
+        padding: 1rem 1.1rem;
+    }
+}

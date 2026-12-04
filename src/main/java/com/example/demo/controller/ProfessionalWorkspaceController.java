@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import com.example.demo.service.AccountPreferenceAlertService;
 import com.example.demo.service.PortalBridgeService;
 import com.example.demo.service.RoleAuthService;
 import com.example.demo.service.SessionAuthService;
@@ -167,20 +168,47 @@ public class ProfessionalWorkspaceController {
         return portalBridgeService.toSessionUserMap(requireProfessional(request));
     }
 
+    private static String rejectIfLockedChanged(String existing, String incoming, String fieldLabel) {
+        String ex = existing == null ? "" : existing.trim();
+        String in = incoming == null ? "" : incoming.trim();
+        if (!ex.isEmpty() && !in.isEmpty() && !ex.equalsIgnoreCase(in)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, fieldLabel + " cannot be changed once saved.");
+        }
+        return ex.isEmpty() ? (in.isEmpty() ? null : in) : ex;
+    }
+
     @PutMapping("/profile")
     public Map<String, Object> updateProfile(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
-        String fullName = str(body.get("fullName"));
-        if (!fullName.isBlank()) me.setFullName(fullName);
-        String category = str(body.get("professionalCategory"));
-        if (!category.isBlank()) me.setProfessionalCategory(category);
-        if (body.containsKey("dateOfBirth")) me.setDateOfBirth(strOrNull(body.get("dateOfBirth")));
-        if (body.containsKey("experienceCategory")) me.setExperienceCategory(strOrNull(body.get("experienceCategory")));
-        if (body.containsKey("gender")) me.setGender(strOrNull(body.get("gender")));
+        if (body.containsKey("fullName")) {
+            String nextName = rejectIfLockedChanged(me.getFullName(), str(body.get("fullName")), "Full Name");
+            if (nextName != null) me.setFullName(nextName);
+        }
+        if (body.containsKey("professionalCategory")) {
+            String nextCat = rejectIfLockedChanged(me.getProfessionalCategory(), str(body.get("professionalCategory")), "Primary Category");
+            if (nextCat != null) me.setProfessionalCategory(nextCat);
+        }
+        if (body.containsKey("dateOfBirth")) {
+            me.setDateOfBirth(rejectIfLockedChanged(me.getDateOfBirth(), str(body.get("dateOfBirth")), "Date of Birth"));
+        }
+        String computedExp = computeExperienceFromDob(me.getDateOfBirth(), me.getActingStartAge());
+        if (computedExp != null) {
+            me.setExperienceCategory(computedExp);
+        } else if (body.containsKey("experienceCategory")) {
+            me.setExperienceCategory(strOrNull(body.get("experienceCategory")));
+        }
+        if (body.containsKey("gender")) {
+            me.setGender(rejectIfLockedChanged(me.getGender(), str(body.get("gender")), "Gender"));
+        }
         if (body.containsKey("phone")) me.setPhone(strOrNull(body.get("phone")));
         if (body.containsKey("city")) me.setCity(strOrNull(body.get("city")));
         if (body.containsKey("portfolioOrBio")) me.setPortfolioOrBio(strOrNull(body.get("portfolioOrBio")));
-        if (body.containsKey("availabilityLabel")) me.setAvailabilityLabel(str(body.get("availabilityLabel")));
+        List<ProfessionalAvailability> calDates = availabilityRepository.findByUserOrderByAvailableDateAsc(me);
+        if (!calDates.isEmpty()) {
+            me.setAvailabilityLabel(computeAvailabilityLabelFromCalendar(calDates));
+        } else if (body.containsKey("availabilityLabel")) {
+            me.setAvailabilityLabel(str(body.get("availabilityLabel")));
+        }
 
         UserAccount saved = userAccountRepository.save(me);
         portalBridgeService.syncProfessionalProfiles(saved);
@@ -296,6 +324,7 @@ public class ProfessionalWorkspaceController {
         item.setStatus(status);
         item.setNote(body.getOrDefault("note", "").trim());
         ProfessionalAvailability saved = availabilityRepository.save(item);
+        syncAvailabilityLabelFromCalendar(me);
         return Map.of("id", saved.getId(), "date", saved.getAvailableDate().toString(), "status", saved.getStatus(), "note", saved.getNote());
     }
 
@@ -304,7 +333,44 @@ public class ProfessionalWorkspaceController {
         UserAccount me = requireProfessional(request);
         availabilityRepository.findByUserAndAvailableDate(me, LocalDate.parse(date))
                 .ifPresent(availabilityRepository::delete);
+        syncAvailabilityLabelFromCalendar(me);
         return Map.of("deleted", true);
+    }
+
+    private void syncAvailabilityLabelFromCalendar(UserAccount me) {
+        List<ProfessionalAvailability> dates = availabilityRepository.findByUserOrderByAvailableDateAsc(me);
+        me.setAvailabilityLabel(computeAvailabilityLabelFromCalendar(dates));
+        userAccountRepository.save(me);
+    }
+
+    private String computeAvailabilityLabelFromCalendar(List<ProfessionalAvailability> dates) {
+        LocalDate today = LocalDate.now();
+        List<LocalDate> avail = dates.stream()
+                .filter(d -> d.getAvailableDate() != null && !d.getAvailableDate().isBefore(today))
+                .filter(d -> "AVAILABLE".equalsIgnoreCase(d.getStatus()))
+                .map(ProfessionalAvailability::getAvailableDate)
+                .sorted()
+                .toList();
+        List<LocalDate> blocked = dates.stream()
+                .filter(d -> d.getAvailableDate() != null && !d.getAvailableDate().isBefore(today))
+                .filter(d -> !"AVAILABLE".equalsIgnoreCase(d.getStatus()))
+                .map(ProfessionalAvailability::getAvailableDate)
+                .sorted()
+                .toList();
+        boolean todayBlocked = blocked.stream().anyMatch(d -> d.equals(today));
+        if (!avail.isEmpty()) {
+            LocalDate nextAvail = avail.get(0);
+            String plural = avail.size() == 1 ? "" : "s";
+            if (!todayBlocked && !nextAvail.isAfter(today.plusDays(7))) {
+                return "Available immediately (" + avail.size() + " open date" + plural + ")";
+            }
+            return "Available from " + nextAvail + " (" + avail.size() + " open date" + plural + ")";
+        }
+        if (!blocked.isEmpty()) {
+            String plural = blocked.size() == 1 ? "" : "s";
+            return "Currently booked (" + blocked.size() + " blocked date" + plural + ")";
+        }
+        return "No dates marked in calendar";
     }
 
     @GetMapping("/audition-invitations")
@@ -835,8 +901,44 @@ public class ProfessionalWorkspaceController {
                     m.put("budgetPerTalent", campaign != null ? campaign.getBudgetPerTalent() : BigDecimal.ZERO);
                     m.put("deliverables", campaign != null && campaign.getDeliverables() != null ? campaign.getDeliverables() : "");
                     m.put("message", r.getMessage() == null ? "" : r.getMessage());
+                    m.put("negotiatedPrice", r.getNegotiatedPrice());
+                    m.put("negotiationNote", r.getNegotiationNote() == null ? "" : r.getNegotiationNote());
                     m.put("status", r.getStatus().name());
                     m.put("sentAt", r.getSentAt() != null ? r.getSentAt().toLocalDate().toString() : "");
+                    Object brandUserIdObj = company.get("brandUserId");
+                    if (brandUserIdObj instanceof Long brandUserId && chatMessageRepository != null) {
+                        userAccountRepository.findById(brandUserId).ifPresent(brandUser -> {
+                            boolean isBlocked = false;
+                            boolean blockedByMe = false;
+                            if (networkConnectionRepository != null) {
+                                List<NetworkConnection> between = networkConnectionRepository.findBetweenUsers(me, brandUser);
+                                NetworkConnection blk = between.stream()
+                                        .filter(nc -> "BLOCKED".equalsIgnoreCase(nc.getStatus()))
+                                        .findFirst().orElse(null);
+                                if (blk != null) {
+                                    isBlocked = true;
+                                    blockedByMe = blk.getRequester() != null && blk.getRequester().getId().equals(me.getId());
+                                } else if (between.isEmpty()) {
+                                    NetworkConnection nc = new NetworkConnection();
+                                    nc.setRequester(brandUser);
+                                    nc.setRecipient(me);
+                                    nc.setStatus("ACCEPTED");
+                                    nc.setCreatedAt(LocalDateTime.now());
+                                    nc.setRespondedAt(LocalDateTime.now());
+                                    try { networkConnectionRepository.save(nc); } catch (Exception ignored) {}
+                                }
+                            }
+                            m.put("blocked", isBlocked);
+                            m.put("blockedByMe", blockedByMe);
+                            m.put("blockedByOther", isBlocked && !blockedByMe);
+                            List<ChatMessage> conv = chatMessageRepository.findConversation(me, brandUser);
+                            m.put("chatCount", conv.size());
+                            if (!conv.isEmpty()) {
+                                ChatMessage last = conv.get(conv.size() - 1);
+                                m.put("latestChatMessage", last.getSender().getFullName() + ": " + last.getMessageText());
+                            }
+                        });
+                    }
                     return m;
                 })
                 .toList();
@@ -868,6 +970,7 @@ public class ProfessionalWorkspaceController {
                 : (account != null && account.getOrganizationName() != null && !account.getOrganizationName().isBlank()
                         ? account.getOrganizationName() : "Brand Partner");
         m.put("brandId", brand.getId());
+        m.put("brandUserId", account != null ? account.getId() : null);
         m.put("brandName", brandName);
         m.put("legalEntityName", brand.getLegalEntityName() == null ? "" : brand.getLegalEntityName());
         m.put("companyType", brand.getCompanyType() == null ? "" : brand.getCompanyType());
@@ -889,28 +992,113 @@ public class ProfessionalWorkspaceController {
         return m;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ChatMessageRepository chatMessageRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private NetworkConnectionRepository networkConnectionRepository;
+
+    @jakarta.annotation.PostConstruct
+    public void ensureHireRequestStatusColumn() {
+        if (jdbcTemplate == null) return;
+        try {
+            jdbcTemplate.execute("ALTER TABLE hire_requests MODIFY COLUMN status VARCHAR(40) NOT NULL DEFAULT 'PENDING_RESPONSE'");
+        } catch (Exception ignored) {
+            // Ignored on non-MySQL dialects (e.g. H2 in tests)
+        }
+    }
+
     @PostMapping("/brand-invitations/{id}/respond")
-    public Map<String, Object> respondBrandInvitation(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+    public Map<String, Object> respondBrandInvitation(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         TalentProfile talent = talentRepo.findByAccountEmailIgnoreCase(me.getEmail())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Creator profile not found."));
         HireRequest hire = hireRequestRepo.findById(id)
                 .filter(r -> Objects.equals(r.getTalentId(), talent.getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand invitation not found."));
-        String action = body.getOrDefault("status", "ACCEPTED").toUpperCase(Locale.ROOT);
-        hire.setStatus("DECLINED".equals(action) ? HireRequestStatus.DECLINED : HireRequestStatus.ACCEPTED);
+        String action = String.valueOf(body.getOrDefault("status", "ACCEPTED")).trim().toUpperCase(Locale.ROOT);
+        if ("NEGOTIATING".equals(action) || "COUNTEROFFER".equals(action)) {
+            Object rawPrice = body.get("revisedPrice") != null ? body.get("revisedPrice")
+                    : (body.get("negotiatedPrice") != null ? body.get("negotiatedPrice") : body.get("counterOfferFee"));
+            BigDecimal revised;
+            try {
+                revised = rawPrice == null || String.valueOf(rawPrice).isBlank()
+                        ? BigDecimal.ZERO : new BigDecimal(String.valueOf(rawPrice).trim());
+            } catch (NumberFormatException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid revised price.");
+            }
+            if (revised.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Revised price must be greater than zero.");
+            }
+            String note = strOrNull(body.get("note"));
+            hire.setStatus(HireRequestStatus.NEGOTIATING);
+            hire.setNegotiatedPrice(revised);
+            hire.setNegotiationNote(note);
+        } else {
+            hire.setStatus("DECLINED".equals(action) ? HireRequestStatus.DECLINED : HireRequestStatus.ACCEPTED);
+        }
         HireRequest saved = hireRequestRepo.save(hire);
-        return Map.of("id", saved.getId(), "status", saved.getStatus().name());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", saved.getId());
+        out.put("status", saved.getStatus().name());
+        out.put("negotiatedPrice", saved.getNegotiatedPrice());
+        out.put("negotiationNote", saved.getNegotiationNote() == null ? "" : saved.getNegotiationNote());
+        return out;
     }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AccountPreferenceAlertService accountPreferenceAlertService;
 
     @PutMapping("/settings")
     public Map<String, Object> updateSettings(@RequestBody Map<String, Boolean> body, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
+        boolean prevEmailAlerts = me.isEmailAlerts();
+        boolean prevAuditionReminders = me.isAuditionReminders();
         if (body.containsKey("publicProfile")) me.setPublicProfile(Boolean.TRUE.equals(body.get("publicProfile")));
         if (body.containsKey("emailAlerts")) me.setEmailAlerts(Boolean.TRUE.equals(body.get("emailAlerts")));
         if (body.containsKey("auditionReminders")) me.setAuditionReminders(Boolean.TRUE.equals(body.get("auditionReminders")));
         UserAccount saved = userAccountRepository.save(me);
-        return portalBridgeService.toSessionUserMap(saved);
+
+        Map<String, Object> out = new LinkedHashMap<>(portalBridgeService.toSessionUserMap(saved));
+        List<String> msgs = new ArrayList<>();
+        if (accountPreferenceAlertService != null) {
+            if (!prevEmailAlerts && saved.isEmailAlerts()) {
+                Map<String, Object> digestRes = accountPreferenceAlertService.sendOpportunityDigestForUser(saved, true);
+                if (digestRes.get("message") != null) msgs.add(String.valueOf(digestRes.get("message")));
+            }
+            if (!prevAuditionReminders && saved.isAuditionReminders()) {
+                Map<String, Object> remRes = accountPreferenceAlertService.checkAuditionRemindersForUser(saved);
+                if (remRes.get("message") != null) msgs.add(String.valueOf(remRes.get("message")));
+            }
+        }
+        if (body.containsKey("publicProfile") && !saved.isPublicProfile()) {
+            msgs.add("Public Talent Profile hidden from Casting Director discovery.");
+        } else if (body.containsKey("publicProfile") && saved.isPublicProfile() && msgs.isEmpty()) {
+            msgs.add("Public Talent Profile is now visible to verified Casting Directors.");
+        }
+        if (!msgs.isEmpty()) out.put("actionMessage", String.join(" ", msgs));
+        return out;
+    }
+
+    @PostMapping("/settings/send-digest")
+    public Map<String, Object> triggerOpportunityDigest(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        if (accountPreferenceAlertService == null) {
+            return Map.of("sent", false, "message", "Alert service unavailable.");
+        }
+        return accountPreferenceAlertService.sendOpportunityDigestForUser(me, true);
+    }
+
+    @PostMapping("/settings/check-reminders")
+    public Map<String, Object> triggerAuditionReminders(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        if (accountPreferenceAlertService == null) {
+            return Map.of("checked", false, "message", "Reminder service unavailable.");
+        }
+        return accountPreferenceAlertService.checkAuditionRemindersForUser(me);
     }
 
     private UserAccount requireProfessional(HttpServletRequest request) {
@@ -926,6 +1114,24 @@ public class ProfessionalWorkspaceController {
         m.put("durationLabel", v.getDurationLabel());
         m.put("uploadedAt", v.getUploadedAt() != null ? v.getUploadedAt().toLocalDate().toString() : "");
         return m;
+    }
+
+    private static String computeExperienceFromDob(String dobStr, Integer actingStartAge) {
+        if (dobStr == null || dobStr.isBlank()) return null;
+        try {
+            LocalDate dob = LocalDate.parse(dobStr.trim());
+            int age = java.time.Period.between(dob, LocalDate.now()).getYears();
+            if (age < 0) return null;
+            int start = (actingStartAge != null && actingStartAge >= 1 && actingStartAge <= age)
+                    ? actingStartAge : Math.min(age, 18);
+            int years = Math.max(0, age - start);
+            if (years <= 1) return "Fresher (0-1 years)";
+            if (years <= 3) return "Intermediate (1-3 years)";
+            if (years <= 7) return "Experienced (3-7 years)";
+            return "Senior / Veteran (7+ years)";
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     private static String sanitizeFilename(String original, String fallback) {

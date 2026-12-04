@@ -89,6 +89,7 @@
     }
 
     function switchView(viewName) {
+        if (viewName === 'brand-invitations') viewName = 'event-invitations';
         document.querySelectorAll('.ew-nav-item[data-view]').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.view === viewName);
         });
@@ -100,6 +101,9 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
         if (['opportunities', 'applications', 'dashboard', 'audition-invitations', 'event-invitations', 'brand-invitations', 'casting-studios'].includes(viewName)) {
             refreshLiveWorkflow().catch(() => {});
+        }
+        if (viewName === 'network' || viewName === 'categories') {
+            reloadNetworkAndDirectory().catch(() => {});
         }
     }
 
@@ -225,15 +229,66 @@
         $('#profile-phone') && ($('#profile-phone').value = u.phone || '');
         $('#profile-city') && ($('#profile-city').value = u.city || '');
         $('#profile-dob') && ($('#profile-dob').value = u.dateOfBirth || '');
+        syncDobLockAndExperience(u);
         $('#profile-gender') && ($('#profile-gender').value = u.gender || '');
-        $('#profile-experience') && ($('#profile-experience').value = u.experienceCategory || '');
-        $('#profile-availability') && ($('#profile-availability').value = u.availabilityLabel || 'Available immediately');
+        syncBookingAvailabilityFromCalendar();
         $('#profile-bio') && ($('#profile-bio').value = u.portfolioOrBio || '');
 
         $('#setting-email-alerts') && ($('#setting-email-alerts').checked = Boolean(u.emailAlerts));
         $('#setting-audition-reminders') && ($('#setting-audition-reminders').checked = Boolean(u.auditionReminders));
         $('#setting-public-profile') && ($('#setting-public-profile').checked = Boolean(u.publicProfile));
     }
+
+    function calculateAgeFromDob(dobStr) {
+        if (!dobStr) return null;
+        const dob = new Date(`${dobStr}T00:00:00`);
+        if (Number.isNaN(dob.getTime())) return null;
+        const today = new Date();
+        let age = today.getFullYear() - dob.getFullYear();
+        const m = today.getMonth() - dob.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age -= 1;
+        return age;
+    }
+
+    function expectedExperienceFromYears(yearsExp) {
+        if (yearsExp <= 1) return 'Fresher (0-1 years)';
+        if (yearsExp <= 3) return 'Intermediate (1-3 years)';
+        if (yearsExp <= 7) return 'Experienced (3-7 years)';
+        return 'Senior / Veteran (7+ years)';
+    }
+
+    function lockOnceSaved(el, noteEl, hasValue) {
+        if (!el) return;
+        if ('readOnly' in el) el.readOnly = hasValue;
+        el.disabled = hasValue;
+        if (noteEl) noteEl.textContent = hasValue ? '(Locked)' : '(Locks after saving)';
+    }
+
+    function syncDobLockAndExperience(u) {
+        const dobEl = $('#profile-dob');
+        const expEl = $('#profile-experience');
+        const dobVal = (dobEl?.value || u?.dateOfBirth || '').trim();
+        lockOnceSaved($('#profile-full-name'), $('#profile-name-lock-note'), Boolean((u?.fullName || '').trim()));
+        lockOnceSaved($('#profile-category-input'), $('#profile-cat-lock-note'), Boolean((u?.professionalCategory || '').trim()));
+        lockOnceSaved(dobEl, $('#profile-dob-lock-note'), Boolean((u?.dateOfBirth || '').trim()));
+        lockOnceSaved($('#profile-gender'), $('#profile-gender-lock-note'), Boolean((u?.gender || '').trim()));
+        if (!expEl) return;
+        const age = calculateAgeFromDob(dobVal);
+        const startAge = Number(u?.actingStartAge || 0);
+        if (age !== null && age >= 0) {
+            const baselineStart = (startAge >= 1 && startAge <= age) ? startAge : Math.min(age, 18);
+            const expectedExp = expectedExperienceFromYears(Math.max(0, age - baselineStart));
+            Array.from(expEl.options).forEach((opt) => {
+                opt.disabled = !opt.value || opt.value !== expectedExp;
+            });
+            expEl.value = expectedExp;
+        } else {
+            Array.from(expEl.options).forEach((opt) => { opt.disabled = false; });
+            expEl.value = u?.experienceCategory || '';
+        }
+    }
+
+    $('#profile-dob')?.addEventListener('change', () => syncDobLockAndExperience(state.user || {}));
 
     function renderKpisAndUsage() {
         const ov = state.overview || {};
@@ -312,6 +367,41 @@
     $('#ew-photo-modal')?.addEventListener('click', (e) => { if (e.target === $('#ew-photo-modal')) $('#ew-photo-modal').hidden = true; });
 
     // ==================== AVAILABILITY CALENDAR ====================
+    function computeAvailabilitySummaryFromDates(dates) {
+        const list = Array.isArray(dates) ? dates : [];
+        const now = new Date();
+        const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const weekOut = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+        const weekIso = `${weekOut.getFullYear()}-${String(weekOut.getMonth() + 1).padStart(2, '0')}-${String(weekOut.getDate()).padStart(2, '0')}`;
+
+        const upcoming = list.filter((d) => d.date && d.date >= todayIso);
+        const avail = upcoming.filter((d) => String(d.status || '').toUpperCase() === 'AVAILABLE').map((d) => d.date).sort();
+        const blocked = upcoming.filter((d) => String(d.status || '').toUpperCase() !== 'AVAILABLE').map((d) => d.date).sort();
+        const todayBlocked = blocked.includes(todayIso);
+
+        if (avail.length) {
+            const nextAvail = avail[0];
+            const plural = avail.length === 1 ? '' : 's';
+            if (!todayBlocked && nextAvail <= weekIso) {
+                return `Available immediately (${avail.length} open date${plural})`;
+            }
+            return `Available from ${nextAvail} (${avail.length} open date${plural})`;
+        }
+        if (blocked.length) {
+            const plural = blocked.length === 1 ? '' : 's';
+            return `Currently booked (${blocked.length} blocked date${plural})`;
+        }
+        return 'No dates marked in calendar';
+    }
+
+    function syncBookingAvailabilityFromCalendar() {
+        const summary = computeAvailabilitySummaryFromDates(state.availabilityDates);
+        const el = $('#profile-availability');
+        if (el) el.value = summary;
+        if (state.user) state.user.availabilityLabel = summary;
+        return summary;
+    }
+
     function renderAvailabilityCalendar() {
         const base = new Date();
         base.setDate(1);
@@ -381,6 +471,7 @@
             const list = state.availabilityDates.filter((d) => d.status !== 'AVAILABLE');
             blockedList.innerHTML = list.length ? list.map((d) => `<span class="ew-date-pill blocked">${escapeHtml(d.date)}${d.note ? ' · ' + escapeHtml(d.note) : ''}</span>`).join('') : '<span class="ew-app-meta">None blocked</span>';
         }
+        syncBookingAvailabilityFromCalendar();
     }
 
     $('#avail-cal-prev')?.addEventListener('click', () => { state.filters.calMonthOffset -= 1; renderAvailabilityCalendar(); });
@@ -865,12 +956,55 @@
         el?.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', renderOpportunities);
     });
 
+    state.appsScope = state.appsScope || 'all';
+    function setAppsScope(scope) {
+        state.appsScope = scope || 'all';
+        document.querySelectorAll('[data-apps-scope]').forEach((c) => c.classList.toggle('active', c.dataset.appsScope === state.appsScope));
+        const sel = $('#apps-scope-select');
+        if (sel && sel.value !== state.appsScope) sel.value = state.appsScope;
+        const cSec = $('#apps-casting-section');
+        const aSec = $('#apps-auditions-section');
+        const eSec = $('#apps-events-section');
+        if (cSec) cSec.hidden = state.appsScope !== 'all' && state.appsScope !== 'casting';
+        if (aSec) aSec.hidden = state.appsScope !== 'all' && state.appsScope !== 'auditions';
+        if (eSec) eSec.hidden = state.appsScope !== 'all' && state.appsScope !== 'events';
+    }
+    document.querySelectorAll('[data-apps-scope]').forEach((chip) => {
+        chip.addEventListener('click', () => setAppsScope(chip.dataset.appsScope));
+    });
+    $('#apps-scope-select')?.addEventListener('change', (e) => setAppsScope(e.target.value));
+    $('#apps-unified-search')?.addEventListener('input', () => {
+        const q = ($('#apps-unified-search')?.value || '').trim().toLowerCase();
+        ['#all-applications-list', '#auditions-history-list', '#events-attended-history-list'].forEach((sel) => {
+            document.querySelectorAll(`${sel} > article`).forEach((card) => {
+                card.style.display = !q || card.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
+        });
+    });
+
+    function openCompanyProfileForApplication(companyId) {
+        if (!companyId) {
+            showToast('Company profile unavailable for this application.');
+            return;
+        }
+        window.EWCastingShowcase?.openStudioProfileById(Number(companyId), {
+            allowApply: true,
+            appliedProjectIds: new Set(state.applications.map((a) => String(a.backendProjectId))),
+            onApplied: async () => {
+                await Promise.all([loadApplications(), loadOverview()]);
+                renderOpportunities();
+                renderOverviewOpportunities();
+                renderAuditionCastingCalls();
+            }
+        }).catch((err) => showToast(err.message || 'Could not load company profile'));
+    }
+
     function renderApplicationsLists() {
         const recentBox = $('#recent-applications-list');
         if (recentBox) {
             const top = state.applications.slice(0, 4);
             recentBox.innerHTML = top.length ? top.map((a) => `
-                <article class="ew-app-card">
+                <article class="ew-app-card" ${a.companyId ? `data-company-id="${escapeHtml(a.companyId)}" style="cursor:pointer;" title="Click to view company profile"` : ''}>
                     <div class="ew-app-info">
                         <h3>${escapeHtml(a.title)} <span class="module-tag">${escapeHtml(a.category)}</span></h3>
                         <div class="ew-app-meta">${escapeHtml(a.company)} • ${escapeHtml(a.location)} • Applied ${escapeHtml(a.appliedAt)}</div>
@@ -878,6 +1012,9 @@
                     <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
                 </article>
             `).join('') : '<div class="ew-panel"><p>No casting applications yet. Browse live opportunities to apply.</p></div>';
+            recentBox.querySelectorAll('.ew-app-card[data-company-id]').forEach((card) => {
+                card.addEventListener('click', () => openCompanyProfileForApplication(card.dataset.companyId));
+            });
         }
         renderAllApplications();
     }
@@ -1133,7 +1270,7 @@
                 const st = String(a.status || '').toUpperCase();
                 const canWithdraw = !['CONFIRMED', 'CONTRACT_SIGNED', 'WITHDRAWN', 'REJECTED', 'OFFER_DECLINED'].includes(st);
                 return `
-                <article class="ew-app-card" style="flex-direction:column;align-items:stretch;">
+                <article class="ew-app-card" ${a.companyId ? `data-company-id="${escapeHtml(a.companyId)}" title="Click to view company profile"` : ''} style="flex-direction:column;align-items:stretch;${a.companyId ? 'cursor:pointer;' : ''}">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
                         <div class="ew-app-info" style="display:flex;gap:12px;align-items:center;">
                             ${a.projectPosterPath ? `<img src="${escapeHtml(a.projectPosterPath)}" alt="Poster" style="width:48px;height:48px;border-radius:10px;object-fit:cover;">` : ''}
@@ -1146,6 +1283,7 @@
                         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                             ${a.completed ? '<span class="ew-badge accepted">Completed</span>' : ''}
                             <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
+                            ${a.companyId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-company-btn" data-company-id="${escapeHtml(a.companyId)}">Company Profile</button>` : ''}
                             ${canWithdraw ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm withdraw-app-btn" data-app-id="${a.applicationId}">Withdraw</button>` : ''}
                         </div>
                     </div>
@@ -1153,6 +1291,18 @@
                 </article>`;
             }).join('') : '<div class="ew-panel"><p>No applications match this filter.</p></div>';
 
+            box.querySelectorAll('.ew-app-card[data-company-id]').forEach((card) => {
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('button, a')) return;
+                    openCompanyProfileForApplication(card.dataset.companyId);
+                });
+            });
+            box.querySelectorAll('.view-company-btn').forEach((btn) => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openCompanyProfileForApplication(btn.dataset.companyId);
+                });
+            });
             box.querySelectorAll('.withdraw-app-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     btn.disabled = true;
@@ -1201,40 +1351,81 @@
 
         $('#audition-inv-nav-badge') && ($('#audition-inv-nav-badge').textContent = String(pendingAud));
         $('#audition-inv-header-meta') && ($('#audition-inv-header-meta').textContent = `${pendingAud} Scheduled Auditions`);
-        $('#event-inv-nav-badge') && ($('#event-inv-nav-badge').textContent = String(pendingEv));
-        $('#event-inv-header-meta') && ($('#event-inv-header-meta').textContent = `${pendingEv} Pending RSVPs`);
+        $('#event-inv-nav-badge') && ($('#event-inv-nav-badge').textContent = String(pendingEv + pendingBr));
+        $('#event-inv-header-meta') && ($('#event-inv-header-meta').textContent = `${pendingEv + pendingBr} Pending (${pendingEv} Event • ${pendingBr} Brand)`);
         $('#brand-inv-nav-badge') && ($('#brand-inv-nav-badge').textContent = String(pendingBr));
         $('#brand-inv-header-meta') && ($('#brand-inv-header-meta').textContent = `${pendingBr} Pending Offers`);
     }
 
+    state.invScope = state.invScope || 'all';
+    state.filters = state.filters || {};
+    state.filters.mergedInvStatus = state.filters.mergedInvStatus || 'All';
+
+    function setInvScope(scope) {
+        state.invScope = scope || 'all';
+        document.querySelectorAll('[data-inv-scope]').forEach((c) => c.classList.toggle('active', c.dataset.invScope === state.invScope));
+        const sel = $('#merged-inv-scope-select');
+        if (sel && sel.value !== state.invScope) sel.value = state.invScope;
+        renderMergedInvitations();
+    }
+
+    document.querySelectorAll('[data-inv-scope]').forEach((chip) => {
+        chip.addEventListener('click', () => setInvScope(chip.dataset.invScope));
+    });
+    $('#merged-inv-scope-select')?.addEventListener('change', (e) => setInvScope(e.target.value));
+    $('#merged-inv-search')?.addEventListener('input', () => renderMergedInvitations());
+    document.querySelectorAll('[data-merged-inv-filter]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            state.filters.mergedInvStatus = chip.dataset.mergedInvFilter;
+            document.querySelectorAll('[data-merged-inv-filter]').forEach((c) => c.classList.toggle('active', c === chip));
+            renderMergedInvitations();
+        });
+    });
+
     function renderAuditionInvitations() {
         const box = $('#audition-invitations-list');
         if (!box) return;
+        const allAud = state.auditionInvitations || [];
+        const audSummaryEl = $('#audition-inv-summary');
+        if (audSummaryEl) {
+            const pend = allAud.filter((i) => ['SCHEDULED', 'INVITED'].includes(String(i.status || '').toUpperCase())).length;
+            const conf = allAud.filter((i) => ['CONFIRMED', 'ACCEPTED', 'ATTENDED'].includes(String(i.status || '').toUpperCase())).length;
+            const resch = allAud.filter((i) => ['RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(String(i.status || '').toUpperCase())).length;
+            const decl = allAud.filter((i) => ['CANCELLED', 'DECLINED', 'REJECTED'].includes(String(i.status || '').toUpperCase())).length;
+            audSummaryEl.innerHTML = `
+                <span class="module-tag">${allAud.length} Total Auditions</span>
+                <span class="module-tag">${pend} Pending</span>
+                <span class="module-tag">${conf} Confirmed</span>
+                <span class="module-tag">${resch} Reschedule</span>
+                <span class="module-tag">${decl} Declined</span>
+            `;
+        }
         const q = ($('#audition-inv-search')?.value || '').trim().toLowerCase();
         const mode = $('#audition-inv-mode')?.value || 'All';
         const statusFilter = state.filters.auditionStatus || 'All';
 
-        const filtered = state.auditionInvitations.filter((i) => {
+        const filtered = allAud.filter((i) => {
+            const st = String(i.status || '').toUpperCase();
             const mQ = !q || [i.title, i.studioName, i.roleName, i.locationOrLink].join(' ').toLowerCase().includes(q);
             const mM = mode === 'All' || String(i.auditionMode || '').toLowerCase().includes(mode.toLowerCase());
             const mS = statusFilter === 'All'
-                || (statusFilter === 'Pending' && i.status === 'SCHEDULED')
-                || (statusFilter === 'Accepted' && i.status === 'CONFIRMED')
-                || (statusFilter === 'Negotiating' && i.status === 'RESCHEDULED')
-                || (statusFilter === 'Declined' && i.status === 'CANCELLED');
+                || (statusFilter === 'Pending' && ['SCHEDULED', 'INVITED'].includes(st))
+                || (statusFilter === 'Accepted' && ['CONFIRMED', 'ACCEPTED', 'ATTENDED'].includes(st))
+                || (statusFilter === 'Negotiating' && ['RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(st))
+                || (statusFilter === 'Declined' && ['CANCELLED', 'DECLINED', 'REJECTED'].includes(st));
             return mQ && mM && mS;
         });
 
-        box.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No studio audition invitations scheduled yet.</p></div>';
+        box.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No studio audition invitations match your current filters.</p></div>';
         filtered.forEach((item) => {
             const loc = String(item.locationOrLink || '');
             const isOnlineLink = /^https?:\/\//i.test(loc);
             const card = document.createElement('article');
             card.className = 'ew-opp-card';
             card.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span class="module-tag">${escapeHtml(item.auditionMode || 'Audition')}</span>
-                    <span class="ew-badge audition">${escapeHtml(item.status)}</span>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="module-tag">🎬 ${escapeHtml(item.auditionMode || 'Audition')}</span>
+                    <span class="ew-badge ${typeof invBadgeClass === 'function' ? invBadgeClass(item.status) : 'audition'}">${escapeHtml(item.status)}</span>
                 </div>
                 <h3>${escapeHtml(item.title)} — ${escapeHtml(item.roleName)}</h3>
                 <div class="ew-app-meta">${escapeHtml(item.studioName)} • ${escapeHtml(item.auditionDate)} at ${escapeHtml(item.auditionTime)}</div>
@@ -1403,71 +1594,193 @@
     }
 
     function renderEventInvitations() {
-        const box = $('#event-invitations-list');
-        if (!box) return;
-        const q = ($('#event-inv-search')?.value || '').trim().toLowerCase();
-        const type = $('#event-inv-type')?.value || 'All';
-        const statusFilter = state.filters.eventStatus || 'All';
+        renderMergedInvitations();
+    }
 
-        const filtered = state.eventInvitations.filter((i) => {
-            const mQ = !q || [i.eventName, i.organizerName, i.location].join(' ').toLowerCase().includes(q);
-            const mT = type === 'All' || String(i.eventType || '').toLowerCase().includes(type.toLowerCase());
+    function renderBrandInvitations() {
+        renderMergedInvitations();
+    }
+
+    function invBadgeClass(st) {
+        const s = String(st || '').toUpperCase();
+        if (s === 'ACCEPTED' || s === 'CONFIRMED' || s === 'COMPLETED' || s === 'HIRED_IN_ESCROW') return 'accepted';
+        if (s === 'REJECTED' || s === 'DECLINED') return 'rejected';
+        if (s === 'NEGOTIATING' || s === 'COUNTEROFFER') return 'shortlisted';
+        return 'review';
+    }
+
+    function buildEventInvitationCard(item) {
+        const card = document.createElement('article');
+        card.className = 'ew-opp-card';
+        const fee = item.counterOfferFee != null ? item.counterOfferFee : item.offeredFee;
+        card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="module-tag">📅 Event • ${escapeHtml(item.eventType || 'Event')} • ${escapeHtml(item.bookingCode || '')}</span>
+                <span class="ew-badge ${invBadgeClass(item.status)}">${escapeHtml(item.status)}</span>
+            </div>
+            <h3>${escapeHtml(item.eventName)}</h3>
+            <div class="ew-app-meta">${escapeHtml(item.organizerName)} • ${escapeHtml(item.eventDate || 'TBA')} • ${escapeHtml(item.location || '')}</div>
+            <div class="ew-app-meta">Offered Fee: <strong>₹${Number(fee || 0).toLocaleString('en-IN')}</strong></div>
+            ${item.requirements ? `<p class="ew-app-note">${escapeHtml(item.requirements)}</p>` : ''}
+            ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
+            ${item.status === 'PENDING' ? `
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-ev-act="ACCEPTED">Accept</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-ev-neg>Counteroffer</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-ev-act="REJECTED">Decline</button>
+                </div>
+            ` : ''}
+            ${renderReviewBadgeOrAction('EVENT', item.id, Boolean(item.reviewEligible), item.eventName, `${item.organizerName} • ${item.eventDate}`)}
+        `;
+        card.querySelectorAll('[data-ev-act]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                await api(`/api/professional/event-invitations/${item.id}/respond`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: btn.dataset.evAct })
+                });
+                state.eventInvitations = await api('/api/professional/event-invitations');
+                updateInvitationBadges();
+                renderMergedInvitations();
+                renderApplicationsHistory();
+                await loadOverview();
+                showToast('Event booking response updated');
+            });
+        });
+        card.querySelector('[data-ev-neg]')?.addEventListener('click', () => openNegotiateModal(item));
+        bindReviewButtons(card);
+        return card;
+    }
+
+    function buildBrandInvitationCard(item) {
+        const card = document.createElement('article');
+        card.className = 'ew-opp-card';
+        const company = item.company || {};
+        const verifiedMark = company.verified ? ' <span class="ew-badge accepted" style="font-size:0.68rem;padding:2px 6px;">Verified</span>' : '';
+        card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="module-tag">🏷 Brand • ${escapeHtml(item.shootType || 'Brand Collab')}</span>
+                <span class="ew-badge ${item.blocked ? 'rejected' : invBadgeClass(item.status)}">${item.blocked ? 'BLOCKED' : escapeHtml(item.status)}</span>
+            </div>
+            <h3>${escapeHtml(item.campaignTitle)}</h3>
+            <div class="ew-app-meta">
+                <button type="button" class="ew-link-btn view-brand-btn" style="font-weight:700;padding:0;text-decoration:underline;cursor:pointer;" title="Click to view company details">${escapeHtml(item.brandName)}${verifiedMark}</button>
+                • ${escapeHtml(item.city || 'Remote')} • Budget: <strong>₹${Number(item.budgetPerTalent || 0).toLocaleString('en-IN')}</strong>
+            </div>
+            ${item.deliverables ? `<div class="ew-app-meta">Deliverables: ${escapeHtml(item.deliverables)}</div>` : ''}
+            ${Number(item.negotiatedPrice || 0) > 0 ? `<div class="ew-app-meta" style="color:#b45309;font-weight:700;">Negotiating Revised Price: ₹${Number(item.negotiatedPrice).toLocaleString('en-IN')}${item.negotiationNote ? ' — ' + escapeHtml(item.negotiationNote) : ''}</div>` : ''}
+            ${item.latestChatMessage ? `<div class="ew-app-meta" style="color:#0f766e;font-weight:600;">💬 ${escapeHtml(item.latestChatMessage)}</div>` : ''}
+            ${item.blocked ? `<div class="ew-app-meta" style="color:#b91c1c;font-weight:700;">🚫 ${item.blockedByMe ? 'Blocked by you' : 'Blocked by brand company'}</div>` : ''}
+            ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-brand-details-btn">Company Details</button>
+                ${(!item.blocked && company.brandUserId) ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-msg="${item.id}" data-ew-connect-user="${company.brandUserId}">🤝 Mutual Connect</button>` : ''}
+                ${(!item.blocked && (item.status === 'PENDING_RESPONSE' || item.status === 'NEGOTIATING')) ? `
+                    <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-br-act="ACCEPTED">Accept Offer</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-negotiate="${item.id}">Negotiate Price</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-act="DECLINED">Decline</button>
+                ` : ''}
+                ${(company.brandUserId && !item.blocked) ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-block="${company.brandUserId}">Block</button>` : ''}
+                ${(company.brandUserId && item.blockedByMe) ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-unblock="${company.brandUserId}">Unblock</button>` : ''}
+            </div>
+        `;
+        card.querySelectorAll('.view-brand-btn, .view-brand-details-btn').forEach((btn) => {
+            btn.addEventListener('click', () => openBrandCompanyModal(item));
+        });
+        card.querySelector('[data-br-msg]')?.addEventListener('click', (e) => {
+            const brandUserId = company.brandUserId;
+            if (!brandUserId) return;
+            window.EWWorkflowChat?.mutualConnect({ targetUserId: Number(brandUserId) }, e.currentTarget);
+        });
+        card.querySelector('[data-br-block]')?.addEventListener('click', async (e) => {
+            const uid = e.currentTarget.dataset.brBlock;
+            await api(`/api/platform/block/${uid}`, { method: 'POST' });
+            state.brandInvitations = await api('/api/professional/brand-invitations');
+            renderMergedInvitations();
+            showToast('Brand company blocked');
+        });
+        card.querySelector('[data-br-unblock]')?.addEventListener('click', async (e) => {
+            const uid = e.currentTarget.dataset.brUnblock;
+            await api(`/api/platform/unblock/${uid}`, { method: 'POST' });
+            state.brandInvitations = await api('/api/professional/brand-invitations');
+            renderMergedInvitations();
+            showToast('Brand company unblocked');
+        });
+        card.querySelector('[data-br-negotiate]')?.addEventListener('click', () => openBrandNegotiateModal(item));
+        card.querySelectorAll('[data-br-act]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                await api(`/api/professional/brand-invitations/${item.id}/respond`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: btn.dataset.brAct })
+                });
+                state.brandInvitations = await api('/api/professional/brand-invitations');
+                updateInvitationBadges();
+                renderMergedInvitations();
+                showToast('Brand collaboration response sent');
+            });
+        });
+        return card;
+    }
+
+    function renderMergedInvitations() {
+        const box = $('#merged-invitations-list');
+        if (!box) return;
+        const scope = state.invScope || 'all';
+        const q = ($('#merged-inv-search')?.value || '').trim().toLowerCase();
+        const statusFilter = state.filters.mergedInvStatus || 'All';
+
+        const evAll = state.eventInvitations || [];
+        const brAll = state.brandInvitations || [];
+
+        const summaryEl = $('#merged-inv-summary');
+        if (summaryEl) {
+            const totalPending = evAll.filter((i) => i.status === 'PENDING').length + brAll.filter((i) => i.status === 'PENDING_RESPONSE').length;
+            const totalNeg = evAll.filter((i) => i.status === 'COUNTEROFFER').length + brAll.filter((i) => i.status === 'NEGOTIATING').length;
+            const totalAcc = evAll.filter((i) => ['ACCEPTED', 'CONFIRMED'].includes(i.status)).length + brAll.filter((i) => ['ACCEPTED', 'HIRED_IN_ESCROW'].includes(i.status)).length;
+            summaryEl.innerHTML = `
+                <span class="module-tag">${evAll.length + brAll.length} Total (${evAll.length} Event • ${brAll.length} Brand)</span>
+                <span class="module-tag">${totalPending} Pending</span>
+                <span class="module-tag">${totalNeg} Negotiating</span>
+                <span class="module-tag">${totalAcc} Accepted</span>
+            `;
+        }
+
+        const matchedEvents = scope === 'brand' ? [] : evAll.filter((i) => {
+            const mQ = !q || [i.eventName, i.organizerName, i.location, i.eventType, i.requirements].join(' ').toLowerCase().includes(q);
             const mS = statusFilter === 'All'
                 || (statusFilter === 'Pending' && i.status === 'PENDING')
                 || (statusFilter === 'Accepted' && (i.status === 'ACCEPTED' || i.status === 'CONFIRMED'))
                 || (statusFilter === 'Completed' && (Boolean(i.completed) || i.status === 'COMPLETED'))
                 || (statusFilter === 'Negotiating' && i.status === 'COUNTEROFFER')
                 || (statusFilter === 'Declined' && i.status === 'REJECTED');
-            return mQ && mT && mS;
+            return mQ && mS;
         });
 
-        box.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No event booking invitations received yet.</p></div>';
-        filtered.forEach((item) => {
-            const card = document.createElement('article');
-            card.className = 'ew-opp-card';
-            const fee = item.counterOfferFee != null ? item.counterOfferFee : item.offeredFee;
-            card.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span class="module-tag">${escapeHtml(item.eventType)} • ${escapeHtml(item.bookingCode)}</span>
-                    <span class="ew-badge review">${escapeHtml(item.status)}</span>
-                </div>
-                <h3>${escapeHtml(item.eventName)}</h3>
-                <div class="ew-app-meta">${escapeHtml(item.organizerName)} • ${escapeHtml(item.eventDate)} • ${escapeHtml(item.location)}</div>
-                <div class="ew-app-meta">Offered Fee: <strong>₹${Number(fee || 0).toLocaleString('en-IN')}</strong></div>
-                ${item.requirements ? `<p class="ew-app-note">${escapeHtml(item.requirements)}</p>` : ''}
-                ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
-                ${item.status === 'PENDING' ? `
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
-                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-ev-act="ACCEPTED">Accept</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-ev-neg>Counteroffer</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-ev-act="REJECTED">Decline</button>
-                    </div>
-                ` : ''}
-                ${renderReviewBadgeOrAction('EVENT', item.id, Boolean(item.reviewEligible), item.eventName, `${item.organizerName} • ${item.eventDate}`)}
-            `;
-            card.querySelectorAll('[data-ev-act]').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    await api(`/api/professional/event-invitations/${item.id}/respond`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ status: btn.dataset.evAct })
-                    });
-                    state.eventInvitations = await api('/api/professional/event-invitations');
-                    updateInvitationBadges();
-                    renderEventInvitations();
-                    renderApplicationsHistory();
-                    await loadOverview();
-                    showToast('Event booking response updated');
-                });
-            });
-            card.querySelector('[data-ev-neg]')?.addEventListener('click', () => openNegotiateModal(item));
-            bindReviewButtons(card);
-            box.appendChild(card);
+        const matchedBrands = scope === 'event' ? [] : brAll.filter((i) => {
+            const mQ = !q || [i.brandName, i.campaignTitle, i.city, i.deliverables, i.shootType].join(' ').toLowerCase().includes(q);
+            const mS = statusFilter === 'All'
+                || (statusFilter === 'Pending' && i.status === 'PENDING_RESPONSE')
+                || (statusFilter === 'Accepted' && (i.status === 'ACCEPTED' || i.status === 'HIRED_IN_ESCROW'))
+                || (statusFilter === 'Completed' && i.status === 'COMPLETED')
+                || (statusFilter === 'Negotiating' && i.status === 'NEGOTIATING')
+                || (statusFilter === 'Declined' && i.status === 'DECLINED');
+            return mQ && mS;
         });
 
+        box.innerHTML = '';
+        if (!matchedEvents.length && !matchedBrands.length) {
+            box.innerHTML = '<div class="ew-panel"><p>No event or brand invitations match your current filters.</p></div>';
+        } else {
+            matchedBrands.forEach((item) => box.appendChild(buildBrandInvitationCard(item)));
+            matchedEvents.forEach((item) => box.appendChild(buildEventInvitationCard(item)));
+        }
+
+        const compBlock = $('#merged-completed-events-block');
+        if (compBlock) compBlock.hidden = scope === 'brand';
         const compEvBox = $('#completed-events-review-list');
         const compEvCount = $('#completed-events-count');
-        const completedEvents = (state.eventInvitations || []).filter((e) => e.reviewEligible || findMyReview('EVENT', e.id));
+        const completedEvents = evAll.filter((e) => e.reviewEligible || findMyReview('EVENT', e.id));
         if (compEvCount) compEvCount.textContent = `${completedEvents.length} Completed`;
         if (compEvBox) {
             compEvBox.innerHTML = completedEvents.length ? completedEvents.map((ev) => `
@@ -1483,67 +1796,6 @@
             `).join('') : '<div class="ew-panel"><p>Once an event you were booked for is marked Completed, you can rate and submit feedback here.</p></div>';
             bindReviewButtons(compEvBox);
         }
-    }
-
-    function renderBrandInvitations() {
-        const box = $('#brand-invitations-list');
-        if (!box) return;
-        const q = ($('#brand-inv-search')?.value || '').trim().toLowerCase();
-        const statusFilter = state.filters.brandStatus || 'All';
-
-        const filtered = state.brandInvitations.filter((i) => {
-            const mQ = !q || [i.brandName, i.campaignTitle, i.city, i.deliverables].join(' ').toLowerCase().includes(q);
-            const mS = statusFilter === 'All'
-                || (statusFilter === 'Pending' && i.status === 'PENDING_RESPONSE')
-                || (statusFilter === 'Accepted' && (i.status === 'ACCEPTED' || i.status === 'COMPLETED' || i.status === 'HIRED_IN_ESCROW'))
-                || (statusFilter === 'Declined' && i.status === 'DECLINED');
-            return mQ && mS;
-        });
-
-        box.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No brand collaboration invitations received yet.</p></div>';
-        filtered.forEach((item) => {
-            const card = document.createElement('article');
-            card.className = 'ew-opp-card';
-            const company = item.company || {};
-            const verifiedMark = company.verified ? ' ✓' : '';
-            card.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span class="module-tag">${escapeHtml(item.shootType)}</span>
-                    <span class="ew-badge shortlisted">${escapeHtml(item.status)}</span>
-                </div>
-                <h3>${escapeHtml(item.campaignTitle)}</h3>
-                <div class="ew-app-meta">
-                    <button type="button" class="ew-link-btn view-brand-btn" style="font-weight:700;padding:0;text-decoration:underline;cursor:pointer;" title="Click to view company details">${escapeHtml(item.brandName)}${verifiedMark}</button>
-                    • ${escapeHtml(item.city)} • Budget: ₹${Number(item.budgetPerTalent || 0).toLocaleString('en-IN')}
-                </div>
-                ${item.deliverables ? `<div class="ew-app-meta">Deliverables: ${escapeHtml(item.deliverables)}</div>` : ''}
-                ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-brand-details-btn">Company Details</button>
-                    ${item.status === 'PENDING_RESPONSE' ? `
-                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-br-act="ACCEPTED">Accept Offer</button>
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-br-act="DECLINED">Decline</button>
-                    ` : ''}
-                </div>
-            `;
-            card.querySelectorAll('.view-brand-btn, .view-brand-details-btn').forEach((btn) => {
-                btn.addEventListener('click', () => openBrandCompanyModal(item));
-            });
-            card.querySelectorAll('[data-br-act]').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    await api(`/api/professional/brand-invitations/${item.id}/respond`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ status: btn.dataset.brAct })
-                    });
-                    state.brandInvitations = await api('/api/professional/brand-invitations');
-                    updateInvitationBadges();
-                    renderBrandInvitations();
-                    showToast('Brand collaboration response sent');
-                });
-            });
-            box.appendChild(card);
-        });
     }
 
     function safeExternalUrl(raw) {
@@ -1603,7 +1855,7 @@
 
         const actions = $('#ew-inv-modal-actions');
         actions.innerHTML = '';
-        if (item.status === 'PENDING_RESPONSE') {
+        if (item.status === 'PENDING_RESPONSE' || item.status === 'NEGOTIATING') {
             [
                 { label: 'Accept Offer', status: 'ACCEPTED', cls: 'ew-btn-primary' },
                 { label: 'Decline', status: 'DECLINED', cls: 'ew-btn-outline' }
@@ -1627,6 +1879,32 @@
                 });
                 actions.appendChild(btn);
             });
+            const negBtn = document.createElement('button');
+            negBtn.type = 'button';
+            negBtn.className = 'ew-btn ew-btn-outline ew-btn-sm';
+            negBtn.textContent = 'Negotiate Price';
+            negBtn.addEventListener('click', () => openBrandNegotiateModal(item));
+            actions.appendChild(negBtn);
+        }
+        const brandUserId = c.brandUserId || item.company?.brandUserId;
+        if (brandUserId) {
+            const chatBtn = document.createElement('button');
+            chatBtn.type = 'button';
+            chatBtn.className = 'ew-btn ew-btn-outline ew-btn-sm';
+            chatBtn.textContent = 'Chat with Brand';
+            chatBtn.addEventListener('click', () => {
+                $('#ew-inv-modal').hidden = true;
+                openChatModal({
+                    id: brandUserId,
+                    fullName: name,
+                    role: 'BRAND',
+                    roleDisplayName: 'Brand Company',
+                    city: c.city || '',
+                    canChat: true,
+                    connectionStatus: 'ACCEPTED'
+                });
+            });
+            actions.appendChild(chatBtn);
         }
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
@@ -1653,6 +1931,7 @@
     }
 
     function openNegotiateModal(eventItem) {
+        state.activeInvType = 'EVENT';
         state.activeInvRef = eventItem;
         $('#ew-inv-modal-badge').textContent = eventItem.status;
         $('#ew-inv-modal-title').textContent = eventItem.eventName;
@@ -1660,6 +1939,21 @@
         $('#ew-inv-modal-body').innerHTML = `<p>Offered Fee: ₹${Number(eventItem.offeredFee || 0).toLocaleString('en-IN')}</p>`;
         $('#ew-inv-counter-fee').value = String(eventItem.offeredFee || '');
         $('#ew-inv-counter-note').value = '';
+        $('#ew-inv-negotiate-form').hidden = false;
+        $('#ew-inv-modal-actions').innerHTML = '';
+        $('#ew-inv-modal').hidden = false;
+    }
+
+    function openBrandNegotiateModal(brandItem) {
+        state.activeInvType = 'BRAND';
+        state.activeInvRef = brandItem;
+        $('#ew-inv-modal-badge').textContent = brandItem.status || 'NEGOTIATE';
+        $('#ew-inv-modal-title').textContent = brandItem.campaignTitle || 'Brand Collaboration';
+        $('#ew-inv-modal-subtitle').textContent = `${brandItem.brandName || 'Brand Partner'} • ${brandItem.city || 'Remote'}`;
+        const baseBudget = Number(brandItem.budgetPerTalent || 0);
+        $('#ew-inv-modal-body').innerHTML = `<p>Brand Budget: <strong>₹${baseBudget.toLocaleString('en-IN')}</strong></p>`;
+        $('#ew-inv-counter-fee').value = String(brandItem.negotiatedPrice || baseBudget || '');
+        $('#ew-inv-counter-note').value = brandItem.negotiationNote || '';
         $('#ew-inv-negotiate-form').hidden = false;
         $('#ew-inv-modal-actions').innerHTML = '';
         $('#ew-inv-modal').hidden = false;
@@ -1675,16 +1969,41 @@
         if (!state.activeInvRef) return;
         const feeVal = Number(String($('#ew-inv-counter-fee').value).replace(/[^0-9.]/g, '')) || 0;
         const note = $('#ew-inv-counter-note').value.trim();
-        await api(`/api/professional/event-invitations/${state.activeInvRef.id}/respond`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'COUNTEROFFER', counterOfferFee: feeVal, note })
-        });
-        $('#ew-inv-modal').hidden = true;
-        state.eventInvitations = await api('/api/professional/event-invitations');
-        updateInvitationBadges();
-        renderEventInvitations();
-        showToast('Counteroffer sent to organizer');
+        if (feeVal <= 0) {
+            showToast('Please enter a valid revised price');
+            return;
+        }
+        const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            if (state.activeInvType === 'BRAND') {
+                await api(`/api/professional/brand-invitations/${state.activeInvRef.id}/respond`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: 'NEGOTIATING', revisedPrice: feeVal, note })
+                });
+                $('#ew-inv-modal').hidden = true;
+                state.brandInvitations = await api('/api/professional/brand-invitations');
+                updateInvitationBadges();
+                renderBrandInvitations();
+                showToast('Revised price sent to brand company');
+                return;
+            }
+            await api(`/api/professional/event-invitations/${state.activeInvRef.id}/respond`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'COUNTEROFFER', counterOfferFee: feeVal, note })
+            });
+            $('#ew-inv-modal').hidden = true;
+            state.eventInvitations = await api('/api/professional/event-invitations');
+            updateInvitationBadges();
+            renderEventInvitations();
+            showToast('Counteroffer sent to organizer');
+        } catch (err) {
+            showToast(err.message || 'Could not send counteroffer');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
     });
 
     ['audition-inv-search', 'audition-inv-mode'].forEach((id) => {
@@ -1707,26 +2026,66 @@
         if (badge) badge.textContent = String(state.wishlist.length);
         if (!box) return;
         if (!state.wishlist.length) {
-            box.innerHTML = '<div class="ew-panel"><p>Your wishlist is empty. Save casting calls or brand campaigns from Opportunities.</p></div>';
+            box.innerHTML = '<div class="ew-panel" style="grid-column:1/-1;"><p>Your wishlist is empty. Save casting calls or brand campaigns from Opportunities.</p></div>';
             return;
         }
+        const appliedProjectIds = new Set(state.applications.map((a) => String(a.backendProjectId)));
+        const wishKeys = new Set(state.wishlist.map((w) => `${w.itemType}:${w.targetId}`));
         box.innerHTML = '';
         state.wishlist.forEach((item) => {
-            const card = document.createElement('article');
-            card.className = 'ew-app-card';
-            card.innerHTML = `
-                <div class="ew-app-info">
-                    <h3>${escapeHtml(item.title)} <span class="module-tag">${escapeHtml(item.itemType)}</span></h3>
-                    <div class="ew-app-meta">${escapeHtml(item.subtitle || '')}</div>
-                </div>
-                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm">Remove</button>
-            `;
-            card.querySelector('button').addEventListener('click', async () => {
-                await api(`/api/platform/wishlist/${item.id}`, { method: 'DELETE' });
-                state.wishlist = await api('/api/platform/wishlist');
-                renderWishlist();
-                renderOpportunities();
+            const opp = (state.opportunities || []).find((o) => {
+                const oType = o.sourceType === 'BRAND' ? 'BRAND_CAMPAIGN' : 'CASTING_PROJECT';
+                const oTarget = o.sourceType === 'BRAND' ? o.campaignId : o.backendProjectId;
+                return oType === item.itemType && String(oTarget) === String(item.targetId);
             });
+
+            const removeFromWishlist = async (btn) => {
+                if (btn) btn.disabled = true;
+                try {
+                    await api(`/api/platform/wishlist/${item.id}`, { method: 'DELETE' });
+                    state.wishlist = await api('/api/platform/wishlist');
+                    renderWishlist();
+                    renderOpportunities();
+                    renderOverviewOpportunities();
+                    renderAuditionCastingCalls();
+                    showToast('Removed from wishlist');
+                } catch (err) {
+                    if (btn) btn.disabled = false;
+                    showToast(err.message);
+                }
+            };
+
+            if (opp) {
+                const card = buildOpportunityCard(opp, appliedProjectIds, wishKeys);
+                const wishBtn = card.querySelector('.save-wish-btn');
+                if (wishBtn) {
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'ew-btn ew-btn-outline ew-btn-sm';
+                    removeBtn.textContent = 'Remove';
+                    removeBtn.addEventListener('click', () => removeFromWishlist(removeBtn));
+                    wishBtn.replaceWith(removeBtn);
+                }
+                box.appendChild(card);
+                return;
+            }
+
+            const isBrand = item.itemType === 'BRAND_CAMPAIGN';
+            const card = document.createElement('article');
+            card.className = 'ew-opp-card';
+            card.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <span class="module-tag">${escapeHtml(isBrand ? 'Brand Campaign' : 'Casting Call')}</span>
+                </div>
+                <h3>${escapeHtml(item.title)}</h3>
+                <div class="ew-app-meta">${escapeHtml(item.subtitle || '')}</div>
+                <p class="ew-app-note">Full opportunity details are currently unavailable or this opportunity has closed.</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm remove-wish-btn">Remove</button>
+                </div>
+            `;
+            const removeBtn = card.querySelector('.remove-wish-btn');
+            removeBtn?.addEventListener('click', () => removeFromWishlist(removeBtn));
             box.appendChild(card);
         });
     }
@@ -1754,6 +2113,10 @@
             const res = await api(`/api/platform/network/connect/${person.id}`, { method: 'POST' });
             await reloadNetworkAndDirectory();
             showToast(res.mutual ? `You and ${person.fullName} are now mutually connected! Chat unlocked.` : `Connection request sent to ${person.fullName}.`);
+            if (window.EWWorkflowChat) {
+                if (res.mutual) await window.EWWorkflowChat.openWith(person.id);
+                else await window.EWWorkflowChat.openConnect();
+            }
         } catch (err) {
             showToast(err.message || 'Could not send connection request');
         }
@@ -1779,29 +2142,82 @@
         }
     }
 
+    state.netTab = state.netTab || 'all';
+    document.querySelectorAll('[data-net-tab]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            state.netTab = chip.dataset.netTab || 'all';
+            document.querySelectorAll('[data-net-tab]').forEach((c) => c.classList.toggle('active', c === chip));
+            const rSec = $('#net-sec-requests');
+            const cSec = $('#net-sec-connections');
+            const dSec = $('#net-sec-discover');
+            if (rSec) rSec.hidden = state.netTab !== 'all' && state.netTab !== 'requests';
+            if (cSec) cSec.hidden = state.netTab !== 'all' && state.netTab !== 'connections';
+            if (dSec) dSec.hidden = state.netTab !== 'all' && state.netTab !== 'discover';
+        });
+    });
+    $('#network-search')?.addEventListener('input', () => renderDirectoryAndNetwork());
+    $('#network-role-filter')?.addEventListener('change', () => renderDirectoryAndNetwork());
+    $('#network-sort')?.addEventListener('change', () => renderDirectoryAndNetwork());
+
+    function netAvatarHtml(p) {
+        const initials = escapeHtml((p.fullName || 'M').slice(0, 2).toUpperCase());
+        return p.profilePhotoUrl
+            ? `<img src="${escapeHtml(p.profilePhotoUrl)}" alt="${escapeHtml(p.fullName)}" class="ew-net-avatar">`
+            : `<span class="ew-net-avatar ew-net-avatar-fallback">${initials}</span>`;
+    }
+
+    function sortPeople(list, sortKey) {
+        const arr = [...(list || [])];
+        if (sortKey === 'followers_asc') {
+            return arr.sort((a, b) => (a.followersCount || 0) - (b.followersCount || 0));
+        }
+        if (sortKey === 'likes_desc') {
+            return arr.sort((a, b) => (b.likesCount || 0) - (a.likesCount || 0));
+        }
+        if (sortKey === 'name_asc') {
+            return arr.sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
+        }
+        return arr.sort((a, b) => (b.followersCount || 0) - (a.followersCount || 0));
+    }
+
     function renderDirectoryAndNetwork() {
         const followingPeople = state.directory.filter((d) => d.following);
         const talentDirectory = state.directory.filter((d) => d.role === 'ACTOR' || d.role === 'INFLUENCER');
         const net = state.network || { connections: [], incomingRequests: [], outgoingRequests: [], discover: [] };
-        const connections = net.connections || [];
-        const incoming = net.incomingRequests || [];
-        const outgoing = net.outgoingRequests || [];
-        const discover = (net.discover && net.discover.length) ? net.discover : state.directory.filter((d) => d.connectionStatus === 'NONE');
+        const nq = ($('#network-search')?.value || '').trim().toLowerCase();
+        const nRole = $('#network-role-filter')?.value || 'all';
+        const nSort = $('#network-sort')?.value || 'followers_desc';
+        const matchNet = (p) => {
+            const mQ = !nq || [p.fullName, p.roleDisplayName, p.role, p.organizationName, p.professionalCategory, p.city].join(' ').toLowerCase().includes(nq);
+            const mR = nRole === 'all' || String(p.role || '').toUpperCase() === nRole;
+            return mQ && mR;
+        };
+        const connections = sortPeople((net.connections || []).filter(matchNet), nSort);
+        const rawIncoming = (net.incomingRequests && net.incomingRequests.length)
+            ? net.incomingRequests
+            : state.directory.filter((d) => d.connectionStatus === 'INCOMING_PENDING');
+        const incoming = sortPeople(rawIncoming.filter(matchNet), nSort);
+        const outgoing = sortPeople((net.outgoingRequests || []).filter(matchNet), nSort);
+        const discover = sortPeople(((net.discover && net.discover.length) ? net.discover : state.directory.filter((d) => d.connectionStatus === 'NONE')).filter(matchNet), nSort);
 
-        $('#network-nav-badge') && ($('#network-nav-badge').textContent = String(connections.length + incoming.length));
+        $('#network-nav-badge') && ($('#network-nav-badge').textContent = String((net.connections || []).length + rawIncoming.length));
         $('#network-connections-summary') && ($('#network-connections-summary').textContent = `${connections.length} Mutual Connection${connections.length === 1 ? '' : 's'}`);
         $('#network-pending-summary') && ($('#network-pending-summary').textContent = `${incoming.length} Incoming • ${outgoing.length} Sent`);
         $('#network-requests-summary') && ($('#network-requests-summary').textContent = `${incoming.length + outgoing.length} Pending`);
         $('#network-discover-summary') && ($('#network-discover-summary').textContent = `${discover.length} Members`);
+        $('#net-tab-req-count') && ($('#net-tab-req-count').textContent = String(incoming.length + outgoing.length));
+        $('#net-tab-conn-count') && ($('#net-tab-conn-count').textContent = String(connections.length));
+        $('#net-tab-disc-count') && ($('#net-tab-disc-count').textContent = String(discover.length));
         $('#categories-nav-badge') && ($('#categories-nav-badge').textContent = String(talentDirectory.length));
         $('#categories-following-summary') && ($('#categories-following-summary').textContent = `Following ${followingPeople.length} members`);
 
         const strip = $('#network-summary-strip');
         if (strip) {
             strip.innerHTML = `
-                <span class="module-tag">${connections.length} Connected (Chat Unlocked)</span>
-                <span class="module-tag">${incoming.length} Incoming Requests</span>
-                <span class="module-tag">${outgoing.length} Sent Pending</span>
+                <span class="module-tag">🤝 ${connections.length} Connected (Chat Unlocked)</span>
+                <span class="module-tag">📥 ${incoming.length} Incoming Requests</span>
+                <span class="module-tag">📤 ${outgoing.length} Sent Pending</span>
+                <span class="module-tag">🌐 ${discover.length} Discoverable Members</span>
             `;
         }
 
@@ -1813,31 +2229,54 @@
             } else {
                 incoming.forEach((p) => {
                     const card = document.createElement('article');
-                    card.className = 'ew-app-card';
+                    card.className = 'ew-net-card';
                     card.innerHTML = `
-                        <div class="ew-app-info">
-                            <h3>${escapeHtml(p.fullName)} <span class="module-tag">Incoming Request</span></h3>
-                            <div class="ew-app-meta">${escapeHtml(p.roleDisplayName || p.role)}${p.city ? ' • ' + escapeHtml(p.city) : ''}</div>
+                        <div class="ew-net-card-head">
+                            ${netAvatarHtml(p)}
+                            <div class="ew-net-card-info">
+                                <div class="ew-net-card-top">
+                                    <h3>${escapeHtml(p.fullName)}</h3>
+                                    <span class="ew-badge review">Incoming</span>
+                                </div>
+                                <div class="ew-app-meta">${escapeHtml(p.roleDisplayName || p.role)}${p.city ? ' • ' + escapeHtml(p.city) : ''}</div>
+                            </div>
                         </div>
-                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                            <button type="button" class="ew-btn ew-btn-primary ew-btn-sm accept-conn-btn">Accept</button>
+                        <div class="ew-net-card-actions">
+                            <button type="button" class="ew-btn ew-btn-primary ew-btn-sm accept-conn-btn">Accept Connection</button>
                             <button type="button" class="ew-btn ew-btn-outline ew-btn-sm decline-conn-btn">Decline</button>
                         </div>
                     `;
-                    card.querySelector('.accept-conn-btn').addEventListener('click', () => respondConnectionRequest(p.requestId, 'accept', p.fullName));
-                    card.querySelector('.decline-conn-btn').addEventListener('click', () => respondConnectionRequest(p.requestId, 'decline', p.fullName));
+                    card.querySelector('.accept-conn-btn').addEventListener('click', async (e) => {
+                        e.currentTarget.disabled = true;
+                        if (p.requestId) {
+                            await respondConnectionRequest(p.requestId, 'accept', p.fullName);
+                        } else {
+                            await sendConnectionRequest(p);
+                        }
+                    });
+                    card.querySelector('.decline-conn-btn').addEventListener('click', async (e) => {
+                        e.currentTarget.disabled = true;
+                        if (p.requestId) {
+                            await respondConnectionRequest(p.requestId, 'decline', p.fullName);
+                        }
+                    });
                     reqBox.appendChild(card);
                 });
                 outgoing.forEach((p) => {
                     const card = document.createElement('article');
-                    card.className = 'ew-app-card';
+                    card.className = 'ew-net-card';
                     card.innerHTML = `
-                        <div class="ew-app-info">
-                            <h3>${escapeHtml(p.fullName)} <span class="module-tag">Sent Request</span></h3>
-                            <div class="ew-app-meta">${escapeHtml(p.roleDisplayName || p.role)}${p.city ? ' • ' + escapeHtml(p.city) : ''} • Awaiting mutual acceptance before chat unlocks</div>
+                        <div class="ew-net-card-head">
+                            ${netAvatarHtml(p)}
+                            <div class="ew-net-card-info">
+                                <div class="ew-net-card-top">
+                                    <h3>${escapeHtml(p.fullName)}</h3>
+                                    <span class="ew-badge shortlisted">Sent</span>
+                                </div>
+                                <div class="ew-app-meta">${escapeHtml(p.roleDisplayName || p.role)}${p.city ? ' • ' + escapeHtml(p.city) : ''} • Awaiting mutual acceptance</div>
+                            </div>
                         </div>
-                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                            <span class="ew-badge review">Pending Acceptance</span>
+                        <div class="ew-net-card-actions">
                             <button type="button" class="ew-btn ew-btn-outline ew-btn-sm cancel-conn-btn">Withdraw</button>
                         </div>
                     `;
@@ -1857,17 +2296,24 @@
             netBox.innerHTML = connections.length ? '' : '<div class="ew-panel"><p>No mutual connections yet. Accept an incoming request or connect with a member below — chat unlocks once both members mutually accept.</p></div>';
             connections.forEach((p) => {
                 const card = document.createElement('article');
-                card.className = 'ew-app-card';
+                card.className = 'ew-net-card';
                 card.innerHTML = `
-                    <div class="ew-app-info net-profile-trigger" style="cursor:pointer;" title="Click to view profile">
-                        <h3 style="text-decoration:underline;text-decoration-color:rgba(190,18,60,0.35);text-underline-offset:3px;">${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span> <span class="ew-badge accepted">Connected ✓</span></h3>
-                        <div class="ew-app-meta">${escapeHtml(p.organizationName || p.professionalCategory || '')}${p.city ? ' • ' + escapeHtml(p.city) : ''} • ${p.followersCount} followers • ${p.likesCount || 0} likes</div>
+                    <div class="ew-net-card-head net-profile-trigger" style="cursor:pointer;" title="Click to view profile">
+                        ${netAvatarHtml(p)}
+                        <div class="ew-net-card-info">
+                            <div class="ew-net-card-top">
+                                <h3>${escapeHtml(p.fullName)}</h3>
+                                <span class="ew-badge accepted">Connected ✓</span>
+                            </div>
+                            <div class="ew-app-meta">${escapeHtml(p.roleDisplayName || p.role)}${p.city ? ' • ' + escapeHtml(p.city) : ''}</div>
+                            <div class="ew-app-meta">${p.followersCount || 0} followers • ${p.likesCount || 0} likes</div>
+                        </div>
                     </div>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-profile-btn">View Profile</button>
-                        <button type="button" class="ew-btn ${p.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm like-btn">${p.liked ? '♥ Liked' : '♡ Like'} (${p.likesCount || 0})</button>
+                    <div class="ew-net-card-actions">
+                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm chat-btn" data-ew-connect-user="${p.id}">🤝 Connected</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-profile-btn">Profile</button>
+                        <button type="button" class="ew-btn ${p.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm like-btn">${p.liked ? '♥' : '♡'} ${p.likesCount || 0}</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm follow-btn">${p.following ? 'Unfollow' : 'Follow'}</button>
-                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm chat-btn">Message</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm remove-conn-btn">Remove</button>
                     </div>
                 `;
@@ -1875,7 +2321,13 @@
                 card.querySelector('.view-profile-btn')?.addEventListener('click', () => openPersonModal(enrichPerson(p)));
                 card.querySelector('.like-btn').addEventListener('click', () => toggleLike(p));
                 card.querySelector('.follow-btn').addEventListener('click', () => toggleFollow(p));
-                card.querySelector('.chat-btn').addEventListener('click', () => openChatModal(p));
+                card.querySelector('.chat-btn').addEventListener('click', (e) => {
+                    if (window.EWWorkflowChat?.mutualConnect) {
+                        window.EWWorkflowChat.mutualConnect({ targetUserId: Number(p.id) }, e.currentTarget);
+                    } else {
+                        openChatModal(p);
+                    }
+                });
                 card.querySelector('.remove-conn-btn').addEventListener('click', () => removeNetworkConnection(p));
                 netBox.appendChild(card);
             });
@@ -1886,16 +2338,23 @@
             discBox.innerHTML = discover.length ? '' : '<div class="ew-panel"><p>All verified members are already in your network or pending requests.</p></div>';
             discover.forEach((p) => {
                 const card = document.createElement('article');
-                card.className = 'ew-app-card';
+                card.className = 'ew-net-card';
                 card.innerHTML = `
-                    <div class="ew-app-info net-profile-trigger" style="cursor:pointer;" title="Click to view profile">
-                        <h3 style="text-decoration:underline;text-decoration-color:rgba(190,18,60,0.35);text-underline-offset:3px;">${escapeHtml(p.fullName)} <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span></h3>
-                        <div class="ew-app-meta">${escapeHtml(p.organizationName || p.professionalCategory || '')}${p.city ? ' • ' + escapeHtml(p.city) : ''} • ${p.followersCount || 0} followers</div>
+                    <div class="ew-net-card-head net-profile-trigger" style="cursor:pointer;" title="Click to view profile">
+                        ${netAvatarHtml(p)}
+                        <div class="ew-net-card-info">
+                            <div class="ew-net-card-top">
+                                <h3>${escapeHtml(p.fullName)}</h3>
+                                <span class="module-tag">${escapeHtml(p.roleDisplayName || p.role)}</span>
+                            </div>
+                            <div class="ew-app-meta">${escapeHtml(p.organizationName || p.professionalCategory || '')}${p.city ? ' • ' + escapeHtml(p.city) : ''}</div>
+                            <div class="ew-app-meta">${p.followersCount || 0} followers</div>
+                        </div>
                     </div>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-profile-btn">View Profile</button>
-                        <button type="button" class="ew-btn ${p.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm follow-btn">${p.following ? 'Following ✓' : 'Follow'}</button>
+                    <div class="ew-net-card-actions">
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm connect-btn">Connect</button>
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-profile-btn">Profile</button>
+                        <button type="button" class="ew-btn ${p.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm follow-btn">${p.following ? 'Following ✓' : 'Follow'}</button>
                     </div>
                 `;
                 card.querySelector('.net-profile-trigger')?.addEventListener('click', () => openPersonModal(enrichPerson(p)));
@@ -1913,7 +2372,8 @@
             const plan = ($('#actor-dir-plan-filter')?.value || 'all').toLowerCase();
             const activeChip = document.querySelector('[data-cat-filter].active')?.dataset?.catFilter || 'all';
 
-            const filtered = talentDirectory.filter((d) => {
+            const dirSort = $('#actor-dir-sort')?.value || 'followers_desc';
+            const filtered = sortPeople(talentDirectory.filter((d) => {
                 const mQ = !q || [d.fullName, d.professionalCategory, d.city, d.bio].join(' ').toLowerCase().includes(q);
                 const mC = city === 'all' || String(d.city || '').toLowerCase().includes(city.toLowerCase());
                 const dPlan = String(d.planTier || 'FREE').toLowerCase();
@@ -1923,7 +2383,7 @@
                     || (activeChip === 'liked' && d.liked)
                     || (activeChip === 'with-reels' && Array.isArray(d.videos) && d.videos.length > 0);
                 return mQ && mC && mP && mChip;
-            });
+            }), dirSort);
 
             catBox.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No professionals match the current filters.</p></div>';
             filtered.forEach((p) => {
@@ -2029,17 +2489,29 @@
         const reels = Array.isArray(person.videos) ? person.videos : [];
         const body = $('#ew-person-modal-body');
         if (!body) return;
+        const availLabel = person.availabilityLabel || person.availability || '';
+        const calDates = Array.isArray(person.availabilityDates) ? person.availabilityDates : [];
         const details = [
             person.planTier ? `Plan: ${person.planTier}` : '',
             person.skills ? `Skills: ${person.skills}` : '',
             person.languages ? `Languages: ${person.languages}` : '',
             person.experience ? `Experience: ${person.experience}` : '',
-            person.availability ? `Availability: ${person.availability}` : ''
+            availLabel ? `Availability: ${availLabel}` : ''
         ].filter(Boolean);
+
+        const availCalendarHtml = calDates.length ? `
+            <div style="padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.22);background:rgba(15,23,42,0.04);">
+                <strong style="font-size:12px;display:block;margin-bottom:6px;">Availability Calendar (${calDates.length} marked dates)</strong>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    ${calDates.slice(0, 14).map((d) => `<span class="ew-date-pill ${String(d.status || '').toUpperCase() === 'AVAILABLE' ? 'available' : 'blocked'}">${escapeHtml(d.date)} · ${String(d.status || '').toUpperCase() === 'AVAILABLE' ? 'Available' : 'Blocked'}${d.note ? ' (' + escapeHtml(d.note) + ')' : ''}</span>`).join('')}
+                </div>
+            </div>
+        ` : '';
 
         body.innerHTML = `
             ${person.bio ? `<p style="margin:0;">${escapeHtml(person.bio)}</p>` : ''}
             ${details.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${details.map((d) => `<span class="module-tag">${escapeHtml(d)}</span>`).join('')}</div>` : ''}
+            ${availCalendarHtml}
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="ew-btn ${person.liked ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm modal-like-btn">${person.liked ? '♥ Liked' : '♡ Like'} (${person.likesCount || 0})</button>
                 <button type="button" class="ew-btn ${person.following ? 'ew-btn-primary' : 'ew-btn-outline'} ew-btn-sm modal-follow-btn">${person.following ? 'Following ✓' : 'Follow'}</button>
@@ -2088,7 +2560,7 @@
         }
     });
 
-    ['category-search', 'actor-dir-city-filter', 'actor-dir-plan-filter'].forEach((id) => {
+    ['category-search', 'actor-dir-city-filter', 'actor-dir-plan-filter', 'actor-dir-sort'].forEach((id) => {
         const el = document.getElementById(id);
         el?.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', renderDirectoryAndNetwork);
     });
@@ -2117,13 +2589,50 @@
         $('#ew-chat-name').textContent = person.fullName;
         $('#ew-chat-role').textContent = `${person.roleDisplayName || person.role}${person.city ? ' • ' + person.city : ''}`;
         $('#ew-chat-modal').hidden = false;
+        await syncChatBlockButton();
         try {
             await refreshActiveChat();
         } catch (err) {
-            $('#ew-chat-modal').hidden = true;
             showToast(err.message || 'Mutual connection required before chatting.');
         }
     }
+
+    async function syncChatBlockButton() {
+        const btn = $('#ew-chat-block-btn');
+        const form = $('#ew-chat-form');
+        const input = $('#ew-chat-input');
+        if (!btn || !state.activeChatPerson) return;
+        try {
+            const st = await api(`/api/platform/block-status/${state.activeChatPerson.id}`);
+            state.activeChatBlockStatus = st;
+            if (st.blocked) {
+                if (input) { input.disabled = true; input.placeholder = st.blockedByMe ? 'You blocked this account' : 'Blocked by this account'; }
+                if (form) form.querySelectorAll('button[type="submit"]').forEach((b) => { b.disabled = true; });
+                btn.hidden = !st.blockedByMe;
+                btn.textContent = 'Unblock';
+            } else {
+                if (input) { input.disabled = false; input.placeholder = 'Type a message...'; }
+                if (form) form.querySelectorAll('button[type="submit"]').forEach((b) => { b.disabled = false; });
+                btn.hidden = false;
+                btn.textContent = 'Block';
+            }
+        } catch (_) {
+            btn.hidden = false;
+            btn.textContent = 'Block';
+        }
+    }
+
+    $('#ew-chat-block-btn')?.addEventListener('click', async () => {
+        if (!state.activeChatPerson) return;
+        const isBlockedByMe = Boolean(state.activeChatBlockStatus?.blockedByMe);
+        await api(`/api/platform/${isBlockedByMe ? 'unblock' : 'block'}/${state.activeChatPerson.id}`, { method: 'POST' });
+        await syncChatBlockButton();
+        state.brandInvitations = await api('/api/professional/brand-invitations').catch(() => state.brandInvitations);
+        renderBrandInvitations();
+        showToast(isBlockedByMe ? 'Account unblocked' : 'Account blocked');
+        if (!isBlockedByMe) return;
+        await refreshActiveChat().catch(() => {});
+    });
 
     async function refreshActiveChat() {
         if (!state.activeChatPerson) return;
@@ -2155,6 +2664,10 @@
         });
         $('#ew-chat-input').value = '';
         await refreshActiveChat();
+        if (state.activeChatPerson?.role === 'BRAND') {
+            state.brandInvitations = await api('/api/professional/brand-invitations').catch(() => state.brandInvitations);
+            renderBrandInvitations();
+        }
     });
 
     // ==================== NOTIFICATIONS & ANNOUNCEMENTS ====================
@@ -2831,7 +3344,7 @@
     ['setting-email-alerts', 'setting-audition-reminders', 'setting-public-profile'].forEach((id) => {
         document.getElementById(id)?.addEventListener('change', async () => {
             try {
-                state.user = await api('/api/professional/settings', {
+                const res = await api('/api/professional/settings', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -2840,11 +3353,36 @@
                         publicProfile: Boolean($('#setting-public-profile')?.checked)
                     })
                 });
-                showToast('Preferences saved');
+                state.user = res;
+                showToast(res.actionMessage || 'Preferences saved');
+                state.notifications = await api('/api/professional/notifications').catch(() => state.notifications);
+                renderNotifications();
             } catch (err) {
                 showToast(err.message);
             }
         });
+    });
+
+    document.getElementById('btn-send-digest-now')?.addEventListener('click', async () => {
+        try {
+            const res = await api('/api/professional/settings/send-digest', { method: 'POST' });
+            showToast(res.message || 'Opportunity digest checked');
+            state.notifications = await api('/api/professional/notifications').catch(() => state.notifications);
+            renderNotifications();
+        } catch (err) {
+            showToast(err.message);
+        }
+    });
+
+    document.getElementById('btn-check-reminders-now')?.addEventListener('click', async () => {
+        try {
+            const res = await api('/api/professional/settings/check-reminders', { method: 'POST' });
+            showToast(res.message || 'Audition reminders checked');
+            state.notifications = await api('/api/professional/notifications').catch(() => state.notifications);
+            renderNotifications();
+        } catch (err) {
+            showToast(err.message);
+        }
     });
 
     // ==================== INITIAL DATA HYDRATION ====================
@@ -2999,6 +3537,64 @@
         renderNotifications();
         renderComplaints();
         renderCareerTools();
+        startRealtimeSync();
+    }
+
+    function startRealtimeSync() {
+        if (window._ewRealtimeTimer) return;
+        let tick = 0;
+        let lastNetSig = '';
+        let lastChatSig = '';
+        window._ewRealtimeTimer = setInterval(async () => {
+            if (document.hidden || !state.user) return;
+            tick += 1;
+            try {
+                const activePanel = document.querySelector('.ew-view.active')?.dataset?.viewPanel || '';
+                if (activePanel === 'network' || activePanel === 'categories' || tick % 3 === 0) {
+                    const [net, dir] = await Promise.all([
+                        api('/api/platform/network').catch(() => null),
+                        api('/api/platform/directory').catch(() => null)
+                    ]);
+                    if (net && dir) {
+                        const sig = `${(net.incomingRequests || []).length}:${(net.outgoingRequests || []).length}:${(net.connections || []).length}:${(net.discover || []).length}`;
+                        state.network = net;
+                        state.directory = dir;
+                        if (sig !== lastNetSig || activePanel === 'network') {
+                            lastNetSig = sig;
+                            renderDirectoryAndNetwork();
+                        }
+                    }
+                }
+                const chatModal = $('#ew-chat-modal');
+                if (chatModal && !chatModal.hidden && state.activeChatPerson) {
+                    const msgs = await api(`/api/platform/chat/${state.activeChatPerson.id}`).catch(() => null);
+                    if (Array.isArray(msgs)) {
+                        const chatSig = `${msgs.length}:${msgs[msgs.length - 1]?.id || ''}`;
+                        if (chatSig !== lastChatSig) {
+                            lastChatSig = chatSig;
+                            await refreshActiveChat();
+                        }
+                    }
+                    await syncChatBlockButton();
+                } else {
+                    lastChatSig = '';
+                }
+                if (activePanel === 'event-invitations' || tick % 3 === 0) {
+                    const [evs, brs, notifs] = await Promise.all([
+                        api('/api/professional/event-invitations').catch(() => null),
+                        api('/api/professional/brand-invitations').catch(() => null),
+                        api('/api/professional/notifications').catch(() => null)
+                    ]);
+                    if (evs) state.eventInvitations = evs;
+                    if (brs) state.brandInvitations = brs;
+                    if (notifs) { state.notifications = notifs; renderNotifications(); }
+                    updateInvitationBadges();
+                    if (activePanel === 'event-invitations') renderMergedInvitations();
+                }
+            } catch (_) {
+                // Ignore transient polling errors
+            }
+        }, 4000);
     }
 
     if (window.EWAuth) {

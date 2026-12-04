@@ -241,7 +241,6 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
-        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.INFLUENCER);
         String phone = trimOrNull(phoneRaw);
 
         UserAccount account = new UserAccount(fullName, email, password, UserRole.INFLUENCER);
@@ -308,7 +307,6 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
-        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.USER);
         String phone = trimOrNull(phoneRaw);
 
         UserAccount account = new UserAccount(fullName, email, password, UserRole.USER);
@@ -419,7 +417,6 @@ public class RoleAuthService {
             return error(HttpStatus.BAD_REQUEST, ex.getReason());
         }
 
-        emailOtpService.consumeVerifiedEmailOtp(email, UserRole.INVESTOR);
         String phone = trimOrNull(phoneRaw);
 
         String storedDoc = null;

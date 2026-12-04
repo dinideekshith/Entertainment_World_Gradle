@@ -203,9 +203,16 @@
                     ${a.status === 'APPLIED' ? `<button type="button" class="btn-sm btn-secondary p6-app-act" data-id="${a.id}" data-status="SHORTLISTED">Shortlist</button>` : ''}
                     ${(a.status === 'APPLIED' || a.status === 'SHORTLISTED') ? `<button type="button" class="btn-sm btn-primary p6-app-act" data-id="${a.id}" data-status="SELECTED" data-fee="${a.proposedFee}">Select &amp; Book</button>` : ''}
                     ${(a.status === 'APPLIED' || a.status === 'SHORTLISTED') ? `<button type="button" class="btn-sm btn-danger p6-app-act" data-id="${a.id}" data-status="REJECTED">Reject</button>` : ''}
+                    ${a.professionalId ? `<button type="button" class="btn-sm btn-secondary p6-connect" data-ew-connect-user="${a.professionalId}">🤝 Mutual Connect</button>` : ''}
                 </td>
             </tr>
         `).join('');
+
+        tbody.querySelectorAll('.p6-connect').forEach(btn => {
+            btn.addEventListener('click', () => {
+                window.EWWorkflowChat?.mutualConnect({ targetUserId: Number(btn.dataset.ewConnectUser) }, btn);
+            });
+        });
 
         tbody.querySelectorAll('.p6-app-act').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -244,9 +251,16 @@
                     ${b.status === 'CONFIRMED' ? `<button type="button" class="btn-sm btn-secondary p6-bk-contract" data-id="${b.id}">Issue Contract</button>` : ''}
                     ${b.status === 'CONFIRMED' ? `<button type="button" class="btn-sm btn-secondary p6-bk-act" data-id="${b.id}" data-act="COMPLETE">Complete</button>` : ''}
                     ${(b.status === 'PENDING' || b.status === 'CONFIRMED' || b.status === 'COUNTEROFFER') ? `<button type="button" class="btn-sm btn-danger p6-bk-act" data-id="${b.id}" data-act="CANCEL">Cancel</button>` : ''}
+                    ${b.professionalId ? `<button type="button" class="btn-sm btn-secondary p6-connect" data-ew-connect-user="${b.professionalId}">🤝 Mutual Connect</button>` : ''}
                 </td>
             </tr>
         `).join('');
+
+        tbody.querySelectorAll('.p6-connect').forEach(btn => {
+            btn.addEventListener('click', () => {
+                window.EWWorkflowChat?.mutualConnect({ targetUserId: Number(btn.dataset.ewConnectUser) }, btn);
+            });
+        });
 
         tbody.querySelectorAll('.p6-bk-act').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -290,6 +304,9 @@
         setTimeout(loadAll, 500);
         document.querySelectorAll('[data-view="prof-bookings"]').forEach(el => {
             el.addEventListener('click', () => setTimeout(loadAll, 150));
+        });
+        window.addEventListener('ew:events-sync', (ev) => {
+            if (ev?.detail?.view === 'prof-bookings') loadAll();
         });
     });
 })();

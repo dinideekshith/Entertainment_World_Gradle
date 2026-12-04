@@ -217,7 +217,7 @@
                 <div class="card-actions">
                     <button class="button light" data-wishlist="${t.id}">♡ Add to wishlist</button>
                     <button class="button secondary" data-invite="${t.id}">Send Collaboration Request</button>
-                    <button class="button" data-message="${t.id}">Message</button>
+                    <button class="button" data-message="${t.id}" data-ew-connect-talent="${t.id}">🤝 Mutual Connect</button>
                 </div>
             </article>
         `;
@@ -260,7 +260,7 @@
             };
         });
         root.querySelectorAll('[data-message]').forEach((b) => {
-            b.onclick = () => openChat(b.dataset.message);
+            b.onclick = () => window.EWWorkflowChat?.mutualConnect({ talentId: Number(b.dataset.message) }, b);
         });
     }
 

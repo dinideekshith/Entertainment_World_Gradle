@@ -12,6 +12,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
     Optional<UserAccount> findByEmailAndRole(String email, UserRole role);
 
+    Optional<UserAccount> findFirstByEmailIgnoreCase(String email);
+
     boolean existsByEmailAndRole(String email, UserRole role);
 
     List<UserAccount> findByRoleInOrderByIdDesc(Collection<UserRole> roles);
