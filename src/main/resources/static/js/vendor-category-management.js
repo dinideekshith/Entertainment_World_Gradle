@@ -379,6 +379,7 @@
             // KPIs & Trend Sparklines
             if ($('mc-kpi-bookings')) $('mc-kpi-bookings').textContent = data.totalBookings ?? 0;
             if ($('mc-kpi-earnings')) $('mc-kpi-earnings').textContent = money(data.totalEarnings || 0);
+            fetchCombinedBookingRequests().catch(() => {});
             const trends = data.monthlyTrends || [];
             renderSparkline('mc-chart-bookings', trends.map((t) => t.bookings), '#e11d48', '#fda4af');
             renderSparkline('mc-chart-earnings', trends.map((t) => t.earnings), '#10b981', '#6ee7b7');
@@ -1010,37 +1011,90 @@
         }
     }
 
+    async function fetchCombinedBookingRequests() {
+        const [allBookings, venueEnquiries] = await Promise.all([
+            api('/api/vendor/multi/bookings').catch(() => []),
+            api('/api/vendor/enquiries').catch(() => [])
+        ]);
+        const bookingPendingStatuses = new Set(['NEW_REQUEST', 'PENDING', 'UNDER_REVIEW', 'ENQUIRY', 'NEW']);
+        const enquiryPendingStatuses = new Set(['NEW', 'UNDER_REVIEW', 'PENDING']);
+
+        const pendingBookings = (Array.isArray(allBookings) ? allBookings : []).filter((r) =>
+            bookingPendingStatuses.has(String(r.status || '').toUpperCase()));
+
+        const pendingEnquiries = (Array.isArray(venueEnquiries) ? venueEnquiries : [])
+            .filter((e) => enquiryPendingStatuses.has(String(e.status || '').toUpperCase()))
+            .map((e) => ({
+                id: e.id,
+                source: 'VENUE_ENQUIRY',
+                bookingCode: e.enquiryCode || `ENQ-${e.id}`,
+                categoryKey: 'VENUE',
+                categoryName: 'Venue & Marriage Hall',
+                serviceTitle: e.venueName || 'Venue Enquiry',
+                venueId: e.venueId,
+                customerName: e.customerName,
+                customerEmail: e.customerEmail,
+                customerMobile: e.customerMobile,
+                eventName: e.eventName,
+                eventType: e.eventType,
+                guestCount: e.guestCount,
+                eventDate: e.eventDate,
+                endDate: e.eventEndDate,
+                meetingScheduledAt: e.meetingScheduledAt,
+                meetingLinkOrPlace: e.meetingLinkOrPlace,
+                requirements: e.message,
+                amount: Number(e.budget || 0),
+                status: e.status || 'NEW'
+            }));
+
+        const rows = [...pendingEnquiries, ...pendingBookings];
+        const enqBadge = $('enq-badge');
+        if (enqBadge) {
+            enqBadge.dataset.combinedCount = String(rows.length);
+            enqBadge.textContent = String(rows.length);
+            enqBadge.hidden = rows.length === 0;
+        }
+        return rows;
+    }
+    window.EWMCRefreshRequestsBadge = fetchCombinedBookingRequests;
+
     async function loadBookingRequests() {
         const host = $('mc-booking-requests-table');
         if (!host) return;
         try {
-            const [all, studios] = await Promise.all([
-                api('/api/vendor/multi/bookings'),
+            const [rows, studios] = await Promise.all([
+                fetchCombinedBookingRequests(),
                 (window.EWCastingShowcase ? window.EWCastingShowcase.fetchStudios(false).catch(() => []) : Promise.resolve([]))
             ]);
-            const rows = all.filter((r) => ['NEW_REQUEST', 'PENDING', 'UNDER_REVIEW', 'ENQUIRY'].includes(String(r.status || '').toUpperCase()));
             if (!rows.length) {
                 host.innerHTML = '<p style="color:#6E6A85;">No pending booking requests right now.</p>';
                 return;
             }
             host.innerHTML = `<table class="vp-table">
-                <thead><tr><th>Code</th><th>Category</th><th>Service</th><th>Client</th><th>Dates &amp; Meeting Details</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Code</th><th>Category</th><th>Service / Venue</th><th>Client</th><th>Dates &amp; Meeting Details</th><th>Budget / Amount</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
                     ${rows.map((r) => {
+                        const st = String(r.status || '').toUpperCase();
                         const emailLower = String(r.customerEmail || '').trim().toLowerCase();
                         const studio = (studios || []).find((s) =>
                             String(s.companyEmail || '').trim().toLowerCase() === emailLower
                             || String(s.companyName || '').trim().toLowerCase() === String(r.customerName || '').trim().toLowerCase());
                         return `<tr>
-                        <td><strong>${esc(r.bookingCode)}</strong></td>
+                        <td><strong>${esc(r.bookingCode)}</strong>${r.source === 'VENUE_ENQUIRY' ? '<br><small style="color:#7C3AED;">Venue Enquiry</small>' : ''}</td>
                         <td>${esc(r.categoryName)}</td>
-                        <td><strong>${esc(r.serviceTitle)}</strong></td>
-                        <td>${esc(r.customerName)}${studio ? `<br><button type="button" class="vp-btn-outline mc-req-studio-btn" data-sid="${studio.id}" style="padding:2px 8px;font-size:0.72rem;margin-top:4px;">Explore Company →</button>` : ''}</td>
-                        <td>${esc(r.eventDate || '-')}${r.endDate ? ` → ${esc(r.endDate)}` : ''}${r.projectLocation ? `<br><small>📍 ${esc(r.projectLocation)}</small>` : ''}${r.meetingScheduledAt ? `<br><small>📅 Meet: ${esc(r.meetingScheduledAt.replace('T', ' ').slice(0, 16))}</small>` : ''}${r.meetingLinkOrPlace ? `<br><small>🔗 ${formatLinkInline(r.meetingLinkOrPlace)}</small>` : ''}${r.requirements ? `<br><small style="color:#475569;">${esc(r.requirements).slice(0, 90)}</small>` : ''}</td>
+                        <td><strong>${esc(r.serviceTitle)}</strong>${r.eventName ? `<br><small>🎬 ${esc(r.eventName)}</small>` : ''}</td>
+                        <td>${esc(r.customerName)}${r.customerEmail ? `<br><small style="color:#64748b;">${esc(r.customerEmail)}</small>` : ''}${studio ? `<br><button type="button" class="vp-btn-outline mc-req-studio-btn" data-sid="${studio.id}" style="padding:2px 8px;font-size:0.72rem;margin-top:4px;">Explore Company →</button>` : ''}</td>
+                        <td>${esc(r.eventDate || '-')}${r.endDate ? ` → ${esc(r.endDate)}` : ''}${r.guestCount ? ` · ${r.guestCount} guests` : ''}${r.projectLocation ? `<br><small>📍 ${esc(r.projectLocation)}</small>` : ''}${r.meetingScheduledAt ? `<br><small>📅 Meet: ${esc(r.meetingScheduledAt.replace('T', ' ').slice(0, 16))}</small>` : ''}${r.meetingLinkOrPlace ? `<br><small>🔗 ${formatLinkInline(r.meetingLinkOrPlace)}</small>` : ''}${r.requirements ? `<br><small style="color:#475569;">${esc(r.requirements).slice(0, 90)}</small>` : ''}</td>
                         <td><strong>${money(r.amount)}</strong></td>
-                        <td><span class="vp-status-pill pending">${esc(r.status)}</span></td>
-                        <td>
-                            ${r.source === 'CATEGORY_BOOKING' ? `<button type="button" class="vp-btn-primary mc-req-send-quote" data-id="${r.id}" style="padding:5px 10px;font-size:0.76rem;">Send Quote</button>` : `<button type="button" class="vp-btn-outline" data-jump="enquiries" style="padding:5px 10px;font-size:0.76rem;">Venue Enquiry</button>`}
+                        <td><span class="vp-status-pill ${statusPillClass(r.status)}">${esc(r.status)}</span></td>
+                        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                            ${r.source === 'CATEGORY_BOOKING' ? `<button type="button" class="vp-btn-primary mc-req-send-quote" data-id="${r.id}" style="padding:5px 10px;font-size:0.76rem;">Send Quote</button>` : ''}
+                            ${r.source === 'VENUE_ENQUIRY' ? `
+                                ${st !== 'UNDER_REVIEW' ? `<button type="button" class="vp-btn-outline mc-venq-review" data-id="${r.id}" style="padding:5px 9px;font-size:0.75rem;">Review</button>` : ''}
+                                <button type="button" class="vp-btn-primary mc-venq-quote" data-id="${r.id}" style="padding:5px 10px;font-size:0.75rem;">Send Quote</button>
+                                <button type="button" class="vp-btn-outline mc-venq-reject" data-id="${r.id}" style="padding:5px 9px;font-size:0.75rem;color:#dc2626;border-color:#fca5a5;">Reject</button>
+                            ` : ''}
+                            ${r.source !== 'CATEGORY_BOOKING' && r.source !== 'VENUE_ENQUIRY' ? `<button type="button" class="vp-btn-outline" data-jump="bookings" style="padding:5px 10px;font-size:0.76rem;">Manage Booking</button>` : ''}
                         </td>
                     </tr>`; }).join('')}
                 </tbody>
@@ -1057,6 +1111,56 @@
                 btn.addEventListener('click', () => {
                     const row = rows.find((x) => String(x.id) === btn.dataset.id && x.source === 'CATEGORY_BOOKING');
                     if (row) openCategoryQuoteModal(row);
+                });
+            });
+            host.querySelectorAll('.mc-venq-review').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/vendor/enquiries/${btn.dataset.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status: 'UNDER_REVIEW' })
+                        });
+                        await loadBookingRequests();
+                    } catch (err) {
+                        btn.disabled = false;
+                        alert(err.message);
+                    }
+                });
+            });
+            host.querySelectorAll('.mc-venq-reject').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/vendor/enquiries/${btn.dataset.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status: 'REJECTED' })
+                        });
+                        await loadBookingRequests();
+                    } catch (err) {
+                        btn.disabled = false;
+                        alert(err.message);
+                    }
+                });
+            });
+            host.querySelectorAll('.mc-venq-quote').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const row = rows.find((x) => String(x.id) === btn.dataset.id && x.source === 'VENUE_ENQUIRY');
+                    if (!row) return;
+                    if (window.EWVendorDashboard?.openSection) {
+                        await window.EWVendorDashboard.openSection('quotations');
+                    } else {
+                        switchToView('quotations');
+                    }
+                    const setVal = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
+                    setVal('qt-enq-id', row.id);
+                    setVal('qt-venue', row.venueId || '');
+                    setVal('qt-name', row.customerName || '');
+                    setVal('qt-email', row.customerEmail || '');
+                    setVal('qt-mobile', row.customerMobile || '');
+                    setVal('qt-date', row.eventDate || '');
+                    setVal('qt-rental', row.amount || 50000);
+                    document.getElementById('qt-rental')?.dispatchEvent(new Event('input', { bubbles: true }));
                 });
             });
         } catch (err) {

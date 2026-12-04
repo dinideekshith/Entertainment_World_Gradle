@@ -242,9 +242,15 @@
         </div>`;
       return;
     }
+    const scrollRightPaneTop = () => {
+      const mainPane = document.querySelector('.dash-main');
+      if (mainPane && mainPane.scrollTop > 0) mainPane.scrollTop = 0;
+      if (window.scrollY > 0) window.scrollTo(0, 0);
+    };
     state.activeSection = sec;
     state.selectedArtistIds.clear();
     document.querySelectorAll('.side-link').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
+    scrollRightPaneTop();
     try {
       if (sec === 'dashboard') await renderDashboardHome();
       else if (sec === 'post-project') renderPostProject();
@@ -274,6 +280,7 @@
     } catch (err) {
       showDashError('Unable to Load Section', err);
     }
+    scrollRightPaneTop();
   };
 
   // ================= 1. DASHBOARD OVERVIEW + KPIs + CHARTS =================

@@ -194,8 +194,12 @@
 
             const enqBadge = document.getElementById('enq-badge');
             if (enqBadge) {
-                if (d.pendingEnquiries > 0) { enqBadge.textContent = d.pendingEnquiries; enqBadge.hidden = false; }
-                else { enqBadge.hidden = true; }
+                if (typeof window.EWMCRefreshRequestsBadge === 'function') {
+                    window.EWMCRefreshRequestsBadge().catch(() => {});
+                } else if (!enqBadge.dataset.combinedCount) {
+                    if (d.pendingEnquiries > 0) { enqBadge.textContent = d.pendingEnquiries; enqBadge.hidden = false; }
+                    else { enqBadge.hidden = true; }
+                }
             }
 
             document.getElementById('ov-recent-enquiries').innerHTML = (d.recentEnquiries || []).length
