@@ -38,14 +38,17 @@ public class SubscriptionGuardService {
     public void requireCampaignSlot(Long brandId) {
         BrandProfile profile = profile(brandId);
         long active = campaigns.findByBrandId(brandId).stream()
-                .filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus()) || "ACCEPTING_APPLICATIONS".equalsIgnoreCase(c.getStatus()))
+                .filter(c -> "LIVE".equalsIgnoreCase(c.getStatus())
+                        || "ACTIVE".equalsIgnoreCase(c.getStatus())
+                        || "ACCEPTING_APPLICATIONS".equalsIgnoreCase(c.getStatus()))
                 .count();
         if (active >= profile.getActiveCampaignLimit())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Your plan's active campaign limit has been reached.");
     }
     public void requireTeamSeat(Long brandId) {
         BrandProfile profile = profile(brandId);
-        if (members.countByBrandId(brandId) + 1 >= profile.getTeamSeatsLimit())
+        long usedSeats = members.countByBrandIdAndStatusNot(brandId, "REVOKED");
+        if (usedSeats >= profile.getTeamSeatsLimit())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Your plan's team seat limit has been reached.");
     }
     public int aiMatchLimit(Long brandId) { return plan(brandId).getAiMatchesPerCampaign(); }

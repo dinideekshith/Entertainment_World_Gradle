@@ -12,17 +12,27 @@ import com.example.demo.service.PortalBridgeService;
 import com.example.demo.service.SessionAuthService;
 import com.talentplatform.brand.enums.HireRequestStatus;
 import com.talentplatform.brand.enums.PlanType;
+import com.talentplatform.brand.enums.WorkspaceRole;
+import com.talentplatform.brand.service.WorkspaceAccessService;
+import com.talentplatform.brand.service.WorkspaceAuditService;
 import com.talentplatform.brand.model.*;
 import com.talentplatform.brand.repository.*;
 import com.talentplatform.brand.service.SubscriptionGuardService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 @RestController
@@ -46,6 +56,8 @@ public class BrandPortalController {
     private final PortalBridgeService portalBridgeService;
     private final VendorNotificationRepository vendorNotificationRepository;
     private final RazorpayPaymentTransactionRepository razorpayTransactionRepository;
+    private final WorkspaceAccessService accessService;
+    private final WorkspaceAuditService auditService;
 
     public BrandPortalController(BrandProfileRepository brands, TalentProfileRepository talents,
             CampaignRepository campaigns, WishlistItemRepository wishlists, HireRequestRepository requests,
@@ -54,7 +66,9 @@ public class BrandPortalController {
             BrandCampaignPitchRepository pitches, SubscriptionGuardService guard, SessionAuthService sessionAuthService,
             UserAccountRepository userAccountRepository, PortalBridgeService portalBridgeService,
             VendorNotificationRepository vendorNotificationRepository,
-            RazorpayPaymentTransactionRepository razorpayTransactionRepository) {
+            RazorpayPaymentTransactionRepository razorpayTransactionRepository,
+            WorkspaceAccessService accessService,
+            WorkspaceAuditService auditService) {
         this.brands = brands;
         this.talents = talents;
         this.campaigns = campaigns;
@@ -73,6 +87,8 @@ public class BrandPortalController {
         this.portalBridgeService = portalBridgeService;
         this.vendorNotificationRepository = vendorNotificationRepository;
         this.razorpayTransactionRepository = razorpayTransactionRepository;
+        this.accessService = accessService;
+        this.auditService = auditService;
     }
 
     @PostMapping("/auth/sign-in")
@@ -97,8 +113,13 @@ public class BrandPortalController {
         }
 
         portalBridgeService.establishUnifiedSession(httpRequest, user, password);
-        BrandProfile profile = portalBridgeService.ensureBrandProfileForUser(user);
-        Map<String, Object> summary = toBrandSessionSummary(profile);
+        BrandProfile profile = accessService.findWorkspaceForUser(user).orElseGet(() -> {
+            BrandProfile created = portalBridgeService.ensureBrandProfileForUser(user);
+            accessService.ensureOwnerAdminSeat(created, user);
+            return created;
+        });
+        var membership = accessService.requireAccessForUser(user, profile.getId());
+        Map<String, Object> summary = toBrandSessionSummary(profile, membership.role(), user, accessService.countAdminSeats(profile.getId()));
         PortalBridgeService.populateReferralFields(user, userAccountRepository, summary);
         return summary;
     }
@@ -106,20 +127,58 @@ public class BrandPortalController {
     @GetMapping("/me")
     public Map<String, Object> currentBrand(HttpServletRequest httpRequest) {
         UserAccount user = sessionAuthService.requireUser(httpRequest, UserRole.BRAND);
-        BrandProfile profile = portalBridgeService.ensureBrandProfileForUser(user);
-        Map<String, Object> summary = toBrandSessionSummary(profile);
+        BrandProfile profile = accessService.findWorkspaceForUser(user).orElseGet(() -> {
+            BrandProfile created = portalBridgeService.ensureBrandProfileForUser(user);
+            accessService.ensureOwnerAdminSeat(created, user);
+            return created;
+        });
+        var membership = accessService.requireAccessForUser(user, profile.getId());
+        Map<String, Object> summary = toBrandSessionSummary(profile, membership.role(), user, accessService.countAdminSeats(profile.getId()));
         PortalBridgeService.populateReferralFields(user, userAccountRepository, summary);
         return summary;
     }
+
+    @Value("${app.upload.dir:uploads}")
+    private String uploadDir;
 
     @GetMapping("/{brandId}/profile")
     public BrandProfile getProfile(@PathVariable Long brandId, HttpServletRequest httpRequest) {
         return requireOwnedBrand(brandId, httpRequest);
     }
 
+    @PostMapping("/{brandId}/logo/upload")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, String> uploadLogo(@PathVariable Long brandId,
+                                          @RequestParam("file") MultipartFile file,
+                                          HttpServletRequest httpRequest) {
+        BrandProfile profile = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN).brand();
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image file to upload.");
+        }
+        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "logo.png";
+        String lower = originalName.toLowerCase(Locale.ROOT);
+        if (!(lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp") || lower.endsWith(".gif"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PNG, JPG, JPEG, WEBP, or GIF images are allowed.");
+        }
+        String safeName = originalName.replaceAll("[^A-Za-z0-9._-]", "_");
+        String storedName = UUID.randomUUID().toString().substring(0, 8) + "_" + safeName;
+        try {
+            Path dir = Paths.get(uploadDir, "brand-logos").toAbsolutePath().normalize();
+            Files.createDirectories(dir);
+            Files.copy(file.getInputStream(), dir.resolve(storedName), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store brand logo image.");
+        }
+        String url = "/uploads/brand-logos/" + storedName;
+        profile.setLogoUrl(url);
+        brands.save(profile);
+        return Map.of("logoUrl", url);
+    }
+
     @PutMapping("/{brandId}/profile")
     public BrandProfile saveProfile(@PathVariable Long brandId, @RequestBody BrandProfile incoming, HttpServletRequest httpRequest) {
-        BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
+        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
+        BrandProfile profile = membership.brand();
         if (incoming.getBrandName() == null || incoming.getBrandName().isBlank()
                 || incoming.getCompanyType() == null || incoming.getCompanyType().isBlank()
                 || incoming.getIndustryCategory() == null || incoming.getIndustryCategory().isBlank()
@@ -178,7 +237,8 @@ public class BrandPortalController {
 
     @PutMapping("/{brandId}/subscription")
     public BrandProfile changePlan(@PathVariable Long brandId, @RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
-        BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
+        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
+        BrandProfile profile = membership.brand();
         String rawPlan = request.getOrDefault("planType", request.get("subscriptionTier"));
         if (rawPlan == null || rawPlan.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown subscription plan.");
@@ -210,10 +270,15 @@ public class BrandPortalController {
                     .filter(t -> "PAID".equalsIgnoreCase(t.getStatus()))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
                             "Unverified Razorpay payment reference."));
-            String cycle = request.getOrDefault("billingCycle", "MONTHLY");
-            BigDecimal base = (plan.isAdsPlan() && "ANNUAL".equalsIgnoreCase(cycle) && plan.getAnnualPriceInr() > 0)
-                    ? BigDecimal.valueOf(plan.getAnnualPriceInr())
-                    : BigDecimal.valueOf(plan.getMonthlyPriceInr());
+            String normReqCycle = com.example.demo.service.SubscriptionService.normalizeBillingCycle(request.getOrDefault("billingCycle", "MONTHLY"));
+            BigDecimal base;
+            if (plan.isAdsPlan() && "ANNUAL".equals(normReqCycle) && plan.getAnnualPriceInr() > 0) {
+                base = BigDecimal.valueOf(plan.getAnnualPriceInr());
+            } else if (plan.isAdsPlan() && ("QUARTERLY".equals(normReqCycle) || "HALF_YEARLY".equals(normReqCycle))) {
+                base = com.example.demo.service.SubscriptionService.computeCyclePrice(BigDecimal.valueOf(plan.getMonthlyPriceInr()), normReqCycle);
+            } else {
+                base = BigDecimal.valueOf(plan.getMonthlyPriceInr());
+            }
             if (tx.getAmountInr() == null || tx.getAmountInr().compareTo(base) < 0) {
                 throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
                         "Verified payment amount is insufficient for this plan.");
@@ -294,18 +359,24 @@ public class BrandPortalController {
 
     @PostMapping("/{brandId}/campaigns")
     public Campaign createCampaign(@PathVariable Long brandId, @RequestBody Campaign campaign, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
-        guard.requireCampaignSlot(brandId);
+        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.CAMPAIGN_MANAGER, WorkspaceRole.ADMIN);
         campaign.setBrandId(brandId);
-        return campaigns.save(campaign);
+        campaign.setStatus("DRAFT");
+        Campaign saved = campaigns.save(campaign);
+        auditService.record(brandId, membership.user(), membership.role(), "BRIEF_CREATED", "CAMPAIGN", saved.getId(),
+                "Created campaign draft '" + saved.getTitle() + "'.");
+        return saved;
     }
 
     @PutMapping("/{brandId}/campaigns/{campaignId}")
     public Campaign updateCampaign(@PathVariable Long brandId, @PathVariable Long campaignId, @RequestBody Campaign incoming, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.CAMPAIGN_MANAGER, WorkspaceRole.ADMIN);
         Campaign campaign = campaigns.findById(campaignId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project post not found."));
         if (!Objects.equals(campaign.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if ("LIVE".equalsIgnoreCase(campaign.getStatus()) || "COMPLETED_PAID".equalsIgnoreCase(campaign.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Live or Completed campaigns cannot be edited directly.");
+        }
         campaign.setTitle(incoming.getTitle());
         campaign.setShootType(incoming.getShootType());
         campaign.setShootCity(incoming.getShootCity());
@@ -333,7 +404,7 @@ public class BrandPortalController {
 
     @PostMapping("/{brandId}/wishlist")
     public WishlistItem addWishlist(@PathVariable Long brandId, @RequestBody WishlistItem item, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.CAMPAIGN_MANAGER, WorkspaceRole.TALENT_SCOUT, WorkspaceRole.ADMIN);
         if (!talents.existsById(item.getTalentId())) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Talent not found.");
         String folder = item.getFolderName() == null || item.getFolderName().isBlank() ? "My shortlist" : item.getFolderName();
         if (wishlists.existsByBrandIdAndTalentIdAndFolderName(brandId, item.getTalentId(), folder))
@@ -345,7 +416,7 @@ public class BrandPortalController {
 
     @DeleteMapping("/{brandId}/wishlist/{itemId}")
     public void removeWishlist(@PathVariable Long brandId, @PathVariable Long itemId, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.CAMPAIGN_MANAGER, WorkspaceRole.TALENT_SCOUT, WorkspaceRole.ADMIN);
         WishlistItem item = wishlists.findById(itemId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!Objects.equals(item.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         wishlists.delete(item);
@@ -359,7 +430,7 @@ public class BrandPortalController {
 
     @PostMapping("/{brandId}/requests")
     public HireRequest sendRequest(@PathVariable Long brandId, @RequestBody HireRequest request, HttpServletRequest httpRequest) {
-        BrandProfile brand = requireOwnedBrand(brandId, httpRequest);
+        BrandProfile brand = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN).brand();
         TalentProfile talent = talents.findById(request.getTalentId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Talent not found."));
         request.setBrandId(brandId);
@@ -386,7 +457,7 @@ public class BrandPortalController {
 
     @PatchMapping("/{brandId}/requests/{requestId}/{action}")
     public HireRequest updateRequest(@PathVariable Long brandId, @PathVariable Long requestId, @PathVariable String action, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         HireRequest request = requests.findById(requestId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!Objects.equals(request.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         HireRequestStatus status = switch (action.toLowerCase(Locale.ROOT)) {
@@ -402,7 +473,7 @@ public class BrandPortalController {
 
     @PutMapping("/{brandId}/requests/{requestId}/draft")
     public HireRequest attachDraft(@PathVariable Long brandId, @PathVariable Long requestId, @RequestBody Map<String, String> body, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         HireRequest request = requests.findById(requestId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!Objects.equals(request.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if (request.getStatus() != HireRequestStatus.HIRED_IN_ESCROW) {
@@ -414,15 +485,18 @@ public class BrandPortalController {
 
     @GetMapping("/{brandId}/team-members")
     public List<TeamMember> teamMembers(@PathVariable Long brandId, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
-        return members.findByBrandId(brandId);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
+        return members.findByBrandIdOrderByCreatedAtAscIdAsc(brandId);
     }
 
     @PostMapping("/{brandId}/team-members")
     public TeamMember addTeamMember(@PathVariable Long brandId, @RequestBody TeamMember member, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
         guard.requireTeamSeat(brandId);
+        WorkspaceRole targetRole = WorkspaceRole.fromString(member.getRole());
+        accessService.enforceAdminSeatLimit(brandId, targetRole, null);
         member.setBrandId(brandId);
+        member.setRole(targetRole.name());
         return members.save(member);
     }
 
@@ -435,7 +509,7 @@ public class BrandPortalController {
 
     @PostMapping("/{brandId}/squads")
     public InfluencerTeamSquad createSquad(@PathVariable Long brandId, @RequestBody InfluencerTeamSquad squad, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         guard.requireTeamBuilder(brandId);
         BigDecimal combined = BigDecimal.ZERO;
         if (squad.getTalentIds() != null && !squad.getTalentIds().isBlank()) {
@@ -454,7 +528,7 @@ public class BrandPortalController {
 
     @PostMapping("/{brandId}/reviews")
     public TalentReview addReview(@PathVariable Long brandId, @RequestBody TalentReview review, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         HireRequest request = requests.findById(review.getHireRequestId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hire request not found."));
         if (!Objects.equals(request.getBrandId(), brandId) || request.getStatus() != HireRequestStatus.COMPLETED) {
@@ -525,7 +599,7 @@ public class BrandPortalController {
 
     @PostMapping("/{brandId}/chat/{talentId}")
     public ChatMessage sendMessage(@PathVariable Long brandId, @PathVariable Long talentId, @RequestBody ChatMessage message, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         message.setBrandId(brandId);
         message.setTalentId(talentId);
         message.setSenderType("BRAND");
@@ -539,7 +613,7 @@ public class BrandPortalController {
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest httpRequest
     ) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
         PaymentInvoice invoice = invoices.findById(invoiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
         if (!Objects.equals(invoice.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -566,7 +640,7 @@ public class BrandPortalController {
 
     @PostMapping("/{brandId}/invoices")
     public PaymentInvoice createInvoice(@PathVariable Long brandId, @RequestBody Map<String, BigDecimal> body, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
         BigDecimal subtotal = Optional.ofNullable(body.get("subtotal")).orElse(BigDecimal.ZERO);
         if (subtotal.signum() < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Subtotal cannot be negative.");
         PaymentInvoice invoice = new PaymentInvoice();
@@ -629,12 +703,7 @@ public class BrandPortalController {
     }
 
     private BrandProfile requireOwnedBrand(Long brandId, HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.BRAND);
-        BrandProfile profile = guard.profile(brandId);
-        if (profile.getAccountEmail() == null || !profile.getAccountEmail().equalsIgnoreCase(user.getEmail())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this brand workspace.");
-        }
-        return profile;
+        return accessService.requireAccess(request, brandId).brand();
     }
 
     private static Map<String, Boolean> featureFlagsFor(PlanType plan) {
@@ -651,12 +720,22 @@ public class BrandPortalController {
         return flags;
     }
 
-    private static Map<String, Object> toBrandSessionSummary(BrandProfile profile) {
+    private static Map<String, Object> toBrandSessionSummary(BrandProfile profile,
+                                                             WorkspaceRole workspaceRole,
+                                                             UserAccount user,
+                                                             long adminSeatsUsed) {
         PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
+        WorkspaceRole role = workspaceRole != null ? workspaceRole : WorkspaceRole.VIEWER;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("brandId", profile.getId());
         m.put("brandName", profile.getBrandName());
         m.put("accountEmail", profile.getAccountEmail());
+        m.put("actorUserId", user != null ? user.getId() : null);
+        m.put("actorEmail", user != null ? user.getEmail() : profile.getAccountEmail());
+        m.put("actorName", user != null ? user.getFullName() : profile.getBrandName());
+        m.put("workspaceRole", role.name());
+        m.put("adminSeatsUsed", adminSeatsUsed);
+        m.put("maxAdminSeats", WorkspaceAccessService.MAX_ADMIN_SEATS);
         m.put("planType", plan.name());
         m.put("subscriptionTier", profile.getSubscriptionTier() != null ? profile.getSubscriptionTier().name() : plan.name());
         m.put("billingCycle", profile.getBillingCycle());

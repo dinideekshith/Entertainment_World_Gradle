@@ -2,12 +2,19 @@ package com.talentplatform.brand.controller;
 
 import com.talentplatform.brand.dto.DirectHireDtos.*;
 import com.talentplatform.brand.enums.SlotApplicationStatus;
+import com.talentplatform.brand.enums.WorkspaceRole;
 import com.talentplatform.brand.model.*;
 import com.talentplatform.brand.repository.CampaignRepository;
+import com.talentplatform.brand.repository.DeliverableRepository;
 import com.talentplatform.brand.service.BrandDirectHireService;
 import com.talentplatform.brand.service.SubscriptionGuardService;
+import com.talentplatform.brand.service.WorkspaceAccessService;
+import com.talentplatform.brand.service.WorkspaceAuditService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -19,25 +26,41 @@ public class BrandDirectHireController {
 
     private final BrandDirectHireService directHireService;
     private final CampaignRepository campaignRepository;
+    private final DeliverableRepository deliverableRepository;
     private final SubscriptionGuardService subscriptionGuard;
+    private final WorkspaceAccessService accessService;
+    private final WorkspaceAuditService auditService;
 
-    public BrandDirectHireController(BrandDirectHireService directHireService, CampaignRepository campaignRepository, SubscriptionGuardService subscriptionGuard) {
+    public BrandDirectHireController(BrandDirectHireService directHireService,
+                                     CampaignRepository campaignRepository,
+                                     DeliverableRepository deliverableRepository,
+                                     SubscriptionGuardService subscriptionGuard,
+                                     WorkspaceAccessService accessService,
+                                     WorkspaceAuditService auditService) {
         this.directHireService = directHireService;
         this.campaignRepository = campaignRepository;
+        this.deliverableRepository = deliverableRepository;
         this.subscriptionGuard = subscriptionGuard;
+        this.accessService = accessService;
+        this.auditService = auditService;
     }
 
     // 1. Multi-Slot Campaign Creation & Listing
     @PostMapping("/brands/{brandId}/campaigns")
     public ResponseEntity<Campaign> createCampaign(
             @PathVariable Long brandId,
-            @RequestBody CreateMultiSlotCampaignRequest request) {
-        subscriptionGuard.requireCampaignSlot(brandId);
-        return ResponseEntity.ok(directHireService.createMultiSlotCampaign(brandId, request));
+            @RequestBody CreateMultiSlotCampaignRequest request,
+            HttpServletRequest httpRequest) {
+        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
+        Campaign created = directHireService.createMultiSlotCampaign(brandId, request);
+        auditService.record(brandId, membership.user(), membership.role(), "BRIEF_CREATED", "CAMPAIGN", created.getId(),
+                "Created multi-slot campaign '" + created.getTitle() + "'.");
+        return ResponseEntity.ok(created);
     }
 
     @GetMapping("/brands/{brandId}/campaigns")
-    public ResponseEntity<List<Campaign>> listBrandCampaigns(@PathVariable Long brandId) {
+    public ResponseEntity<List<Campaign>> listBrandCampaigns(@PathVariable Long brandId, HttpServletRequest httpRequest) {
+        accessService.requireAccess(httpRequest, brandId);
         return ResponseEntity.ok(campaignRepository.findByBrandId(brandId));
     }
 
@@ -95,7 +118,11 @@ public class BrandDirectHireController {
     @PostMapping("/campaigns/{campaignId}/fund-escrow")
     public ResponseEntity<EscrowPayment> fundEscrow(
             @PathVariable Long campaignId,
-            @RequestBody(required = false) PaymentDetailsDto paymentDetails) {
+            @RequestBody(required = false) PaymentDetailsDto paymentDetails,
+            HttpServletRequest httpRequest) {
+        Campaign campaign = campaignRepository.findById(campaignId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found."));
+        accessService.requireAccess(httpRequest, campaign.getBrandId(), WorkspaceRole.ADMIN);
         if (paymentDetails == null) {
             paymentDetails = new PaymentDetailsDto();
         }
@@ -118,13 +145,27 @@ public class BrandDirectHireController {
     @PostMapping("/deliverables/{deliverableId}/revision")
     public ResponseEntity<Deliverable> requestRevision(
             @PathVariable Long deliverableId,
-            @RequestBody RevisionRequestDto dto) {
+            @RequestBody RevisionRequestDto dto,
+            HttpServletRequest httpRequest) {
+        Deliverable del = deliverableRepository.findById(deliverableId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deliverable not found."));
+        Campaign campaign = campaignRepository.findById(del.getCampaignId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found."));
+        accessService.requireAccess(httpRequest, campaign.getBrandId(), WorkspaceRole.APPROVER, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         return ResponseEntity.ok(directHireService.requestRevision(deliverableId, dto.getRevisionNotes()));
     }
 
     // STATE TRANSITION 3: Deliverable Approval & Payout Release
     @PostMapping("/deliverables/{deliverableId}/approve-payout")
-    public ResponseEntity<Deliverable> approveAndReleasePayout(@PathVariable Long deliverableId) {
-        return ResponseEntity.ok(directHireService.approveDeliverableAndReleasePayout(deliverableId));
+    public ResponseEntity<Deliverable> approveAndReleasePayout(@PathVariable Long deliverableId, HttpServletRequest httpRequest) {
+        Deliverable del = deliverableRepository.findById(deliverableId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deliverable not found."));
+        Campaign campaign = campaignRepository.findById(del.getCampaignId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found."));
+        var membership = accessService.requireAccess(httpRequest, campaign.getBrandId(), WorkspaceRole.ADMIN);
+        Deliverable approved = directHireService.approveDeliverableAndReleasePayout(deliverableId);
+        auditService.record(campaign.getBrandId(), membership.user(), membership.role(), "PAYOUT_RELEASED",
+                "DELIVERABLE", approved.getId(), "Approved deliverable #" + approved.getId() + " and released Razorpay payout.");
+        return ResponseEntity.ok(approved);
     }
 }

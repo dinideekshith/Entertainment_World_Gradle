@@ -357,6 +357,23 @@ public class EmailOtpService {
         }
     }
 
+    public void sendPlainEmail(String toEmail, String subject, String textBody) {
+        if (!mailEnabled || mailSender == null || !isSmtpConfigured()) {
+            return;
+        }
+        try {
+            MimeMessage msg = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(msg, false, StandardCharsets.UTF_8.name());
+            helper.setFrom(resolveFromAddress());
+            helper.setTo(toEmail);
+            helper.setSubject(subject);
+            helper.setText(textBody, false);
+            mailSender.send(msg);
+        } catch (Exception ignored) {
+            // Non-blocking outbound invite notification
+        }
+    }
+
     private void sendOtpHtmlEmail(String toEmail, UserRole role, String otp) throws Exception {
         if (!isSmtpConfigured()) {
             throw new IllegalStateException("SMTP is not configured.");

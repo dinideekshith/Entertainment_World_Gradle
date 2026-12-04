@@ -3,10 +3,13 @@ package com.talentplatform.brand.controller;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.service.SessionAuthService;
+import com.talentplatform.brand.enums.WorkspaceRole;
 import com.talentplatform.brand.model.BrandProfile;
 import com.talentplatform.brand.model.BrandPromotionalVideo;
 import com.talentplatform.brand.repository.BrandPromotionalVideoRepository;
 import com.talentplatform.brand.service.SubscriptionGuardService;
+import com.talentplatform.brand.service.WorkspaceAccessService;
+import com.talentplatform.brand.service.WorkspaceAuditService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -31,16 +34,22 @@ public class BrandPromotionalVideoController {
     private final BrandPromotionalVideoRepository videoRepository;
     private final SubscriptionGuardService guard;
     private final SessionAuthService sessionAuthService;
+    private final WorkspaceAccessService accessService;
+    private final WorkspaceAuditService auditService;
 
     @Value("${app.upload.dir:./uploads}")
     private String uploadDir;
 
     public BrandPromotionalVideoController(BrandPromotionalVideoRepository videoRepository,
                                            SubscriptionGuardService guard,
-                                           SessionAuthService sessionAuthService) {
+                                           SessionAuthService sessionAuthService,
+                                           WorkspaceAccessService accessService,
+                                           WorkspaceAuditService auditService) {
         this.videoRepository = videoRepository;
         this.guard = guard;
         this.sessionAuthService = sessionAuthService;
+        this.accessService = accessService;
+        this.auditService = auditService;
     }
 
     @GetMapping("/api/public/brand-videos")
@@ -59,7 +68,8 @@ public class BrandPromotionalVideoController {
     public BrandPromotionalVideo addVideoByUrl(@PathVariable Long brandId,
                                                @RequestBody Map<String, String> body,
                                                HttpServletRequest request) {
-        BrandProfile profile = requireOwnedBrand(brandId, request);
+        var membership = accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
+        BrandProfile profile = membership.brand();
         String title = body == null ? "" : body.getOrDefault("title", "").trim();
         String videoUrl = body == null ? "" : body.getOrDefault("videoUrl", "").trim();
         String description = body == null ? "" : body.getOrDefault("description", "").trim();
@@ -88,7 +98,7 @@ public class BrandPromotionalVideoController {
                                                  @RequestParam(value = "description", required = false, defaultValue = "") String description,
                                                  @RequestParam(value = "category", required = false, defaultValue = "Brand Promo") String category,
                                                  HttpServletRequest request) {
-        BrandProfile profile = requireOwnedBrand(brandId, request);
+        BrandProfile profile = accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN).brand();
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a video file to upload.");
         }
@@ -123,7 +133,7 @@ public class BrandPromotionalVideoController {
 
     @DeleteMapping("/api/v1/brand/{brandId}/videos/{videoId}")
     public Map<String, Boolean> deleteVideo(@PathVariable Long brandId, @PathVariable Long videoId, HttpServletRequest request) {
-        requireOwnedBrand(brandId, request);
+        accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         BrandPromotionalVideo video = videoRepository.findById(videoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found."));
         if (!Objects.equals(video.getBrandId(), brandId)) {
@@ -134,11 +144,6 @@ public class BrandPromotionalVideoController {
     }
 
     private BrandProfile requireOwnedBrand(Long brandId, HttpServletRequest request) {
-        UserAccount user = sessionAuthService.requireUser(request, UserRole.BRAND);
-        BrandProfile profile = guard.profile(brandId);
-        if (profile.getAccountEmail() == null || !profile.getAccountEmail().equalsIgnoreCase(user.getEmail())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this brand workspace.");
-        }
-        return profile;
+        return accessService.requireAccess(request, brandId).brand();
     }
 }
