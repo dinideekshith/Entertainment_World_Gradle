@@ -1413,13 +1413,10 @@ public class EventManagementService {
         m.put("message", b.getMessage());
         m.put("status", b.getStatus());
         m.put("historyLog", b.getHistoryLog());
-<<<<<<< HEAD
         m.put("connectionStatus", resolveConnectionStatus(b.getOrganizer(), b.getProfessional()));
-=======
         m.put("imageUrl", resolveCoverUrl(b.getEvent()));
         m.put("photos", toPhotoUrls(b.getEvent()));
         m.put("videos", toVideoUrls(b.getEvent()));
->>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
         return m;
     }
 

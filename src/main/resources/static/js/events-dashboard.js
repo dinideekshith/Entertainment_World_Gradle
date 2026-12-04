@@ -108,17 +108,12 @@
                 }
             }).catch(() => {});
 
-<<<<<<< HEAD
-            document.getElementById('ov-events').innerHTML = (d.upcomingEventsList || []).map((e) => `<p><strong>${esc(e.eventName)}</strong> (${esc(e.eventDate)}) <span class="pill">${esc(e.status)}</span></p>`).join('') || '<p class="brand-subtitle">No upcoming events.</p>';
-            document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)}${r.counterOfferFee ? ` — <strong style="color:#b45309;">Counter: ₹${Number(r.counterOfferFee).toLocaleString('en-IN')}</strong>` : ''} <span class="pill pill-${esc(r.status)}">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
-=======
             document.getElementById('ov-events').innerHTML = (d.upcomingEventsList || []).map((e) => `
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
                     ${e.imageUrl ? `<img src="${esc(e.imageUrl)}" alt="${esc(e.eventName)}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">` : ''}
                     <p style="margin:0;"><strong>${esc(e.eventName)}</strong> (${esc(e.eventDate)}) <span class="pill">${esc(e.status)}</span></p>
                 </div>`).join('') || '<p class="brand-subtitle">No upcoming events.</p>';
-            document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)} <span class="pill">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
->>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
+            document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)}${r.counterOfferFee ? ` — <strong style="color:#b45309;">Counter: ₹${Number(r.counterOfferFee).toLocaleString('en-IN')}</strong>` : ''} <span class="pill pill-${esc(r.status)}">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
             document.getElementById('ov-schedule').innerHTML = (d.upcomingSchedule || []).map((s) => `<p><strong>${esc(s.scheduleDate)} ${esc(s.startTime)}</strong> — ${esc(s.title)}</p>`).join('') || '<p class="brand-subtitle">No schedule entries.</p>';
             document.getElementById('ov-payments').innerHTML = (d.recentPayments || []).map((p) => `<p><strong>${esc(p.bookingReference)}</strong> — ${esc(p.payeeName)} (₹${p.bookingAmount}) <span class="pill">${esc(p.paymentStatus)}</span></p>`).join('') || '<p class="brand-subtitle">No payment records.</p>';
             loadCastingStudiosOverview();
@@ -436,8 +431,7 @@
         } catch (err) { notify(err.message, 'error'); }
     });
 
-<<<<<<< HEAD
-    // 4 & 5. CREATE & MANAGE EVENTS
+    // 4 & 5. CREATE & MANAGE EVENTS (DYNAMIC TYPE CONFIG + MULTI-PHOTO + VIDEO GALLERY)
     const EVENT_TYPE_CONFIG = {
         'Wedding': {
             namePlaceholder: 'Grand Royal Wedding Celebration',
@@ -612,8 +606,7 @@
     }
     document.getElementById('ev-type')?.addEventListener('change', () => applyEventTypeForm(false));
     applyEventTypeForm(true);
-=======
-    // 4 & 5. CREATE & MANAGE EVENTS (WITH MULTI-PHOTO + VIDEO GALLERY)
+
     let pendingPhotoFiles = [];
     let existingEventPhotos = [];
     let pendingVideoFiles = [];
@@ -875,7 +868,8 @@
         document.getElementById('ev-start').value = ev.startTime || '';
         document.getElementById('ev-end').value = ev.endTime || '';
         document.getElementById('ev-guests').value = ev.expectedGuests || 100;
-        document.getElementById('ev-budget').value = ev.budget || 0;
+        document.getElementById('ev-budget-min').value = ev.budgetMin ?? ev.budget ?? 500000;
+        document.getElementById('ev-budget-max').value = ev.budgetMax ?? ev.budget ?? 1000000;
         document.getElementById('ev-country').value = ev.country || 'India';
         document.getElementById('ev-state').value = ev.state || '';
         document.getElementById('ev-city').value = ev.city || '';
@@ -891,9 +885,9 @@
         renderEventPhotosPreview();
         renderEventVideosPreview();
         populateCustomerInfoForm(ev.customerUpdateInfo || {});
+        applyEventTypeForm(true);
         openSection('create-event');
     }
->>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
 
     async function saveEventWithStatus(status) {
         const id = document.getElementById('ev-id').value;
@@ -932,12 +926,8 @@
                     address: document.getElementById('ev-addr').value,
                     mapLink: document.getElementById('ev-map').value,
                     description: document.getElementById('ev-desc').value,
-<<<<<<< HEAD
                     requirements: combinedReq,
-=======
-                    requirements: document.getElementById('ev-req').value,
                     customerUpdateInfo: readCustomerInfoForm(),
->>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
                     status
                 })
             });
@@ -954,13 +944,8 @@
                 await api(`/api/events/${savedEv.id}/videos`, { method: 'POST', body: vfd });
             }
             notify(`Event saved (${status}).`);
-<<<<<<< HEAD
-            document.getElementById('event-form').reset();
-            document.getElementById('ev-id').value = '';
-            applyEventTypeForm(false);
-=======
             resetEventFormState();
->>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
+            applyEventTypeForm(false);
             openSection('manage-events');
         } catch (err) { notify(err.message, 'error'); }
     }

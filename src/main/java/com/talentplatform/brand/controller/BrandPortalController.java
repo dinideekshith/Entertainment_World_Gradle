@@ -19,11 +19,8 @@ import com.talentplatform.brand.model.*;
 import com.talentplatform.brand.repository.*;
 import com.talentplatform.brand.service.SubscriptionGuardService;
 import jakarta.servlet.http.HttpServletRequest;
-<<<<<<< HEAD
 import org.springframework.beans.factory.annotation.Autowired;
-=======
 import org.springframework.beans.factory.annotation.Value;
->>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -626,8 +623,7 @@ public class BrandPortalController {
     }
 
     @GetMapping("/{brandId}/chat/{talentId}")
-<<<<<<< HEAD
-    public List<ChatMessage> chat(@PathVariable Long brandId, @PathVariable Long talentId, HttpServletRequest httpRequest) {
+    public List<ChatMessage> chat(@PathVariable("brandId") Long brandId, @PathVariable("talentId") Long talentId, HttpServletRequest httpRequest) {
         BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
         List<ChatMessage> list = new ArrayList<>(messages.findByBrandIdAndTalentIdOrderBySentAtAsc(brandId, talentId));
         if (platformChatRepo != null) {
@@ -652,23 +648,13 @@ public class BrandPortalController {
     }
 
     @PostMapping("/{brandId}/chat/{talentId}")
-    public ChatMessage sendMessage(@PathVariable Long brandId, @PathVariable Long talentId, @RequestBody ChatMessage message, HttpServletRequest httpRequest) {
-        BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
+    public ChatMessage sendMessage(@PathVariable("brandId") Long brandId, @PathVariable("talentId") Long talentId, @RequestBody ChatMessage message, HttpServletRequest httpRequest) {
+        BrandProfile brandProfile = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN).brand();
         UserAccount brandUser = resolveBrandUser(brandProfile);
         UserAccount talentUser = resolveTalentUser(talentId);
         if (isBlockedBetween(brandUser, talentUser)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Messaging is blocked between these accounts.");
         }
-=======
-    public List<ChatMessage> chat(@PathVariable("brandId") Long brandId, @PathVariable("talentId") Long talentId, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
-        return messages.findByBrandIdAndTalentIdOrderBySentAtAsc(brandId, talentId);
-    }
-
-    @PostMapping("/{brandId}/chat/{talentId}")
-    public ChatMessage sendMessage(@PathVariable("brandId") Long brandId, @PathVariable("talentId") Long talentId, @RequestBody ChatMessage message, HttpServletRequest httpRequest) {
-        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
->>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
         message.setBrandId(brandId);
         message.setTalentId(talentId);
         message.setSenderType("BRAND");

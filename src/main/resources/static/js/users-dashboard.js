@@ -739,15 +739,12 @@
 
     function eventCardHtml(e, opts = {}) {
         const saved = isSaved('USER_WISHLIST_EVENT', e.id);
-<<<<<<< HEAD
         const wishBtnLabel = opts.inWishlist ? 'Remove' : (saved ? 'In Wishlist ✓' : 'Add to Wishlist');
-=======
         const photos = Array.isArray(e.photos) && e.photos.length ? e.photos : (e.imageUrl ? [e.imageUrl] : []);
         const cover = photos[0] || e.imageUrl || '';
         const thumbStyle = cover
             ? `background:linear-gradient(180deg, rgba(15,23,42,0.18), rgba(15,23,42,0.78)), url('${esc(cover)}') center/cover no-repeat;`
             : `background:linear-gradient(135deg,#1e1b4b,#6366f1);`;
->>>>>>> fc740038d1c829b72c93757fcc0eeeeb7ab15c92
         return `
             <article class="ew-panel" data-event-card="${e.id}" style="cursor:pointer;">
                 <div class="ew-media-thumb" style="${thumbStyle}" title="Click to view company profile">
