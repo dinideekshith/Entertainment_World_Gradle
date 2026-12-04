@@ -1,10 +1,17 @@
 package com.example.demo;
 
+import com.example.demo.model.SubscriptionPlan;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.model.UserSubscription;
 import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.SubscriptionPlanRepository;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.repository.UserSubscriptionRepository;
 import com.example.demo.service.EventManagementService;
+import com.example.demo.service.SubscriptionService;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import in.sp.main.entity.CastingCompany;
@@ -48,7 +55,46 @@ class EventPhotosPropagationIntegrationTest {
     @Autowired
     private CastingCompanyRepository castingCompanyRepository;
 
+    @Autowired
+    private SubscriptionService subscriptionService;
+
+    @Autowired
+    private SubscriptionPlanRepository subscriptionPlanRepository;
+
+    @Autowired
+    private UserSubscriptionRepository userSubscriptionRepository;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private void ensureSubscribed(UserAccount u) {
+        if (subscriptionService.ensureActiveOrDefaultFree(u) != null) return;
+        SubscriptionPlan plan = subscriptionPlanRepository
+                .findByDashboardRoleAndActiveTrueAndVisibleTrueOrderByMonthlyPriceAsc(u.getRole())
+                .stream().findFirst()
+                .orElseGet(() -> subscriptionPlanRepository.findAll().stream().findFirst().orElseGet(() -> {
+                    SubscriptionPlan np = new SubscriptionPlan();
+                    np.setDashboardRole(u.getRole());
+                    np.setTier("STANDARD");
+                    np.setPlanName("Test Plan");
+                    np.setMonthlyPrice(BigDecimal.ZERO);
+                    np.setAnnualPrice(BigDecimal.ZERO);
+                    return subscriptionPlanRepository.save(np);
+                }));
+        UserSubscription sub = new UserSubscription();
+        sub.setUser(u);
+        sub.setPlan(plan);
+        sub.setBillingCycle("MONTHLY");
+        sub.setStatus("ACTIVE");
+        sub.setStartDate(LocalDate.now());
+        sub.setEndDate(LocalDate.now().plusDays(30));
+        sub.setAmountPaid(BigDecimal.ZERO);
+        sub.setTaxAmount(BigDecimal.ZERO);
+        sub.setTotalPaid(BigDecimal.ZERO);
+        sub.setPaymentReference("TEST_SUB");
+        sub.setInvoiceNumber("TEST-SUB-" + u.getId());
+        sub.setCreatedAt(LocalDateTime.now());
+        userSubscriptionRepository.save(sub);
+    }
 
     private UserAccount ensureApprovedUser(String name, String email, String password, UserRole role) {
         return userAccountRepository.findByEmailAndRole(email, role).orElseGet(() -> {
@@ -83,6 +129,7 @@ class EventPhotosPropagationIntegrationTest {
             userAccountRepository.save(pro);
             UserAccount inf = ensureApprovedUser("Diya Creator " + suffix, "evinf-" + suffix + "@ew.com", "Pass@123", UserRole.INFLUENCER);
             UserAccount audienceUser = ensureApprovedUser("Audience Viewer " + suffix, "evusr-" + suffix + "@ew.com", "Pass@123", UserRole.USER);
+            ensureSubscribed(audienceUser);
 
             CastingCompany studio = new CastingCompany();
             studio.setRepresentativeName("Casting Director " + suffix);
@@ -122,6 +169,14 @@ class EventPhotosPropagationIntegrationTest {
                     .andExpect(status().isCreated())
                     .andReturn();
             long eventId = objectMapper.readTree(evRes.getResponse().getContentAsString()).get("id").asLong();
+
+            // Publish passes so the event also reflects in Users / Audience Dashboard
+            mockMvc.perform(post("/api/events/" + eventId + "/passes/publish")
+                            .session(orgSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"published\":true,\"passPrice\":499,\"totalQuantity\":100}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.passesPublished").value(true));
 
             // 3. Organizer uploads 2 photos for the event
             MockMultipartFile photo1 = new MockMultipartFile("files", "stage-banner.jpg", "image/jpeg", "fake-jpg-1".getBytes(StandardCharsets.UTF_8));

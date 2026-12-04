@@ -1,14 +1,21 @@
 package com.example.demo;
 
 import com.example.demo.model.CategoryVendorProfile;
+import com.example.demo.model.SubscriptionPlan;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.model.UserSubscription;
 import com.example.demo.model.Venue;
 import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.CategoryVendorProfileRepository;
+import com.example.demo.repository.SubscriptionPlanRepository;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.repository.UserSubscriptionRepository;
 import com.example.demo.repository.VenueRepository;
 import com.example.demo.service.PortalBridgeService;
+import com.example.demo.service.SubscriptionService;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import in.sp.main.entity.ArtistProfile;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.repository.ArtistProfileRepository;
@@ -53,6 +60,12 @@ class CompleteCastingDashboardWorkflowTest {
     private VenueRepository venueRepository;
     @Autowired
     private PortalBridgeService portalBridgeService;
+    @Autowired
+    private SubscriptionService subscriptionService;
+    @Autowired
+    private SubscriptionPlanRepository subscriptionPlanRepository;
+    @Autowired
+    private UserSubscriptionRepository userSubscriptionRepository;
     @Autowired
     private PasswordService passwordService;
     @Autowired
@@ -370,6 +383,34 @@ class CompleteCastingDashboardWorkflowTest {
         UserAccount audienceUser = new UserAccount("Viewer " + suffix, "usr-cc-" + suffix + "@example.org", "Secret123!", UserRole.USER);
         audienceUser.setVerificationStatus(VerificationStatus.APPROVED);
         audienceUser = userAccountRepository.save(audienceUser);
+        if (subscriptionService.ensureActiveOrDefaultFree(audienceUser) == null) {
+            SubscriptionPlan uPlan = subscriptionPlanRepository
+                    .findByDashboardRoleAndActiveTrueAndVisibleTrueOrderByMonthlyPriceAsc(UserRole.USER)
+                    .stream().findFirst()
+                    .orElseGet(() -> subscriptionPlanRepository.findAll().stream().findFirst().orElseGet(() -> {
+                        SubscriptionPlan np = new SubscriptionPlan();
+                        np.setDashboardRole(UserRole.USER);
+                        np.setTier("STANDARD");
+                        np.setPlanName("Test Plan");
+                        np.setMonthlyPrice(BigDecimal.ZERO);
+                        np.setAnnualPrice(BigDecimal.ZERO);
+                        return subscriptionPlanRepository.save(np);
+                    }));
+            UserSubscription uSub = new UserSubscription();
+            uSub.setUser(audienceUser);
+            uSub.setPlan(uPlan);
+            uSub.setBillingCycle("MONTHLY");
+            uSub.setStatus("ACTIVE");
+            uSub.setStartDate(LocalDate.now());
+            uSub.setEndDate(LocalDate.now().plusDays(30));
+            uSub.setAmountPaid(BigDecimal.ZERO);
+            uSub.setTaxAmount(BigDecimal.ZERO);
+            uSub.setTotalPaid(BigDecimal.ZERO);
+            uSub.setPaymentReference("TEST_SUB");
+            uSub.setInvoiceNumber("TEST-SUB-" + audienceUser.getId());
+            uSub.setCreatedAt(LocalDateTime.now());
+            userSubscriptionRepository.save(uSub);
+        }
         MockHttpSession userSession = loginJson(mockMvc, "/api/auth/users/login", audienceUser.getEmail());
 
         mockMvc.perform(get("/api/users/dashboard/overview").session(userSession))
