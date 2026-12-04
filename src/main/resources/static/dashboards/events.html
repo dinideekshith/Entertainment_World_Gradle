@@ -136,7 +136,9 @@
                     <div class="panel-header"><h2>Create Event Post / Announcement</h2></div>
                     <form id="post-form" class="form-grid">
                         <div class="field-group"><label for="ps-title">Title</label><input type="text" id="ps-title" placeholder="Grand Wedding Showcase"></div>
-                        <div class="field-group"><label for="ps-type">Post Type</label><select id="ps-type"><option value="ANNOUNCEMENT">Announcement</option><option value="UPDATE">Event Update</option><option value="PHOTO">Photo Update</option></select></div>
+                        <div class="field-group"><label for="ps-type">Post Type</label><select id="ps-type"><option value="ANNOUNCEMENT">Announcement</option><option value="UPDATE">Event Update</option><option value="PHOTO">Photo Update</option><option value="VIDEO">Video Showcase</option></select></div>
+                        <div class="field-group"><label for="ps-media">Upload Photo / Video <span style="font-weight:400;color:#64748b;">(JPG, PNG, MP4, WebM, MOV)</span></label><input type="file" id="ps-media" accept="image/*,video/*"></div>
+                        <div class="field-group"><label for="ps-video-url">Or Video / Media Link <span style="font-weight:400;color:#64748b;">(Optional YouTube / MP4 URL)</span></label><input type="url" id="ps-video-url" placeholder="https://..."></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="ps-desc">Description *</label><textarea id="ps-desc" rows="3" required></textarea></div>
                         <div style="grid-column:1/-1;"><button type="submit" class="btn-sm btn-primary">Publish Post</button></div>
                     </form>
@@ -175,6 +177,38 @@
                         <div class="field-group" style="grid-column:1/-1;"><label for="ev-map">Google Maps Location URL</label><input type="url" id="ev-map"></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="ev-desc">Event Description</label><textarea id="ev-desc" rows="3"></textarea></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="ev-req">Event Requirements</label><textarea id="ev-req" rows="2"></textarea></div>
+                        <div class="field-group" style="grid-column:1/-1;">
+                            <label for="ev-photos">Event Photos &amp; Poster Gallery <span style="font-weight:400; color:#64748b;">(Upload multiple JPG / PNG / WEBP photos — reflected across Users, Casting, Professionals &amp; Admin dashboards)</span></label>
+                            <input type="file" id="ev-photos" accept="image/*" multiple>
+                            <div id="ev-photos-preview" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px;"></div>
+                        </div>
+                        <div class="field-group">
+                            <label for="ev-videos">Event Videos <span style="font-weight:400; color:#64748b;">(MP4 / WebM / MOV files)</span></label>
+                            <input type="file" id="ev-videos" accept="video/*" multiple>
+                        </div>
+                        <div class="field-group">
+                            <label for="ev-video-url">Or Event Video Link <span style="font-weight:400; color:#64748b;">(Optional YouTube / Vimeo / MP4 URL)</span></label>
+                            <input type="url" id="ev-video-url" placeholder="https://...">
+                        </div>
+                        <div class="field-group" style="grid-column:1/-1;"><div id="ev-videos-preview" style="display:flex; flex-wrap:wrap; gap:10px;"></div></div>
+                        <div class="field-group" style="grid-column:1/-1; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                                <strong style="color:#0f172a;">📋 Customer &amp; Client Event Information (Facilities, Schedule &amp; Updates)</strong>
+                                <span style="font-size:12px; color:#64748b;">Reflected across Casting &amp; Users dashboards</span>
+                            </div>
+                            <div class="form-grid" style="gap:10px;">
+                                <div class="field-group"><label for="ev-ci-name-type">Event / Venue Name &amp; Type</label><input type="text" id="ev-ci-name-type" placeholder="e.g., Grand Studio / Tech Meetup / Audition Event"></div>
+                                <div class="field-group"><label for="ev-ci-timings">Date &amp; Timings</label><input type="text" id="ev-ci-timings" placeholder="e.g., Dec 15, 2026 | Check-in: 9:30 AM | 10:00 AM – 5:00 PM"></div>
+                                <div class="field-group" style="grid-column:1/-1;"><label for="ev-ci-venue">Location / Address (+ Google Maps or Meeting Link)</label><input type="text" id="ev-ci-venue" placeholder="Full address + Google Maps link, OR Zoom/Meet link"></div>
+                                <div class="field-group"><label for="ev-ci-space">Space &amp; Setup Facilities</label><input type="text" id="ev-ci-space" placeholder="e.g., AC hall, 100-person seating, stage, green room/makeup room"></div>
+                                <div class="field-group"><label for="ev-ci-av">Technical &amp; AV Facilities</label><input type="text" id="ev-ci-av" placeholder="e.g., High-speed Wi-Fi, projector/LED screen, mics, power backup"></div>
+                                <div class="field-group"><label for="ev-ci-food">Food &amp; Hospitality</label><input type="text" id="ev-ci-food" placeholder="e.g., Welcome drink, tea/coffee, lunch included, drinking water"></div>
+                                <div class="field-group"><label for="ev-ci-parking">Parking &amp; Security</label><input type="text" id="ev-ci-parking" placeholder="e.g., Free 2W &amp; 4W parking, CCTV, security staff, first-aid"></div>
+                                <div class="field-group" style="grid-column:1/-1;"><label for="ev-ci-extra">Extra Services / Updates / Guest Requirements</label><textarea id="ev-ci-extra" rows="2" placeholder="e.g., QR check-in, dedicated coordinator, updated reporting time, dress code, ID proof, refund policy"></textarea></div>
+                                <div class="field-group"><label for="ev-ci-contact">Contact Details (Manager Name, Phone/WhatsApp)</label><input type="text" id="ev-ci-contact" placeholder="e.g., Rahul Sharma, +91 98765 43210"></div>
+                                <div class="field-group"><label for="ev-ci-format">Tone &amp; Format</label><select id="ev-ci-format"><option value="WhatsApp Message">WhatsApp Message</option><option value="Email Brochure">Email Brochure</option><option value="Website Listing">Website Listing</option><option value="Checklist">Checklist</option></select></div>
+                            </div>
+                        </div>
                         <div style="grid-column:1/-1;" class="btn-row">
                             <button type="button" id="ev-save-draft" class="btn-sm btn-secondary">Save as Draft</button>
                             <button type="submit" id="ev-publish-btn" class="btn-sm btn-primary">Publish Event</button>
@@ -452,9 +486,9 @@
     <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/subscription-widget.js?v=5"></script>
-    <script src="/js/casting-showcase-widget.js?v=2"></script>
+    <script src="/js/casting-showcase-widget.js?v=3"></script>
     <style>button:disabled,select:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(25%);}</style>
-    <script src="/js/events-dashboard.js?v=7"></script>
+    <script src="/js/events-dashboard.js?v=10"></script>
     <script src="/js/brand-pitch-bridge.js?v=1"></script>
     <script src="/js/organizer-professionals-bridge.js?v=1"></script>
     <script src="/js/shared-platform-hub.js?v=10"></script>

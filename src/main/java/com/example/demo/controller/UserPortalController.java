@@ -181,6 +181,10 @@ public class UserPortalController {
             ev.put("trending", true);
             ev.put("grad", "linear-gradient(135deg,#1e1b4b,#6366f1)");
             ev.put("desc", e.getDescription() != null ? e.getDescription() : "Live event organized on Entertainment World.");
+            ev.put("imageUrl", com.example.demo.service.EventManagementService.resolveCoverUrl(e));
+            ev.put("photos", com.example.demo.service.EventManagementService.toPhotoUrls(e));
+            ev.put("videos", com.example.demo.service.EventManagementService.toVideoUrls(e));
+            ev.put("customerUpdateInfo", com.example.demo.service.EventManagementService.extractCustomerUpdateInfo(e));
             events.add(ev);
         }
 

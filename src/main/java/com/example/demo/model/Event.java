@@ -31,6 +31,15 @@ public class Event {
     @Column(length = 255)
     private String imageFileName;
 
+    @Column(columnDefinition = "TEXT")
+    private String galleryPhotosJson;
+
+    @Column(columnDefinition = "TEXT")
+    private String galleryVideosJson;
+
+    @Column(columnDefinition = "TEXT")
+    private String customerUpdateInfoJson;
+
     @Column(length = 80)
     private String country = "India";
 
@@ -86,6 +95,12 @@ public class Event {
     public void setDescription(String description) { this.description = description; }
     public String getImageFileName() { return imageFileName; }
     public void setImageFileName(String imageFileName) { this.imageFileName = imageFileName; }
+    public String getGalleryPhotosJson() { return galleryPhotosJson; }
+    public void setGalleryPhotosJson(String galleryPhotosJson) { this.galleryPhotosJson = galleryPhotosJson; }
+    public String getGalleryVideosJson() { return galleryVideosJson; }
+    public void setGalleryVideosJson(String galleryVideosJson) { this.galleryVideosJson = galleryVideosJson; }
+    public String getCustomerUpdateInfoJson() { return customerUpdateInfoJson; }
+    public void setCustomerUpdateInfoJson(String customerUpdateInfoJson) { this.customerUpdateInfoJson = customerUpdateInfoJson; }
     public String getCountry() { return country; }
     public void setCountry(String country) { this.country = country; }
     public String getState() { return state; }

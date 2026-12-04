@@ -58,6 +58,19 @@ public class CastingCoordinationController {
         return coordService.searchEventManagers(q, city);
     }
 
+    @GetMapping("/event-coordination/hosted-events")
+    public List<Map<String, Object>> listHostedEvents(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String eventType,
+            @RequestParam(required = false) Long companyUserId,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompany(request, session);
+        return coordService.listHostedEvents(q, city, eventType, companyUserId);
+    }
+
     @GetMapping("/event-coordination/requests")
     public List<Map<String, Object>> listEventRequests(
             @RequestParam(required = false) Long projectId,

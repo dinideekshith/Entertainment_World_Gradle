@@ -306,6 +306,7 @@ public class PortalWorkflowController {
         m.put("city", studio.getCity());
         m.put("state", studio.getState());
         m.put("country", studio.getCountry());
+        m.put("companyAddress", studio.getCompanyAddress() != null ? studio.getCompanyAddress() : "");
         m.put("website", studio.getWebsite() != null ? studio.getWebsite() : "");
         m.put("companyEmail", studio.getCompanyEmail());
         m.put("contactNumber", studio.getContactNumber());

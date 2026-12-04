@@ -123,7 +123,24 @@ public class CastingCoordinationService {
                     OrganizerProfile prof = orgByUserId.get(u.getId());
                     List<PartnerWorkReview> revs = reviewsByPartner.getOrDefault(u.getId(), List.of());
                     Map<String, Object> stats = computePartnerRatingStats(revs);
-                    int eventsCount = eventRepo.findByOrganizerOrderByIdDesc(u).size();
+                    List<Event> orgEvents = eventRepo.findByOrganizerOrderByIdDesc(u);
+                    List<Map<String, Object>> hostedEvents = orgEvents.stream()
+                            .filter(e -> !"CANCELLED".equalsIgnoreCase(e.getStatus()) && !"DRAFT".equalsIgnoreCase(e.getStatus()))
+                            .map(e -> {
+                                Map<String, Object> em = new LinkedHashMap<>();
+                                em.put("eventId", e.getId());
+                                em.put("eventName", e.getEventName());
+                                em.put("eventType", e.getEventType());
+                                em.put("city", e.getCity());
+                                em.put("eventDate", e.getEventDate() != null ? e.getEventDate().toString() : "");
+                                em.put("status", e.getStatus());
+                                em.put("imageUrl", EventManagementService.resolveCoverUrl(e));
+                                em.put("photos", EventManagementService.toPhotoUrls(e));
+                                em.put("videos", EventManagementService.toVideoUrls(e));
+                                em.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
+                                return em;
+                            }).toList();
+                    int eventsCount = orgEvents.size();
                     int postsCount = eventPostRepo.findByOrganizerOrderByIdDesc(u).size();
                     String logoUrl = prof != null && notBlank(prof.getLogoFileName())
                             ? "/api/organizer/media/" + prof.getLogoFileName()
@@ -147,6 +164,8 @@ public class CastingCoordinationService {
                     m.put("logoUrl", logoUrl);
                     m.put("coverImageUrl", coverUrl);
                     m.put("eventsCount", eventsCount);
+                    m.put("hostedEventsCount", hostedEvents.size());
+                    m.put("hostedEvents", hostedEvents);
                     m.put("postsCount", postsCount);
                     m.put("worksCount", eventsCount + postsCount);
                     m.put("avgRating", stats.get("avgRating"));
@@ -155,41 +174,148 @@ public class CastingCoordinationService {
                     m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
                     return m;
                 })
-                .filter(m -> qF.isBlank() || (m.get("fullName") + " " + m.get("companyName") + " " + m.get("specialization") + " " + m.get("bio"))
-                        .toLowerCase(Locale.ROOT).contains(qF))
+                .filter(m -> {
+                    if (qF.isBlank()) return true;
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> hList = (List<Map<String, Object>>) m.get("hostedEvents");
+                    String evNames = hList == null ? "" : hList.stream()
+                            .map(x -> str(x.get("eventName")) + " " + str(x.get("eventType")))
+                            .collect(Collectors.joining(" "));
+                    return (m.get("fullName") + " " + m.get("companyName") + " " + m.get("specialization") + " " + m.get("bio") + " " + evNames)
+                            .toLowerCase(Locale.ROOT).contains(qF);
+                })
                 .filter(m -> cF.isBlank() || String.valueOf(m.get("city")).toLowerCase(Locale.ROOT).contains(cF))
                 .toList();
+    }
+
+    public List<Map<String, Object>> listHostedEvents(String q, String city, String eventType, Long companyUserId) {
+        String qF = str(q).toLowerCase(Locale.ROOT);
+        String cF = str(city).toLowerCase(Locale.ROOT);
+        String tF = str(eventType).toLowerCase(Locale.ROOT);
+
+        Map<Long, OrganizerProfile> orgByUserId = organizerProfileRepo.findAll().stream()
+                .filter(p -> p.getUserAccount() != null)
+                .collect(Collectors.toMap(p -> p.getUserAccount().getId(), p -> p, (a, b) -> a));
+
+        List<UserAccount> managers = userRepo.findByRoleInOrderByIdDesc(List.of(UserRole.EVENT_MANAGEMENT)).stream()
+                .filter(u -> !u.isSuspended() && u.getVerificationStatus() != VerificationStatus.REJECTED)
+                .filter(u -> companyUserId == null || companyUserId.equals(u.getId()))
+                .toList();
+
+        Map<Long, List<PartnerWorkReview>> reviewsByPartner = partnerReviewRepo
+                .findByPartnerUserIdIn(managers.stream().map(UserAccount::getId).toList()).stream()
+                .collect(Collectors.groupingBy(PartnerWorkReview::getPartnerUserId));
+
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (UserAccount u : managers) {
+            OrganizerProfile prof = orgByUserId.get(u.getId());
+            Map<String, Object> stats = computePartnerRatingStats(reviewsByPartner.getOrDefault(u.getId(), List.of()));
+            String companyName = prof != null && notBlank(prof.getCompanyName()) ? prof.getCompanyName()
+                    : nonBlank(u.getOrganizationName(), u.getFullName());
+            String logoUrl = prof != null && notBlank(prof.getLogoFileName())
+                    ? "/api/organizer/media/" + prof.getLogoFileName()
+                    : (prof != null && notBlank(prof.getCoverImageFileName())
+                        ? "/api/organizer/media/" + prof.getCoverImageFileName() : null);
+
+            for (Event e : eventRepo.findByOrganizerOrderByIdDesc(u)) {
+                if ("CANCELLED".equalsIgnoreCase(e.getStatus()) || "DRAFT".equalsIgnoreCase(e.getStatus())) continue;
+                String evCity = nonBlank(e.getCity(), prof != null ? nonBlank(prof.getCity(), u.getCity()) : "");
+                if (!cF.isBlank() && !evCity.toLowerCase(Locale.ROOT).contains(cF)) continue;
+                if (!tF.isBlank() && !"all".equals(tF) && !str(e.getEventType()).toLowerCase(Locale.ROOT).contains(tF)) continue;
+                String hay = (str(e.getEventName()) + " " + str(e.getEventType()) + " " + str(e.getDescription())
+                        + " " + companyName + " " + str(u.getFullName())).toLowerCase(Locale.ROOT);
+                if (!qF.isBlank() && !hay.contains(qF)) continue;
+
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("eventId", e.getId());
+                m.put("eventName", e.getEventName());
+                m.put("eventType", e.getEventType());
+                m.put("city", evCity);
+                m.put("address", nonBlank(e.getAddress(), nonBlank(e.getArea(), evCity)));
+                m.put("eventDate", e.getEventDate() != null ? e.getEventDate().toString() : "");
+                m.put("startTime", nonBlank(e.getStartTime(), ""));
+                m.put("endTime", nonBlank(e.getEndTime(), ""));
+                m.put("expectedGuests", e.getExpectedGuests());
+                m.put("budget", e.getBudget());
+                m.put("status", e.getStatus());
+                m.put("description", nonBlank(e.getDescription(), ""));
+                m.put("imageUrl", EventManagementService.resolveCoverUrl(e));
+                m.put("photos", EventManagementService.toPhotoUrls(e));
+                m.put("videos", EventManagementService.toVideoUrls(e));
+                m.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
+                m.put("organizerUserId", u.getId());
+                m.put("organizerName", u.getFullName());
+                m.put("companyName", companyName);
+                m.put("specialization", prof != null ? nonBlank(prof.getSpecialization(), "Film & Live Production") : "Film & Live Production");
+                m.put("logoUrl", logoUrl);
+                m.put("avgRating", stats.get("avgRating"));
+                m.put("ratingCount", stats.get("ratingCount"));
+                m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
+                out.add(m);
+            }
+        }
+        return out;
     }
 
     @Transactional
     public Map<String, Object> createEventCoordinationRequest(CastingCompany company, Map<String, Object> body) {
         Long projectId = parseLong(body.get("projectId"));
+        Long eventId = parseLong(body.get("eventId"));
         Long managerUserId = parseLong(body.get("eventManagerUserId"));
-        if (projectId == null || managerUserId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "projectId and eventManagerUserId are required.");
+        if (projectId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "projectId is required.");
         }
         CastingProject project = projectRepo.findByIdAndCompanyId(projectId, company.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found for your casting company."));
+
+        Event hostedEvent = null;
+        if (eventId != null) {
+            hostedEvent = eventRepo.findById(eventId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hosted event not found."));
+            if ("CANCELLED".equalsIgnoreCase(hostedEvent.getStatus()) || "DRAFT".equalsIgnoreCase(hostedEvent.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected event is not currently hosted.");
+            }
+            if (managerUserId == null) {
+                managerUserId = hostedEvent.getOrganizer().getId();
+            } else if (!managerUserId.equals(hostedEvent.getOrganizer().getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected event does not belong to the specified Event Management Company.");
+            }
+        }
+        if (managerUserId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a hosted event first.");
+        }
         UserAccount manager = userRepo.findById(managerUserId)
                 .filter(u -> u.getRole() == UserRole.EVENT_MANAGEMENT && !u.isSuspended())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event Manager account not found."));
+
+        if (hostedEvent == null) {
+            boolean hasHosted = eventRepo.findByOrganizerOrderByIdDesc(manager).stream()
+                    .anyMatch(e -> !"CANCELLED".equalsIgnoreCase(e.getStatus()) && !"DRAFT".equalsIgnoreCase(e.getStatus()));
+            if (Boolean.TRUE.equals(body.get("requireHostedEvent")) || hasHosted) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a hosted event to send this request.");
+            }
+        }
 
         ProductionCoordinationRequest req = new ProductionCoordinationRequest();
         req.setRequestCode("PCR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT));
         req.setProject(project);
         req.setCompany(company);
         req.setEventManager(manager);
+        req.setHostedEvent(hostedEvent);
         req.setRequestType(nonBlank(str(body.get("requestType")), "Shooting Arrangement"));
-        req.setTitle(nonBlank(str(body.get("title")), project.getProjectTitle() + " — " + req.getRequestType()));
+        req.setTitle(nonBlank(str(body.get("title")),
+                (hostedEvent != null ? hostedEvent.getEventName() + " — " : "") + project.getProjectTitle() + " (" + req.getRequestType() + ")"));
         req.setProjectDetailsSnapshot(nonBlank(str(body.get("projectDetailsSnapshot")),
                 project.getProjectTitle() + " (" + project.getProjectType() + ", " + nonBlank(project.getGenre(), "") + ") — " + project.getProjectDetails()));
         req.setRequirements(str(body.get("requirements")));
-        req.setLocation(nonBlank(str(body.get("location")), nonBlank(project.getLocation(), company.getCity())));
+        req.setLocation(nonBlank(str(body.get("location")),
+                hostedEvent != null ? nonBlank(hostedEvent.getCity(), company.getCity()) : nonBlank(project.getLocation(), company.getCity())));
         req.setVenueRequirements(str(body.get("venueRequirements")));
         req.setMeetingLinkOrPlace(str(body.get("meetingLinkOrPlace")));
 
         String startStr = str(body.get("shootingStartDate"));
-        req.setShootingStartDate(!startStr.isBlank() ? LocalDate.parse(startStr) : project.getShootingStartDate());
+        req.setShootingStartDate(!startStr.isBlank() ? LocalDate.parse(startStr)
+                : (hostedEvent != null && hostedEvent.getEventDate() != null ? hostedEvent.getEventDate() : project.getShootingStartDate()));
         String endStr = str(body.get("shootingEndDate"));
         req.setShootingEndDate(!endStr.isBlank() ? LocalDate.parse(endStr) : project.getShootingEndDate());
         String meetStr = str(body.get("meetingScheduledAt"));
@@ -202,16 +328,17 @@ public class CastingCoordinationService {
         req.setUpdatedAt(LocalDateTime.now());
         ProductionCoordinationRequest saved = coordRepo.save(req);
 
+        String targetLabel = hostedEvent != null ? " for hosted event '" + hostedEvent.getEventName() + "'" : "";
         vendorNotificationRepo.save(new VendorNotification(
                 manager,
                 "New Production Coordination Request: " + project.getProjectTitle(),
-                company.getCompanyName() + " sent a " + saved.getRequestType() + " request (" + saved.getRequestCode() + ").",
+                company.getCompanyName() + " sent a " + saved.getRequestType() + " request" + targetLabel + " (" + saved.getRequestCode() + ").",
                 "CASTING_COORDINATION",
                 saved.getId()
         ));
         companyNotificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
                 "Event Coordination Request Sent",
-                "Sent " + saved.getRequestType() + " request to " + manager.getFullName() + " for '" + project.getProjectTitle() + "'.");
+                "Sent " + saved.getRequestType() + " request" + targetLabel + " to " + manager.getFullName() + " for '" + project.getProjectTitle() + "'.");
 
         return toCoordMap(saved);
     }
@@ -558,8 +685,14 @@ public class CastingCoordinationService {
                     ? prof.getCompanyName() : nonBlank(partner.getOrganizationName(), partner.getFullName()));
             profile.put("specialization", prof != null ? nonBlank(prof.getSpecialization(), "Film & Live Production") : "Film & Live Production");
             profile.put("city", prof != null ? nonBlank(prof.getCity(), partner.getCity()) : nonBlank(partner.getCity(), ""));
+            profile.put("state", prof != null ? nonBlank(prof.getState(), "") : "");
+            profile.put("area", prof != null ? nonBlank(prof.getArea(), "") : "");
+            profile.put("address", prof != null ? nonBlank(prof.getAddress(), "") : "");
+            profile.put("phone", prof != null && notBlank(prof.getContactNumber()) ? prof.getContactNumber() : nonBlank(partner.getPhone(), ""));
             profile.put("bio", prof != null ? nonBlank(prof.getBio(), nonBlank(prof.getAboutUs(), "")) : nonBlank(partner.getPortfolioOrBio(), ""));
+            profile.put("aboutUs", prof != null ? nonBlank(prof.getAboutUs(), "") : "");
             profile.put("website", prof != null ? nonBlank(prof.getWebsite(), "") : "");
+            profile.put("socialLinks", prof != null ? nonBlank(prof.getSocialLinks(), "") : "");
             profile.put("logoUrl", prof != null && notBlank(prof.getLogoFileName()) ? "/api/organizer/media/" + prof.getLogoFileName() : null);
             profile.put("coverImageUrl", prof != null && notBlank(prof.getCoverImageFileName()) ? "/api/organizer/media/" + prof.getCoverImageFileName() : null);
 
@@ -573,10 +706,22 @@ public class CastingCoordinationService {
                 w.put("date", e.getEventDate() != null ? e.getEventDate().toString() : "");
                 w.put("status", e.getStatus());
                 w.put("description", nonBlank(e.getDescription(), ""));
-                w.put("imageUrl", notBlank(e.getImageFileName()) ? "/api/organizer/media/" + e.getImageFileName() : null);
+                w.put("imageUrl", EventManagementService.resolveCoverUrl(e));
+                w.put("photos", EventManagementService.toPhotoUrls(e));
+                w.put("videos", EventManagementService.toVideoUrls(e));
+                w.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
                 works.add(w);
             }
             for (EventPost p : eventPostRepo.findByOrganizerOrderByIdDesc(partner)) {
+                String rawMedia = p.getMediaFileName();
+                String mediaUrl = notBlank(rawMedia)
+                        ? (rawMedia.startsWith("/") || rawMedia.startsWith("http") ? rawMedia : "/api/organizer/media/" + rawMedia)
+                        : null;
+                boolean isVid = notBlank(mediaUrl) && ("VIDEO".equalsIgnoreCase(p.getPostType())
+                        || mediaUrl.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|webm|mov|ogg|m4v)(\\?.*)?$")
+                        || mediaUrl.toLowerCase(Locale.ROOT).contains("youtube")
+                        || mediaUrl.toLowerCase(Locale.ROOT).contains("youtu.be")
+                        || mediaUrl.toLowerCase(Locale.ROOT).contains("vimeo"));
                 Map<String, Object> w = new LinkedHashMap<>();
                 w.put("workType", "POST");
                 w.put("workId", p.getId());
@@ -584,7 +729,10 @@ public class CastingCoordinationService {
                 w.put("category", nonBlank(p.getPostType(), "ANNOUNCEMENT"));
                 w.put("description", nonBlank(p.getDescription(), ""));
                 w.put("date", p.getCreatedAt() != null ? p.getCreatedAt().toLocalDate().toString() : "");
-                w.put("imageUrl", notBlank(p.getMediaFileName()) ? "/api/organizer/media/" + p.getMediaFileName() : null);
+                w.put("imageUrl", (!isVid && notBlank(mediaUrl)) ? mediaUrl : null);
+                w.put("photos", (!isVid && notBlank(mediaUrl)) ? List.of(mediaUrl) : List.of());
+                w.put("videoUrl", isVid ? mediaUrl : null);
+                w.put("videos", isVid ? List.of(mediaUrl) : List.of());
                 works.add(w);
             }
         } else if ("SERVICE_VENDOR".equals(inferredType)) {
@@ -824,6 +972,13 @@ public class CastingCoordinationService {
         out.put("eventManagerUserId", m != null ? m.getId() : null);
         out.put("eventManagerName", m != null ? m.getFullName() : "");
         out.put("eventManagerOrg", m != null ? nonBlank(m.getOrganizationName(), m.getFullName()) : "");
+        Event he = r.getHostedEvent();
+        out.put("eventId", he != null ? he.getId() : null);
+        out.put("hostedEventName", he != null ? he.getEventName() : "");
+        out.put("hostedEventType", he != null ? he.getEventType() : "");
+        out.put("hostedEventCity", he != null ? nonBlank(he.getCity(), "") : "");
+        out.put("hostedEventDate", he != null && he.getEventDate() != null ? he.getEventDate().toString() : "");
+        out.put("hostedEventImageUrl", he != null ? EventManagementService.resolveCoverUrl(he) : null);
         out.put("requestType", r.getRequestType());
         out.put("title", r.getTitle());
         out.put("projectDetailsSnapshot", nonBlank(r.getProjectDetailsSnapshot(), ""));

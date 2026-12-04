@@ -2,6 +2,8 @@ package com.example.demo.service;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,7 @@ import java.util.*;
 public class EventManagementService {
 
     public static final Path ORG_MEDIA_DIR = Paths.get("uploads", "organizer-media").toAbsolutePath().normalize();
+    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
 
     private final OrganizerProfileRepository profileRepository;
     private final EventRepository eventRepository;
@@ -231,9 +234,39 @@ public class EventManagementService {
         p.setTitle(trimOrNull(str(body.get("title"))));
         p.setDescription(desc.trim());
         p.setPostType(strOrDefault(body.get("postType"), "ANNOUNCEMENT"));
+        String mediaUrl = trimOrNull(str(body.get("videoUrl")));
+        if (!isNotBlank(mediaUrl)) mediaUrl = trimOrNull(str(body.get("mediaUrl")));
+        if (isNotBlank(mediaUrl)) p.setMediaFileName(mediaUrl);
         p.setCreatedAt(LocalDateTime.now());
         p.setUpdatedAt(LocalDateTime.now());
         return toPostMap(postRepository.save(p));
+    }
+
+    @Transactional
+    public Map<String, Object> uploadPostMedia(UserAccount org, Long postId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please choose an image or video file.");
+        }
+        EventPost p = postRepository.findByIdAndOrganizer(postId, org)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event post not found."));
+        String ct = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+        String orig = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        boolean isVid = ct.startsWith("video/") || orig.matches(".*\\.(mp4|webm|mov|ogg|m4v)$");
+        boolean isImg = ct.startsWith("image/") || orig.matches(".*\\.(png|jpe?g|gif|webp|avif|bmp)$");
+        if (!isVid && !isImg) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only image or video files (JPG, PNG, WEBP, MP4, WebM, MOV) are supported.");
+        }
+        try {
+            String stored = storeFile(file, ORG_MEDIA_DIR);
+            p.setMediaFileName(stored);
+            if ("ANNOUNCEMENT".equalsIgnoreCase(p.getPostType()) || "UPDATE".equalsIgnoreCase(p.getPostType())) {
+                p.setPostType(isVid ? "VIDEO" : "PHOTO");
+            }
+            p.setUpdatedAt(LocalDateTime.now());
+            return toPostMap(postRepository.save(p));
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store post media.");
+        }
     }
 
     @Transactional
@@ -346,9 +379,346 @@ public class EventManagementService {
         ev.setExpectedGuests(guests);
         ev.setRequirements(trimOrNull(str(body.get("requirements"))));
         ev.setStatus(targetStatus);
+        Object rawInfo = body.get("customerUpdateInfo");
+        if (rawInfo instanceof Map<?, ?> infoMap) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> castMap = (Map<String, Object>) infoMap;
+            applyCustomerInfoFromMap(ev, castMap);
+        }
         if (ev.getCreatedAt() == null) ev.setCreatedAt(LocalDateTime.now());
         ev.setUpdatedAt(LocalDateTime.now());
         return toEventMap(eventRepository.save(ev));
+    }
+
+    @Transactional
+    public Map<String, Object> saveEventCustomerInfo(UserAccount org, Long eventId, Map<String, Object> body) {
+        Event ev = eventRepository.findByIdAndOrganizer(eventId, org)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+        applyCustomerInfoFromMap(ev, body == null ? Map.of() : body);
+        ev.setUpdatedAt(LocalDateTime.now());
+        return toEventMap(eventRepository.save(ev));
+    }
+
+    private static void applyCustomerInfoFromMap(Event ev, Map<String, Object> info) {
+        Map<String, String> clean = new LinkedHashMap<>();
+        putClean(clean, "eventNameAndType", str(info.get("eventNameAndType")));
+        putClean(clean, "dateAndTimings", str(info.get("dateAndTimings")));
+        putClean(clean, "venueOrLink", str(info.get("venueOrLink")));
+        putClean(clean, "spaceFacilities", str(info.get("spaceFacilities")));
+        putClean(clean, "technicalAvFacilities", str(info.get("technicalAvFacilities")));
+        putClean(clean, "foodHospitality", str(info.get("foodHospitality")));
+        putClean(clean, "parkingSecurity", str(info.get("parkingSecurity")));
+        putClean(clean, "extraServicesUpdates", str(info.get("extraServicesUpdates")));
+        putClean(clean, "contactPerson", str(info.get("contactPerson")));
+        putClean(clean, "formatNeeded", strOrDefault(info.get("formatNeeded"), "WhatsApp Message"));
+
+        boolean anyContent = List.of(
+                "eventNameAndType", "dateAndTimings", "venueOrLink",
+                "spaceFacilities", "technicalAvFacilities", "foodHospitality",
+                "parkingSecurity", "extraServicesUpdates", "contactPerson"
+        ).stream().anyMatch(k -> isNotBlank(clean.get(k)));
+
+        if (!anyContent) {
+            ev.setCustomerUpdateInfoJson(null);
+            return;
+        }
+        clean.put("updatedAt", LocalDateTime.now().withNano(0).toString());
+        try {
+            ev.setCustomerUpdateInfoJson(JSON_MAPPER.writeValueAsString(clean));
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not serialize event information.");
+        }
+    }
+
+    private static void putClean(Map<String, String> map, String key, String val) {
+        String v = trimOrNull(val);
+        map.put(key, v == null ? "" : v);
+    }
+
+    public static Map<String, Object> extractCustomerUpdateInfo(Event e) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        Map<String, String> stored = new LinkedHashMap<>();
+        if (e != null && isNotBlank(e.getCustomerUpdateInfoJson())) {
+            try {
+                Map<String, String> parsed = JSON_MAPPER.readValue(
+                        e.getCustomerUpdateInfoJson(),
+                        new TypeReference<Map<String, String>>() {}
+                );
+                if (parsed != null) stored.putAll(parsed);
+            } catch (Exception ignored) {}
+        }
+
+        String nameAndType = firstNonBlank(stored.get("eventNameAndType"),
+                e != null && isNotBlank(e.getEventName())
+                        ? (isNotBlank(e.getEventType()) ? e.getEventName() + " (" + e.getEventType() + ")" : e.getEventName())
+                        : "");
+        String defaultTimings = "";
+        if (e != null && e.getEventDate() != null) {
+            defaultTimings = e.getEventDate().toString()
+                    + (isNotBlank(e.getStartTime()) ? " | " + e.getStartTime() : "")
+                    + (isNotBlank(e.getEndTime()) ? " – " + e.getEndTime() : "");
+        }
+        String dateAndTimings = firstNonBlank(stored.get("dateAndTimings"), defaultTimings);
+        String defaultVenue = "";
+        if (e != null) {
+            String addr = isNotBlank(e.getAddress()) ? e.getAddress() : (isNotBlank(e.getCity()) ? e.getCity() : "");
+            defaultVenue = isNotBlank(e.getMapLink()) ? (addr.isEmpty() ? e.getMapLink() : addr + " | " + e.getMapLink()) : addr;
+        }
+        String venueOrLink = firstNonBlank(stored.get("venueOrLink"), defaultVenue);
+        String spaceFacilities = firstNonBlank(stored.get("spaceFacilities"), "");
+        String technicalAvFacilities = firstNonBlank(stored.get("technicalAvFacilities"), "");
+        String foodHospitality = firstNonBlank(stored.get("foodHospitality"), "");
+        String parkingSecurity = firstNonBlank(stored.get("parkingSecurity"), "");
+        String extraServicesUpdates = firstNonBlank(stored.get("extraServicesUpdates"), "");
+        String contactPerson = firstNonBlank(stored.get("contactPerson"),
+                e != null && e.getOrganizer() != null
+                        ? (isNotBlank(e.getOrganizer().getFullName()) ? e.getOrganizer().getFullName() : "")
+                        + (isNotBlank(e.getOrganizer().getPhone()) ? " (" + e.getOrganizer().getPhone() + ")" : "")
+                        : "");
+        String formatNeeded = firstNonBlank(stored.get("formatNeeded"), "WhatsApp Message");
+        String updatedAt = firstNonBlank(stored.get("updatedAt"), "");
+
+        boolean hasInfo = !stored.isEmpty() && List.of(
+                "spaceFacilities", "technicalAvFacilities", "foodHospitality",
+                "parkingSecurity", "extraServicesUpdates", "venueOrLink", "dateAndTimings", "contactPerson", "eventNameAndType"
+        ).stream().anyMatch(k -> isNotBlank(stored.get(k)));
+
+        out.put("eventNameAndType", nameAndType);
+        out.put("dateAndTimings", dateAndTimings);
+        out.put("venueOrLink", venueOrLink);
+        out.put("spaceFacilities", spaceFacilities);
+        out.put("technicalAvFacilities", technicalAvFacilities);
+        out.put("foodHospitality", foodHospitality);
+        out.put("parkingSecurity", parkingSecurity);
+        out.put("extraServicesUpdates", extraServicesUpdates);
+        out.put("contactPerson", contactPerson);
+        out.put("formatNeeded", formatNeeded);
+        out.put("updatedAt", updatedAt);
+        out.put("hasInfo", hasInfo);
+        out.put("formattedMessage", buildFormattedEventMessage(
+                nameAndType, dateAndTimings, venueOrLink, spaceFacilities,
+                technicalAvFacilities, foodHospitality, parkingSecurity,
+                extraServicesUpdates, contactPerson, formatNeeded
+        ));
+        return out;
+    }
+
+    private static String firstNonBlank(String primary, String fallback) {
+        return isNotBlank(primary) ? primary.trim() : (fallback == null ? "" : fallback.trim());
+    }
+
+    private static String buildFormattedEventMessage(
+            String nameAndType, String dateAndTimings, String venueOrLink,
+            String spaceFacilities, String technicalAvFacilities, String foodHospitality,
+            String parkingSecurity, String extraServicesUpdates, String contactPerson, String formatNeeded
+    ) {
+        String fmt = formatNeeded == null ? "" : formatNeeded.toLowerCase(Locale.ROOT);
+        StringBuilder sb = new StringBuilder();
+        if (fmt.contains("email")) {
+            sb.append("Subject: Event Details & Available Facilities — ").append(nameAndType).append("\n\n");
+            sb.append("Dear Client / Guest,\n\nWe are pleased to share complete details and facilities for ").append(nameAndType).append(":\n\n");
+        } else if (fmt.contains("website") || fmt.contains("listing")) {
+            sb.append(nameAndType).append(" — Event & Venue Facility Guide\n\n");
+        } else {
+            sb.append("✨ Event & Venue Details — ").append(nameAndType).append(" ✨\n\n");
+        }
+        if (isNotBlank(dateAndTimings)) sb.append("📅 Date & Timings: ").append(dateAndTimings).append("\n");
+        if (isNotBlank(venueOrLink)) sb.append("📍 Location / Link: ").append(venueOrLink).append("\n");
+        if (isNotBlank(spaceFacilities)) sb.append("🏢 Space & Setup: ").append(spaceFacilities).append("\n");
+        if (isNotBlank(technicalAvFacilities)) sb.append("🎙️ Technical & AV: ").append(technicalAvFacilities).append("\n");
+        if (isNotBlank(foodHospitality)) sb.append("☕ Food & Hospitality: ").append(foodHospitality).append("\n");
+        if (isNotBlank(parkingSecurity)) sb.append("🅿️ Parking & Security: ").append(parkingSecurity).append("\n");
+        if (isNotBlank(extraServicesUpdates)) sb.append("🔔 Extra Services / Updates: ").append(extraServicesUpdates).append("\n");
+        if (isNotBlank(contactPerson)) sb.append("📞 Event Manager Contact: ").append(contactPerson).append("\n");
+        return sb.toString().trim();
+    }
+
+    @Transactional
+    public Map<String, Object> uploadEventPhotos(UserAccount org, Long eventId, List<MultipartFile> files) {
+        Event ev = eventRepository.findByIdAndOrganizer(eventId, org)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+        if (files == null || files.stream().allMatch(f -> f == null || f.isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select at least one event photo.");
+        }
+        List<String> existing = new ArrayList<>(extractPhotoFileNames(ev));
+        int added = 0;
+        for (MultipartFile file : files) {
+            if (file == null || file.isEmpty()) continue;
+            if (existing.size() >= 12) break;
+            String contentType = file.getContentType();
+            String origName = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+            boolean isImage = (contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("image/"))
+                    || origName.matches(".*\\.(png|jpe?g|gif|webp|avif|bmp)$");
+            if (!isImage) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only image files (JPG, PNG, WEBP, GIF) are allowed for event photos.");
+            }
+            try {
+                String stored = storeFile(file, ORG_MEDIA_DIR);
+                existing.add(stored);
+                added++;
+            } catch (IOException ex) {
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save event photo.");
+            }
+        }
+        if (added == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No valid photo files uploaded (max 12 per event).");
+        }
+        syncEventPhotos(ev, existing);
+        ev.setUpdatedAt(LocalDateTime.now());
+        return toEventMap(eventRepository.save(ev));
+    }
+
+    @Transactional
+    public Map<String, Object> deleteEventPhoto(UserAccount org, Long eventId, String fileName) {
+        Event ev = eventRepository.findByIdAndOrganizer(eventId, org)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+        String target = Path.of(fileName == null ? "" : fileName).getFileName().toString();
+        List<String> existing = new ArrayList<>(extractPhotoFileNames(ev));
+        boolean removed = existing.removeIf(fn -> fn.equals(target));
+        if (!removed) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Event photo not found.");
+        }
+        syncEventPhotos(ev, existing);
+        ev.setUpdatedAt(LocalDateTime.now());
+        Event saved = eventRepository.save(ev);
+        try {
+            Path p = ORG_MEDIA_DIR.resolve(target).normalize();
+            if (p.startsWith(ORG_MEDIA_DIR)) Files.deleteIfExists(p);
+        } catch (IOException ignored) {}
+        return toEventMap(saved);
+    }
+
+    private static void syncEventPhotos(Event ev, List<String> fileNames) {
+        List<String> deduped = new ArrayList<>();
+        for (String fn : fileNames) {
+            if (isNotBlank(fn) && !deduped.contains(fn.trim())) {
+                deduped.add(fn.trim());
+            }
+        }
+        ev.setImageFileName(deduped.isEmpty() ? null : deduped.get(0));
+        try {
+            ev.setGalleryPhotosJson(deduped.isEmpty() ? null : JSON_MAPPER.writeValueAsString(deduped));
+        } catch (Exception ex) {
+            ev.setGalleryPhotosJson(null);
+        }
+    }
+
+    public static List<String> extractPhotoFileNames(Event e) {
+        if (e == null) return List.of();
+        LinkedHashSet<String> set = new LinkedHashSet<>();
+        if (isNotBlank(e.getImageFileName())) {
+            set.add(e.getImageFileName().trim());
+        }
+        if (isNotBlank(e.getGalleryPhotosJson())) {
+            try {
+                List<String> parsed = JSON_MAPPER.readValue(e.getGalleryPhotosJson(), new TypeReference<List<String>>() {});
+                if (parsed != null) {
+                    for (String item : parsed) {
+                        if (isNotBlank(item)) set.add(item.trim());
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        return new ArrayList<>(set);
+    }
+
+    public static List<String> toPhotoUrls(Event e) {
+        return extractPhotoFileNames(e).stream()
+                .map(fn -> fn.startsWith("/") || fn.startsWith("http") ? fn : "/api/organizer/media/" + fn)
+                .toList();
+    }
+
+    public static String resolveCoverUrl(Event e) {
+        List<String> urls = toPhotoUrls(e);
+        return urls.isEmpty() ? null : urls.get(0);
+    }
+
+    @Transactional
+    public Map<String, Object> uploadEventVideos(UserAccount org, Long eventId, List<MultipartFile> files, String videoUrl) {
+        Event ev = eventRepository.findByIdAndOrganizer(eventId, org)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+        List<String> existing = new ArrayList<>(extractVideoEntries(ev));
+        int added = 0;
+        if (files != null) {
+            for (MultipartFile file : files) {
+                if (file == null || file.isEmpty()) continue;
+                if (existing.size() >= 8) break;
+                String ct = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+                String orig = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+                boolean isVid = ct.startsWith("video/") || orig.matches(".*\\.(mp4|webm|mov|ogg|m4v)$");
+                if (!isVid) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only video files (MP4, WebM, MOV, OGG) are allowed.");
+                }
+                try {
+                    existing.add(storeFile(file, ORG_MEDIA_DIR));
+                    added++;
+                } catch (IOException ex) {
+                    throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save event video.");
+                }
+            }
+        }
+        if (isNotBlank(videoUrl) && existing.size() < 8) {
+            existing.add(videoUrl.trim());
+            added++;
+        }
+        if (added == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select at least one video file or provide a valid video URL (max 8 videos per event).");
+        }
+        syncEventVideos(ev, existing);
+        ev.setUpdatedAt(LocalDateTime.now());
+        return toEventMap(eventRepository.save(ev));
+    }
+
+    @Transactional
+    public Map<String, Object> deleteEventVideo(UserAccount org, Long eventId, String targetRaw) {
+        Event ev = eventRepository.findByIdAndOrganizer(eventId, org)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+        String trimmed = targetRaw == null ? "" : targetRaw.trim();
+        String filePart = trimmed.startsWith("/api/organizer/media/") ? trimmed.substring("/api/organizer/media/".length()) : trimmed;
+        List<String> existing = new ArrayList<>(extractVideoEntries(ev));
+        boolean removed = existing.removeIf(v -> v.equals(trimmed) || v.equals(filePart));
+        if (!removed) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Event video not found.");
+        }
+        syncEventVideos(ev, existing);
+        ev.setUpdatedAt(LocalDateTime.now());
+        Event saved = eventRepository.save(ev);
+        if (!filePart.startsWith("http") && !filePart.startsWith("/")) {
+            try {
+                Path p = ORG_MEDIA_DIR.resolve(Path.of(filePart).getFileName().toString()).normalize();
+                if (p.startsWith(ORG_MEDIA_DIR)) Files.deleteIfExists(p);
+            } catch (IOException ignored) {}
+        }
+        return toEventMap(saved);
+    }
+
+    private static void syncEventVideos(Event ev, List<String> entries) {
+        List<String> deduped = new ArrayList<>();
+        for (String v : entries) {
+            if (isNotBlank(v) && !deduped.contains(v.trim())) deduped.add(v.trim());
+        }
+        try {
+            ev.setGalleryVideosJson(deduped.isEmpty() ? null : JSON_MAPPER.writeValueAsString(deduped));
+        } catch (Exception ex) {
+            ev.setGalleryVideosJson(null);
+        }
+    }
+
+    public static List<String> extractVideoEntries(Event e) {
+        if (e == null || !isNotBlank(e.getGalleryVideosJson())) return List.of();
+        try {
+            List<String> parsed = JSON_MAPPER.readValue(e.getGalleryVideosJson(), new TypeReference<List<String>>() {});
+            if (parsed == null) return List.of();
+            return parsed.stream().filter(EventManagementService::isNotBlank).map(String::trim).distinct().toList();
+        } catch (Exception ignored) {
+            return List.of();
+        }
+    }
+
+    public static List<String> toVideoUrls(Event e) {
+        return extractVideoEntries(e).stream()
+                .map(v -> v.startsWith("/") || v.startsWith("http") ? v : "/api/organizer/media/" + v)
+                .toList();
     }
 
     @Transactional
@@ -908,10 +1278,23 @@ public class EventManagementService {
         m.put("expectedGuests", e.getExpectedGuests());
         m.put("requirements", e.getRequirements());
         m.put("status", e.getStatus());
+        m.put("imageUrl", resolveCoverUrl(e));
+        m.put("photos", toPhotoUrls(e));
+        m.put("videos", toVideoUrls(e));
+        m.put("customerUpdateInfo", extractCustomerUpdateInfo(e));
         return m;
     }
 
     private Map<String, Object> toPostMap(EventPost p) {
+        String rawMedia = p.getMediaFileName();
+        String mediaUrl = isNotBlank(rawMedia)
+                ? (rawMedia.startsWith("/") || rawMedia.startsWith("http") ? rawMedia : "/api/organizer/media/" + rawMedia)
+                : null;
+        boolean isVid = isNotBlank(mediaUrl) && ("VIDEO".equalsIgnoreCase(p.getPostType())
+                || mediaUrl.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|webm|mov|ogg|m4v)(\\?.*)?$")
+                || mediaUrl.toLowerCase(Locale.ROOT).contains("youtube")
+                || mediaUrl.toLowerCase(Locale.ROOT).contains("youtu.be")
+                || mediaUrl.toLowerCase(Locale.ROOT).contains("vimeo"));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", p.getId());
         m.put("organizerId", p.getOrganizer().getId());
@@ -919,6 +1302,8 @@ public class EventManagementService {
         m.put("title", p.getTitle());
         m.put("description", p.getDescription());
         m.put("postType", p.getPostType());
+        m.put("mediaUrl", mediaUrl);
+        m.put("isVideo", isVid);
         m.put("likesCount", p.getLikesCount());
         m.put("commentsLog", p.getCommentsLog());
         m.put("createdAt", p.getCreatedAt());
@@ -944,6 +1329,9 @@ public class EventManagementService {
         m.put("message", b.getMessage());
         m.put("status", b.getStatus());
         m.put("historyLog", b.getHistoryLog());
+        m.put("imageUrl", resolveCoverUrl(b.getEvent()));
+        m.put("photos", toPhotoUrls(b.getEvent()));
+        m.put("videos", toVideoUrls(b.getEvent()));
         return m;
     }
 

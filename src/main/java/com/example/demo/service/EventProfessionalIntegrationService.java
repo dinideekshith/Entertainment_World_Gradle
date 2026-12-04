@@ -752,6 +752,9 @@ public class EventProfessionalIntegrationService {
         m.put("myApplicationId", myApp != null ? myApp.getId() : null);
         m.put("myApplicationStatus", myApp != null ? myApp.getStatus() : null);
         m.put("createdAt", o.getCreatedAt() != null ? o.getCreatedAt().toString() : null);
+        m.put("imageUrl", EventManagementService.resolveCoverUrl(o.getEvent()));
+        m.put("photos", EventManagementService.toPhotoUrls(o.getEvent()));
+        m.put("videos", EventManagementService.toVideoUrls(o.getEvent()));
         return m;
     }
 
@@ -806,6 +809,9 @@ public class EventProfessionalIntegrationService {
         m.put("status", b.getStatus());
         m.put("historyLog", b.getHistoryLog());
         m.put("createdAt", b.getCreatedAt() != null ? b.getCreatedAt().toString() : null);
+        m.put("imageUrl", EventManagementService.resolveCoverUrl(b.getEvent()));
+        m.put("photos", EventManagementService.toPhotoUrls(b.getEvent()));
+        m.put("videos", EventManagementService.toVideoUrls(b.getEvent()));
         return m;
     }
 

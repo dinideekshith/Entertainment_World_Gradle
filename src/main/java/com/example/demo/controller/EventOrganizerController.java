@@ -113,6 +113,16 @@ public class EventOrganizerController {
         return ResponseEntity.status(HttpStatus.CREATED).body(eventService.createPost(org, body));
     }
 
+    @PostMapping(value = "/organizer/posts/{id}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadPostMedia(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return eventService.uploadPostMedia(org, id, file);
+    }
+
     @PostMapping("/organizer/posts/{id}/like")
     public Map<String, Object> likePost(@PathVariable Long id, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
@@ -158,6 +168,65 @@ public class EventOrganizerController {
     public Map<String, Object> updateEvent(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.saveEvent(org, id, body);
+    }
+
+    @PutMapping("/events/{id}/customer-info")
+    public Map<String, Object> updateEventCustomerInfo(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return eventService.saveEventCustomerInfo(org, id, body);
+    }
+
+    @PostMapping(value = "/events/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadEventPhotos(
+            @PathVariable Long id,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "file", required = false) MultipartFile singleFile,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        List<MultipartFile> combined = new java.util.ArrayList<>();
+        if (files != null) combined.addAll(files);
+        if (singleFile != null && !singleFile.isEmpty()) combined.add(singleFile);
+        return eventService.uploadEventPhotos(org, id, combined);
+    }
+
+    @DeleteMapping("/events/{id}/photos/{fileName}")
+    public Map<String, Object> deleteEventPhoto(
+            @PathVariable Long id,
+            @PathVariable String fileName,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return eventService.deleteEventPhoto(org, id, fileName);
+    }
+
+    @PostMapping(value = "/events/{id}/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadEventVideos(
+            @PathVariable Long id,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "file", required = false) MultipartFile singleFile,
+            @RequestParam(value = "videoUrl", required = false) String videoUrl,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        List<MultipartFile> combined = new java.util.ArrayList<>();
+        if (files != null) combined.addAll(files);
+        if (singleFile != null && !singleFile.isEmpty()) combined.add(singleFile);
+        return eventService.uploadEventVideos(org, id, combined, videoUrl);
+    }
+
+    @DeleteMapping("/events/{id}/videos")
+    public Map<String, Object> deleteEventVideo(
+            @PathVariable Long id,
+            @RequestParam("target") String target,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return eventService.deleteEventVideo(org, id, target);
     }
 
     @PatchMapping("/events/{id}/status")
