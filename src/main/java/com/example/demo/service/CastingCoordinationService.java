@@ -10,6 +10,7 @@ import in.sp.main.service.CastingMediaJsonHelper;
 import in.sp.main.service.FileStorageService;
 import in.sp.main.service.NotificationService;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -107,8 +108,11 @@ public class CastingCoordinationService {
 
     // ==================== 1. EVENT MANAGER COORDINATION ====================
 
-    @Transactional(readOnly = true)
+    private static final Set<String> ACTIVE_BOOKED_STATUSES = Set.of("ACCEPTED", "IN_PROGRESS");
+
+    @Transactional
     public List<Map<String, Object>> searchEventManagers(String q, String city) {
+        autoCompleteExpiredCoordinationRequests();
         String qF = str(q).toLowerCase(Locale.ROOT);
         String cF = str(city).toLowerCase(Locale.ROOT);
         Map<Long, OrganizerProfile> orgByUserId = organizerProfileRepo.findAll().stream()
@@ -128,9 +132,14 @@ public class CastingCoordinationService {
                     List<PartnerWorkReview> revs = reviewsByPartner.getOrDefault(u.getId(), List.of());
                     Map<String, Object> stats = computePartnerRatingStats(revs);
                     List<Event> orgEvents = eventRepo.findByOrganizerOrderByIdDesc(u);
-                    List<Map<String, Object>> hostedEvents = orgEvents.stream()
+                    List<Event> activeEvents = orgEvents.stream()
                             .filter(e -> !"CANCELLED".equalsIgnoreCase(e.getStatus()) && !"DRAFT".equalsIgnoreCase(e.getStatus()))
+                            .toList();
+                    Map<Long, List<Map<String, Object>>> bookedSlotsByEvent = loadBookedSlotsByEventIds(
+                            activeEvents.stream().map(Event::getId).toList());
+                    List<Map<String, Object>> hostedEvents = activeEvents.stream()
                             .map(e -> {
+                                List<Map<String, Object>> slots = bookedSlotsByEvent.getOrDefault(e.getId(), List.of());
                                 Map<String, Object> em = new LinkedHashMap<>();
                                 em.put("eventId", e.getId());
                                 em.put("eventName", e.getEventName());
@@ -142,6 +151,8 @@ public class CastingCoordinationService {
                                 em.put("photos", EventManagementService.toPhotoUrls(e));
                                 em.put("videos", EventManagementService.toVideoUrls(e));
                                 em.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
+                                em.put("bookedSlots", slots);
+                                em.put("hasActiveBookings", !slots.isEmpty());
                                 return em;
                             }).toList();
                     int eventsCount = orgEvents.size();
@@ -192,8 +203,9 @@ public class CastingCoordinationService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<Map<String, Object>> listHostedEvents(String q, String city, String eventType, Long companyUserId) {
+        autoCompleteExpiredCoordinationRequests();
         String qF = str(q).toLowerCase(Locale.ROOT);
         String cF = str(city).toLowerCase(Locale.ROOT);
         String tF = str(eventType).toLowerCase(Locale.ROOT);
@@ -212,6 +224,13 @@ public class CastingCoordinationService {
                 .collect(Collectors.groupingBy(PartnerWorkReview::getPartnerUserId));
 
         List<Map<String, Object>> out = new ArrayList<>();
+        List<Event> matchedEvents = new ArrayList<>();
+        Map<Long, UserAccount> managerByEventId = new HashMap<>();
+        Map<Long, OrganizerProfile> profByManagerId = new HashMap<>();
+        Map<Long, Map<String, Object>> statsByManagerId = new HashMap<>();
+        Map<Long, String> companyNameByManagerId = new HashMap<>();
+        Map<Long, String> logoUrlByManagerId = new HashMap<>();
+
         for (UserAccount u : managers) {
             OrganizerProfile prof = orgByUserId.get(u.getId());
             Map<String, Object> stats = computePartnerRatingStats(reviewsByPartner.getOrDefault(u.getId(), List.of()));
@@ -222,6 +241,11 @@ public class CastingCoordinationService {
                     : (prof != null && notBlank(prof.getCoverImageFileName())
                         ? "/api/organizer/media/" + prof.getCoverImageFileName() : null);
 
+            profByManagerId.put(u.getId(), prof);
+            statsByManagerId.put(u.getId(), stats);
+            companyNameByManagerId.put(u.getId(), companyName);
+            logoUrlByManagerId.put(u.getId(), logoUrl);
+
             for (Event e : eventRepo.findByOrganizerOrderByIdDesc(u)) {
                 if ("CANCELLED".equalsIgnoreCase(e.getStatus()) || "DRAFT".equalsIgnoreCase(e.getStatus())) continue;
                 String evCity = nonBlank(e.getCity(), prof != null ? nonBlank(prof.getCity(), u.getCity()) : "");
@@ -231,39 +255,58 @@ public class CastingCoordinationService {
                         + " " + companyName + " " + str(u.getFullName())).toLowerCase(Locale.ROOT);
                 if (!qF.isBlank() && !hay.contains(qF)) continue;
 
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("eventId", e.getId());
-                m.put("eventName", e.getEventName());
-                m.put("eventType", e.getEventType());
-                m.put("city", evCity);
-                m.put("address", nonBlank(e.getAddress(), nonBlank(e.getArea(), evCity)));
-                m.put("eventDate", e.getEventDate() != null ? e.getEventDate().toString() : "");
-                m.put("startTime", nonBlank(e.getStartTime(), ""));
-                m.put("endTime", nonBlank(e.getEndTime(), ""));
-                m.put("expectedGuests", e.getExpectedGuests());
-                m.put("budget", e.getBudget());
-                m.put("status", e.getStatus());
-                m.put("description", nonBlank(e.getDescription(), ""));
-                m.put("imageUrl", EventManagementService.resolveCoverUrl(e));
-                m.put("photos", EventManagementService.toPhotoUrls(e));
-                m.put("videos", EventManagementService.toVideoUrls(e));
-                m.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
-                m.put("organizerUserId", u.getId());
-                m.put("organizerName", u.getFullName());
-                m.put("companyName", companyName);
-                m.put("specialization", prof != null ? nonBlank(prof.getSpecialization(), "Film & Live Production") : "Film & Live Production");
-                m.put("logoUrl", logoUrl);
-                m.put("avgRating", stats.get("avgRating"));
-                m.put("ratingCount", stats.get("ratingCount"));
-                m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
-                out.add(m);
+                matchedEvents.add(e);
+                managerByEventId.put(e.getId(), u);
             }
+        }
+
+        Map<Long, List<Map<String, Object>>> bookedSlotsByEvent = loadBookedSlotsByEventIds(
+                matchedEvents.stream().map(Event::getId).toList());
+
+        for (Event e : matchedEvents) {
+            UserAccount u = managerByEventId.get(e.getId());
+            OrganizerProfile prof = profByManagerId.get(u.getId());
+            Map<String, Object> stats = statsByManagerId.get(u.getId());
+            String companyName = companyNameByManagerId.get(u.getId());
+            String logoUrl = logoUrlByManagerId.get(u.getId());
+            String evCity = nonBlank(e.getCity(), prof != null ? nonBlank(prof.getCity(), u.getCity()) : "");
+            List<Map<String, Object>> slots = bookedSlotsByEvent.getOrDefault(e.getId(), List.of());
+
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("eventId", e.getId());
+            m.put("eventName", e.getEventName());
+            m.put("eventType", e.getEventType());
+            m.put("city", evCity);
+            m.put("address", nonBlank(e.getAddress(), nonBlank(e.getArea(), evCity)));
+            m.put("eventDate", e.getEventDate() != null ? e.getEventDate().toString() : "");
+            m.put("startTime", nonBlank(e.getStartTime(), ""));
+            m.put("endTime", nonBlank(e.getEndTime(), ""));
+            m.put("expectedGuests", e.getExpectedGuests());
+            m.put("budget", e.getBudget());
+            m.put("status", e.getStatus());
+            m.put("description", nonBlank(e.getDescription(), ""));
+            m.put("imageUrl", EventManagementService.resolveCoverUrl(e));
+            m.put("photos", EventManagementService.toPhotoUrls(e));
+            m.put("videos", EventManagementService.toVideoUrls(e));
+            m.put("customerUpdateInfo", EventManagementService.extractCustomerUpdateInfo(e));
+            m.put("organizerUserId", u.getId());
+            m.put("organizerName", u.getFullName());
+            m.put("companyName", companyName);
+            m.put("specialization", prof != null ? nonBlank(prof.getSpecialization(), "Film & Live Production") : "Film & Live Production");
+            m.put("logoUrl", logoUrl);
+            m.put("avgRating", stats.get("avgRating"));
+            m.put("ratingCount", stats.get("ratingCount"));
+            m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
+            m.put("bookedSlots", slots);
+            m.put("hasActiveBookings", !slots.isEmpty());
+            out.add(m);
         }
         return out;
     }
 
     @Transactional
     public Map<String, Object> createEventCoordinationRequest(CastingCompany company, Map<String, Object> body) {
+        autoCompleteExpiredCoordinationRequests();
         Long projectId = parseLong(body.get("projectId"));
         Long eventId = parseLong(body.get("eventId"));
         Long managerUserId = parseLong(body.get("eventManagerUserId"));
@@ -307,14 +350,45 @@ public class CastingCoordinationService {
         req.setCompany(company);
         req.setEventManager(manager);
         req.setHostedEvent(hostedEvent);
-        req.setRequestType(nonBlank(str(body.get("requestType")), "Shooting Arrangement"));
-        req.setTitle(nonBlank(str(body.get("title")),
-                (hostedEvent != null ? hostedEvent.getEventName() + " — " : "") + project.getProjectTitle() + " (" + req.getRequestType() + ")"));
+        String reqType = nonBlank(str(body.get("requestType")), "Shooting Arrangement");
+        if (reqType.length() > 80) {
+            reqType = reqType.substring(0, 80);
+        }
+        req.setRequestType(reqType);
+        String defaultTitle = (hostedEvent != null ? hostedEvent.getEventName() + " — " : "") + project.getProjectTitle() + " (" + req.getRequestType() + ")";
+        String resolvedTitle = nonBlank(str(body.get("title")), defaultTitle);
+        if (resolvedTitle.length() > 200) {
+            resolvedTitle = resolvedTitle.substring(0, 200);
+        }
+        req.setTitle(resolvedTitle);
         req.setProjectDetailsSnapshot(nonBlank(str(body.get("projectDetailsSnapshot")),
                 project.getProjectTitle() + " (" + project.getProjectType() + ", " + nonBlank(project.getGenre(), "") + ") — " + project.getProjectDetails()));
         req.setRequirements(str(body.get("requirements")));
-        req.setLocation(nonBlank(str(body.get("location")),
-                hostedEvent != null ? nonBlank(hostedEvent.getCity(), company.getCity()) : nonBlank(project.getLocation(), company.getCity())));
+
+        String rawLocType = str(body.get("locationType")).toUpperCase(Locale.ROOT);
+        String resolvedLocType = null;
+        if ("OUR_LAND".equals(rawLocType) || "OUR LAND".equals(rawLocType)) {
+            resolvedLocType = "OUR_LAND";
+        } else if ("EVENT_OWN_LOCATION".equals(rawLocType) || "YOUR_EVENT_OWN_LOCATION".equals(rawLocType) || "EVENT_SIDE".equals(rawLocType)) {
+            resolvedLocType = "EVENT_OWN_LOCATION";
+        }
+        req.setLocationType(resolvedLocType);
+
+        String rawLocation = str(body.get("location"));
+        if ("OUR_LAND".equals(resolvedLocType)) {
+            if (!notBlank(rawLocation)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter your casting company's decided location.");
+            }
+            req.setLocation(rawLocation.length() > 180 ? rawLocation.substring(0, 180) : rawLocation);
+        } else if ("EVENT_OWN_LOCATION".equals(resolvedLocType)) {
+            String cityPrefix = (hostedEvent != null && notBlank(hostedEvent.getCity())) ? hostedEvent.getCity() + " — " : "";
+            String locText = cityPrefix + "Requested Event Manager to share location";
+            req.setLocation(locText.length() > 180 ? locText.substring(0, 180) : locText);
+        } else {
+            String fallbackLoc = nonBlank(rawLocation,
+                    hostedEvent != null ? nonBlank(hostedEvent.getCity(), company.getCity()) : nonBlank(project.getLocation(), company.getCity()));
+            req.setLocation(fallbackLoc != null && fallbackLoc.length() > 180 ? fallbackLoc.substring(0, 180) : fallbackLoc);
+        }
         req.setVenueRequirements(str(body.get("venueRequirements")));
         req.setMeetingLinkOrPlace(str(body.get("meetingLinkOrPlace")));
 
@@ -323,6 +397,11 @@ public class CastingCoordinationService {
                 : (hostedEvent != null && hostedEvent.getEventDate() != null ? hostedEvent.getEventDate() : project.getShootingStartDate()));
         String endStr = str(body.get("shootingEndDate"));
         req.setShootingEndDate(!endStr.isBlank() ? LocalDate.parse(endStr) : project.getShootingEndDate());
+        if (req.getShootingStartDate() != null && req.getShootingEndDate() != null
+                && req.getShootingEndDate().isBefore(req.getShootingStartDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shooting End Date cannot be before Shooting Start Date.");
+        }
+        ensureHostedEventSlotAvailable(hostedEvent, resolveEffectiveStartDate(req), resolveEffectiveEndDate(req), null);
         String meetStr = str(body.get("meetingScheduledAt"));
         if (!meetStr.isBlank()) {
             req.setMeetingScheduledAt(LocalDateTime.parse(meetStr));
@@ -334,10 +413,15 @@ public class CastingCoordinationService {
         ProductionCoordinationRequest saved = coordRepo.save(req);
 
         String targetLabel = hostedEvent != null ? " for hosted event '" + hostedEvent.getEventName() + "'" : "";
+        String locNotifSuffix = "EVENT_OWN_LOCATION".equals(saved.getLocationType())
+                ? " [Location Type: Your Event Own Location — Please share location with Casting Company]"
+                : ("OUR_LAND".equals(saved.getLocationType())
+                        ? " [Location Type: Our Land — " + saved.getLocation() + "]"
+                        : "");
         vendorNotificationRepo.save(new VendorNotification(
                 manager,
                 "New Production Coordination Request: " + project.getProjectTitle(),
-                company.getCompanyName() + " sent a " + saved.getRequestType() + " request" + targetLabel + " (" + saved.getRequestCode() + ").",
+                company.getCompanyName() + " sent a " + saved.getRequestType() + " request" + targetLabel + " (" + saved.getRequestCode() + ")." + locNotifSuffix,
                 "CASTING_COORDINATION",
                 saved.getId()
         ));
@@ -348,8 +432,9 @@ public class CastingCoordinationService {
         return toCoordMap(saved);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<Map<String, Object>> listCompanyEventRequests(CastingCompany company, Long projectId, String status) {
+        autoCompleteExpiredCoordinationRequests();
         return coordRepo.findByCompanyIdOrderByCreatedAtDescIdDesc(company.getId()).stream()
                 .filter(r -> projectId == null || (r.getProject() != null && projectId.equals(r.getProject().getId())))
                 .filter(r -> !notBlank(status) || "ALL".equalsIgnoreCase(status) || status.equalsIgnoreCase(r.getStatus()))
@@ -357,8 +442,9 @@ public class CastingCoordinationService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<Map<String, Object>> listOrganizerEventRequests(UserAccount organizer) {
+        autoCompleteExpiredCoordinationRequests();
         return coordRepo.findByEventManagerIdOrderByCreatedAtDescIdDesc(organizer.getId()).stream()
                 .map(this::toCoordMap)
                 .toList();
@@ -366,10 +452,20 @@ public class CastingCoordinationService {
 
     @Transactional
     public Map<String, Object> updateEventRequestStatusAsCompany(CastingCompany company, Long requestId, Map<String, Object> body) {
+        autoCompleteExpiredCoordinationRequests();
         ProductionCoordinationRequest req = coordRepo.findByIdAndCompanyId(requestId, company.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coordination request not found."));
         String nextStatus = str(body.get("status")).toUpperCase(Locale.ROOT);
         if (notBlank(nextStatus) && Set.of("PENDING", "ACCEPTED", "IN_PROGRESS", "REJECTED", "COMPLETED", "CANCELLED").contains(nextStatus)) {
+            if (ACTIVE_BOOKED_STATUSES.contains(nextStatus)) {
+                ensureHostedEventSlotAvailable(req.getHostedEvent(), resolveEffectiveStartDate(req), resolveEffectiveEndDate(req), req.getId());
+                if ("ACCEPTED".equals(nextStatus) && req.getAcceptedAt() == null) {
+                    req.setAcceptedAt(LocalDateTime.now());
+                }
+            } else if ("COMPLETED".equals(nextStatus) && !"COMPLETED".equalsIgnoreCase(req.getStatus())) {
+                req.setCompletedAt(LocalDateTime.now());
+                req.setAutoCompleted(Boolean.FALSE);
+            }
             req.setStatus(nextStatus);
         }
         String meetStr = str(body.get("meetingScheduledAt"));
@@ -389,8 +485,20 @@ public class CastingCoordinationService {
         return toCoordMap(saved);
     }
 
+    private static final long CANCEL_WINDOW_HOURS = 12L;
+
+    private LocalDateTime resolveCancelWindowStart(ProductionCoordinationRequest req) {
+        String st = req.getStatus() == null ? "" : req.getStatus().toUpperCase(Locale.ROOT);
+        if ("ACCEPTED".equals(st) || "IN_PROGRESS".equals(st)) {
+            if (req.getAcceptedAt() != null) return req.getAcceptedAt();
+            if (req.getUpdatedAt() != null) return req.getUpdatedAt();
+        }
+        return req.getCreatedAt();
+    }
+
     @Transactional
     public Map<String, Object> respondEventRequestAsOrganizer(UserAccount organizer, Long requestId, Map<String, Object> body) {
+        autoCompleteExpiredCoordinationRequests();
         ProductionCoordinationRequest req = coordRepo.findByIdAndEventManagerId(requestId, organizer.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coordination request not found."));
         String action = nonBlank(str(body.get("action")), str(body.get("status"))).toUpperCase(Locale.ROOT);
@@ -399,11 +507,40 @@ public class CastingCoordinationService {
             case "REJECT", "DECLINE", "REJECTED" -> "REJECTED";
             case "IN_PROGRESS" -> "IN_PROGRESS";
             case "COMPLETE", "COMPLETED" -> "COMPLETED";
+            case "CANCEL", "CANCELLED" -> "CANCELLED";
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported action: " + action);
         };
+        if ("COMPLETED".equals(nextStatus) && "COMPLETED".equalsIgnoreCase(req.getStatus())) {
+            return toCoordMap(req);
+        }
+        if ("CANCELLED".equals(nextStatus)) {
+            String curStatus = req.getStatus() == null ? "" : req.getStatus().toUpperCase(Locale.ROOT);
+            if (!Set.of("PENDING", "ACCEPTED", "IN_PROGRESS").contains(curStatus)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel request with status " + req.getStatus() + ".");
+            }
+            LocalDateTime windowStart = resolveCancelWindowStart(req);
+            if (windowStart != null && LocalDateTime.now().isAfter(windowStart.plusHours(CANCEL_WINDOW_HOURS))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Cancellation is allowed only within 12 hours. The 12-hour cancellation window has expired.");
+            }
+        }
+        if (ACTIVE_BOOKED_STATUSES.contains(nextStatus)) {
+            ensureHostedEventSlotAvailable(req.getHostedEvent(), resolveEffectiveStartDate(req), resolveEffectiveEndDate(req), req.getId());
+        }
+        if ("ACCEPTED".equals(nextStatus) && req.getAcceptedAt() == null) {
+            req.setAcceptedAt(LocalDateTime.now());
+        }
+        if ("COMPLETED".equals(nextStatus)) {
+            if (!Set.of("PENDING", "ACCEPTED", "IN_PROGRESS").contains(req.getStatus() == null ? "" : req.getStatus().toUpperCase(Locale.ROOT))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot mark request with status " + req.getStatus() + " as COMPLETED.");
+            }
+            req.setCompletedAt(LocalDateTime.now());
+            req.setAutoCompleted(Boolean.FALSE);
+        }
         req.setStatus(nextStatus);
-        if (body.containsKey("note") || body.containsKey("managerResponseNote")) {
-            req.setManagerResponseNote(nonBlank(str(body.get("note")), str(body.get("managerResponseNote"))));
+        if (body.containsKey("note") || body.containsKey("managerResponseNote") || body.containsKey("responseNote")) {
+            req.setManagerResponseNote(nonBlank(str(body.get("note")),
+                    nonBlank(str(body.get("managerResponseNote")), str(body.get("responseNote")))));
         }
         String meetStr = str(body.get("meetingScheduledAt"));
         if (!meetStr.isBlank()) req.setMeetingScheduledAt(LocalDateTime.parse(meetStr));
@@ -411,10 +548,23 @@ public class CastingCoordinationService {
         req.setUpdatedAt(LocalDateTime.now());
         ProductionCoordinationRequest saved = coordRepo.save(req);
 
+        String notifMsg = "COMPLETED".equals(nextStatus)
+                ? organizer.getFullName() + " marked request " + saved.getRequestCode() + " as COMPLETED. The venue/event slot is now released."
+                : organizer.getFullName() + " marked request " + saved.getRequestCode() + " as " + nextStatus + ".";
         companyNotificationService.notifyCompany(saved.getCompany().getId(), saved.getCompany().getCompanyEmail(),
                 "Event Coordination " + nextStatus,
-                organizer.getFullName() + " marked request " + saved.getRequestCode() + " as " + nextStatus + ".");
+                notifMsg);
         return toCoordMap(saved);
+    }
+
+    @Transactional
+    public Map<String, Object> deleteEventRequestAsOrganizer(UserAccount organizer, Long requestId) {
+        ProductionCoordinationRequest req = coordRepo.findByIdAndEventManagerId(requestId, organizer.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coordination request not found."));
+        String reqCode = req.getRequestCode();
+        coordMsgRepo.deleteByRequestId(req.getId());
+        coordRepo.delete(req);
+        return Map.of("deleted", true, "id", requestId, "requestCode", reqCode);
     }
 
     @Transactional
@@ -1095,6 +1245,97 @@ public class CastingCoordinationService {
         return sharedPlatformService.sendMessageTo(resolveCastingUserAccount(company), partnerId, body);
     }
 
+    // ==================== SLOT AVAILABILITY & AUTO-COMPLETION ====================
+
+    @Scheduled(cron = "0 */5 * * * *")
+    @Transactional
+    public int autoCompleteExpiredCoordinationRequests() {
+        List<ProductionCoordinationRequest> active = coordRepo.findByStatusIn(ACTIVE_BOOKED_STATUSES);
+        if (active.isEmpty()) return 0;
+        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        int completedCount = 0;
+        for (ProductionCoordinationRequest r : active) {
+            LocalDate end = resolveEffectiveEndDate(r);
+            if (end != null && end.isBefore(today)) {
+                r.setStatus("COMPLETED");
+                r.setCompletedAt(now);
+                r.setAutoCompleted(Boolean.TRUE);
+                r.setUpdatedAt(now);
+                coordRepo.save(r);
+                completedCount++;
+                if (r.getCompany() != null) {
+                    companyNotificationService.notifyCompany(r.getCompany().getId(), r.getCompany().getCompanyEmail(),
+                            "Booking Completed (Date Expired): " + r.getRequestCode(),
+                            "Booking " + r.getRequestCode() + " automatically marked COMPLETED after " + end + ". The slot is now open.");
+                }
+                if (r.getEventManager() != null) {
+                    vendorNotificationRepo.save(new VendorNotification(
+                            r.getEventManager(),
+                            "Slot Auto-Completed (" + r.getRequestCode() + ")",
+                            "Booking " + r.getRequestCode() + " expired after " + end + " and was automatically marked COMPLETED. The slot is now available.",
+                            "CASTING_COORDINATION_COMPLETED",
+                            r.getId()
+                    ));
+                }
+            }
+        }
+        return completedCount;
+    }
+
+    private LocalDate resolveEffectiveStartDate(ProductionCoordinationRequest r) {
+        if (r == null) return null;
+        if (r.getShootingStartDate() != null) return r.getShootingStartDate();
+        return r.getHostedEvent() != null ? r.getHostedEvent().getEventDate() : null;
+    }
+
+    private LocalDate resolveEffectiveEndDate(ProductionCoordinationRequest r) {
+        if (r == null) return null;
+        if (r.getShootingEndDate() != null) return r.getShootingEndDate();
+        return resolveEffectiveStartDate(r);
+    }
+
+    private static boolean datesOverlap(LocalDate s1, LocalDate e1, LocalDate s2, LocalDate e2) {
+        if (s1 == null || e1 == null || s2 == null || e2 == null) return false;
+        return !e1.isBefore(s2) && !e2.isBefore(s1);
+    }
+
+    private void ensureHostedEventSlotAvailable(Event hostedEvent, LocalDate start, LocalDate end, Long excludeRequestId) {
+        if (hostedEvent == null || start == null) return;
+        LocalDate effEnd = end != null ? end : start;
+        List<ProductionCoordinationRequest> active = coordRepo.findByHostedEventIdAndStatusIn(hostedEvent.getId(), ACTIVE_BOOKED_STATUSES);
+        for (ProductionCoordinationRequest other : active) {
+            if (excludeRequestId != null && excludeRequestId.equals(other.getId())) continue;
+            LocalDate oStart = resolveEffectiveStartDate(other);
+            LocalDate oEnd = resolveEffectiveEndDate(other);
+            if (datesOverlap(start, effEnd, oStart, oEnd)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This venue/event slot is already booked from " + oStart + " to " + oEnd
+                                + " (" + other.getRequestCode() + "). Choose different dates or wait until the active booking is marked Completed.");
+            }
+        }
+    }
+
+    private Map<Long, List<Map<String, Object>>> loadBookedSlotsByEventIds(List<Long> eventIds) {
+        if (eventIds == null || eventIds.isEmpty()) return Map.of();
+        List<ProductionCoordinationRequest> active = coordRepo.findByHostedEventIdInAndStatusIn(eventIds, ACTIVE_BOOKED_STATUSES);
+        Map<Long, List<Map<String, Object>>> map = new HashMap<>();
+        for (ProductionCoordinationRequest r : active) {
+            if (r.getHostedEvent() == null) continue;
+            LocalDate s = resolveEffectiveStartDate(r);
+            LocalDate e = resolveEffectiveEndDate(r);
+            if (s == null || e == null) continue;
+            Map<String, Object> slot = new LinkedHashMap<>();
+            slot.put("id", r.getId());
+            slot.put("requestCode", r.getRequestCode());
+            slot.put("startDate", s.toString());
+            slot.put("endDate", e.toString());
+            slot.put("status", r.getStatus());
+            map.computeIfAbsent(r.getHostedEvent().getId(), k -> new ArrayList<>()).add(slot);
+        }
+        return map;
+    }
+
     // ==================== MAPPERS & HELPERS ====================
 
     private Map<String, Object> toCoordMap(ProductionCoordinationRequest r) {
@@ -1124,6 +1365,9 @@ public class CastingCoordinationService {
         out.put("requirements", nonBlank(r.getRequirements(), ""));
         out.put("shootingStartDate", r.getShootingStartDate() != null ? r.getShootingStartDate().toString() : "");
         out.put("shootingEndDate", r.getShootingEndDate() != null ? r.getShootingEndDate().toString() : "");
+        LocalDate effEnd = resolveEffectiveEndDate(r);
+        out.put("effectiveEndDate", effEnd != null ? effEnd.toString() : "");
+        out.put("locationType", nonBlank(r.getLocationType(), ""));
         out.put("location", nonBlank(r.getLocation(), ""));
         out.put("venueRequirements", nonBlank(r.getVenueRequirements(), ""));
         out.put("meetingScheduledAt", r.getMeetingScheduledAt() != null ? r.getMeetingScheduledAt().toString() : "");
@@ -1132,6 +1376,18 @@ public class CastingCoordinationService {
         out.put("status", r.getStatus());
         out.put("managerResponseNote", nonBlank(r.getManagerResponseNote(), ""));
         out.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : "");
+        out.put("acceptedAt", r.getAcceptedAt() != null ? r.getAcceptedAt().toString() : "");
+        out.put("completedAt", r.getCompletedAt() != null ? r.getCompletedAt().toString() : "");
+        out.put("autoCompleted", Boolean.TRUE.equals(r.getAutoCompleted()));
+        out.put("updatedAt", r.getUpdatedAt() != null ? r.getUpdatedAt().toString() : "");
+        LocalDateTime windowStart = resolveCancelWindowStart(r);
+        LocalDateTime cancelDeadline = windowStart != null ? windowStart.plusHours(CANCEL_WINDOW_HOURS) : null;
+        String st = r.getStatus() == null ? "" : r.getStatus().toUpperCase(Locale.ROOT);
+        boolean canCancel = Set.of("PENDING", "ACCEPTED", "IN_PROGRESS").contains(st)
+                && (cancelDeadline == null || !LocalDateTime.now().isAfter(cancelDeadline));
+        out.put("cancelDeadline", cancelDeadline != null ? cancelDeadline.toString() : "");
+        out.put("canCancel", canCancel);
+        out.put("slotReleased", Set.of("COMPLETED", "CANCELLED", "REJECTED").contains(st));
         return out;
     }
 

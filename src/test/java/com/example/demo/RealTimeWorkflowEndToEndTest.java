@@ -1,10 +1,15 @@
 package com.example.demo;
 
 import com.example.demo.model.EmailOtpVerification;
+import com.example.demo.model.SubscriptionPlan;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.model.UserSubscription;
 import com.example.demo.repository.EmailOtpVerificationRepository;
+import com.example.demo.repository.SubscriptionPlanRepository;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.repository.UserSubscriptionRepository;
+import com.example.demo.service.SubscriptionService;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,8 +23,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,6 +46,45 @@ class RealTimeWorkflowEndToEndTest {
 
     @Autowired
     private EmailOtpVerificationRepository emailOtpVerificationRepository;
+
+    @Autowired
+    private SubscriptionService subscriptionService;
+
+    @Autowired
+    private SubscriptionPlanRepository subscriptionPlanRepository;
+
+    @Autowired
+    private UserSubscriptionRepository userSubscriptionRepository;
+
+    private void ensureSubscribed(UserAccount u) {
+        if (subscriptionService.ensureActiveOrDefaultFree(u) != null) return;
+        SubscriptionPlan plan = subscriptionPlanRepository
+                .findByDashboardRoleAndActiveTrueAndVisibleTrueOrderByMonthlyPriceAsc(u.getRole())
+                .stream().findFirst()
+                .orElseGet(() -> subscriptionPlanRepository.findAll().stream().findFirst().orElseGet(() -> {
+                    SubscriptionPlan np = new SubscriptionPlan();
+                    np.setDashboardRole(u.getRole());
+                    np.setTier("STANDARD");
+                    np.setPlanName("Test Plan");
+                    np.setMonthlyPrice(BigDecimal.ZERO);
+                    np.setAnnualPrice(BigDecimal.ZERO);
+                    return subscriptionPlanRepository.save(np);
+                }));
+        UserSubscription sub = new UserSubscription();
+        sub.setUser(u);
+        sub.setPlan(plan);
+        sub.setBillingCycle("MONTHLY");
+        sub.setStatus("ACTIVE");
+        sub.setStartDate(LocalDate.now());
+        sub.setEndDate(LocalDate.now().plusDays(30));
+        sub.setAmountPaid(BigDecimal.ZERO);
+        sub.setTaxAmount(BigDecimal.ZERO);
+        sub.setTotalPaid(BigDecimal.ZERO);
+        sub.setPaymentReference("TEST_SUB");
+        sub.setInvoiceNumber("TEST-SUB-" + u.getId());
+        sub.setCreatedAt(LocalDateTime.now());
+        userSubscriptionRepository.save(sub);
+    }
 
     private void markOtpVerified(String email, UserRole role) {
         EmailOtpVerification otp = new EmailOtpVerification();
@@ -382,6 +428,7 @@ class RealTimeWorkflowEndToEndTest {
                         .content("{\"fullName\":\"RT User\",\"email\":\"" + userEmail + "\",\"password\":\"pass123\",\"phone\":\"+91 90000 00000\",\"city\":\"Mumbai\"}"))
                 .andExpect(status().isCreated());
         UserAccount userAcc = userAccountRepository.findByEmailAndRole(userEmail, UserRole.USER).orElseThrow();
+        ensureSubscribed(userAcc);
         mockMvc.perform(post("/api/admin/verifications/" + userAcc.getId() + "/approve").session(adminSession))
                 .andExpect(status().isOk());
         MockHttpSession userSession = loginAs(mockMvc, "/api/auth/users/login", userEmail, "pass123");
