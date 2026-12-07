@@ -1321,7 +1321,7 @@ public class RecruiterDashboardController {
             }
             if (projectId != null) {
                 for (Long aid : artistIds) {
-                    ProjectApplication pa = appRepo.findByProjectIdAndArtistId(projectId, aid).orElseGet(ProjectApplication::new);
+                    ProjectApplication pa = appRepo.findFirstByProjectIdAndArtistIdOrderByIdDesc(projectId, aid).orElseGet(ProjectApplication::new);
                     pa.setProjectId(projectId);
                     pa.setArtistId(aid);
                     if (pa.getRoleName() == null) pa.setRoleName("Invited Talent");

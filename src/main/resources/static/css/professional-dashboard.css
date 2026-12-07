@@ -2804,44 +2804,80 @@ button:disabled,
     border: 1px solid #fecdd3;
 }
 
-[data-view-panel="audition-invitations"] #pro-live-casting-panel > .ew-panel {
+[data-view-panel="audition-invitations"] #pro-live-casting-panel .ew-bridge-card {
     border-radius: var(--ew-radius);
     border: 1px solid var(--ew-border);
     box-shadow: var(--ew-shadow-sm);
-    padding: 20px;
+    padding: 18px 20px;
     background: var(--ew-card-bg);
 }
 
-[data-view-panel="audition-invitations"] #pro-live-casting-panel > .ew-panel h3,
-[data-view-panel="audition-invitations"] #pro-live-casting-panel > .ew-panel h4 {
-    font-size: 0.96rem;
-    font-weight: 700;
-    color: var(--ew-text);
-    margin-bottom: 8px;
-}
-
-[data-view-panel="audition-invitations"] #pro-live-casting-panel .ew-panel .ew-panel {
+[data-view-panel="audition-invitations"] #pro-live-casting-panel .ew-bridge-row {
     background: #fcfaf7;
     border: 1px solid var(--ew-border);
-    border-radius: 10px;
-    padding: 12px 14px !important;
+    border-radius: 12px;
+    padding: 13px 16px;
     transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-[data-view-panel="audition-invitations"] #pro-live-casting-panel .ew-panel .ew-panel:hover {
-    border-color: #f43f5e;
+[data-view-panel="audition-invitations"] #pro-live-casting-panel .ew-bridge-row:hover {
+    border-color: #fda4af;
     background: #ffffff;
-    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.06);
+    box-shadow: 0 4px 14px rgba(190, 18, 60, 0.06);
 }
 
-[data-view-panel="audition-invitations"] .ew-inv-stat {
-    border-top: 3px solid var(--ew-crimson);
-    transition: transform 0.16s ease, box-shadow 0.16s ease;
+[data-view-panel="audition-invitations"] .ew-inv-summary-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+    background: linear-gradient(135deg, #fffdf9 0%, #faf5ee 100%);
+    border: 1px solid var(--ew-border);
+    border-radius: 14px;
+    margin-bottom: 14px;
+    box-shadow: var(--ew-shadow-sm);
 }
 
-[data-view-panel="audition-invitations"] .ew-inv-stat:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--ew-shadow-md);
+.ew-aud-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: #ffffff;
+    border: 1px solid #e7ddd0;
+    color: var(--ew-text);
+}
+
+.ew-aud-stat-pill strong {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.ew-aud-stat-pill--pending {
+    background: #fff7ed;
+    border-color: #fed7aa;
+    color: #9a3412;
+}
+
+.ew-aud-stat-pill--confirmed {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+}
+
+.ew-aud-stat-pill--resched {
+    background: #fefce8;
+    border-color: #fde68a;
+    color: #854d0e;
+}
+
+.ew-aud-stat-pill--declined {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
 }
 
 [data-view-panel="audition-invitations"] .ew-toolbar {
@@ -2857,31 +2893,233 @@ button:disabled,
     margin-bottom: 18px;
 }
 
-[data-view-panel="audition-invitations"] .ew-opp-card {
+[data-view-panel="audition-invitations"] .ew-opp-card,
+.ew-aud-card {
     background: var(--ew-card-bg);
     border: 1px solid var(--ew-border);
     border-top: 3px solid var(--ew-crimson);
     border-radius: var(--ew-radius);
-    padding: 18px;
+    padding: 18px 20px;
     box-shadow: var(--ew-shadow-sm);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
-[data-view-panel="audition-invitations"] .ew-opp-card:hover {
+[data-view-panel="audition-invitations"] .ew-opp-card:hover,
+.ew-aud-card:hover {
     transform: translateY(-2px);
     box-shadow: var(--ew-shadow-md);
     border-color: #fda4af;
 }
 
-[data-view-panel="audition-invitations"] .ew-opp-card h3 {
-    margin: 2px 0 0;
-    font-size: 1.02rem;
+.ew-aud-card.is-confirmed {
+    border-top-color: #10b981;
+}
+
+.ew-aud-card.is-selected {
+    border-top-color: #059669;
+    background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 34%);
+}
+
+.ew-aud-card.is-rescheduled {
+    border-top-color: #f59e0b;
+}
+
+.ew-aud-card.is-cancelled {
+    border-top-color: #94a3b8;
+    opacity: 0.88;
+}
+
+.ew-aud-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ew-aud-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.ew-aud-type-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #eef2ff;
+    color: #3730a3;
+    border: 1px solid #c7d2fe;
+}
+
+.ew-aud-title-block h3 {
+    margin: 0;
+    font-size: 1.05rem;
     font-weight: 700;
     color: var(--ew-text);
     line-height: 1.35;
+}
+
+.ew-aud-role {
+    margin-top: 3px;
+    font-size: 0.85rem;
+    color: var(--ew-text-secondary);
+}
+
+.ew-aud-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fcfaf7;
+    border: 1px solid #efe7dc;
+}
+
+.ew-aud-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ew-aud-meta-item--full {
+    grid-column: 1 / -1;
+}
+
+.ew-aud-meta-item span {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+    color: var(--ew-text-secondary);
+}
+
+.ew-aud-meta-item strong {
+    font-size: 0.84rem;
+    color: var(--ew-text);
+    overflow-wrap: anywhere;
+}
+
+.ew-aud-link {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--ew-crimson);
+    text-decoration: none;
+}
+
+.ew-aud-link:hover {
+    text-decoration: underline;
+}
+
+.ew-aud-decision-banner {
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ew-aud-decision-banner--selected {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.ew-aud-decision-banner--shortlisted {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.ew-aud-decision-banner--rejected {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+}
+
+.ew-aud-note {
+    margin: 0;
+    padding: 8px 11px;
+    border-left: 3px solid #e2d6c5;
+    background: #faf7f2;
+    border-radius: 0 8px 8px 0;
+    font-size: 0.84rem;
+    color: var(--ew-text-secondary);
+    line-height: 1.45;
+}
+
+.ew-aud-banner {
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+
+.ew-aud-banner--tape {
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+}
+
+.ew-aud-banner--tape a {
+    color: #047857;
+    font-weight: 700;
+}
+
+.ew-aud-banner--resched {
+    background: #fffbeb;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.ew-aud-eval {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #faf6ee;
+    border: 1px solid #eadfce;
+    font-size: 0.84rem;
+}
+
+.ew-aud-stars {
+    color: #d97706;
+    letter-spacing: 0.04em;
+}
+
+.ew-aud-feedback {
+    margin-top: 4px;
+    color: var(--ew-text-secondary);
+    font-style: italic;
+}
+
+.ew-aud-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: auto;
+    padding-top: 6px;
+    border-top: 1px dashed #efe7dc;
+}
+
+.ew-aud-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 28px 20px;
+}
+
+@media (max-width: 640px) {
+    .ew-aud-meta-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 [data-view-panel="audition-invitations"] .ew-opp-card .module-tag {
@@ -3249,12 +3487,101 @@ button:disabled,
     background: var(--ew-card-bg);
     border: 1px solid var(--ew-border);
     border-radius: var(--ew-radius);
-    padding: 18px;
+    padding: 18px 20px;
     box-shadow: var(--ew-shadow-sm);
     transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
     display: flex;
     flex-direction: column;
+    gap: 10px;
+}
+
+/* My Applications Smart UI Polish */
+[data-view-panel="applications"] .ew-section {
+    padding-top: 18px;
+    border-top: 1px solid var(--ew-border);
+}
+
+[data-view-panel="applications"] .ew-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+[data-view-panel="applications"] .ew-chip-row {
+    margin-bottom: 16px;
+}
+
+.ew-my-app-card {
+    border-top: 3px solid var(--ew-crimson);
+    justify-content: space-between;
+    align-items: stretch;
+}
+
+.ew-my-app-card[data-company-id] {
+    cursor: pointer;
+}
+
+.ew-my-app-card.is-selected {
+    border-top-color: #059669;
+    background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 34%);
+}
+
+.ew-my-app-card.is-rescheduled {
+    border-top-color: #f59e0b;
+}
+
+.ew-my-app-card.is-cancelled {
+    border-top-color: #94a3b8;
+    opacity: 0.9;
+}
+
+.ew-my-app-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.ew-my-app-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ew-my-app-poster {
+    width: 54px;
+    height: 54px;
+    border-radius: 12px;
+    object-fit: cover;
+    border: 1px solid var(--ew-border);
+    flex-shrink: 0;
+    box-shadow: var(--ew-shadow-sm);
+}
+
+.ew-my-app-photos {
+    display: flex;
     gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+.ew-my-app-photos img {
+    width: 76px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--ew-border);
+    flex-shrink: 0;
+}
+
+[data-view-panel="applications"] .ew-opp-card:hover,
+[data-view-panel="applications"] .ew-app-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ew-shadow-md);
+    border-color: #fda4af;
 }
 
 [data-view-panel="event-invitations"] .ew-opp-card:hover,

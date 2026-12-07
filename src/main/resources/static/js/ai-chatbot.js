@@ -674,7 +674,7 @@
                 transform: translateY(-3px) scale(1.05);
                 box-shadow: 0 16px 36px rgba(225, 29, 72, 0.30);
             }
-            .ew-ai-fab.ew-ai-has-hub { bottom: 20px; right: 176px; width: 50px; height: 50px; }
+            .ew-ai-fab.ew-ai-has-hub { bottom: 20px; right: 312px; width: 50px; height: 50px; }
             .ew-ai-panel {
                 position: fixed;
                 bottom: 84px;
@@ -818,6 +818,7 @@
             @keyframes ewAiFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
             @keyframes ewAiBounce { 0%, 80%, 100% { transform: scale(0.65); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
             @media (max-width: 520px) {
+                .ew-ai-fab.ew-ai-has-hub { bottom: 76px; right: 16px; }
                 .ew-ai-panel, .ew-ai-panel.ew-ai-has-hub { right: 12px; left: 12px; width: auto; bottom: 78px; height: min(74vh, 560px); }
             }
         `;

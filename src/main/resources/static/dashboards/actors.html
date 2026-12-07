@@ -25,7 +25,7 @@
             margin-top: 2px;
         }
     </style>
-    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
+    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=5">
 </head>
 <body data-role="ACTOR" data-login="/actors-login.html">
     <!-- Top Header -->
@@ -568,7 +568,6 @@
                     <span id="audition-inv-header-meta" class="ew-meta-note">0 Pending Auditions</span>
                 </div>
 
-                <div id="pro-live-casting-panel"></div>
                 <div id="audition-inv-summary" class="ew-inv-summary-strip"></div>
 
                 <div class="ew-toolbar">
@@ -672,6 +671,8 @@
                     <button type="button" class="ew-chip" data-apps-scope="events">Events Attended</button>
                 </div>
 
+                <div id="pro-role-offers-panel" class="ew-section" hidden></div>
+
                 <div id="apps-casting-section" class="ew-section">
                     <div class="ew-section-head">
                         <h2 class="ew-section-title">Casting &amp; Role Applications</h2>
@@ -681,8 +682,10 @@
                         <button type="button" class="ew-chip active" data-app-filter="All">All</button>
                         <button type="button" class="ew-chip" data-app-filter="Under Review">Under Review</button>
                         <button type="button" class="ew-chip" data-app-filter="Shortlisted">Shortlisted</button>
-                        <button type="button" class="ew-chip" data-app-filter="Selected">Selected</button>
+                        <button type="button" class="ew-chip" data-app-filter="Selected">Selected / Offer</button>
+                        <button type="button" class="ew-chip" data-app-filter="Accepted">Accepted / Confirmed</button>
                         <button type="button" class="ew-chip" data-app-filter="Completed">Completed</button>
+                        <button type="button" class="ew-chip" data-app-filter="Declined">Declined / Withdrawn</button>
                     </div>
                     <div id="all-applications-list" class="ew-grid-2"></div>
                 </div>

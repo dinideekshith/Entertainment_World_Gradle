@@ -117,14 +117,115 @@
         loadLiveAuditionsAndContracts();
     });
 
+    function renderRoleOffersModule(offers) {
+        const panel = document.getElementById('pro-role-offers-panel');
+        if (!panel) return;
+        const list = Array.isArray(offers) ? offers : [];
+        if (!list.length) {
+            panel.hidden = true;
+            panel.innerHTML = '';
+            return;
+        }
+        panel.hidden = false;
+        const pending = list.filter((o) => String(o.status || '').toUpperCase() === 'OFFER_SENT').length;
+        panel.innerHTML = `
+            <div class="ew-section-head">
+                <h2 class="ew-section-title">Formal Role Offers from Movie Productions</h2>
+                <span class="ew-meta-note">${pending} Pending • ${list.length} Total</span>
+            </div>
+            <div class="ew-grid-2">
+                ${list.map((o) => {
+                    const st = String(o.status || '').toUpperCase();
+                    const isPending = st === 'OFFER_SENT';
+                    const isAccepted = ['OFFER_ACCEPTED', 'CONFIRMED', 'CONTRACT_SIGNED'].includes(st);
+                    const dateRange = o.selectedShootingDates
+                        ? o.selectedShootingDates.split(',').map((s) => s.trim()).filter(Boolean).join(', ')
+                        : (o.shootingStartDate
+                            ? (o.shootingEndDate && o.shootingEndDate !== o.shootingStartDate ? `${o.shootingStartDate} to ${o.shootingEndDate}` : o.shootingStartDate)
+                            : (o.shootingDates || 'TBD'));
+                    return `
+                    <article class="ew-app-card ew-my-app-card ${isAccepted ? 'is-selected' : (st === 'OFFER_DECLINED' ? 'is-cancelled' : 'is-rescheduled')}">
+                        <div class="ew-aud-card-top">
+                            <span class="module-tag">🎁 Role Offer</span>
+                            <span class="ew-badge ${isAccepted ? 'accepted' : (st === 'OFFER_DECLINED' ? 'rejected' : 'shortlisted')}">${esc(st.replaceAll('_', ' '))}</span>
+                        </div>
+                        <div class="ew-aud-title-block">
+                            <h3>${esc(o.projectTitle)} — ${esc(o.roleName)}</h3>
+                            <div class="ew-aud-role">${esc(o.companyName)}</div>
+                        </div>
+                        <div class="ew-aud-meta-grid">
+                            <div class="ew-aud-meta-item"><span>Remuneration</span><strong>₹${Number(o.remuneration || 0).toLocaleString('en-IN')} (${esc(o.remunerationBasis || 'Per Project')})</strong></div>
+                            <div class="ew-aud-meta-item"><span>Shooting Dates</span><strong>${esc(dateRange)}</strong></div>
+                            ${o.roleDetails ? `<div class="ew-aud-meta-item ew-aud-meta-item--full"><span>Role Details</span><strong>${esc(o.roleDetails)}</strong></div>` : ''}
+                            ${o.workingConditions ? `<div class="ew-aud-meta-item ew-aud-meta-item--full"><span>Working Conditions</span><strong>${esc(o.workingConditions)}</strong></div>` : ''}
+                        </div>
+                        ${o.hasDateConflict && o.conflictMessage ? `<div class="ew-aud-banner ew-aud-banner--resched" style="background:#fef2f2;border-color:#fecaca;color:#991b1b;font-weight:700;">⚠️ ${esc(o.conflictMessage)}</div>` : ''}
+                        ${o.offerMessage ? `<p class="ew-app-note ew-aud-note">${esc(o.offerMessage)}</p>` : ''}
+                        ${isPending ? `
+                            <div class="ew-aud-actions">
+                                <button type="button" class="ew-btn ew-btn-primary ew-btn-sm pro-offer-acc" data-id="${o.id}" data-conflict="${o.hasDateConflict ? esc(o.conflictMessage || 'Date conflict detected') : ''}">Accept Offer &amp; Block Dates</button>
+                                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm pro-offer-dec" data-id="${o.id}">Decline</button>
+                            </div>` : (st === 'OFFER_ACCEPTED' && String(o.contractStatus || '').toUpperCase() !== 'SIGNED' ? `
+                            <div class="ew-aud-actions">
+                                <button type="button" class="ew-btn ew-btn-primary ew-btn-sm pro-offer-goto-contract" data-goto-view="contracts">Sign Agreement in Movie Contracts →</button>
+                            </div>` : '')}
+                    </article>`;
+                }).join('')}
+            </div>`;
+        panel.querySelectorAll('.pro-offer-acc').forEach((b) => b.addEventListener('click', async () => {
+            if (b.dataset.conflict) {
+                const proceed = confirm(`${b.dataset.conflict}\n\nDo you still want to accept this offer and block these dates on your calendar?`);
+                if (!proceed) return;
+            }
+            b.disabled = true;
+            try {
+                const res = await api(`/api/professional/casting/offers/${b.dataset.id}/respond`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'ACCEPT' })
+                });
+                await loadLiveAuditionsAndContracts();
+                window.dispatchEvent(new CustomEvent('ew:workflow-updated', { detail: { source: 'offers' } }));
+                window.dispatchEvent(new CustomEvent('ew:availability-updated'));
+                const blockMsg = res?.blockedDates?.length
+                    ? `${res.blockedDates.length} shooting date(s) (${res.blockedDates[0]}${res.blockedDates.length > 1 ? ' to ' + res.blockedDates[res.blockedDates.length - 1] : ''}) have been blocked on your calendar.\n\n`
+                    : '';
+                alert(`${blockMsg}Offer accepted! The agreement is now available in Movie Contracts for your digital signature.`);
+            } catch (err) {
+                b.disabled = false;
+                alert(err.message || 'Could not accept offer');
+            }
+        }));
+        panel.querySelectorAll('.pro-offer-dec').forEach((b) => b.addEventListener('click', async () => {
+            const note = prompt('Optional decline note:', 'Unavailable for shoot dates') || '';
+            b.disabled = true;
+            try {
+                await api(`/api/professional/casting/offers/${b.dataset.id}/respond`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'DECLINE', note })
+                });
+                await loadLiveAuditionsAndContracts();
+                window.dispatchEvent(new CustomEvent('ew:workflow-updated', { detail: { source: 'offers' } }));
+            } catch (err) {
+                b.disabled = false;
+                alert(err.message || 'Could not decline offer');
+            }
+        }));
+    }
+
     function renderMovieContractsModule() {
         const movieItems = [
             ...cachedArtistContracts.map((c) => {
                 const status = String(c.contractStatus || 'SENT').toUpperCase();
                 const isSigned = ['SIGNED', 'ACTIVE', 'COMPLETED', 'ACCEPTED'].includes(status);
+                const shootDisplay = c.selectedShootingDates
+                    ? c.selectedShootingDates.split(',').map((s) => s.trim()).filter(Boolean).join(', ')
+                    : (c.shootingDates || (c.startDate ? (c.endDate && c.endDate !== c.startDate ? `${c.startDate} to ${c.endDate}` : c.startDate) : 'TBD'));
+                const periodDisplay = c.startDate ? (c.endDate && c.endDate !== c.startDate ? `${c.startDate} → ${c.endDate}` : c.startDate) : '';
                 return {
                     source: 'MOVIE',
-                    sourceLabel: '🎬 Movie',
+                    sourceLabel: `🎬 ${c.projectType || 'Movie'}`,
                     kind: 'ARTIST',
                     id: c.id,
                     title: c.contractTitle || 'Studio Artist Agreement',
@@ -132,11 +233,16 @@
                     companyName: c.companyName || 'Studio',
                     projectTitle: c.projectTitle || 'Movie Project',
                     roleName: c.roleName || 'Artist',
+                    remunerationBasis: c.remunerationBasis || 'Per Project',
                     paymentTerms: c.paymentTerms || 'Standard terms',
-                    shootingDates: c.shootingDates || 'TBD',
+                    shootingDates: shootDisplay,
+                    periodDisplay,
+                    roleDetails: c.roleDetails || '',
+                    offerMessage: c.offerMessage || '',
+                    notes: c.notes || '',
                     actorSignedAt: c.actorSignedAt || '',
                     amount: c.compensationAmount,
-                    meta: `${c.paymentTerms || 'Standard terms'} • Shoot Dates: ${c.shootingDates || 'TBD'}`,
+                    meta: `${c.paymentTerms || 'Standard terms'} • Shoot Dates: ${shootDisplay}`,
                     conditions: c.workingConditions || '',
                     signedBy: c.actorSignatureName || '',
                     signedData: c.actorSignatureData || '',
@@ -155,6 +261,16 @@
                     id: c.id,
                     title: c.contractNumber || `Contract #${c.id}`,
                     subtitle: c.serviceDetails || 'Movie / Casting Contract',
+                    companyName: c.companyName || 'Casting Studio',
+                    roleName: c.roleName || '',
+                    remunerationBasis: 'Agreed Fee',
+                    paymentTerms: c.paymentTerms || 'Per Agreement',
+                    shootingDates: c.shootingDates || '',
+                    periodDisplay: '',
+                    roleDetails: c.serviceDetails || '',
+                    offerMessage: '',
+                    notes: '',
+                    actorSignedAt: '',
                     amount: c.agreedAmount,
                     meta: 'Production agreement & fee terms',
                     conditions: '',
@@ -188,7 +304,7 @@
             if (mcSource !== 'ALL' && item.source !== mcSource) return false;
             if (mcFilter === 'PENDING' && item.isSigned) return false;
             if (mcFilter === 'SIGNED' && !item.isSigned) return false;
-            if (q && ![item.sourceLabel, item.title, item.subtitle, item.meta, item.conditions, item.status].join(' ').toLowerCase().includes(q)) return false;
+            if (q && ![item.sourceLabel, item.title, item.subtitle, item.roleName, item.meta, item.conditions, item.roleDetails, item.notes, item.status].join(' ').toLowerCase().includes(q)) return false;
             return true;
         });
 
@@ -197,28 +313,42 @@
             return;
         }
 
-        listEl.innerHTML = filtered.map((c) => `
-            <article class="ew-panel ew-bridge-row">
-                <div class="ew-bridge-row-info">
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <span class="ew-badge" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;">${esc(c.sourceLabel || c.source)}</span>
-                        <strong>${esc(c.title)}</strong>
-                        <span class="ew-badge ${c.isSigned ? 'shortlisted' : 'audition'}">${esc(c.status)}</span>
+        listEl.innerHTML = filtered.map((c) => {
+            const notesDiff = c.notes && c.notes !== c.conditions ? c.notes : '';
+            const signedDateStr = c.actorSignedAt ? String(c.actorSignedAt).slice(0, 10) : '';
+            return `
+            <article class="ew-panel ew-my-app-card ${c.isSigned ? 'is-selected' : 'is-rescheduled'}" style="margin-bottom:12px;">
+                <div class="ew-aud-card-top">
+                    <div class="ew-aud-tags">
+                        <span class="module-tag">${esc(c.sourceLabel || c.source)}</span>
+                        ${c.roleName ? `<span class="ew-aud-type-pill">Role: ${esc(c.roleName)}</span>` : ''}
                     </div>
-                    <div class="ew-app-meta" style="margin-top:4px;"><strong>${esc(c.subtitle)}</strong></div>
-                    <div class="ew-app-meta">Fee: ₹${Number(c.amount || 0).toLocaleString('en-IN')} • ${esc(c.meta)}</div>
-                    ${c.conditions ? `<div class="ew-app-meta">Terms &amp; Conditions: ${esc(c.conditions)}</div>` : ''}
-                    ${c.signedBy ? `<div class="ew-app-meta" style="color:#059669;font-weight:600;margin-top:4px;">✍ Signed / Accepted by ${esc(c.signedBy)}</div>` : ''}
-                    ${c.signedData ? `<div style="margin-top:6px;"><img src="${esc(c.signedData)}" alt="Digital signature" style="max-height:54px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;padding:4px;"></div>` : ''}
+                    <span class="ew-badge ${c.isSigned ? 'accepted' : 'shortlisted'}">${esc(String(c.status || '').replaceAll('_', ' '))}</span>
                 </div>
-                <div class="ew-bridge-row-actions">
+                <div class="ew-aud-title-block">
+                    <h3>${esc(c.title)}</h3>
+                    <div class="ew-aud-role">${esc(c.subtitle)}</div>
+                </div>
+                <div class="ew-aud-meta-grid">
+                    <div class="ew-aud-meta-item"><span>Compensation</span><strong>₹${Number(c.amount || 0).toLocaleString('en-IN')}${c.remunerationBasis ? ` (${esc(c.remunerationBasis)})` : ''}</strong></div>
+                    <div class="ew-aud-meta-item"><span>Payment Terms</span><strong>${esc(c.paymentTerms || 'Per Agreement')}</strong></div>
+                    ${c.shootingDates ? `<div class="ew-aud-meta-item"><span>Shooting Dates</span><strong>${esc(c.shootingDates)}</strong></div>` : ''}
+                    ${c.periodDisplay ? `<div class="ew-aud-meta-item"><span>Contract Period</span><strong>${esc(c.periodDisplay)}</strong></div>` : ''}
+                    ${c.roleDetails ? `<div class="ew-aud-meta-item ew-aud-meta-item--full"><span>Role &amp; Schedule Details</span><strong>${esc(c.roleDetails)}</strong></div>` : ''}
+                    ${c.conditions ? `<div class="ew-aud-meta-item ew-aud-meta-item--full"><span>Working Conditions &amp; Terms</span><strong>${esc(c.conditions)}</strong></div>` : ''}
+                    ${notesDiff ? `<div class="ew-aud-meta-item ew-aud-meta-item--full"><span>Production Notes</span><strong>${esc(notesDiff)}</strong></div>` : ''}
+                </div>
+                ${c.offerMessage ? `<p class="ew-app-note ew-aud-note">${esc(c.offerMessage)}</p>` : ''}
+                ${c.signedBy ? `<div class="ew-aud-banner ew-aud-banner--tape">✍ Digitally signed by <strong>${esc(c.signedBy)}</strong>${signedDateStr ? ` on ${esc(signedDateStr)}` : ''}</div>` : ''}
+                ${c.signedData ? `<div><img src="${esc(c.signedData)}" alt="Digital signature" style="max-height:54px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;padding:4px;"></div>` : ''}
+                <div class="ew-aud-actions">
                     ${c.documentPath ? `<a href="${esc(c.documentPath)}" target="_blank" class="ew-btn ew-btn-outline ew-btn-sm">View Agreement ↗</a>` : ''}
                     ${c.isSigned ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm uc-pdf-btn" data-source="${c.source}" data-kind="${c.kind}" data-id="${c.id}">⬇ Download Signed PDF</button>` : ''}
                     ${!c.isSigned && c.kind !== 'CASTING' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm uc-sign-btn" data-source="${c.source}" data-kind="${c.kind}" data-id="${c.id}">Sign &amp; Accept →</button>` : ''}
                     ${!c.isSigned && c.kind === 'CASTING' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm uc-accept-casting" data-id="${c.id}">Accept Contract</button>` : ''}
                 </div>
-            </article>
-        `).join('');
+            </article>`;
+        }).join('');
 
         listEl.querySelectorAll('.uc-pdf-btn').forEach((b) => b.addEventListener('click', () => {
             const contract = allItems.find((x) => x.source === b.dataset.source && x.kind === b.dataset.kind && String(x.id) === String(b.dataset.id));
@@ -241,6 +371,7 @@
                 body: JSON.stringify({ status: 'ACCEPTED' })
             });
             await refreshAllContracts();
+            window.dispatchEvent(new CustomEvent('ew:workflow-updated', { detail: { source: 'contracts' } }));
         }));
     }
 
@@ -415,6 +546,8 @@
                 }
                 closeSigModal();
                 await refreshAllContracts();
+                window.dispatchEvent(new CustomEvent('ew:workflow-updated', { detail: { source: 'contracts' } }));
+                window.dispatchEvent(new CustomEvent('ew:availability-updated'));
             } catch (err) {
                 errEl.textContent = err.message || 'Could not sign contract.';
                 errEl.hidden = false;
@@ -426,23 +559,24 @@
 
     async function loadLiveAuditionsAndContracts() {
         const box = document.getElementById('pro-live-casting-panel');
-        if (!box) return;
         try {
             const [auditions, contracts, notifs, offers, artistContracts, studioMessages, shootSchedules, moviePromos] = await Promise.all([
-                api('/api/professional/casting/auditions'),
+                box ? api('/api/professional/casting/auditions') : Promise.resolve([]),
                 api('/api/professional/casting/contracts'),
-                api('/api/professional/casting/notifications'),
+                box ? api('/api/professional/casting/notifications') : Promise.resolve([]),
                 api('/api/professional/casting/offers').catch(() => []),
                 api('/api/professional/casting/artist-contracts').catch(() => []),
-                api('/api/professional/casting/studio-messages').catch(() => []),
-                api('/api/professional/casting/shoot-schedules').catch(() => []),
+                box ? api('/api/professional/casting/studio-messages').catch(() => []) : Promise.resolve([]),
+                box ? api('/api/professional/casting/shoot-schedules').catch(() => []) : Promise.resolve([]),
                 api('/api/professional/movie-promotions').catch(() => [])
             ]);
             cachedArtistContracts = artistContracts || [];
             cachedCastingContracts = contracts || [];
             cachedMoviePromos = moviePromos || [];
+            renderRoleOffersModule(offers || []);
             renderMovieContractsModule();
             renderMoviePromotionsModule();
+            if (!box) return;
             box.innerHTML = `
                 <div class="ew-bridge-stack">
                     <div class="ew-panel ew-bridge-card">
@@ -560,19 +694,27 @@
                             </div>
                         </div>
                         <div class="ew-bridge-list">
-                            ${auditions.map((a) => `
+                            ${auditions.map((a) => {
+                                const st = String(a.status || '').toUpperCase();
+                                const badgeCls = ['ACCEPTED', 'CONFIRMED', 'COMPLETED', 'ATTENDED'].includes(st)
+                                    ? 'accepted'
+                                    : (['DECLINED', 'CANCELLED', 'REJECTED'].includes(st)
+                                        ? 'rejected'
+                                        : (['RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(st) ? 'shortlisted' : 'audition'));
+                                return `
                                 <div class="ew-panel ew-bridge-row">
                                     <div class="ew-bridge-row-info">
-                                        <strong>${esc(a.projectTitle)}</strong>
+                                        <strong>${esc(a.projectTitle)} ${a.projectType ? `<span class="ew-aud-type-pill">${esc(a.projectType)}</span>` : ''}</strong>
                                         <span class="ew-app-meta">${esc(a.companyName)} • ${esc(a.auditionDate)} ${esc(a.auditionTime)} • ${esc(a.auditionMode)}</span>
-                                        <div class="ew-app-meta">${esc(a.locationOrLink || 'Studio / Online')} • <span class="ew-badge audition">${esc(a.status)}</span></div>
+                                        <div class="ew-app-meta">${esc(a.locationOrLink || 'Studio / Online')} • <span class="ew-badge ${badgeCls}">${esc(String(a.status || '').replaceAll('_', ' '))}</span></div>
                                     </div>
-                                    ${a.status === 'INVITED' || a.status === 'SCHEDULED' ? `
+                                    ${['INVITED', 'SCHEDULED', 'RESCHEDULED'].includes(st) ? `
                                         <div class="ew-bridge-row-actions">
                                             <button type="button" class="ew-btn ew-btn-primary ew-btn-sm pa-acc" data-id="${a.id}">Accept</button>
                                             <button type="button" class="ew-btn ew-btn-outline ew-btn-sm pa-dec" data-id="${a.id}">Decline</button>
                                         </div>` : ''}
-                                </div>`).join('') || '<div class="ew-bridge-empty">No live studio audition invitations yet.</div>'}
+                                </div>`;
+                            }).join('') || '<div class="ew-bridge-empty">No live studio audition invitations yet.</div>'}
                         </div>
                     </div>
 
@@ -719,13 +861,17 @@
                 loadLiveAuditionsAndContracts();
             }));
             box.querySelectorAll('.pa-acc').forEach((b) => b.addEventListener('click', async () => {
+                b.disabled = true;
                 await api(`/api/professional/casting/auditions/${b.dataset.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
-                loadLiveAuditionsAndContracts();
+                await loadLiveAuditionsAndContracts();
+                window.dispatchEvent(new CustomEvent('ew:audition-updated', { detail: { source: 'bridge' } }));
             }));
             box.querySelectorAll('.pa-dec').forEach((b) => b.addEventListener('click', async () => {
                 const reason = prompt('Optional decline reason:', 'Schedule conflict') || '';
+                b.disabled = true;
                 await api(`/api/professional/casting/auditions/${b.dataset.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'DECLINE', reason }) });
-                loadLiveAuditionsAndContracts();
+                await loadLiveAuditionsAndContracts();
+                window.dispatchEvent(new CustomEvent('ew:audition-updated', { detail: { source: 'bridge' } }));
             }));
             box.querySelectorAll('.pc-acc').forEach((b) => b.addEventListener('click', async () => {
                 await api(`/api/platform/contracts/${b.dataset.id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'ACCEPTED' }) });
@@ -735,6 +881,12 @@
             // Ignore if not signed in as ACTOR
         }
     }
+
+    window.refreshProLiveCastingPanel = loadLiveAuditionsAndContracts;
+    window.addEventListener('ew:audition-updated', (e) => {
+        if (e?.detail?.source === 'bridge') return;
+        loadLiveAuditionsAndContracts();
+    });
 
     loadLiveAuditionsAndContracts();
 })();

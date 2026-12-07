@@ -769,6 +769,8 @@ public class RazorpayPaymentService {
                 if (recId != null) body.put("id", recId);
                 body.put("paidAmount", tx.getAmountInr());
                 body.put("paymentStatus", "PAID");
+                body.put("paymentMode", "RAZORPAY");
+                body.put("isRazorpay", true);
                 body.put("notes", "Verified via Razorpay: " + tx.getRazorpayPaymentId());
                 yield eventManagementService.recordPayment(payer.user(), body);
             }

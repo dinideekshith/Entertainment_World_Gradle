@@ -101,6 +101,9 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
         if (['opportunities', 'applications', 'dashboard', 'audition-invitations', 'event-invitations', 'brand-invitations', 'casting-studios'].includes(viewName)) {
             refreshLiveWorkflow().catch(() => {});
+            if (typeof window.refreshProLiveCastingPanel === 'function') {
+                window.refreshProLiveCastingPanel();
+            }
         }
         if (viewName === 'network' || viewName === 'categories') {
             reloadNetworkAndDirectory().catch(() => {});
@@ -1193,10 +1196,10 @@
         const strip = $('#applications-history-summary');
         if (strip) {
             strip.innerHTML = `
-                <span class="module-tag">${(state.applications || []).length} Casting Applications</span>
-                <span class="module-tag">${auditionsAll.filter((a) => a._isGiven).length} Auditions Given / Confirmed</span>
-                <span class="module-tag">${eventsAll.filter((e) => e._isCompletedAttended).length} Events Attended • ${eventsAll.length} Total Events</span>
-                <span class="module-tag">${completedMoviesCount} Completed Movies</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--total"><strong>${(state.applications || []).length}</strong> Casting Applications</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--confirmed"><strong>${auditionsAll.filter((a) => a._isGiven).length}</strong> Auditions Given</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--pending"><strong>${eventsAll.filter((e) => e._isCompletedAttended).length}</strong> Attended • <strong>${eventsAll.length}</strong> Events</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--resched"><strong>${completedMoviesCount}</strong> Completed Movies</span>
             `;
         }
 
@@ -1214,21 +1217,28 @@
             audBox.innerHTML = audFiltered.length ? audFiltered.map((a) => {
                 const outcomeLabel = a._st === 'CONFIRMED' || a._st === 'COMPLETED' || a._st === 'ATTENDED'
                     ? (a.auditionDate && a.auditionDate <= todayIso ? 'Attended / Given ✓' : 'Confirmed ✓')
-                    : a._st === 'CANCELLED' ? 'Declined' : a.status;
-                const badgeCls = a._isGiven ? 'accepted' : a._isDeclined ? 'review' : 'audition';
+                    : (a._st === 'CANCELLED' || a._st === 'DECLINED' ? 'Declined' : String(a.status || '').replaceAll('_', ' '));
+                const badgeCls = a._isGiven ? 'accepted' : a._isDeclined ? 'rejected' : 'audition';
+                const stateCls = a._isGiven ? 'is-confirmed' : a._isDeclined ? 'is-cancelled' : 'is-pending';
                 return `
-                    <article class="ew-opp-card">
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                            <span class="module-tag">${escapeHtml(a.auditionMode || 'Audition')}</span>
+                    <article class="ew-opp-card ew-aud-card ${stateCls}">
+                        <div class="ew-aud-card-top">
+                            <span class="module-tag">🎬 ${escapeHtml(a.auditionMode || 'Audition')}</span>
                             <span class="ew-badge ${badgeCls}">${escapeHtml(outcomeLabel)}</span>
                         </div>
-                        <h3>${escapeHtml(a.title)} — ${escapeHtml(a.roleName || 'Role')}</h3>
-                        <div class="ew-app-meta">${escapeHtml(a.studioName || 'Casting Studio')} • ${escapeHtml(a.auditionDate || 'Scheduled')}${a.auditionTime ? ' at ' + escapeHtml(a.auditionTime) : ''}</div>
-                        ${a.locationOrLink ? `<div class="ew-app-meta">Venue / Link: ${escapeHtml(a.locationOrLink)}</div>` : ''}
-                        ${a.projectStage ? `<div class="ew-app-meta">Production Stage: ${escapeHtml(a.projectStage)}</div>` : ''}
-                        ${a.message ? `<p class="ew-app-note">${escapeHtml(a.message)}</p>` : ''}
+                        <div class="ew-aud-title-block">
+                            <h3>${escapeHtml(a.title)}</h3>
+                            <div class="ew-aud-role">Role: <strong>${escapeHtml(a.roleName || 'Role')}</strong></div>
+                        </div>
+                        <div class="ew-aud-meta-grid">
+                            <div class="ew-aud-meta-item"><span>Studio</span><strong>${escapeHtml(a.studioName || 'Casting Studio')}</strong></div>
+                            <div class="ew-aud-meta-item"><span>Date &amp; Time</span><strong>${escapeHtml(a.auditionDate || 'Scheduled')}${a.auditionTime ? ' • ' + escapeHtml(a.auditionTime) : ''}</strong></div>
+                            ${a.locationOrLink ? `<div class="ew-aud-meta-item ew-aud-meta-item--full"><span>Venue / Link</span><strong>${escapeHtml(a.locationOrLink)}</strong></div>` : ''}
+                            ${a.projectStage ? `<div class="ew-aud-meta-item ew-aud-meta-item--full"><span>Production Stage</span><strong>${escapeHtml(a.projectStage)}</strong></div>` : ''}
+                        </div>
+                        ${a.message ? `<p class="ew-app-note ew-aud-note">${escapeHtml(a.message)}</p>` : ''}
                     </article>`;
-            }).join('') : '<div class="ew-panel"><p>No auditions match this history filter yet.</p></div>';
+            }).join('') : '<div class="ew-panel ew-aud-empty"><p>No auditions match this history filter yet.</p></div>';
         }
 
         const evBox = $('#events-attended-history-list');
@@ -1244,17 +1254,23 @@
             evBox.innerHTML = evFiltered.length ? evFiltered.map((ev) => {
                 const photos = Array.isArray(ev.photos) && ev.photos.length ? ev.photos : (ev.imageUrl ? [ev.imageUrl] : []);
                 return `
-                <article class="ew-opp-card">
-                    ${photos[0] ? `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;">${photos.slice(0, 4).map((u) => `<img src="${escapeHtml(u)}" alt="${escapeHtml(ev.eventName)}" style="width:72px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">`).join('')}</div>` : ''}
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                        <span class="module-tag">${escapeHtml(ev.eventType)}${ev.bookingCode ? ' • ' + escapeHtml(ev.bookingCode) : ''}</span>
+                <article class="ew-opp-card ew-aud-card ${ev._isCompletedAttended ? 'is-confirmed' : 'is-pending'}">
+                    ${photos[0] ? `<div class="ew-my-app-photos">${photos.slice(0, 4).map((u) => `<img src="${escapeHtml(u)}" alt="${escapeHtml(ev.eventName)}">`).join('')}</div>` : ''}
+                    <div class="ew-aud-card-top">
+                        <span class="module-tag">📅 ${escapeHtml(ev.eventType)}${ev.bookingCode ? ' • ' + escapeHtml(ev.bookingCode) : ''}</span>
                         <span class="ew-badge ${ev._isCompletedAttended ? 'accepted' : 'shortlisted'}">${ev._isCompletedAttended ? 'Attended ✓' : escapeHtml(ev.status)}</span>
                     </div>
-                    <h3>${escapeHtml(ev.eventName)}</h3>
-                    <div class="ew-app-meta">${escapeHtml(ev.organizerName)}${ev.eventDate ? ' • ' + escapeHtml(ev.eventDate) : ''}${ev.location ? ' • ' + escapeHtml(ev.location) : ''}</div>
-                    ${ev.fee != null ? `<div class="ew-app-meta">Fee: <strong>₹${Number(ev.fee || 0).toLocaleString('en-IN')}</strong></div>` : ''}
+                    <div class="ew-aud-title-block">
+                        <h3>${escapeHtml(ev.eventName)}</h3>
+                    </div>
+                    <div class="ew-aud-meta-grid">
+                        <div class="ew-aud-meta-item"><span>Organizer</span><strong>${escapeHtml(ev.organizerName)}</strong></div>
+                        <div class="ew-aud-meta-item"><span>Date</span><strong>${escapeHtml(ev.eventDate || 'TBA')}</strong></div>
+                        ${ev.location ? `<div class="ew-aud-meta-item"><span>Location</span><strong>${escapeHtml(ev.location)}</strong></div>` : ''}
+                        ${ev.fee != null ? `<div class="ew-aud-meta-item"><span>Fee</span><strong>₹${Number(ev.fee || 0).toLocaleString('en-IN')}</strong></div>` : ''}
+                    </div>
                     ${ev._source === 'BOOKING' ? renderReviewBadgeOrAction('EVENT', ev.id, Boolean(ev.reviewEligible), ev.eventName, `${ev.organizerName} • ${ev.eventDate}`) : ''}
-                </article>`; }).join('') : '<div class="ew-panel"><p>No attended or confirmed events match this filter yet.</p></div>';
+                </article>`; }).join('') : '<div class="ew-panel ew-aud-empty"><p>No attended or confirmed events match this filter yet.</p></div>';
             bindReviewButtons(evBox);
         }
     }
@@ -1267,34 +1283,56 @@
             const filtered = filter === 'All'
                 ? state.applications
                 : state.applications.filter((a) => {
-                    const st = String(a.status || '').toLowerCase();
-                    if (filter === 'Completed') return Boolean(a.completed) || st.includes('completed');
-                    return st.includes(filter.toLowerCase());
+                    const st = String(a.status || '').toUpperCase();
+                    if (filter === 'Under Review') return ['APPLIED', 'SUBMITTED', 'UNDER_REVIEW', 'SUGGESTED'].includes(st);
+                    if (filter === 'Shortlisted') return ['SHORTLISTED', 'AUDITION_INVITED', 'AUDITION_SCHEDULED', 'AUDITION_COMPLETED', 'RESCHEDULE_REQUESTED', 'RESCHEDULED'].includes(st);
+                    if (filter === 'Selected') return ['SELECTED', 'OFFER_SENT'].includes(st);
+                    if (filter === 'Accepted') return ['OFFER_ACCEPTED', 'CONTRACT_SIGNED', 'CONFIRMED', 'ACCEPTED'].includes(st);
+                    if (filter === 'Completed') return Boolean(a.completed) || st.includes('COMPLETED');
+                    if (filter === 'Declined') return ['REJECTED', 'OFFER_DECLINED', 'WITHDRAWN', 'CANCELLED', 'NOT_SELECTED'].includes(st);
+                    return st.includes(filter.toUpperCase());
                 });
             box.innerHTML = filtered.length ? filtered.map((a) => {
                 const st = String(a.status || '').toUpperCase();
                 const canWithdraw = !['CONFIRMED', 'CONTRACT_SIGNED', 'WITHDRAWN', 'REJECTED', 'OFFER_DECLINED'].includes(st);
+                const badgeCls = typeof invBadgeClass === 'function' ? invBadgeClass(a.status) : 'shortlisted';
+                let stateCls = 'is-pending';
+                if (['SELECTED', 'CONFIRMED', 'COMPLETED', 'CONTRACT_SIGNED', 'OFFER_ACCEPTED'].includes(st) || a.completed) stateCls = 'is-selected';
+                else if (['REJECTED', 'WITHDRAWN', 'OFFER_DECLINED', 'CANCELLED', 'NOT_SELECTED'].includes(st)) stateCls = 'is-cancelled';
+                else if (['SHORTLISTED', 'AUDITION_INVITED', 'AUDITION_SCHEDULED', 'AUDITION_COMPLETED', 'OFFER_SENT'].includes(st)) stateCls = 'is-rescheduled';
+
                 return `
-                <article class="ew-app-card" ${a.companyId ? `data-company-id="${escapeHtml(a.companyId)}" title="Click to view company profile"` : ''} style="flex-direction:column;align-items:stretch;${a.companyId ? 'cursor:pointer;' : ''}">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-                        <div class="ew-app-info" style="display:flex;gap:12px;align-items:center;">
-                            ${a.projectPosterPath ? `<img src="${escapeHtml(a.projectPosterPath)}" alt="Poster" style="width:48px;height:48px;border-radius:10px;object-fit:cover;">` : ''}
-                            <div>
-                                <h3>${escapeHtml(a.title)} <span class="module-tag">${escapeHtml(a.roleName || a.category)}</span></h3>
-                                <div class="ew-app-meta">${escapeHtml(a.company)} • ${escapeHtml(a.location || 'India')} • ${escapeHtml(a.projectType || 'Movie / Casting')} • Applied ${escapeHtml(a.appliedAt || '')}${a.updatedAt ? ' • Updated ' + escapeHtml(a.updatedAt) : ''}</div>
-                                ${a.coverMessage ? `<div class="ew-app-meta" style="margin-top:3px;">Note: "${escapeHtml(a.coverMessage)}"</div>` : ''}
-                            </div>
+                <article class="ew-app-card ew-my-app-card ${stateCls}" ${a.companyId ? `data-company-id="${escapeHtml(a.companyId)}" title="Click to view company profile"` : ''}>
+                    <div class="ew-aud-card-top">
+                        <div class="ew-aud-tags">
+                            <span class="module-tag">${escapeHtml(a.roleName || a.category)}</span>
+                            ${a.projectType ? `<span class="ew-aud-type-pill">${escapeHtml(a.projectType)}</span>` : ''}
                         </div>
-                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <div class="ew-my-app-badges">
                             ${a.completed ? '<span class="ew-badge accepted">Completed</span>' : ''}
-                            <span class="ew-badge shortlisted">${escapeHtml(a.status)}</span>
-                            ${a.companyId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-company-btn" data-company-id="${escapeHtml(a.companyId)}">Company Profile</button>` : ''}
-                            ${canWithdraw ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm withdraw-app-btn" data-app-id="${a.applicationId}">Withdraw</button>` : ''}
+                            <span class="ew-badge ${badgeCls}">${escapeHtml(String(a.status || '').replaceAll('_', ' '))}</span>
                         </div>
                     </div>
+                    <div class="ew-my-app-head">
+                        ${a.projectPosterPath ? `<img class="ew-my-app-poster" src="${escapeHtml(a.projectPosterPath)}" alt="Poster">` : ''}
+                        <div class="ew-aud-title-block">
+                            <h3>${escapeHtml(a.title)}</h3>
+                            <div class="ew-aud-role">${escapeHtml(a.company)} • ${escapeHtml(a.location || 'India')}</div>
+                        </div>
+                    </div>
+                    <div class="ew-aud-meta-grid">
+                        <div class="ew-aud-meta-item"><span>Applied On</span><strong>${escapeHtml(a.appliedAt || 'Recently')}</strong></div>
+                        <div class="ew-aud-meta-item"><span>Last Updated</span><strong>${escapeHtml(a.updatedAt || a.appliedAt || '—')}</strong></div>
+                    </div>
+                    ${a.coverMessage ? `<p class="ew-app-note ew-aud-note">"${escapeHtml(a.coverMessage)}"</p>` : ''}
                     ${typeof renderReviewBadgeOrAction === 'function' ? renderReviewBadgeOrAction('MOVIE', a.applicationId, Boolean(a.reviewEligible), a.title, `${a.company} • ${a.roleName || a.category}`) : ''}
+                    ${(a.companyId || canWithdraw) ? `
+                        <div class="ew-aud-actions">
+                            ${a.companyId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm view-company-btn" data-company-id="${escapeHtml(a.companyId)}">Company Profile</button>` : ''}
+                            ${canWithdraw ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm withdraw-app-btn" data-app-id="${a.applicationId}">Withdraw Application</button>` : ''}
+                        </div>` : ''}
                 </article>`;
-            }).join('') : '<div class="ew-panel"><p>No applications match this filter.</p></div>';
+            }).join('') : '<div class="ew-panel ew-aud-empty"><p>No applications match this filter.</p></div>';
 
             box.querySelectorAll('.ew-app-card[data-company-id]').forEach((card) => {
                 card.addEventListener('click', (e) => {
@@ -1350,12 +1388,12 @@
 
     // ==================== INVITATIONS (AUDITION, EVENT, BRAND) ====================
     function updateInvitationBadges() {
-        const pendingAud = state.auditionInvitations.filter((i) => String(i.status || '').toUpperCase() === 'SCHEDULED').length;
+        const pendingAud = state.auditionInvitations.filter((i) => ['SCHEDULED', 'INVITED', 'RESCHEDULED'].includes(String(i.status || '').toUpperCase())).length;
         const pendingEv = state.eventInvitations.filter((i) => String(i.status || '').toUpperCase() === 'PENDING').length;
         const pendingBr = state.brandInvitations.filter((i) => String(i.status || '').toUpperCase() === 'PENDING_RESPONSE').length;
 
         $('#audition-inv-nav-badge') && ($('#audition-inv-nav-badge').textContent = String(pendingAud));
-        $('#audition-inv-header-meta') && ($('#audition-inv-header-meta').textContent = `${pendingAud} Scheduled Auditions`);
+        $('#audition-inv-header-meta') && ($('#audition-inv-header-meta').textContent = `${pendingAud} Actionable Audition${pendingAud === 1 ? '' : 's'}`);
         $('#event-inv-nav-badge') && ($('#event-inv-nav-badge').textContent = String(pendingEv + pendingBr));
         $('#event-inv-header-meta') && ($('#event-inv-header-meta').textContent = `${pendingEv + pendingBr} Pending (${pendingEv} Event • ${pendingBr} Brand)`);
         $('#brand-inv-nav-badge') && ($('#brand-inv-nav-badge').textContent = String(pendingBr));
@@ -1394,15 +1432,15 @@
         const audSummaryEl = $('#audition-inv-summary');
         if (audSummaryEl) {
             const pend = allAud.filter((i) => ['SCHEDULED', 'INVITED'].includes(String(i.status || '').toUpperCase())).length;
-            const conf = allAud.filter((i) => ['CONFIRMED', 'ACCEPTED', 'ATTENDED'].includes(String(i.status || '').toUpperCase())).length;
+            const conf = allAud.filter((i) => ['CONFIRMED', 'ACCEPTED', 'ATTENDED', 'COMPLETED'].includes(String(i.status || '').toUpperCase())).length;
             const resch = allAud.filter((i) => ['RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(String(i.status || '').toUpperCase())).length;
             const decl = allAud.filter((i) => ['CANCELLED', 'DECLINED', 'REJECTED'].includes(String(i.status || '').toUpperCase())).length;
             audSummaryEl.innerHTML = `
-                <span class="module-tag">${allAud.length} Total Auditions</span>
-                <span class="module-tag">${pend} Pending</span>
-                <span class="module-tag">${conf} Confirmed</span>
-                <span class="module-tag">${resch} Reschedule</span>
-                <span class="module-tag">${decl} Declined</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--total"><strong>${allAud.length}</strong> Total</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--pending"><strong>${pend}</strong> Pending</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--confirmed"><strong>${conf}</strong> Confirmed</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--resched"><strong>${resch}</strong> Reschedule</span>
+                <span class="module-tag ew-aud-stat-pill ew-aud-stat-pill--declined"><strong>${decl}</strong> Declined</span>
             `;
         }
         const q = ($('#audition-inv-search')?.value || '').trim().toLowerCase();
@@ -1411,40 +1449,66 @@
 
         const filtered = allAud.filter((i) => {
             const st = String(i.status || '').toUpperCase();
-            const mQ = !q || [i.title, i.studioName, i.roleName, i.locationOrLink].join(' ').toLowerCase().includes(q);
+            const mQ = !q || [i.title, i.studioName, i.roleName, i.assignedRole, i.projectType, i.locationOrLink].join(' ').toLowerCase().includes(q);
             const mM = mode === 'All' || String(i.auditionMode || '').toLowerCase().includes(mode.toLowerCase());
             const mS = statusFilter === 'All'
                 || (statusFilter === 'Pending' && ['SCHEDULED', 'INVITED'].includes(st))
-                || (statusFilter === 'Accepted' && ['CONFIRMED', 'ACCEPTED', 'ATTENDED'].includes(st))
+                || (statusFilter === 'Accepted' && ['CONFIRMED', 'ACCEPTED', 'ATTENDED', 'COMPLETED'].includes(st))
                 || (statusFilter === 'Negotiating' && ['RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(st))
                 || (statusFilter === 'Declined' && ['CANCELLED', 'DECLINED', 'REJECTED'].includes(st));
             return mQ && mM && mS;
         });
 
-        box.innerHTML = filtered.length ? '' : '<div class="ew-panel"><p>No studio audition invitations match your current filters.</p></div>';
+        box.innerHTML = filtered.length ? '' : '<div class="ew-panel ew-aud-empty"><p>No studio audition invitations match your current filters.</p></div>';
         filtered.forEach((item) => {
+            const stUpper = String(item.status || '').toUpperCase();
+            const appSt = String(item.applicationStatus || '').toUpperCase();
             const loc = String(item.locationOrLink || '');
             const isOnlineLink = /^https?:\/\//i.test(loc);
+            let cardStateClass = 'is-pending';
+            if (appSt === 'SELECTED' || appSt === 'CONFIRMED') cardStateClass = 'is-selected';
+            else if (['CANCELLED', 'DECLINED', 'REJECTED'].includes(stUpper) || appSt === 'REJECTED') cardStateClass = 'is-cancelled';
+            else if (['CONFIRMED', 'ACCEPTED', 'COMPLETED', 'ATTENDED'].includes(stUpper)) cardStateClass = 'is-confirmed';
+            else if (['RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(stUpper)) cardStateClass = 'is-rescheduled';
+
+            const decisionLabel = item.backupCandidate
+                ? '🛟 Marked as Backup Candidate'
+                : appSt === 'SELECTED' ? '🎉 Selected for Role'
+                : appSt === 'SHORTLISTED' ? '★ Shortlisted by Casting Panel'
+                : appSt === 'REJECTED' ? 'Not Selected for Role'
+                : appSt === 'AUDITION_COMPLETED' ? '✓ Audition Evaluated'
+                : '';
+
             const card = document.createElement('article');
-            card.className = 'ew-opp-card';
+            card.className = `ew-opp-card ew-aud-card ${cardStateClass}`;
             card.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span class="module-tag">🎬 ${escapeHtml(item.auditionMode || 'Audition')}</span>
-                    <span class="ew-badge ${typeof invBadgeClass === 'function' ? invBadgeClass(item.status) : 'audition'}">${escapeHtml(item.status)}</span>
+                <div class="ew-aud-card-top">
+                    <div class="ew-aud-tags">
+                        <span class="module-tag">🎬 ${escapeHtml(item.auditionMode || 'Audition')}</span>
+                        ${item.projectType ? `<span class="ew-aud-type-pill">${escapeHtml(item.projectType)}</span>` : ''}
+                    </div>
+                    <span class="ew-badge ${typeof invBadgeClass === 'function' ? invBadgeClass(item.status) : 'audition'}">${escapeHtml(String(item.status || '').replaceAll('_', ' '))}</span>
                 </div>
-                <h3>${escapeHtml(item.title)} — ${escapeHtml(item.roleName)}</h3>
-                <div class="ew-app-meta">${escapeHtml(item.studioName)} • ${escapeHtml(item.auditionDate)} at ${escapeHtml(item.auditionTime)}</div>
-                ${loc ? `<div class="ew-app-meta">Location / Link: ${isOnlineLink ? `<a href="${escapeHtml(loc)}" target="_blank" rel="noopener">Join Online Audition ↗</a>` : escapeHtml(loc)}</div>` : ''}
-                ${item.message ? `<p class="ew-app-note">${escapeHtml(item.message)}</p>` : ''}
-                ${item.auditionVideoUrl ? `<div class="ew-app-meta">✓ Self-Tape Uploaded: <a href="${escapeHtml(item.auditionVideoUrl)}" target="_blank" rel="noopener">Watch Self-Tape ↗</a></div>` : ''}
-                ${item.rescheduleRequestedDate || item.rescheduleReason ? `<div class="ew-app-meta">🔄 Reschedule Requested: ${escapeHtml(item.rescheduleRequestedDate || '')} ${escapeHtml(item.rescheduleRequestedTime || '')}</div>` : ''}
-                ${(item.rating || item.feedback) ? `<div style="padding:8px 10px;border-radius:10px;background:#faf6ee;margin-top:6px;font-size:0.84rem;">${item.rating ? `<strong>Panel Rating: ${'★'.repeat(item.rating)} (${item.rating}/5)</strong> ` : ''}${item.feedback ? `<div>"${escapeHtml(item.feedback)}"</div>` : ''}</div>` : ''}
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
-                    ${['SCHEDULED', 'INVITED', 'RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(String(item.status || '').toUpperCase()) ? `
+                <div class="ew-aud-title-block">
+                    <h3>${escapeHtml(item.title)}</h3>
+                    <div class="ew-aud-role">Role: <strong>${escapeHtml(item.assignedRole || item.roleName || 'Cast')}</strong></div>
+                </div>
+                <div class="ew-aud-meta-grid">
+                    <div class="ew-aud-meta-item"><span>Studio</span><strong>${escapeHtml(item.studioName)}</strong></div>
+                    <div class="ew-aud-meta-item"><span>Schedule</span><strong>${escapeHtml(item.auditionDate || 'TBA')} • ${escapeHtml(item.auditionTime || 'TBA')}</strong></div>
+                    ${loc ? `<div class="ew-aud-meta-item ew-aud-meta-item--full"><span>${isOnlineLink ? 'Meeting Link' : 'Venue'}</span>${isOnlineLink ? `<a class="ew-aud-link" href="${escapeHtml(loc)}" target="_blank" rel="noopener">Join Online Audition ↗</a>` : `<strong>${escapeHtml(loc)}</strong>`}</div>` : ''}
+                </div>
+                ${decisionLabel ? `<div class="ew-aud-decision-banner ew-aud-decision-banner--${appSt === 'REJECTED' ? 'rejected' : (appSt === 'SELECTED' ? 'selected' : 'shortlisted')}">${decisionLabel}</div>` : ''}
+                ${item.message ? `<p class="ew-app-note ew-aud-note">${escapeHtml(item.message)}</p>` : ''}
+                ${item.auditionVideoUrl ? `<div class="ew-aud-banner ew-aud-banner--tape">✓ Self-Tape Uploaded: <a href="${escapeHtml(item.auditionVideoUrl)}" target="_blank" rel="noopener">Watch Self-Tape ↗</a></div>` : ''}
+                ${(item.rescheduleRequestedDate || item.rescheduleReason) ? `<div class="ew-aud-banner ew-aud-banner--resched">🔄 Reschedule Requested: <strong>${escapeHtml(item.rescheduleRequestedDate || '')} ${escapeHtml(item.rescheduleRequestedTime || '')}</strong>${item.rescheduleReason ? ` — ${escapeHtml(item.rescheduleReason)}` : ''}</div>` : ''}
+                ${(item.rating || item.feedback) ? `<div class="ew-aud-eval">${item.rating ? `<strong>Panel Rating: <span class="ew-aud-stars">${'★'.repeat(item.rating)}${'☆'.repeat(5 - item.rating)}</span> (${item.rating}/5)</strong>` : ''}${item.feedback ? `<div class="ew-aud-feedback">"${escapeHtml(item.feedback)}"</div>` : ''}</div>` : ''}
+                <div class="ew-aud-actions">
+                    ${['SCHEDULED', 'INVITED', 'RESCHEDULED', 'RESCHEDULE_REQUESTED'].includes(stUpper) ? `
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-aud-act="CONFIRMED">Confirm Slot</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-resched="${item.id}">Request Reschedule</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-act="CANCELLED">Decline</button>` : ''}
-                    ${String(item.status || '').toUpperCase() !== 'CANCELLED' ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-selftape="${item.id}">Upload Self-Tape</button>` : ''}
+                    ${!['CANCELLED', 'DECLINED'].includes(stUpper) ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-aud-selftape="${item.id}">Upload Self-Tape</button>` : ''}
                 </div>
             `;
             card.querySelectorAll('[data-aud-act]').forEach((btn) => {
@@ -1461,6 +1525,7 @@
                         updateInvitationBadges();
                         renderAuditionInvitations();
                         renderApplicationsHistory();
+                        window.dispatchEvent(new CustomEvent('ew:audition-updated', { detail: { source: 'dashboard' } }));
                         showToast('Audition response sent to casting studio');
                     } catch (err) {
                         allBtns.forEach((b) => { b.disabled = false; });
@@ -1509,6 +1574,7 @@
                 state.auditionInvitations = await api('/api/professional/audition-invitations');
                 updateInvitationBadges();
                 renderAuditionInvitations();
+                window.dispatchEvent(new CustomEvent('ew:audition-updated', { detail: { source: 'dashboard' } }));
                 $('#ew-inv-modal').hidden = true;
                 showToast('Reschedule request sent to casting studio');
             } catch (err) {
@@ -1561,6 +1627,7 @@
                 await loadApplications();
                 updateInvitationBadges();
                 renderAuditionInvitations();
+                window.dispatchEvent(new CustomEvent('ew:audition-updated', { detail: { source: 'dashboard' } }));
                 $('#ew-inv-modal').hidden = true;
                 showToast('Self-tape submitted & casting studio notified');
             } catch (err) {
@@ -1608,9 +1675,9 @@
 
     function invBadgeClass(st) {
         const s = String(st || '').toUpperCase();
-        if (s === 'ACCEPTED' || s === 'CONFIRMED' || s === 'COMPLETED' || s === 'HIRED_IN_ESCROW') return 'accepted';
-        if (s === 'REJECTED' || s === 'DECLINED') return 'rejected';
-        if (s === 'NEGOTIATING' || s === 'COUNTEROFFER') return 'shortlisted';
+        if (['ACCEPTED', 'CONFIRMED', 'COMPLETED', 'ATTENDED', 'HIRED_IN_ESCROW', 'SELECTED', 'CONTRACT_SIGNED', 'OFFER_ACCEPTED'].includes(s)) return 'accepted';
+        if (['REJECTED', 'DECLINED', 'CANCELLED', 'WITHDRAWN', 'OFFER_DECLINED', 'NOT_SELECTED'].includes(s)) return 'rejected';
+        if (['NEGOTIATING', 'COUNTEROFFER', 'RESCHEDULED', 'RESCHEDULE_REQUESTED', 'SHORTLISTED', 'BACKUP', 'OFFER_SENT', 'AUDITION_INVITED', 'AUDITION_SCHEDULED'].includes(s)) return 'shortlisted';
         return 'review';
     }
 
@@ -3545,16 +3612,135 @@
         startRealtimeSync();
     }
 
+    window.addEventListener('ew:audition-updated', async (e) => {
+        if (e?.detail?.source === 'dashboard') return;
+        try {
+            state.auditionInvitations = await api('/api/professional/audition-invitations');
+            updateInvitationBadges();
+            renderAuditionInvitations();
+            renderApplicationsHistory();
+        } catch {
+            // ignore
+        }
+    });
+
+    window.addEventListener('ew:availability-updated', async () => {
+        try {
+            const [ov, avail] = await Promise.all([
+                api('/api/professional/overview').catch(() => null),
+                api('/api/professional/availability').catch(() => null)
+            ]);
+            if (ov?.profile) state.user = ov.profile;
+            if (Array.isArray(avail)) {
+                state.availabilityDates = avail;
+                renderAvailabilityCalendar();
+                syncBookingAvailabilityFromCalendar();
+            }
+        } catch {
+            // ignore
+        }
+    });
+
+    window.addEventListener('ew:workflow-updated', async () => {
+        try {
+            const [ov, apps, auds, evs, brs] = await Promise.all([
+                api('/api/professional/overview').catch(() => null),
+                api('/api/workflow/professional/applications').catch(() => null),
+                api('/api/professional/audition-invitations').catch(() => null),
+                api('/api/professional/event-invitations').catch(() => null),
+                api('/api/professional/brand-invitations').catch(() => null)
+            ]);
+            if (ov) state.overview = ov;
+            if (Array.isArray(apps)) state.applications = apps;
+            if (Array.isArray(auds)) state.auditionInvitations = auds;
+            if (Array.isArray(evs)) state.eventInvitations = evs;
+            if (Array.isArray(brs)) state.brandInvitations = brs;
+            renderKpisAndUsage();
+            renderApplicationsLists();
+            updateInvitationBadges();
+            renderAuditionInvitations();
+            renderEventInvitations();
+            renderBrandInvitations();
+        } catch {
+            // ignore
+        }
+    });
+
     function startRealtimeSync() {
         if (window._ewRealtimeTimer) return;
         let tick = 0;
         let lastNetSig = '';
         let lastChatSig = '';
-        window._ewRealtimeTimer = setInterval(async () => {
+        let lastAudSig = '';
+        let lastAppSig = '';
+        let lastInvSig = '';
+
+        async function runSyncCycle(forceActive = false) {
             if (document.hidden || !state.user) return;
             tick += 1;
             try {
                 const activePanel = document.querySelector('.ew-view.active')?.dataset?.viewPanel || '';
+                const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '');
+                if (activePanel === 'audition-invitations' || forceActive || tick % 2 === 0) {
+                    const auds = await api('/api/professional/audition-invitations').catch(() => null);
+                    if (Array.isArray(auds)) {
+                        const audSig = auds.map((a) => `${a.id}:${a.status}:${a.applicationStatus || ''}:${a.auditionDate}:${a.auditionTime}:${a.rating || ''}:${a.updatedAt || ''}`).join('|');
+                        if (audSig !== lastAudSig) {
+                            lastAudSig = audSig;
+                            state.auditionInvitations = auds;
+                            updateInvitationBadges();
+                            renderAuditionInvitations();
+                            renderApplicationsHistory();
+                        }
+                    }
+                }
+                if (activePanel === 'applications' || activePanel === 'dashboard' || activePanel === 'opportunities' || forceActive || tick % 2 === 0) {
+                    const [ov, apps] = await Promise.all([
+                        api('/api/professional/overview').catch(() => null),
+                        api('/api/workflow/professional/applications').catch(() => null)
+                    ]);
+                    if (ov) {
+                        state.overview = ov;
+                        renderKpisAndUsage();
+                    }
+                    if (Array.isArray(apps)) {
+                        const appSig = apps.map((a) => `${a.applicationId}:${a.status}:${a.updatedAt || ''}:${a.completed ? 1 : 0}`).join('|');
+                        if (appSig !== lastAppSig) {
+                            lastAppSig = appSig;
+                            state.applications = apps;
+                            if (!isEditing || activePanel !== 'applications') {
+                                renderApplicationsLists();
+                            }
+                        }
+                    }
+                }
+                if (activePanel === 'event-invitations' || forceActive || tick % 3 === 0) {
+                    const [evs, brs] = await Promise.all([
+                        api('/api/professional/event-invitations').catch(() => null),
+                        api('/api/professional/brand-invitations').catch(() => null)
+                    ]);
+                    const evList = Array.isArray(evs) ? evs : (state.eventInvitations || []);
+                    const brList = Array.isArray(brs) ? brs : (state.brandInvitations || []);
+                    const invSig = evList.map((e) => `E${e.id}:${e.status}:${e.counterOfferFee || ''}`).join('|')
+                        + '||' + brList.map((b) => `B${b.id}:${b.status}:${b.negotiatedPrice || ''}`).join('|');
+                    if (invSig !== lastInvSig) {
+                        lastInvSig = invSig;
+                        if (Array.isArray(evs)) state.eventInvitations = evs;
+                        if (Array.isArray(brs)) state.brandInvitations = brs;
+                        updateInvitationBadges();
+                        renderEventInvitations();
+                        renderBrandInvitations();
+                    }
+                }
+                if ((activePanel === 'contracts' || activePanel === 'movie-promotions' || activePanel === 'applications') && !isEditing) {
+                    if (typeof window.refreshProLiveCastingPanel === 'function') {
+                        window.refreshProLiveCastingPanel();
+                    }
+                    if (activePanel === 'contracts') {
+                        window.__ewReloadEventContracts?.();
+                        window.__ewReloadBrandContracts?.();
+                    }
+                }
                 if (activePanel === 'network' || activePanel === 'categories' || tick % 3 === 0) {
                     const [net, dir] = await Promise.all([
                         api('/api/platform/network').catch(() => null),
@@ -3584,22 +3770,19 @@
                 } else {
                     lastChatSig = '';
                 }
-                if (activePanel === 'event-invitations' || tick % 3 === 0) {
-                    const [evs, brs, notifs] = await Promise.all([
-                        api('/api/professional/event-invitations').catch(() => null),
-                        api('/api/professional/brand-invitations').catch(() => null),
-                        api('/api/professional/notifications').catch(() => null)
-                    ]);
-                    if (evs) state.eventInvitations = evs;
-                    if (brs) state.brandInvitations = brs;
+                if (activePanel === 'notifications' || tick % 3 === 0) {
+                    const notifs = await api('/api/professional/notifications').catch(() => null);
                     if (notifs) { state.notifications = notifs; renderNotifications(); }
-                    updateInvitationBadges();
-                    if (activePanel === 'event-invitations') renderMergedInvitations();
                 }
             } catch (_) {
                 // Ignore transient polling errors
             }
-        }, 4000);
+        }
+        window._ewRealtimeTimer = setInterval(() => runSyncCycle(false), 5000);
+        window.addEventListener('focus', () => runSyncCycle(true));
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') runSyncCycle(true);
+        });
     }
 
     if (window.EWAuth) {

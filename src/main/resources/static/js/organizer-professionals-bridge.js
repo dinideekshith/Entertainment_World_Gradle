@@ -243,13 +243,15 @@
                 <td><strong>${esc(b.bookingCode)}</strong></td>
                 <td>${esc(b.eventName)}<br><small>${esc(b.eventDate)}</small></td>
                 <td>${esc(b.professionalName)}<br><small>${esc(b.requiredCategory)}</small></td>
-                <td>₹${esc(b.offeredFee)}${b.counterOfferFee ? ` / Counter: ₹${esc(b.counterOfferFee)}` : ''}</td>
+                <td>₹${esc(b.offeredFee)}${b.counterOfferFee ? ` / Counter: ₹${esc(b.counterOfferFee)}` : ''}${b.paymentStatus ? `<br><small class="pill">${esc(b.paymentStatus)}</small>` : ''}</td>
                 <td><span class="pill pill-${esc(b.status)}">${esc(b.status)}</span></td>
                 <td style="display:flex;gap:0.35rem;flex-wrap:wrap;">
                     ${b.status === 'COUNTEROFFER' ? `<button type="button" class="btn-sm btn-primary p6-bk-act" data-id="${b.id}" data-act="ACCEPT_COUNTEROFFER">Accept Counter</button>` : ''}
                     ${(b.status === 'PENDING' || b.status === 'ACCEPTED') ? `<button type="button" class="btn-sm btn-primary p6-bk-act" data-id="${b.id}" data-act="CONFIRM">Confirm</button>` : ''}
                     ${b.status === 'CONFIRMED' ? `<button type="button" class="btn-sm btn-secondary" disabled style="background:#dcfce7;color:#166534;border-color:#86efac;font-weight:700;cursor:default;">✓ Confirmed</button>` : ''}
-                    ${b.status === 'CONFIRMED' ? `<button type="button" class="btn-sm btn-secondary p6-bk-contract" data-id="${b.id}">Issue Contract</button>` : ''}
+                    ${b.status === 'CONFIRMED' && !b.contractStatus ? `<button type="button" class="btn-sm btn-secondary p6-bk-contract" data-id="${b.id}">Issue Contract</button>` : ''}
+                    ${b.contractStatus && b.paymentStatus !== 'PAID' ? `<button type="button" class="btn-sm btn-primary p6-bk-pay-link">Pay in Contracts &amp; Payments →</button>` : ''}
+                    ${b.paymentStatus === 'PAID' ? `<span class="pill" style="background:#dcfce7;color:#166534;border-color:#86efac;">✓ Paid${b.paymentMode && b.paymentMode !== 'MANUAL_RECORD' ? ' (' + esc(b.paymentMode) + ')' : ''}</span>` : ''}
                     ${b.status === 'CONFIRMED' ? `<button type="button" class="btn-sm btn-secondary p6-bk-act" data-id="${b.id}" data-act="COMPLETE">Complete</button>` : ''}
                     ${(b.status === 'PENDING' || b.status === 'ACCEPTED' || b.status === 'CONFIRMED' || b.status === 'COUNTEROFFER') ? `<button type="button" class="btn-sm btn-danger p6-bk-act" data-id="${b.id}" data-act="CANCEL">Cancel</button>` : ''}
                     ${b.professionalId ? `<button type="button" class="btn-sm btn-secondary p6-connect" data-ew-connect-user="${b.professionalId}">🤝 Mutual Connect</button>` : ''}
@@ -273,6 +275,12 @@
                     showToast(`Booking action ${btn.dataset.act} completed.`);
                     await loadAll();
                 } catch (err) { showToast(err.message, true); }
+            });
+        });
+
+        tbody.querySelectorAll('.p6-bk-pay-link').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelector('[data-view="payments"]')?.click();
             });
         });
 
@@ -308,6 +316,9 @@
         });
         window.addEventListener('ew:events-sync', (ev) => {
             if (ev?.detail?.view === 'prof-bookings') loadAll();
+        });
+        window.addEventListener('ew:organizer-payment-updated', () => {
+            loadBookingsLifecycle();
         });
     });
 })();

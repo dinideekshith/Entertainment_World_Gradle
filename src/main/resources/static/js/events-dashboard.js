@@ -1421,7 +1421,15 @@
     }
 
     async function loadProfBookings() {
-        const rows = await api('/api/organizer/bookings');
+        const rawRows = await api('/api/organizer/bookings');
+        const rows = Array.isArray(rawRows) ? [...rawRows] : [];
+        const priority = { ACCEPTED: 0, COUNTEROFFER: 1, PENDING: 2, CONFIRMED: 3, COMPLETED: 4, CANCELLED: 5, REJECTED: 6 };
+        rows.sort((a, b) => {
+            const pa = priority[String(a.status || '').toUpperCase()] ?? 9;
+            const pb = priority[String(b.status || '').toUpperCase()] ?? 9;
+            if (pa !== pb) return pa - pb;
+            return Number(b.id || 0) - Number(a.id || 0);
+        });
         const grid = document.getElementById('prof-bookings-grid');
         if (!grid) return;
         grid.innerHTML = rows.length ? '' : '<p style="color:#6b6878;">No professional bookings yet.</p>';
@@ -1429,10 +1437,15 @@
             const card = document.createElement('div');
             card.className = 'card';
             const statusUpper = String(b.status || '').toUpperCase();
+            const isAccepted = statusUpper === 'ACCEPTED';
             const isCounter = statusUpper === 'COUNTEROFFER';
             const isConfirmed = statusUpper === 'CONFIRMED';
             const isCompleted = statusUpper === 'COMPLETED';
             const isCancelled = statusUpper === 'CANCELLED' || statusUpper === 'REJECTED';
+            if (isAccepted) {
+                card.style.border = '1.5px solid #86efac';
+                card.style.background = 'linear-gradient(180deg, #f0fdf4 0%, #ffffff 35%)';
+            }
             const connStatus = String(b.connectionStatus || 'NONE').toUpperCase();
             const isConnected = connStatus === 'ACCEPTED';
             const isPendingSent = connStatus === 'PENDING_SENT';
@@ -1446,7 +1459,7 @@
                         <h3 style="margin:2px 0 0;">${esc(b.professionalName)}</h3>
                         <div style="font-size:0.82rem;color:#5c5966;">${esc(b.requiredCategory || 'Professional')}</div>
                     </div>
-                    <span class="pill pill-${esc(b.status)}" ${isCounter ? 'style="background:#fef3c7;color:#b45309;"' : ''}>${esc(b.status)}</span>
+                    <span class="pill pill-${esc(b.status)}" ${isCounter ? 'style="background:#fef3c7;color:#b45309;"' : (isAccepted ? 'style="background:#dcfce7;color:#166534;font-weight:700;"' : '')}>${isAccepted ? 'ACCEPTED BY PRO' : esc(b.status)}</span>
                 </div>
                 <div style="font-size:0.84rem;color:#4a4754;margin-bottom:6px;">${esc(timeLoc || 'Date TBD')}</div>
                 <div style="font-size:0.86rem;margin-bottom:6px;"><strong>Offered Fee:</strong> ${offeredStr}${counterStr}</div>
@@ -1845,7 +1858,7 @@
             const tr = document.createElement('tr');
             const due = Number(p.remainingBalance != null ? p.remainingBalance : p.bookingAmount || 0);
             const totalPay = due > 0 ? due : Number(p.bookingAmount || 0);
-            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill">${esc(p.paymentStatus)}</span></td><td>${totalPay > 0 && p.paymentStatus !== 'PAID' ? '<button type="button" class="btn-sm btn-primary pay-rec">Pay via Razorpay</button>' : '<span class="pill">Settled</span>'}</td>`;
+            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill">${esc(p.paymentStatus)}</span></td><td>${totalPay > 0 && p.paymentStatus !== 'PAID' ? '<button type="button" class="btn-sm btn-primary pay-rec">Pay via Razorpay</button>' : `<span class="pill">Settled${p.paymentMode && p.paymentMode !== 'MANUAL_RECORD' ? ' (' + esc(p.paymentMode) + ')' : ''}</span>`}</td>`;
             const payBtn = tr.querySelector('.pay-rec');
             if (payBtn) {
                 payBtn.addEventListener('click', async () => {
@@ -1866,7 +1879,8 @@
                             }
                         });
                         notify('Razorpay payment verified and ledger updated.');
-                        loadPayments();
+                        window.dispatchEvent(new CustomEvent('ew:organizer-payment-updated'));
+                        await Promise.all([loadPayments(), loadOverview()]);
                     } catch (err) {
                         if (err && err.cancelled) return;
                         notify(err.message, 'error');

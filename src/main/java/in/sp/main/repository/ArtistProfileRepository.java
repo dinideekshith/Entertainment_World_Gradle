@@ -8,5 +8,9 @@ import java.util.Optional;
 public interface ArtistProfileRepository extends JpaRepository<ArtistProfile, Long> {
     List<ArtistProfile> findByPlatinumTierTrueOrFeaturedTierTrueOrderByViewsCountDesc();
     List<ArtistProfile> findByRisingStarTrue();
-    Optional<ArtistProfile> findByEmailIgnoreCase(String email);
+    Optional<ArtistProfile> findFirstByEmailIgnoreCaseOrderByIdDesc(String email);
+
+    default Optional<ArtistProfile> findByEmailIgnoreCase(String email) {
+        return findFirstByEmailIgnoreCaseOrderByIdDesc(email);
+    }
 }

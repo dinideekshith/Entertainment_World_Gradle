@@ -518,7 +518,7 @@ public class PortalWorkflowController {
 
         Optional<ProjectApplication> existing = actingReqId != null
                 ? applicationRepo.findByActingRequirementIdAndArtistId(actingReqId, artist.getId())
-                : applicationRepo.findByProjectIdAndArtistId(projectId, artist.getId());
+                : applicationRepo.findFirstByProjectIdAndArtistIdOrderByIdDesc(projectId, artist.getId());
         if (existing.isPresent() && !"WITHDRAWN".equalsIgnoreCase(existing.get().getStatus())) {
             return ResponseEntity.ok(Map.of(
                     "message", "Already applied to this casting call.",
