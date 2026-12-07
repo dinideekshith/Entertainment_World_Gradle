@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Investor Dashboard — Entertainment World</title>
+    <title>Investor Dashboard � Entertainment World</title>
     <link rel="stylesheet" href="/css/professional-dashboard.css">
     <style>
         .ew-progress-bar { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 8px 0; }
@@ -35,13 +35,14 @@
         .ew-chart-bar-track { height: 10px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
         .ew-chart-bar-fill { height: 100%; background: linear-gradient(90deg, #be123c, #7c3aed); border-radius: 999px; }
     </style>
+    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
 </head>
 <body data-role="INVESTOR" data-login="/investor-login.html">
     <header class="ew-topbar">
         <div class="ew-topbar-left">
             <button type="button" id="ew-menu-toggle" class="ew-menu-toggle" aria-label="Toggle navigation">&#9776;</button>
             <div class="ew-brand-lockup">
-                <span class="ew-brand-logo" aria-hidden="true">★</span>
+                <span class="ew-brand-logo" aria-hidden="true">?</span>
                 <div class="ew-brand-stack">
                     <span class="ew-brand">Entertainment World</span>
                     <span class="ew-brand-sub">INVESTOR &amp; DEAL ROOM</span>
@@ -60,7 +61,7 @@
 
         <div class="ew-topbar-right">
             <button type="button" id="notif-btn" class="ew-icon-btn" aria-label="Notifications">
-                🔔 <span id="notif-dot" class="ew-notif-dot"></span>
+                ?? <span id="notif-dot" class="ew-notif-dot"></span>
             </button>
             <button type="button" id="user-menu-btn" class="ew-avatar-btn">
                 <span id="topbar-avatar-fallback" class="ew-avatar-fallback">IN</span>
@@ -108,7 +109,7 @@
                     </div>
                 </div>
                 <div class="ew-hero-right">
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="hero-promote-btn">★ Promote / Spotlight</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="hero-promote-btn">? Promote / Spotlight</button>
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" id="hero-upgrade-btn">Upgrade Plan</button>
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="inv-refresh-btn">Refresh</button>
                 </div>
@@ -276,15 +277,15 @@
                 <button type="button" class="ew-nav-item active" data-view="requests">1. Requests &amp; Inbox <span id="badge-requests" class="ew-nav-badge">0</span></button>
                 <button type="button" class="ew-nav-item" data-view="marketplace">2. Project Marketplace <span id="badge-marketplace" class="ew-nav-badge">0</span></button>
                 <button type="button" class="ew-nav-item" data-view="deals">3. Deal Pipeline <span id="badge-deals" class="ew-nav-badge">0</span></button>
-                <button type="button" class="ew-nav-item" data-view="tranches" id="nav-tranches">4. Tranche Tracker <span id="lock-tranches" class="ew-lock-pill">🔒 ENT</span></button>
-                <button type="button" class="ew-nav-item" data-view="analytics" id="nav-analytics">5. ROI Analytics <span id="lock-analytics" class="ew-lock-pill">🔒 ENT</span></button>
-                <button type="button" class="ew-nav-item" data-view="team" id="nav-team">6. Team Access <span id="lock-team" class="ew-lock-pill">🔒 ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="tranches" id="nav-tranches">4. Tranche Tracker <span id="lock-tranches" class="ew-lock-pill">?? ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="analytics" id="nav-analytics">5. ROI Analytics <span id="lock-analytics" class="ew-lock-pill">?? ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="team" id="nav-team">6. Team Access <span id="lock-team" class="ew-lock-pill">?? ENT</span></button>
                 <button type="button" class="ew-nav-item" data-view="profile">7. My Investor Profile</button>
             </nav>
             <div class="ew-sidebar-footer" style="display:grid;gap:8px;">
                 <span class="ew-category-pill" id="side-model-pill">Investor</span>
                 <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" id="side-upgrade-btn">Upgrade via Razorpay</button>
-                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="side-promote-btn">★ Promote Brand</button>
+                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="side-promote-btn">? Promote Brand</button>
             </div>
         </aside>
     </div>
@@ -306,5 +307,6 @@
     <script src="/js/investor-dashboard.js?v=3"></script>
     <script src="/js/shared-platform-hub.js?v=24"></script>
   <script src="/js/ai-chatbot.js"></script>
+    <script src="/js/ew-unified-rope-bg.js?v=2"></script>
 </body>
 </html>

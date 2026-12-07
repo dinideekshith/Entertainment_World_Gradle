@@ -1,0 +1,261 @@
+/* ==========================================================================
+   Entertainment World — Unified Option 1: White + 1.1px 4-Rope & Stars
+   Applied consistently across all Dashboard & Login Portals
+   ========================================================================== */
+
+:root {
+    --ew-lavender-bg: #ffffff;
+    --ew-lavender-soft: #faf7ff;
+    --ew-lavender-border: #ede9fe;
+    --ew-lavender-input: #ddd6fe;
+    --ew-purple: #6d28d9;
+    --ew-purple-bright: #7c3aed;
+    --ew-pink: #ec4899;
+    --ew-ink: #171638;
+    --ew-muted-ink: #5b5a7a;
+
+    --ew-topbar-bg: rgba(255, 255, 255, 0.78);
+    --ew-sidebar-bg: rgba(255, 255, 255, 0.64);
+    --ew-sidebar-hover: rgba(250, 247, 255, 0.85);
+    --ew-sidebar-active: #6d28d9;
+    --ew-crimson: #6d28d9;
+    --ew-crimson-hover: #5b21b6;
+    --ew-gold: #ec4899;
+    --ew-gold-light: #f472b6;
+    --ew-main-bg: transparent;
+    --ew-card-bg: rgba(255, 255, 255, 0.72);
+    --ew-border: rgba(139, 92, 246, 0.18);
+    --ew-text: #171638;
+    --ew-text-secondary: #5b5a7a;
+
+    --ew-dark: #ffffff;
+    --ew-dark-2: #faf7ff;
+    --ew-cream: #ffffff;
+    --ew-card: rgba(255, 255, 255, 0.72);
+    --ew-muted: #5b5a7a;
+    --accent: #6d28d9;
+    --accent-hover: #5b21b6;
+    --accent-glow: rgba(109, 40, 217, 0.18);
+    --bg-primary: transparent;
+    --bg-ivory: transparent;
+    --bg-card: rgba(255, 255, 255, 0.72);
+    --border-subtle: rgba(139, 92, 246, 0.18);
+    --text-primary: #171638;
+    --text-muted: #5b5a7a;
+}
+
+html,
+body,
+body.vendor-shell {
+    background: #ffffff !important;
+    color: var(--ew-ink) !important;
+}
+
+.app-layout,
+.ew-main,
+.main-content,
+.dashboard-main,
+.dash-shell,
+.dash-main,
+.admin-wrap,
+.signin-screen,
+.auth-shell,
+.auth-wrapper,
+.page-wrap,
+.ew-page,
+.hero-wrap {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
+    color: var(--ew-ink) !important;
+}
+
+#ew-rope-stars-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 0;
+    pointer-events: none;
+    display: block;
+}
+
+.ew-topbar,
+.ew-navbar,
+header.topbar,
+.topbar,
+nav.navbar {
+    background: rgba(255, 255, 255, 0.78) !important;
+    color: var(--ew-ink) !important;
+    border-bottom: 1px solid rgba(139, 92, 246, 0.18) !important;
+    box-shadow: 0 4px 18px rgba(109, 40, 217, 0.06) !important;
+    backdrop-filter: blur(8px);
+}
+
+.ew-topbar a,
+.ew-navbar a,
+.ew-brand,
+.ew-brand-text strong,
+.ew-nav-links a,
+.topbar a,
+.navbar a {
+    color: var(--ew-ink) !important;
+}
+
+.ew-brand-text span,
+.ew-topbar-sub {
+    color: var(--ew-purple) !important;
+}
+
+.ew-nav-links a:hover {
+    color: var(--ew-purple) !important;
+    background: #faf7ff !important;
+    border-radius: 8px;
+}
+
+.ew-logo-box,
+.ew-brand-badge {
+    background: linear-gradient(135deg, var(--ew-purple), var(--ew-pink)) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(109, 40, 217, 0.25) !important;
+}
+
+.ew-user-chip {
+    background: #faf7ff !important;
+    color: var(--ew-ink) !important;
+    border: 1px solid var(--ew-lavender-input) !important;
+}
+
+.ew-btn-signout {
+    background: #ffffff !important;
+    color: var(--ew-purple) !important;
+    border: 1px solid var(--ew-lavender-input) !important;
+}
+.ew-btn-signout:hover {
+    background: #f3eeff !important;
+    border-color: var(--ew-purple) !important;
+}
+
+.ew-sidebar,
+.sidebar,
+aside.sidebar,
+.dash-sidebar {
+    position: relative;
+    z-index: 2;
+    background: rgba(255, 255, 255, 0.64) !important;
+    border-right: 1px solid rgba(139, 92, 246, 0.18) !important;
+    box-shadow: 4px 0 24px rgba(109, 40, 217, 0.04) !important;
+    backdrop-filter: blur(6px);
+}
+
+.ew-nav-item,
+.sidebar .nav-item,
+.dash-sidebar .side-link {
+    color: var(--ew-muted-ink) !important;
+    border-radius: 11px !important;
+    transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.ew-nav-item:hover,
+.sidebar .nav-item:hover,
+.dash-sidebar .side-link:hover {
+    background: rgba(250, 247, 255, 0.85) !important;
+    color: var(--ew-purple) !important;
+}
+
+.ew-nav-item.active,
+.sidebar .nav-item.active,
+.dash-sidebar .side-link.active {
+    background: linear-gradient(135deg, var(--ew-purple) 0%, var(--ew-pink) 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 20px rgba(109, 40, 217, 0.24) !important;
+}
+
+.ew-nav-item.active svg,
+.sidebar .nav-item.active svg {
+    color: #ffffff !important;
+}
+
+.ew-card,
+.card,
+.stat-card,
+.kpi-card,
+.metric-card,
+.panel,
+.auth-card,
+.login-card,
+.status-card,
+.pass-card,
+.pricing-card,
+.signin-card,
+.modal-card,
+.ew-modal-card,
+.table-wrap {
+    background: rgba(255, 255, 255, 0.72) !important;
+    border: 1px solid rgba(139, 92, 246, 0.18) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 28px rgba(109, 40, 217, 0.06) !important;
+    color: var(--ew-ink) !important;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 360ms ease, border-color 360ms ease;
+}
+
+.ew-rope-active {
+    transform: translateY(-2px) scale(1.008);
+    border-color: rgba(109, 40, 217, 0.35) !important;
+    box-shadow: 0 16px 36px rgba(109, 40, 217, 0.12) !important;
+}
+
+table thead th {
+    background: #faf7ff !important;
+    color: var(--ew-ink) !important;
+    border-bottom: 1px solid var(--ew-lavender-border) !important;
+}
+
+table tbody td {
+    border-bottom: 1px solid #f3eeff !important;
+}
+
+.ew-btn-primary,
+.btn-primary,
+.submit-btn,
+button.primary {
+    background: linear-gradient(135deg, var(--ew-purple) 0%, var(--ew-pink) 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 10px !important;
+    box-shadow: 0 8px 20px rgba(109, 40, 217, 0.24) !important;
+    transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease !important;
+}
+
+.ew-btn-primary:hover,
+.btn-primary:hover,
+.submit-btn:hover,
+button.primary:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+    box-shadow: 0 12px 26px rgba(109, 40, 217, 0.32) !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select,
+textarea {
+    border: 1.5px solid var(--ew-lavender-input) !important;
+    background: #faf8ff !important;
+    color: var(--ew-ink) !important;
+    border-radius: 10px !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+select:focus,
+textarea:focus {
+    outline: none !important;
+    border-color: var(--ew-purple) !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.14) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ew-rope-active { transform: none; }
+}

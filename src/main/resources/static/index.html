@@ -9,6 +9,558 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/landing.css?v=12">
+    <style>
+        #ew-rope-stars-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            display: block;
+        }
+        body.ew-tk-body {
+            background: transparent !important;
+        }
+        body.ew-tk-body > *:not(#ew-rope-stars-canvas) {
+            position: relative;
+            z-index: 1;
+        }
+        body.ew-tk-body > header.ew-header-wrap {
+            position: sticky !important;
+            top: 0;
+            z-index: 200 !important;
+        }
+        body.ew-tk-body .ew-bg-white {
+            background: rgba(255, 255, 255, 0.72) !important;
+        }
+        body.ew-tk-body .ew-bg-light {
+            background: rgba(248, 250, 252, 0.72) !important;
+        }
+        .ew-how-cutout-wrap {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            overflow: visible;
+            will-change: transform, opacity;
+            transition: transform 750ms cubic-bezier(0.22, 1, 0.36, 1), opacity 650ms ease-out;
+        }
+        .ew-how-cutout-img {
+            height: 610px;
+            width: auto;
+            max-width: none;
+            object-fit: contain;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            filter: drop-shadow(0 26px 38px rgba(15, 23, 42, 0.20));
+        }
+        #ew-deck-carousel {
+            position: relative;
+            max-width: 1152px;
+            margin: 0 auto;
+            user-select: none;
+        }
+        #ew-deck-stage {
+            position: relative;
+            height: 560px;
+            width: 100%;
+            perspective: 1500px;
+            transform-style: preserve-3d;
+        }
+        #ew-deck-carousel .ew-deck-card {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 430px;
+            max-width: 90vw;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 24px;
+            background: #ffffff;
+            text-decoration: none;
+            color: inherit;
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 18px 38px rgba(15, 23, 42, 0.12);
+            will-change: transform, opacity;
+            transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1), opacity 600ms ease, box-shadow 500ms ease, border-color 400ms ease;
+        }
+        #ew-deck-carousel .ew-deck-card.is-front {
+            border-color: rgba(244, 63, 94, 0.72);
+            box-shadow: 0 28px 65px rgba(225, 29, 72, 0.24), 0 0 30px rgba(236, 72, 153, 0.22);
+        }
+        #ew-deck-carousel .ew-cat-media {
+            height: 240px;
+            overflow: hidden;
+            background: #0f172a;
+        }
+        #ew-deck-carousel .ew-cat-media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 20%;
+            transition: transform 500ms ease;
+        }
+        #ew-deck-carousel .ew-deck-card:hover .ew-cat-media img {
+            transform: scale(1.05);
+        }
+        #ew-deck-carousel .ew-cat-body {
+            position: relative;
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            padding: 12px 24px 22px;
+        }
+        #ew-deck-carousel .ew-cat-meta {
+            margin-top: -36px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        #ew-deck-carousel .ew-cat-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            border: 1px solid #ffffff;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+            display: grid;
+            place-items: center;
+        }
+        #ew-deck-carousel .ew-cat-pill {
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        }
+        #ew-deck-carousel .ew-cat-body h3 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            margin: 0 0 6px;
+            color: #0b132b;
+        }
+        #ew-deck-carousel .ew-cat-body p {
+            font-size: 0.875rem;
+            line-height: 1.5;
+            color: #475569;
+            margin: 0 0 16px;
+            flex: 1;
+        }
+        #ew-deck-carousel .ew-cat-link {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #e11d48;
+        }
+        #ew-deck-carousel .ew-deck-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 60;
+            width: 44px;
+            height: 44px;
+            border-radius: 999px;
+            border: 1px solid #e2e8f0;
+            background: rgba(255, 255, 255, 0.95);
+            color: #334155;
+            font-size: 20px;
+            display: grid;
+            place-items: center;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+            cursor: pointer;
+            transition: transform 180ms ease, border-color 180ms ease, color 180ms ease;
+        }
+        #ew-deck-carousel .ew-deck-nav:hover {
+            transform: translateY(-50%) scale(1.06);
+            border-color: #fb7185;
+            color: #e11d48;
+        }
+        #ew-deck-carousel .ew-deck-nav.is-prev { left: 10px; }
+        #ew-deck-carousel .ew-deck-nav.is-next { right: 10px; }
+        #ew-deck-dots {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        #ew-deck-dots button {
+            height: 10px;
+            width: 10px;
+            border-radius: 999px;
+            border: none;
+            background: #cbd5e1;
+            cursor: pointer;
+            padding: 0;
+            transition: all 240ms ease;
+        }
+        #ew-deck-dots button.is-active {
+            width: 28px;
+            background: #e11d48;
+            box-shadow: 0 2px 10px rgba(225, 29, 72, 0.4);
+        }
+        @media (max-width: 640px) {
+            #ew-deck-stage { height: 470px; }
+            #ew-deck-carousel .ew-deck-card { width: 300px; }
+            #ew-deck-carousel .ew-cat-media { height: 175px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #ew-deck-carousel .ew-deck-card { transition: none !important; }
+        }
+        .ew-alt-row { overflow: hidden; }
+        .ew-alt-media.ew-alt-cutout {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            will-change: transform, opacity;
+            transition: transform 750ms cubic-bezier(0.22, 1, 0.36, 1), opacity 650ms ease-out;
+        }
+        .ew-alt-media.ew-alt-cutout img {
+            height: 390px !important;
+            width: auto !important;
+            max-width: 100%;
+            object-fit: contain !important;
+            background: transparent !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            filter: drop-shadow(0 24px 34px rgba(15, 23, 42, 0.18));
+        }
+        .ew-nav-dropdown { position: relative; }
+        .ew-nav-drop-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: transparent;
+            border: none;
+            font: inherit;
+            color: inherit;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .ew-nav-drop-btn:hover {
+            background: rgba(91, 33, 182, 0.08);
+            color: #5b21b6;
+        }
+        .ew-nav-drop-menu {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            min-width: 220px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 6px;
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+            z-index: 9999 !important;
+            display: none !important;
+        }
+        .ew-nav-drop-menu.is-open,
+        .ew-nav-dropdown:hover .ew-nav-drop-menu {
+            display: block !important;
+        }
+        .ew-nav-drop-menu a {
+            display: block !important;
+            padding: 9px 12px !important;
+            border-radius: 9px !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            color: #334155 !important;
+            text-decoration: none !important;
+        }
+        .ew-nav-drop-menu a:hover {
+            background: #f5f3ff !important;
+            color: #5b21b6 !important;
+        }
+        /* TalentKind-Style Crystal-Clear Foreground Cutout Hero */
+        .ew-ivory-hero {
+            position: relative;
+            overflow: hidden;
+            min-height: 550px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid rgba(251, 191, 36, 0.35);
+            background: linear-gradient(135deg, #f6e2cc 0%, #fdf3e7 52%, #eed4b8 100%) !important;
+            padding: 36px 0 0;
+        }
+        .ew-ivory-hero-glow {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            background:
+                radial-gradient(circle at 28% 52%, rgba(255, 255, 255, 0.92) 0%, rgba(251, 191, 36, 0.16) 38%, transparent 68%),
+                radial-gradient(circle at 78% 35%, rgba(255, 255, 255, 0.65) 0%, transparent 55%);
+        }
+        .ew-ivory-film-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.17;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .ew-tk-grid {
+            position: relative;
+            z-index: 5;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            align-items: center;
+            width: 100%;
+            padding-left: 72px;
+            padding-right: 92px;
+        }
+        .ew-tk-cutout-stage {
+            position: relative;
+            height: 490px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .ew-tk-cutout-stage img {
+            position: absolute;
+            bottom: 0;
+            max-height: 100%;
+            width: auto;
+            max-width: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 22px 32px rgba(67, 20, 7, 0.22));
+            opacity: 0;
+            transform: translateX(-28px) scale(0.95);
+            transition: opacity 650ms ease, transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+        }
+        .ew-tk-cutout-stage img.is-active {
+            opacity: 1;
+            transform: translateX(0) scale(1);
+        }
+        .ew-ivory-content {
+            position: relative;
+            z-index: 5;
+            text-align: left;
+            padding-bottom: 36px;
+            padding-right: 96px;
+        }
+        .ew-ivory-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: #fee2e2;
+            border: 1px solid rgba(185, 28, 28, 0.16);
+            color: #b91c1c;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+        .ew-ivory-title {
+            font-size: clamp(1.9rem, 3.6vw, 3rem);
+            font-weight: 900;
+            line-height: 1.08;
+            color: #8b1a1a;
+            margin: 0 0 14px;
+        }
+        .ew-ivory-title-lead,
+        .ew-ivory-title-accent { display: inline; color: #8b1a1a; }
+        .ew-ivory-desc {
+            font-size: 1rem;
+            line-height: 1.55;
+            color: #4a2c2a;
+            margin: 0 0 22px;
+            max-width: 520px;
+            font-weight: 500;
+        }
+        .ew-ivory-ctas {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-start;
+            gap: 12px;
+        }
+        .ew-ivory-btn-dark {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 26px;
+            border-radius: 8px;
+            background: #b91c1c;
+            color: #ffffff;
+            font-size: 0.92rem;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 10px 24px rgba(153, 27, 27, 0.28);
+        }
+        .ew-ivory-btn-outline {
+            display: inline-flex;
+            align-items: center;
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: 1px solid rgba(139, 26, 26, 0.35);
+            background: rgba(255, 255, 255, 0.85);
+            color: #8b1a1a;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        @keyframes ewTkBubbleFloat {
+            0%, 100% { transform: translate3d(0, 0, 0); }
+            50% { transform: translate3d(0, -6px, 0); }
+        }
+        .ew-tk-bubble {
+            position: absolute;
+            z-index: 12;
+            pointer-events: auto;
+            cursor: pointer;
+            animation: ewTkBubbleFloat 4.6s ease-in-out infinite;
+            will-change: transform;
+        }
+        .ew-tk-bubble-inner {
+            display: flex;
+            align-items: center;
+            padding: 2px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 10px 24px rgba(120, 53, 15, 0.18);
+            backdrop-filter: blur(6px);
+            transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, background 280ms ease;
+        }
+        .ew-tk-bubble.is-right .ew-tk-bubble-inner { flex-direction: row-reverse; }
+        .ew-tk-bubble-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 999px;
+            border: 2px solid #ffffff;
+            display: grid;
+            place-items: center;
+            color: #ffffff;
+            flex-shrink: 0;
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.15);
+        }
+        .ew-tk-bubble-label {
+            max-width: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            opacity: 0;
+            font-size: 12px;
+            font-weight: 700;
+            color: #1e293b;
+            transition: max-width 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, padding 280ms ease;
+        }
+        .ew-tk-bubble:hover { z-index: 25; }
+        .ew-tk-bubble:hover .ew-tk-bubble-inner {
+            transform: scale(1.12);
+            background: #ffffff;
+            box-shadow: 0 14px 30px rgba(139, 26, 26, 0.24);
+        }
+        .ew-tk-bubble:hover .ew-tk-bubble-label {
+            max-width: 140px;
+            opacity: 1;
+            padding: 0 12px 0 10px;
+        }
+        .ew-tk-bubble.is-right:hover .ew-tk-bubble-label {
+            padding: 0 8px 0 12px;
+        }
+        .ew-tk-bubble:nth-of-type(2n) { animation-duration: 5.3s; animation-delay: 0.4s; }
+        .ew-tk-bubble:nth-of-type(3n) { animation-duration: 4.1s; animation-delay: 0.9s; }
+        .ew-tk-bubble:nth-of-type(5n) { animation-duration: 5.8s; animation-delay: 1.3s; }
+        @media (max-width: 1100px) {
+            .ew-tk-bubble-icon { width: 42px; height: 42px; }
+            .ew-tk-grid { padding-left: 88px; padding-right: 88px; }
+            .ew-ivory-content { padding-right: 16px; }
+        }
+        @media (max-width: 767px) {
+            .ew-tk-bubble:not(.ew-tk-mobile-keep) { display: none; }
+            .ew-tk-bubble-icon { width: 38px; height: 38px; }
+            .ew-tk-grid { padding-left: 24px; padding-right: 24px; }
+        }
+        @media (max-width: 900px) {
+            .ew-tk-grid { grid-template-columns: 1fr; }
+            .ew-tk-cutout-stage { height: 340px; }
+            .ew-ivory-content { text-align: center; }
+            .ew-ivory-desc { margin: 0 auto 20px; }
+            .ew-ivory-ctas { justify-content: center; }
+        }
+        .ew-ivory-frame {
+            position: relative;
+            width: 100%;
+            max-width: 470px;
+            height: 360px;
+            margin: 0 auto;
+            border-radius: 26px;
+            border: 4px solid #ffffff;
+            background: #ffffff;
+            box-shadow: 0 24px 52px rgba(15, 23, 42, 0.14);
+            overflow: hidden;
+        }
+        .ew-ivory-frame img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 20%;
+            opacity: 0;
+            transition: opacity 650ms ease;
+        }
+        .ew-ivory-frame img.is-active {
+            opacity: 1;
+        }
+        .ew-ivory-arrow {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 15;
+            width: 40px;
+            height: 40px;
+            border-radius: 999px;
+            border: 1px solid #fde68a;
+            background: rgba(255, 255, 255, 0.95);
+            color: #0b132b;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.10);
+        }
+        .ew-ivory-arrow.is-prev { left: 14px; }
+        .ew-ivory-arrow.is-next { right: 14px; }
+        .ew-ivory-dots {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+        }
+        .ew-ivory-dots button {
+            height: 10px;
+            width: 10px;
+            border-radius: 999px;
+            border: none;
+            background: #fcd34d;
+            cursor: pointer;
+            padding: 0;
+            transition: all 220ms ease;
+        }
+        .ew-ivory-dots button.is-active {
+            width: 28px;
+            background: #0b132b;
+        }
+        @media (max-width: 900px) {
+            .ew-ivory-grid { grid-template-columns: 1fr; text-align: left; }
+            .ew-ivory-frame { height: 280px; }
+            .ew-ivory-arrow { display: none; }
+        }
+    </style>
 </head>
 <body class="ew-tk-body" id="top">
 
@@ -22,9 +574,6 @@
                 </div>
                 <div class="ew-topbar-right">
                     <a href="/admin-login.html" class="ew-topbar-link">Admin Portal</a>
-                    <a href="/investor-login.html" class="ew-topbar-link">Investors</a>
-                    <button type="button" class="ew-topbar-btn" data-open-portal="login">Login / Sign In</button>
-                    <button type="button" class="ew-topbar-btn is-gold" data-open-portal="register">Join Now</button>
                 </div>
             </div>
         </div>
@@ -51,12 +600,18 @@
                     <ul class="ew-nav-links">
                         <li><a href="#top" class="is-active">Home</a></li>
                         <li><a href="#about-us">About Us</a></li>
-                        <li><a href="#categories">Industry Categories</a></li>
-                        <li><a href="/actors-login.html">Professionals</a></li>
-                        <li><a href="/login.html">Casting &amp; Production</a></li>
-                        <li><a href="/vendors-login.html">Vendors</a></li>
-                        <li><a href="/events-login.html">Events</a></li>
-                        <li><a href="/brands-login.html">Brand Promotions</a></li>
+                        <li class="ew-nav-dropdown" id="ew-cat-dropdown">
+                            <button type="button" id="ew-cat-dropdown-btn" class="ew-nav-drop-btn" aria-expanded="false" onclick="(function(e){e=e||window.event;if(e&&e.stopPropagation)e.stopPropagation();var m=document.getElementById('ew-cat-dropdown-menu');if(m){var open=m.classList.toggle('is-open');this.setAttribute('aria-expanded',open?'true':'false');}}).call(this,event)">
+                                Industry Categories <span aria-hidden="true">&#9662;</span>
+                            </button>
+                            <div id="ew-cat-dropdown-menu" class="ew-nav-drop-menu" role="menu">
+                                <a href="/actors-login.html" role="menuitem">Professionals</a>
+                                <a href="/login.html" role="menuitem">Casting &amp; Production</a>
+                                <a href="/vendors-login.html" role="menuitem">Vendors</a>
+                                <a href="/events-login.html" role="menuitem">Events</a>
+                                <a href="/brands-login.html" role="menuitem">Brand Promotions</a>
+                            </div>
+                        </li>
                         <li><a href="#how-it-works">How It Works</a></li>
                         <li><a href="#contact">Contact</a></li>
                     </ul>
@@ -70,65 +625,47 @@
     </header>
 
     <main>
-        <!-- 2. FULL-WIDTH HERO IMAGE SLIDER -->
-        <section class="ew-hero-slider" aria-label="Featured Entertainment Opportunities">
-            <div class="ew-slides-track" id="ew-hero-slides">
-                <article class="ew-slide is-active" style="background-image: url('/images/landing/hero-collage.jpg');">
-                    <div class="ew-slide-scrim"></div>
-                    <div class="ew-container ew-slide-content">
-                        <span class="ew-slide-eyebrow">ENTERTAINMENT PROFESSIONALS</span>
-                        <h1>Actors, Models, Singers &amp; Musicians</h1>
-                        <p>Build a verified portfolio, showcase showreels, apply to casting calls, and connect directly with production houses and brand campaigns.</p>
-                        <div class="ew-slide-ctas">
-                            <a href="/actors-login.html" class="ew-btn-gold">Register Now &rarr;</a>
-                            <a href="#categories" class="ew-btn-glass">Explore Opportunities</a>
-                        </div>
-                    </div>
-                </article>
+        <!-- 2. TALENTKIND-STYLE CRYSTAL-CLEAR FOREGROUND CUTOUT HERO -->
+        <section class="ew-ivory-hero" id="ew-ivory-hero" aria-label="Featured Entertainment Opportunities">
+            <div class="ew-ivory-hero-glow" aria-hidden="true"></div>
 
-                <article class="ew-slide" style="background-image: url('/images/studio-galaxy-stage.jpg');">
-                    <div class="ew-slide-scrim"></div>
-                    <div class="ew-container ew-slide-content">
-                        <span class="ew-slide-eyebrow">CASTING &amp; FILM PRODUCTION</span>
-                        <h1>Film Production, Directors, Cinematographers &amp; Camera Crew</h1>
-                        <p>Publish casting calls, shortlist verified talent, book studio floors, and coordinate technical crews from pre-production to wrap.</p>
-                        <div class="ew-slide-ctas">
-                            <a href="/login.html" class="ew-btn-gold">Register Now &rarr;</a>
-                            <a href="#roles" class="ew-btn-glass">Explore Opportunities</a>
-                        </div>
-                    </div>
-                </article>
+            <div class="ew-tk-bubble ew-tk-mobile-keep" style="left:16px;top:6%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#0f766e;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8Z"/><path d="m4 11-.88-2.87a2 2 0 0 1 1.33-2.5l11.48-3.5a2 2 0 0 1 2.5 1.32l.87 2.87L4 11.01Z"/></svg></span><span class="ew-tk-bubble-label">Casting</span></div></div>
+            <div class="ew-tk-bubble" style="left:76px;top:16%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#7c3aed;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span class="ew-tk-bubble-label">Music</span></div></div>
+            <div class="ew-tk-bubble" style="left:16px;top:32%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#eab308;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="ew-tk-bubble-label">Photography</span></div></div>
+            <div class="ew-tk-bubble" style="left:76px;top:45%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#e11d48;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></span><span class="ew-tk-bubble-label">Singers</span></div></div>
+            <div class="ew-tk-bubble" style="left:20px;top:63%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#1d4ed8;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span><span class="ew-tk-bubble-label">Directors</span></div></div>
+            <div class="ew-tk-bubble ew-tk-mobile-keep" style="left:76px;top:79%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#16a34a;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><span class="ew-tk-bubble-label">Actors</span></div></div>
 
-                <article class="ew-slide" style="background-image: url('/images/vendor-slide-2.jpg');">
-                    <div class="ew-slide-scrim"></div>
-                    <div class="ew-container ew-slide-content">
-                        <span class="ew-slide-eyebrow">EVENTS, VENUES &amp; VENDORS</span>
-                        <h1>Event Organizers, Venues &amp; Entertainment Vendors</h1>
-                        <p>Organize live concerts, premieres, and corporate shows while booking verified banquet halls, sound rigs, lighting, and production vendors.</p>
-                        <div class="ew-slide-ctas">
-                            <a href="/vendors-login.html" class="ew-btn-gold">Register Now &rarr;</a>
-                            <a href="/events-login.html" class="ew-btn-glass">Explore Opportunities</a>
-                        </div>
-                    </div>
-                </article>
+            <div class="ew-tk-bubble is-right ew-tk-mobile-keep" style="right:64px;top:6%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#16a34a;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><span class="ew-tk-bubble-label">Events</span></div></div>
+            <div class="ew-tk-bubble is-right" style="right:16px;top:16%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#dc2626;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span><span class="ew-tk-bubble-label">Film Production</span></div></div>
+            <div class="ew-tk-bubble is-right" style="right:20px;top:32%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#2563eb;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></span><span class="ew-tk-bubble-label">Brands</span></div></div>
+            <div class="ew-tk-bubble is-right" style="right:76px;top:45%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#db2777;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span><span class="ew-tk-bubble-label">Influencers</span></div></div>
+            <div class="ew-tk-bubble is-right" style="right:22px;top:64%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#0d9488;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg></span><span class="ew-tk-bubble-label">Community</span></div></div>
+            <div class="ew-tk-bubble is-right ew-tk-mobile-keep" style="right:76px;top:79%;"><div class="ew-tk-bubble-inner"><span class="ew-tk-bubble-icon" style="background:#d97706;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg></span><span class="ew-tk-bubble-label">Awards</span></div></div>
 
-                <article class="ew-slide" style="background-image: url('/images/talent-model.jpg');">
-                    <div class="ew-slide-scrim"></div>
-                    <div class="ew-container ew-slide-content">
-                        <span class="ew-slide-eyebrow">BRANDS &amp; CREATOR ECONOMY</span>
-                        <h1>Brand Promotions, Influencers &amp; Creative Professionals</h1>
-                        <p>Launch sponsored campaigns, discover creators, manage deliverables, and scale brand collaborations across cinema and digital media.</p>
-                        <div class="ew-slide-ctas">
-                            <a href="/brands-login.html" class="ew-btn-gold">Register Now &rarr;</a>
-                            <a href="/influencer-login.html" class="ew-btn-glass">Explore Opportunities</a>
-                        </div>
+            <div class="ew-container ew-tk-grid">
+                <div class="ew-tk-cutout-stage" id="ew-ivory-images">
+                    <img src="/images/home/hero-clapboard-cutout.png" alt="Entertainment Professionals" class="is-active">
+                    <img src="/images/home/musician-guitar-cutout.png" alt="Events Venues and Vendors">
+                    <img src="/images/home/casting-cutout.png" alt="Casting and Film Production">
+                    <img src="/images/home/hero-jump-cutout.png" alt="Brands and Creator Economy">
+                </div>
+                <div class="ew-ivory-content">
+                    <span id="ew-ivory-pill" class="ew-ivory-pill">&#9733; ENTERTAINMENT PROFESSIONALS</span>
+                    <h1 id="ew-ivory-title" class="ew-ivory-title">
+                        <span id="ew-ivory-title-lead" class="ew-ivory-title-lead">Actors, Models,</span>
+                        <span id="ew-ivory-title-accent" class="ew-ivory-title-accent">Singers &amp; Musicians</span>
+                    </h1>
+                    <p id="ew-ivory-desc" class="ew-ivory-desc">Build a verified portfolio, showcase showreels, apply to casting calls, and connect directly with production houses and brand campaigns.</p>
+                    <div class="ew-ivory-ctas">
+                        <a id="ew-ivory-cta1" href="/actors-login.html" class="ew-ivory-btn-dark">Register Now &rarr;</a>
+                        <a id="ew-ivory-cta2" href="#categories" class="ew-ivory-btn-outline">Explore Opportunities</a>
                     </div>
-                </article>
+                </div>
             </div>
-
-            <button type="button" class="ew-slider-arrow is-prev" id="ew-hero-prev" aria-label="Previous slide">&#10094;</button>
-            <button type="button" class="ew-slider-arrow is-next" id="ew-hero-next" aria-label="Next slide">&#10095;</button>
-            <div class="ew-slider-dots" id="ew-hero-dots" role="tablist" aria-label="Hero slide indicators"></div>
+            <button type="button" class="ew-ivory-arrow is-prev" id="ew-ivory-prev" aria-label="Previous slide">&#10094;</button>
+            <button type="button" class="ew-ivory-arrow is-next" id="ew-ivory-next" aria-label="Next slide">&#10095;</button>
+            <div class="ew-ivory-dots" id="ew-ivory-dots" aria-label="Hero slide indicators"></div>
         </section>
 
         <!-- 3. ENTERTAINMENT INDUSTRY CATEGORIES (17 VERTICALS) -->
@@ -141,118 +678,109 @@
                     <p>Select your role to sign in, register, or submit verification documents.</p>
                 </header>
 
-                <div class="ew-cat-grid" id="ew-cat-grid">
-                    <!-- 1. Admin -->
-                    <a href="/admin-login.html" class="ew-cat-card ew-reveal">
-                        <div class="ew-cat-media"><img src="/images/tour/tour-step1.jpg" loading="lazy" alt="Admin Dashboard"></div>
-                        <div class="ew-cat-body">
-                            <div class="ew-cat-meta">
-                                <span class="ew-cat-icon is-rose" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
-                                <span class="ew-cat-pill">GOVERNANCE</span>
+                <div id="ew-deck-carousel" aria-roledescription="carousel" aria-label="Workspace Dashboards 3D Deck">
+                    <button type="button" id="ew-deck-prev" class="ew-deck-nav is-prev" aria-label="Previous dashboard">&#10094;</button>
+                    <div id="ew-deck-stage">
+                        <!-- 1. Professionals Dashboard -->
+                        <a href="/actors-login.html" class="ew-deck-card">
+                            <div class="ew-cat-media"><img src="/images/home/hero-actors.jpg" loading="lazy" alt="Professionals Dashboard"></div>
+                            <div class="ew-cat-body">
+                                <div class="ew-cat-meta">
+                                    <span class="ew-cat-icon is-crimson" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
+                                    <span class="ew-cat-pill">ACTOR &bull; MODEL &bull; CREATOR</span>
+                                </div>
+                                <h3>Professionals</h3>
+                                <p>Build your digital portfolio, apply to auditions, and pitch directly to Brand campaigns.</p>
+                                <span class="ew-cat-link">Professionals Login &rarr;</span>
                             </div>
-                            <h3>Admin</h3>
-                            <p>Verify submitted documents, approve accounts, and oversee all 8 portals.</p>
-                            <span class="ew-cat-link">Admin Login &rarr;</span>
-                        </div>
-                    </a>
+                        </a>
 
-                    <!-- 2. Professionals -->
-                    <a href="/actors-login.html" class="ew-cat-card ew-reveal">
-                        <div class="ew-cat-media"><img src="/images/talent-actor.jpg" loading="lazy" alt="Professionals Dashboard"></div>
-                        <div class="ew-cat-body">
-                            <div class="ew-cat-meta">
-                                <span class="ew-cat-icon is-crimson" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-                                <span class="ew-cat-pill">ACTOR &bull; MODEL &bull; CREATOR</span>
+                        <!-- 2. Vendors Management Dashboard -->
+                        <a href="/vendors-login.html" class="ew-deck-card">
+                            <div class="ew-cat-media"><img src="/images/home/hero-venues.jpg" loading="lazy" alt="Vendors Management Dashboard"></div>
+                            <div class="ew-cat-body">
+                                <div class="ew-cat-meta">
+                                    <span class="ew-cat-icon is-amber" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></span>
+                                    <span class="ew-cat-pill">VENUES &amp; EQUIPMENT</span>
+                                </div>
+                                <h3>Vendors Management</h3>
+                                <p>List shooting studios, lighting, sound, and gear, and pitch to Brand &amp; Event shoots.</p>
+                                <span class="ew-cat-link">Vendors Login &rarr;</span>
                             </div>
-                            <h3>Professionals</h3>
-                            <p>Build your digital portfolio, apply to auditions, and pitch directly to Brand campaigns.</p>
-                            <span class="ew-cat-link">Professionals Login &rarr;</span>
-                        </div>
-                    </a>
+                        </a>
 
-                    <!-- 3. Vendors Management -->
-                    <a href="/vendors-login.html" class="ew-cat-card ew-reveal">
-                        <div class="ew-cat-media"><img src="/images/vendor-slide-1.jpg" loading="lazy" alt="Vendors Management Dashboard"></div>
-                        <div class="ew-cat-body">
-                            <div class="ew-cat-meta">
-                                <span class="ew-cat-icon is-amber" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></span>
-                                <span class="ew-cat-pill">VENUES &amp; EQUIPMENT</span>
+                        <!-- 3. Event Management Dashboard -->
+                        <a href="/events-login.html" class="ew-deck-card">
+                            <div class="ew-cat-media"><img src="/images/home/hero-concert.jpg" loading="lazy" alt="Event Management Dashboard"></div>
+                            <div class="ew-cat-body">
+                                <div class="ew-cat-meta">
+                                    <span class="ew-cat-icon is-cyan" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+                                    <span class="ew-cat-pill">SHOWS &amp; PREMIERES</span>
+                                </div>
+                                <h3>Event Management</h3>
+                                <p>Organize live shows, concerts &amp; award nights, book talent, and pitch brand sponsorships.</p>
+                                <span class="ew-cat-link">Event Management Login &rarr;</span>
                             </div>
-                            <h3>Vendors Management</h3>
-                            <p>List shooting studios, lighting, sound, and gear, and pitch to Brand &amp; Event shoots.</p>
-                            <span class="ew-cat-link">Vendors Login &rarr;</span>
-                        </div>
-                    </a>
+                        </a>
 
-                    <!-- 4. Event Management -->
-                    <a href="/events-login.html" class="ew-cat-card ew-reveal">
-                        <div class="ew-cat-media"><img src="/images/vendor-slide-2.jpg" loading="lazy" alt="Event Management Dashboard"></div>
-                        <div class="ew-cat-body">
-                            <div class="ew-cat-meta">
-                                <span class="ew-cat-icon is-cyan" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
-                                <span class="ew-cat-pill">SHOWS &amp; PREMIERES</span>
+                        <!-- 4. Casting Productions Dashboard -->
+                        <a href="/login.html" class="ew-deck-card">
+                            <div class="ew-cat-media"><img src="/images/home/hero-filmset.jpg" loading="lazy" alt="Casting Productions Dashboard"></div>
+                            <div class="ew-cat-body">
+                                <div class="ew-cat-meta">
+                                    <span class="ew-cat-icon is-purple" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+                                    <span class="ew-cat-pill">STUDIOS &amp; CASTING</span>
+                                </div>
+                                <h3>Casting Productions</h3>
+                                <p>Publish casting calls, showcase movies &amp; reels, pitch investors, and shortlist verified talent.</p>
+                                <span class="ew-cat-link">Casting Studio Login &rarr;</span>
                             </div>
-                            <h3>Event Management</h3>
-                            <p>Organize live shows, concerts &amp; award nights, book talent, and pitch brand sponsorships.</p>
-                            <span class="ew-cat-link">Event Management Login &rarr;</span>
-                        </div>
-                    </a>
+                        </a>
 
-                    <!-- 5. Casting Productions -->
-                    <a href="/login.html" class="ew-cat-card ew-reveal">
-                        <div class="ew-cat-media"><img src="/images/studio-galaxy-stage.jpg" loading="lazy" alt="Casting Productions Dashboard"></div>
-                        <div class="ew-cat-body">
-                            <div class="ew-cat-meta">
-                                <span class="ew-cat-icon is-purple" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-                                <span class="ew-cat-pill">STUDIOS &amp; CASTING</span>
+                        <!-- 5. Brand Promotions Dashboard -->
+                        <a href="/brands-login.html" class="ew-deck-card">
+                            <div class="ew-cat-media"><img src="/images/home/hero-brands.jpg" loading="lazy" alt="Brand Promotions Dashboard"></div>
+                            <div class="ew-cat-body">
+                                <div class="ew-cat-meta">
+                                    <span class="ew-cat-icon is-emerald" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg></span>
+                                    <span class="ew-cat-pill">ADS &amp; SPONSORSHIPS</span>
+                                </div>
+                                <h3>Brand Promotions</h3>
+                                <p>Post ad &amp; photoshoot campaigns and review incoming pitches in your Applicant Inbox.</p>
+                                <span class="ew-cat-link">Brand Login &rarr;</span>
                             </div>
-                            <h3>Casting Productions</h3>
-                            <p>Publish casting calls, showcase movies &amp; reels, pitch investors, and shortlist verified talent.</p>
-                            <span class="ew-cat-link">Casting Studio Login &rarr;</span>
-                        </div>
-                    </a>
+                        </a>
 
-                    <!-- 6. Brand Promotions -->
-                    <a href="/brands-login.html" class="ew-cat-card ew-reveal">
-                        <div class="ew-cat-media"><img src="/images/talent-model.jpg" loading="lazy" alt="Brand Promotions Dashboard"></div>
-                        <div class="ew-cat-body">
-                            <div class="ew-cat-meta">
-                                <span class="ew-cat-icon is-emerald" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg></span>
-                                <span class="ew-cat-pill">ADS &amp; SPONSORSHIPS</span>
+                        <!-- 6. Users Dashboard -->
+                        <a href="/users-login.html" class="ew-deck-card">
+                            <div class="ew-cat-media"><img src="/images/home/hero-awards.jpg" loading="lazy" alt="Users Dashboard"></div>
+                            <div class="ew-cat-body">
+                                <div class="ew-cat-meta">
+                                    <span class="ew-cat-icon is-violet" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                                    <span class="ew-cat-pill">STREAMING &amp; PASSES</span>
+                                </div>
+                                <h3>Users</h3>
+                                <p>Stream movies &amp; trailers, book live event passes, and follow your favourite stars &amp; brands.</p>
+                                <span class="ew-cat-link">Users Login &rarr;</span>
                             </div>
-                            <h3>Brand Promotions</h3>
-                            <p>Post ad &amp; photoshoot campaigns and review incoming pitches in your Applicant Inbox.</p>
-                            <span class="ew-cat-link">Brand Login &rarr;</span>
-                        </div>
-                    </a>
+                        </a>
 
-                    <!-- 7. Users -->
-                    <a href="/users-login.html" class="ew-cat-card ew-reveal">
-                        <div class="ew-cat-media"><img src="/images/tour/tour-step3.jpg" loading="lazy" alt="Users Dashboard"></div>
-                        <div class="ew-cat-body">
-                            <div class="ew-cat-meta">
-                                <span class="ew-cat-icon is-violet" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
-                                <span class="ew-cat-pill">STREAMING &amp; PASSES</span>
+                        <!-- 7. Investors Dashboard -->
+                        <a href="/investor-login.html" class="ew-deck-card">
+                            <div class="ew-cat-media"><img src="/images/tour/tour-step4.jpg" loading="lazy" alt="Investors Dashboard"></div>
+                            <div class="ew-cat-body">
+                                <div class="ew-cat-meta">
+                                    <span class="ew-cat-icon is-teal" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                                    <span class="ew-cat-pill">EQUITY &amp; DEAL ROOMS</span>
+                                </div>
+                                <h3>Investors</h3>
+                                <p>Discover funding-open film slates, review studio pitches, and manage active Deal Rooms.</p>
+                                <span class="ew-cat-link">Investor Login &rarr;</span>
                             </div>
-                            <h3>Users</h3>
-                            <p>Stream movies &amp; trailers, book live event passes, and follow your favourite stars &amp; brands.</p>
-                            <span class="ew-cat-link">Users Login &rarr;</span>
-                        </div>
-                    </a>
-
-                    <!-- 8. Investors -->
-                    <a href="/investor-login.html" class="ew-cat-card ew-reveal">
-                        <div class="ew-cat-media"><img src="/images/tour/tour-step4.jpg" loading="lazy" alt="Investors Dashboard"></div>
-                        <div class="ew-cat-body">
-                            <div class="ew-cat-meta">
-                                <span class="ew-cat-icon is-teal" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
-                                <span class="ew-cat-pill">EQUITY &amp; DEAL ROOMS</span>
-                            </div>
-                            <h3>Investors</h3>
-                            <p>Discover funding-open film slates, review studio pitches, and manage active Deal Rooms.</p>
-                            <span class="ew-cat-link">Investor Login &rarr;</span>
-                        </div>
-                    </a>
+                        </a>
+                    </div>
+                    <button type="button" id="ew-deck-next" class="ew-deck-nav is-next" aria-label="Next dashboard">&#10095;</button>
+                    <div id="ew-deck-dots" aria-label="Dashboard deck indicators"></div>
                 </div>
             </div>
         </section>
@@ -261,12 +789,8 @@
         <section class="ew-section ew-bg-light" id="how-it-works" aria-labelledby="how-heading">
             <div class="ew-container">
                 <div class="ew-how-grid">
-                    <div class="ew-how-visual ew-reveal">
-                        <img src="/images/tour/tour-step2.jpg" loading="lazy" alt="Entertainment World studio workflow and collaboration" class="ew-how-main-img">
-                        <div class="ew-how-float-card">
-                            <strong>Verified Onboarding</strong>
-                            <span>Role-based workspaces for talent, studios, vendors &amp; brands.</span>
-                        </div>
+                    <div id="ew-musician-cutout" class="ew-how-cutout-wrap">
+                        <img src="/images/home/musician-guitar-cutout.png" loading="lazy" alt="Musician holding guitar" class="ew-how-cutout-img">
                     </div>
 
                     <div class="ew-how-content ew-reveal">
@@ -340,7 +864,7 @@
                 <!-- Alternating Image-and-Content Role Sections -->
                 <div class="ew-alt-stack">
                     <article class="ew-alt-row ew-reveal">
-                        <div class="ew-alt-media"><img src="/images/talent-actor.jpg" loading="lazy" alt="Entertainment Professionals"></div>
+                        <div class="ew-alt-media ew-alt-cutout" data-slide-dir="-1"><img src="/images/home/professionals-cutout.png" loading="lazy" alt="Entertainment Professionals"></div>
                         <div class="ew-alt-copy">
                             <span class="ew-role-tag">ENTERTAINMENT PROFESSIONALS</span>
                             <h3>Showcase Profiles, Skills, Portfolios &amp; Experience</h3>
@@ -350,7 +874,7 @@
                     </article>
 
                     <article class="ew-alt-row is-reverse ew-reveal">
-                        <div class="ew-alt-media"><img src="/images/studio-galaxy-stage.jpg" loading="lazy" alt="Casting and Production Companies"></div>
+                        <div class="ew-alt-media ew-alt-cutout" data-slide-dir="1"><img src="/images/home/casting-cutout.png" loading="lazy" alt="Casting and Production Companies"></div>
                         <div class="ew-alt-copy">
                             <span class="ew-role-tag">CASTING &amp; PRODUCTION COMPANIES</span>
                             <h3>Discover Talent &amp; Manage Production Opportunities</h3>
@@ -360,7 +884,7 @@
                     </article>
 
                     <article class="ew-alt-row ew-reveal">
-                        <div class="ew-alt-media"><img src="/images/vendor-slide-2.jpg" loading="lazy" alt="Event Organizers"></div>
+                        <div class="ew-alt-media ew-alt-cutout" data-slide-dir="-1"><img src="/images/home/events-cutout.png" loading="lazy" alt="Event Organizers"></div>
                         <div class="ew-alt-copy">
                             <span class="ew-role-tag">EVENT ORGANIZERS</span>
                             <h3>Discover Professionals, Book Venues &amp; Organize Events</h3>
@@ -370,7 +894,7 @@
                     </article>
 
                     <article class="ew-alt-row is-reverse ew-reveal">
-                        <div class="ew-alt-media"><img src="/images/vendor-slide-1.jpg" loading="lazy" alt="Vendors and Venues"></div>
+                        <div class="ew-alt-media ew-alt-cutout" data-slide-dir="1"><img src="/images/home/vendors-cutout.png" loading="lazy" alt="Vendors and Venues"></div>
                         <div class="ew-alt-copy">
                             <span class="ew-role-tag">VENDORS &amp; VENUE PARTNERS</span>
                             <h3>Showcase Services, Venues, Equipment &amp; Business Offerings</h3>
@@ -380,7 +904,7 @@
                     </article>
 
                     <article class="ew-alt-row ew-reveal">
-                        <div class="ew-alt-media"><img src="/images/talent-model.jpg" loading="lazy" alt="Brand Promotions and Influencers"></div>
+                        <div class="ew-alt-media ew-alt-cutout" data-slide-dir="-1"><img src="/images/home/brands-cutout.png" loading="lazy" alt="Brand Promotions and Influencers"></div>
                         <div class="ew-alt-copy">
                             <span class="ew-role-tag">BRAND PROMOTIONS</span>
                             <h3>Connect Brands with Influencers &amp; Creative Professionals</h3>
@@ -633,5 +1157,229 @@
     <script src="/js/landing.js?v=12" defer></script>
     <script src="/js/ew-terms.js?v=1" defer></script>
     <script src="/js/ai-chatbot.js?v=1"></script>
+    <script src="/js/ew-unified-rope-bg.js?v=2" defer></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var sec = document.getElementById('how-it-works');
+            var el = document.getElementById('ew-musician-cutout');
+            if (sec && el) {
+                function updateMusicianSlide() {
+                    var rect = sec.getBoundingClientRect();
+                    var vh = window.innerHeight || 800;
+                    var raw = (vh * 1.05 - rect.top) / (vh * 0.95);
+                    var clamped = Math.min(1, Math.max(0, raw));
+                    var eased = 1 - Math.pow(1 - clamped, 3);
+                    var offsetPx = Math.round((1 - eased) * -460);
+                    el.style.transform = 'translate3d(' + offsetPx + 'px, 0, 0)';
+                    el.style.opacity = String(Math.min(1, 0.15 + eased * 0.85));
+                }
+                updateMusicianSlide();
+                window.addEventListener('scroll', updateMusicianSlide, { passive: true });
+                window.addEventListener('resize', updateMusicianSlide, { passive: true });
+            }
+
+            (function initDeckCarousel() {
+                var wrap = document.getElementById('ew-deck-carousel');
+                var stage = document.getElementById('ew-deck-stage');
+                var prevBtn = document.getElementById('ew-deck-prev');
+                var nextBtn = document.getElementById('ew-deck-next');
+                var dotsWrap = document.getElementById('ew-deck-dots');
+                if (!wrap || !stage) return;
+
+                var cards = Array.prototype.slice.call(stage.querySelectorAll('.ew-deck-card'));
+                var total = cards.length;
+                if (!total) return;
+
+                var activeIndex = 1;
+                var timerId = null;
+                var lastHoverAt = 0;
+                var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+                var dots = cards.map(function (_, i) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.setAttribute('aria-label', 'Show dashboard ' + (i + 1));
+                    b.addEventListener('click', function () { activeIndex = i; renderDeck(); });
+                    if (dotsWrap) dotsWrap.appendChild(b);
+                    return b;
+                });
+
+                function getCircularOffset(index) {
+                    var diff = (index - activeIndex + total) % total;
+                    if (diff > Math.floor(total / 2)) diff -= total;
+                    return diff;
+                }
+
+                function renderDeck() {
+                    var isMobile = (window.innerWidth || 1200) < 640;
+                    var x1 = isMobile ? 145 : 315;
+                    var x2 = isMobile ? 225 : 535;
+                    var x3 = isMobile ? 275 : 675;
+
+                    cards.forEach(function (card, idx) {
+                        var offset = getCircularOffset(idx);
+                        var abs = Math.abs(offset);
+                        var dir = offset < 0 ? -1 : 1;
+                        card.classList.toggle('is-front', offset === 0);
+
+                        if (offset === 0) {
+                            card.style.transform = 'translate3d(-50%, -50%, 0px) rotateY(0deg) rotateZ(0deg) scale(1)';
+                            card.style.zIndex = '40';
+                            card.style.opacity = '1';
+                        } else if (abs === 1) {
+                            card.style.transform = 'translate3d(calc(-50% + ' + (dir * x1) + 'px), calc(-50% + 10px), -130px) rotateY(' + (-dir * 18) + 'deg) rotateZ(' + (dir * 1.6) + 'deg) scale(0.86)';
+                            card.style.zIndex = '30';
+                            card.style.opacity = '0.94';
+                        } else if (abs === 2) {
+                            card.style.transform = 'translate3d(calc(-50% + ' + (dir * x2) + 'px), calc(-50% + 18px), -250px) rotateY(' + (-dir * 26) + 'deg) rotateZ(' + (dir * 3) + 'deg) scale(0.73)';
+                            card.style.zIndex = '20';
+                            card.style.opacity = '0.78';
+                        } else {
+                            card.style.transform = 'translate3d(calc(-50% + ' + (dir * x3) + 'px), calc(-50% + 26px), -360px) rotateY(' + (-dir * 32) + 'deg) rotateZ(' + (dir * 4.5) + 'deg) scale(0.61)';
+                            card.style.zIndex = '10';
+                            card.style.opacity = '0.48';
+                        }
+                    });
+
+                    dots.forEach(function (d, i) {
+                        d.classList.toggle('is-active', i === activeIndex);
+                    });
+                }
+
+                cards.forEach(function (card, idx) {
+                    card.addEventListener('mouseenter', function () {
+                        if (idx === activeIndex) return;
+                        var now = Date.now();
+                        if (now - lastHoverAt < 480) return;
+                        lastHoverAt = now;
+                        activeIndex = idx;
+                        renderDeck();
+                    });
+                    card.addEventListener('click', function (e) {
+                        if (idx !== activeIndex) {
+                            e.preventDefault();
+                            activeIndex = idx;
+                            renderDeck();
+                        }
+                    });
+                });
+
+                if (prevBtn) prevBtn.addEventListener('click', function () {
+                    activeIndex = (activeIndex - 1 + total) % total;
+                    renderDeck();
+                });
+                if (nextBtn) nextBtn.addEventListener('click', function () {
+                    activeIndex = (activeIndex + 1) % total;
+                    renderDeck();
+                });
+
+                function startAuto() {
+                    if (reducedMotion || timerId) return;
+                    timerId = window.setInterval(function () {
+                        activeIndex = (activeIndex + 1) % total;
+                        renderDeck();
+                    }, 3200);
+                }
+                function stopAuto() {
+                    if (timerId) {
+                        window.clearInterval(timerId);
+                        timerId = null;
+                    }
+                }
+
+                wrap.addEventListener('mouseenter', stopAuto);
+                wrap.addEventListener('mouseleave', startAuto);
+                window.addEventListener('resize', renderDeck, { passive: true });
+                window.addEventListener('beforeunload', stopAuto);
+
+                renderDeck();
+                startAuto();
+            })();
+
+            var altCutouts = document.querySelectorAll('.ew-alt-cutout');
+            function updateAltCutouts() {
+                var vh = window.innerHeight || 800;
+                altCutouts.forEach(function (box) {
+                    var row = box.closest('.ew-alt-row') || box;
+                    var rect = row.getBoundingClientRect();
+                    var dir = Number(box.getAttribute('data-slide-dir') || -1);
+                    var raw = (vh * 1.02 - rect.top) / (vh * 0.85);
+                    var clamped = Math.min(1, Math.max(0, raw));
+                    var eased = 1 - Math.pow(1 - clamped, 3);
+                    var offsetPx = Math.round((1 - eased) * 380 * dir);
+                    box.style.transform = 'translate3d(' + offsetPx + 'px, 0, 0)';
+                    box.style.opacity = String(Math.min(1, 0.15 + eased * 0.85));
+                });
+            }
+            if (altCutouts.length) {
+                updateAltCutouts();
+                window.addEventListener('scroll', updateAltCutouts, { passive: true });
+                window.addEventListener('resize', updateAltCutouts, { passive: true });
+            }
+
+            var dropWrap = document.getElementById('ew-cat-dropdown');
+            var dropBtn = document.getElementById('ew-cat-dropdown-btn');
+            var dropMenu = document.getElementById('ew-cat-dropdown-menu');
+            if (dropWrap && dropBtn && dropMenu) {
+                document.addEventListener('click', function (e) {
+                    if (!dropWrap.contains(e.target)) {
+                        dropMenu.classList.remove('is-open');
+                        dropBtn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
+
+            (function initIvoryHero() {
+                var hero = document.getElementById('ew-ivory-hero');
+                var imgsWrap = document.getElementById('ew-ivory-images');
+                var dotsWrap = document.getElementById('ew-ivory-dots');
+                if (!hero || !imgsWrap) return;
+
+                var data = [
+                    { pill: 'ENTERTAINMENT PROFESSIONALS', lead: 'Actors, Models,', accent: 'Singers & Musicians', desc: 'Build a verified portfolio, showcase showreels, apply to casting calls, and connect directly with production houses and brand campaigns.', h1: '/actors-login.html', h2: '#categories' },
+                    { pill: 'EVENTS, VENUES & VENDORS', lead: 'Event Organizers,', accent: 'Venues & Entertainment Vendors', desc: 'Organize live concerts, premieres, and corporate shows while booking verified banquet halls, sound rigs, lighting, and production vendors.', h1: '/vendors-login.html', h2: '/events-login.html' },
+                    { pill: 'CASTING & FILM PRODUCTION', lead: 'Film Production, Directors,', accent: 'Cinematographers & Camera Crew', desc: 'Publish casting calls, shortlist verified talent, book studio floors, and coordinate technical crews from pre-production to wrap.', h1: '/login.html', h2: '#roles' },
+                    { pill: 'BRANDS & CREATOR ECONOMY', lead: 'Brand Promotions,', accent: 'Influencers & Creative Professionals', desc: 'Launch sponsored campaigns, discover creators, manage deliverables, and scale brand collaborations across cinema and digital media.', h1: '/brands-login.html', h2: '/influencer-login.html' }
+                ];
+                var imgs = imgsWrap.querySelectorAll('img');
+                var idx = 0;
+                var timer = null;
+
+                var dots = data.map(function (_, i) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.setAttribute('aria-label', 'Go to slide ' + (i + 1));
+                    b.addEventListener('click', function () { idx = i; render(); });
+                    if (dotsWrap) dotsWrap.appendChild(b);
+                    return b;
+                });
+
+                function render() {
+                    var item = data[idx];
+                    document.getElementById('ew-ivory-pill').textContent = '\u2605 ' + item.pill;
+                    document.getElementById('ew-ivory-title-lead').textContent = item.lead;
+                    document.getElementById('ew-ivory-title-accent').textContent = item.accent;
+                    document.getElementById('ew-ivory-desc').textContent = item.desc;
+                    document.getElementById('ew-ivory-cta1').href = item.h1;
+                    document.getElementById('ew-ivory-cta2').href = item.h2;
+                    imgs.forEach(function (im, i) { im.classList.toggle('is-active', i === idx); });
+                    dots.forEach(function (d, i) { d.classList.toggle('is-active', i === idx); });
+                }
+
+                var p = document.getElementById('ew-ivory-prev');
+                var n = document.getElementById('ew-ivory-next');
+                if (p) p.addEventListener('click', function () { idx = (idx - 1 + data.length) % data.length; render(); });
+                if (n) n.addEventListener('click', function () { idx = (idx + 1) % data.length; render(); });
+
+                function start() { if (!timer) timer = window.setInterval(function () { idx = (idx + 1) % data.length; render(); }, 5000); }
+                function stop() { if (timer) { window.clearInterval(timer); timer = null; } }
+                hero.addEventListener('mouseenter', stop);
+                hero.addEventListener('mouseleave', start);
+                window.addEventListener('beforeunload', stop);
+                render();
+                start();
+            })();
+        });
+    </script>
 </body>
 </html>

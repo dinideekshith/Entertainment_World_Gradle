@@ -1,0 +1,462 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brand Promotions Login — Entertainment World</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/auth.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/ew-unified-dashboard.css?v=4">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/brand-rocket-jsp.css">
+    <style>
+        /* Brand Login Slideshow Styles */
+        .pro-showcase-slideshow {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            border-radius: 16px;
+        }
+        .pro-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 40px;
+        }
+        .pro-slide.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(0);
+        }
+        .pro-slide.prev { opacity: 0; transform: translateX(-30px); }
+        .pro-slide.next { opacity: 0; transform: translateX(30px); }
+        .pro-slide-bg {
+            position: absolute;
+            inset: 0;
+            background-size: cover;
+            background-position: center;
+            filter: brightness(0.35);
+            z-index: 0;
+        }
+        .pro-slide-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(30,27,75,0.85) 50%, rgba(76,5,25,0.9) 100%);
+            z-index: 1;
+        }
+        .pro-slide-content {
+            position: relative;
+            z-index: 2;
+            max-width: 480px;
+            margin: 0 auto;
+            text-align: center;
+            color: #fff;
+        }
+        .pro-slide-tag {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(225,29,72,0.25);
+            border: 1px solid rgba(251,113,133,0.5);
+            color: #fecdd3;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+        .pro-slide-content h2 {
+            font-size: clamp(24px, 4vw, 32px);
+            font-weight: 800;
+            line-height: 1.2;
+            margin: 0 0 12px;
+            color: #fff;
+        }
+        .pro-slide-content p {
+            font-size: clamp(14px, 2vw, 16px);
+            line-height: 1.6;
+            color: rgba(255,255,255,0.85);
+            margin: 0 0 24px;
+        }
+        .pro-slide-ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+        .pro-slide-cta {
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+        }
+        .pro-slide-cta.primary {
+            background: linear-gradient(135deg, #e11d48, #be123c);
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(225,29,72,0.35);
+        }
+        .pro-slide-cta.primary:hover {
+            background: linear-gradient(135deg, #be123c, #9f1239);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(225,29,72,0.45);
+        }
+        .pro-slide-cta.secondary {
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.25);
+        }
+        .pro-slide-cta.secondary:hover {
+            background: rgba(255,255,255,0.2);
+            border-color: rgba(255,255,255,0.4);
+        }
+        .pro-slide-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(15,23,42,0.6);
+            color: #fff;
+            font-size: 22px;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            z-index: 10;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(8px);
+        }
+        .pro-slide-nav:hover {
+            background: rgba(225,29,72,0.8);
+            border-color: #e11d48;
+            transform: translateY(-50%) scale(1.05);
+        }
+        .pro-slide-prev { left: 16px; }
+        .pro-slide-next { right: 16px; }
+        .pro-slide-dots {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+        }
+        .pro-slide-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.4);
+            cursor: pointer;
+            padding: 0;
+            transition: all 0.2s ease;
+        }
+        .pro-slide-dot.active { width: 28px; background: #fb7185; }
+        .pro-slide-dot:hover:not(.active) { background: rgba(255,255,255,0.7); }
+        @media (max-width: 960px) {
+            .pro-slide-nav { display: none; }
+            .pro-slide { padding: 24px; }
+        }
+    </style>
+</head>
+<body data-role="BRAND" data-endpoint="/api/auth/brands" data-mode="brand-simple">
+    <div class="ew-br-outer-page">
+        <div class="ew-br-split-wrap">
+            <!-- Left Side Visual: Brand Promotions & Creator Campaigns -->
+            <aside class="ew-br-side-visual" aria-label="Brand Promotions and Creator Campaigns">
+                <img src="${pageContext.request.contextPath}/images/home/hero-brands.jpg" alt="Brand Promotions and Creator Campaigns" />
+                <div class="ew-br-side-caption">
+                    <strong>BRAND PROMOTIONS &amp; CREATOR ECONOMY</strong>
+                    <span>Launch ad shoots, sponsor live events, and hire verified creators.</span>
+                </div>
+            </aside>
+
+            <!-- BRAND PROMOTIONS SPLIT-SCREEN AUTH SHELL WITH ROCKET SLIDE -->
+            <main class="pro-auth-shell" data-auth-view="welcome">
+        <div id="ew-br-warp-glow" class="ew-br-warp-glow" aria-hidden="true"></div>
+        <!-- 3D Rocket Flyer (animates across when sliding between Sign In & Sign Up) -->
+        <div id="ew-br-rocket-flyer" class="ew-br-rocket-flyer" aria-hidden="true">
+            <div class="ew-br-rocket-trail"></div>
+            <img src="${pageContext.request.contextPath}/images/home/brand-rocket-pilot.svg" alt="" />
+        </div>
+
+        <!-- Left Cinema Showcase Panel with Slideshow -->
+        <aside class="pro-showcase" aria-label="Brand Promotions portal overview">
+            <div class="pro-showcase-bg" aria-hidden="true"></div>
+            <div class="pro-showcase-inner">
+                <div class="pro-showcase-top">
+                    <a href="${pageContext.request.contextPath}/" class="pro-back-pill">&larr; All Modules</a>
+                    <div class="pro-brand-lockup">
+                        <span class="pro-brand-logo" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="#fbbf24">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                        </span>
+                        <div>
+                            <span class="pro-brand-name">Entertainment World</span>
+                            <span class="pro-brand-sub">BRAND PROMOTIONS PORTAL</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slideshow Container -->
+                <div class="pro-showcase-slideshow" id="brand-login-slideshow" aria-label="Brand Promotions features showcase">
+                    <!-- Slide 1: Campaigns & Direct Hire -->
+                    <div class="pro-slide active" data-slide="0">
+                        <div class="pro-slide-bg" style="background-image: url('${pageContext.request.contextPath}/images/vendor-slide-1.jpg');" aria-hidden="true"></div>
+                        <div class="pro-slide-overlay"></div>
+                        <div class="pro-slide-content">
+                            <span class="pro-slide-tag">Campaigns &amp; Direct Hire</span>
+                            <h2>Grow Your Brand with Verified Creators</h2>
+                            <p>Launch high-impact ad shoots, review creator pitches in your Applicant Inbox, and manage every campaign milestone in one workspace.</p>
+                            <div class="pro-slide-ctas">
+                                <button type="button" class="pro-slide-cta primary" onclick="location.href='/brands-login.html?demo=direct-hire'">Try Direct Hire Demo</button>
+                                <button type="button" class="pro-slide-cta secondary" onclick="location.href='/brands-login.html?demo=campaigns'">View Campaign Post</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 2: Creators & Squads -->
+                    <div class="pro-slide" data-slide="1">
+                        <div class="pro-slide-bg" style="background-image: url('${pageContext.request.contextPath}/images/vendor-slide-2.jpg');" aria-hidden="true"></div>
+                        <div class="pro-slide-overlay"></div>
+                        <div class="pro-slide-content">
+                            <span class="pro-slide-tag">Creators &amp; Influencer Squads</span>
+                            <h2>Discover Talent, Shortlist &amp; Build Influencer Teams</h2>
+                            <p>Search verified actors and influencers, save shortlists to your Wishlist, and coordinate team group chats with real-time messaging.</p>
+                            <div class="pro-slide-ctas">
+                                <button type="button" class="pro-slide-cta primary" onclick="location.href='/brands-login.html?demo=talents'">Explore Creator Directory</button>
+                                <button type="button" class="pro-slide-cta secondary" onclick="location.href='/brands-login.html?demo=team-builder'">Try Team Builder</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 3: Escrow & Payments -->
+                    <div class="pro-slide" data-slide="2">
+                        <div class="pro-slide-bg" style="background-image: url('${pageContext.request.contextPath}/images/vendor-slide-3.jpg');" aria-hidden="true"></div>
+                        <div class="pro-slide-overlay"></div>
+                        <div class="pro-slide-content">
+                            <span class="pro-slide-tag">Razorpay Escrow &amp; 0% Commission</span>
+                            <h2>Secure Payments, GST Invoices &amp; Brand Promo Videos</h2>
+                            <p>Fund campaigns securely with Razorpay Checkout, download GST-compliant invoices, and showcase brand promotional reels.</p>
+                            <div class="pro-slide-ctas">
+                                <button type="button" class="pro-slide-cta primary" onclick="location.href='/brands-login.html?demo=billing'">View Payments Demo</button>
+                                <button type="button" class="pro-slide-cta secondary" onclick="location.href='/brands-login.html?demo=subscription'">See Plans</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 4: Analytics & Insights -->
+                    <div class="pro-slide" data-slide="3">
+                        <div class="pro-slide-bg" style="background-image: url('${pageContext.request.contextPath}/images/tour/tour-step2.jpg');" aria-hidden="true"></div>
+                        <div class="pro-slide-overlay"></div>
+                        <div class="pro-slide-content">
+                            <span class="pro-slide-tag">Analytics &amp; Audience Insights</span>
+                            <h2>Track Campaign ROI, Engagement &amp; Creator Performance</h2>
+                            <p>Monitor plan quotas, campaign reach, engagement rates, and audience demographics with real-time dashboards and exportable reports.</p>
+                            <div class="pro-slide-ctas">
+                                <button type="button" class="pro-slide-cta primary" onclick="location.href='/brands-login.html?demo=analytics'">View Analytics Demo</button>
+                                <button type="button" class="pro-slide-cta secondary" onclick="location.href='/brands-login.html?demo=support'">Dedicated Support</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="slide-prev" class="pro-slide-nav pro-slide-prev" aria-label="Previous slide">&lsaquo;</button>
+                    <button type="button" id="slide-next" class="pro-slide-nav pro-slide-next" aria-label="Next slide">&rsaquo;</button>
+
+                    <div class="pro-slide-dots" id="slide-dots">
+                        <button type="button" class="pro-slide-dot active" data-slide="0" aria-label="Slide 1: Campaigns & Direct Hire"></button>
+                        <button type="button" class="pro-slide-dot" data-slide="1" aria-label="Slide 2: Creators & Squads"></button>
+                        <button type="button" class="pro-slide-dot" data-slide="2" aria-label="Slide 3: Escrow & Payments"></button>
+                        <button type="button" class="pro-slide-dot" data-slide="3" aria-label="Slide 4: Analytics & Insights"></button>
+                    </div>
+                </div>
+
+                <!-- Video Tour Button (below slideshow) -->
+                <button type="button" id="open-video-tour" class="pro-tour-card" style="margin-top: 24px;">
+                    <img src="${pageContext.request.contextPath}/images/tour/tour-step2.jpg" alt="Brand Promotions Video Tour preview" class="pro-tour-thumb">
+                    <div class="pro-tour-card-text">
+                        <span class="pro-tour-badge">VIDEO TOUR &bull; 0:28</span>
+                        <strong>Watch Brand Portal Tour</strong>
+                        <span>See how Brands &amp; Creators collaborate</span>
+                    </div>
+                    <span class="pro-tour-play" aria-hidden="true">&#9654;</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Right Auth Card -->
+        <section class="pro-auth-pane">
+            <section class="auth-card pro-auth-card" aria-labelledby="module-title">
+                <header class="pro-card-header">
+                    <span class="pro-portal-pill">Brands &bull; Agencies &bull; D2C Marketers</span>
+                    <h2 id="module-title">Welcome Back</h2>
+                    <p id="module-subtitle">Choose Sign In or Register to launch your Brand Promotions workspace.</p>
+                </header>
+
+                <!-- INITIAL 2-BUTTON WELCOME VIEW -->
+                <div id="ew-br-welcome-panel">
+                    <div class="ew-br-welcome-actions">
+                        <button type="button" id="ew-br-btn-signin" class="ew-br-btn-primary">
+                            Sign In to Brand Account
+                        </button>
+                        <button type="button" id="ew-br-btn-register" class="ew-br-btn-secondary">
+                            Register New Brand Agency
+                        </button>
+                    </div>
+                    <p style="margin:0;text-align:center;font-size:12px;line-height:1.5;color:#64748b;">
+                        Sign in to manage campaigns or register your brand agency for creator collaborations.
+                    </p>
+                </div>
+
+                <!-- AUTH FORM WRAPPER (Revealed after Rocket Slide) -->
+                <div id="ew-br-auth-wrapper" class="ew-br-hidden">
+                <div class="tab-bar" role="tablist" aria-label="Brand Promotions authentication">
+                    <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-login" data-tab="login">Sign In</button>
+                    <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-register" data-tab="register">Sign Up</button>
+                </div>
+
+                <div id="status-banner" class="status-banner" role="alert" hidden></div>
+
+                <form id="panel-login" class="auth-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+                    <div class="field-group">
+                        <label for="login-email">Brand Email</label>
+                        <input type="email" id="login-email" placeholder="team@yourbrand.com" autocomplete="email" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="login-password">Password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="login-password" placeholder="Enter password" autocomplete="current-password" required>
+                            <button type="button" class="toggle-password" data-target="login-password" aria-label="Show password">Show</button>
+                        </div>
+                    </div>
+                    <div class="demo-credentials" style="margin-top: 14px; padding: 12px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; font-size: 0.82rem; color: #92400e;">
+                        <strong>Demo Brand Account:</strong><br>
+                        Email: <code>brand@entertainmentworld.com</code><br>
+                        Password: <code>brand123</code>
+                    </div>
+                    <button type="submit" class="submit-btn" id="login-submit">Sign In to Brand Dashboard</button>
+                    <p class="terms-note">By signing in, you agree to the <button type="button" class="terms-link" data-open-terms>Terms &amp; Conditions</button>.</p>
+                </form>
+
+                <form id="panel-register" class="auth-form" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
+                    <p style="margin: 0 0 4px; font-size: 0.78rem; color: #9ca3af;">Fields marked with <span style="color: #e11d48; font-weight: 700;">*</span> are mandatory.</p>
+                    <div class="field-group">
+                        <label for="register-name">Brand Manager / Contact Name <span style="color: #e11d48;">*</span></label>
+                        <input type="text" id="register-name" placeholder="Full Name" autocomplete="name" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="register-org">Brand / Agency Name <span style="color: #e11d48;">*</span></label>
+                        <input type="text" id="register-org" placeholder="Your Brand / Agency Name" autocomplete="organization" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="register-email">Brand Email <span style="color: #e11d48;">*</span></label>
+                        <input type="email" id="register-email" placeholder="team@brand.com" autocomplete="email" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="register-phone">Mobile Number <span style="color: #e11d48;">*</span></label>
+                        <input type="tel" id="register-phone" placeholder="+91 9876543210" autocomplete="tel" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="register-address">Company / Brand Address <span style="color: #e11d48;">*</span></label>
+                        <input type="text" id="register-address" placeholder="Street, city, state, postal code" autocomplete="street-address" required>
+                    </div>
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label for="register-doc-type">Document Type <span style="color: #e11d48;">*</span></label>
+                            <select id="register-doc-type" required>
+                                <option value="">-- Select --</option>
+                                <option value="Brand Incorporation">Brand Incorporation</option>
+                                <option value="GST / Tax Certificate">GST / Tax Certificate</option>
+                                <option value="Agency Authorization Letter">Agency Authorization Letter</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label for="register-doc-number">Document Number <span style="color: #e11d48;">*</span></label>
+                            <input type="text" id="register-doc-number" placeholder="BRND-2026-001" required>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label for="register-doc-file">Upload Verification Document (PDF / Image) <span style="color: #e11d48;">*</span></label>
+                        <input type="file" id="register-doc-file" accept=".pdf,.png,.jpg,.jpeg" required>
+                    </div>
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label for="register-password">Password <span style="color: #e11d48;">*</span></label>
+                            <div class="password-wrapper">
+                                <input type="password" id="register-password" placeholder="Minimum 6 characters" autocomplete="new-password" required>
+                                <button type="button" class="toggle-password" data-target="register-password" aria-label="Show password">Show</button>
+                            </div>
+                        </div>
+                        <div class="field-group">
+                            <label for="register-confirm">Confirm Password <span style="color: #e11d48;">*</span></label>
+                            <div class="password-wrapper">
+                                <input type="password" id="register-confirm" placeholder="Re-enter password" autocomplete="new-password" required>
+                                <button type="button" class="toggle-password" data-target="register-confirm" aria-label="Show password">Show</button>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="demo-hint">No document checks or verification steps. Sign in as soon as your account is created.</span>
+                    <button type="submit" class="submit-btn" id="register-submit">Submit for Admin Verification</button>
+                    <p class="terms-note">By submitting, you agree to the <button type="button" class="terms-link" data-open-terms>Terms &amp; Conditions</button>.</p>
+                </form>
+                </div>
+            </section>
+        </section>
+    </main>
+        </div>
+    </div>
+
+    <!-- Brand Promotions Video Tour Modal -->
+    <div id="tour-modal" class="terms-modal" role="dialog" aria-modal="true" aria-labelledby="tour-modal-title" hidden>
+        <div class="terms-modal-card tour-modal-card">
+            <div class="terms-modal-header">
+                <div>
+                    <span class="tour-eyebrow">INTERACTIVE WALKTHROUGH</span>
+                    <h2 id="tour-modal-title">Brand Promotions Video Tour</h2>
+                </div>
+                <button type="button" id="tour-modal-close" class="terms-modal-close" aria-label="Close Video Tour">&times;</button>
+            </div>
+
+            <div class="tour-player-stage">
+                <div class="tour-stage-top">
+                    <span id="tour-chapter-pill" class="tour-chapter-pill">Chapter 1 of 4</span>
+                    <span id="tour-time-label" class="tour-time-label">00:00 / 00:28</span>
+                </div>
+                <div class="tour-video-wrap">
+                    <canvas id="tour-canvas" width="1280" height="720" hidden></canvas>
+                    <video id="tour-video" class="tour-video" autoplay muted playsinline></video>
+                </div>
+                <div id="tour-progress-track" class="tour-progress-track" title="Click to seek">
+                    <div id="tour-progress-bar" class="tour-progress-bar" style="width: 0%;"></div>
+                </div>
+                <div class="tour-controls">
+                    <div class="tour-controls-left">
+                        <button type="button" id="tour-prev-btn" class="tour-ctrl-btn" aria-label="Previous chapter">&larr; Prev</button>
+                        <button type="button" id="tour-play-btn" class="tour-ctrl-btn primary">Pause</button>
+                        <button type="button" id="tour-next-btn" class="tour-ctrl-btn" aria-label="Next chapter">Next &rarr;</button>
+                        <button type="button" id="tour-sound-btn" class="tour-ctrl-btn" aria-label="Toggle voiceover sound" aria-pressed="true">Sound: On</button>
+                        <button type="button" id="tour-fullscreen-btn" class="tour-ctrl-btn" aria-label="Fullscreen video">Fullscreen</button>
+                    </div>
+                    <button type="button" id="tour-try-demo" class="tour-demo-btn">Go to Sign In</button>
+                </div>
+            </div>
+
+            <div id="tour-chapters" class="tour-chapters"></div>
+        </div>
+    </div>
+
+    <script src="${pageContext.request.contextPath}/js/brand-rocket-jsp.js"></script>
+    <script src="${pageContext.request.contextPath}/js/email-otp-verification.js?v=3"></script>
+    <script src="${pageContext.request.contextPath}/js/module-auth.js?v=7"></script>
+    <script src="${pageContext.request.contextPath}/js/forgot-password.js?v=1"></script>
+    <script src="${pageContext.request.contextPath}/js/ew-terms.js?v=1"></script>
+    <script src="${pageContext.request.contextPath}/js/brand-invite.js?v=1"></script>
+    <script src="${pageContext.request.contextPath}/js/ew-unified-rope-bg.js?v=2"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, Sparkles, X } from 'lucide-react';
 import EventStageIllustration from '../components/EventStageIllustration';
+import UnifiedRopeBackground from '../components/UnifiedRopeBackground';
 import '../styles/event-login.css';
 
 const API_BASE = '/api/auth/events';
@@ -289,12 +290,13 @@ export default function EventManagementLogin() {
 
   return (
     <div className="ew-ev-page">
+      <UnifiedRopeBackground />
       {/* Decorative Floating Lavender & Pink Shapes */}
       <div className="ew-ev-bg-shape is-1" aria-hidden="true" />
       <div className="ew-ev-bg-shape is-2" aria-hidden="true" />
       <div className="ew-ev-bg-shape is-3" aria-hidden="true" />
 
-      <main className="ew-ev-card" data-view={view}>
+      <main className="ew-ev-card relative z-10" data-view={view}>
         {/* WHITE FORM / WELCOME PANE (Left on Welcome -> Slides Right on Sign In / Register) */}
         <section className="ew-ev-form-pane" aria-label="Event Management Authentication">
           <div className="mb-4 flex items-center justify-between">
