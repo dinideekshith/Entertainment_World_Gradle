@@ -5,77 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Professionals Login — Entertainment World</title>
     <link rel="stylesheet" href="/css/auth.css">
+    <link rel="stylesheet" href="/css/pro-login-slide.css?v=1">
 </head>
-<body data-role="ACTOR" data-endpoint="/api/auth/actors" data-mode="professional">
-    <main class="pro-auth-shell">
-        <!-- Left Cinema Showcase Panel (Matches Professional Dashboard) -->
-        <aside class="pro-showcase" aria-label="Professionals portal overview">
-            <div class="pro-showcase-bg" aria-hidden="true"></div>
-            <div class="pro-showcase-inner">
-                <div class="pro-showcase-top">
-                    <a href="/index.html" class="pro-back-pill">&larr; All Modules</a>
-                    <div class="pro-brand-lockup">
-                        <span class="pro-brand-logo" aria-hidden="true">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="#fbbf24">
-                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                            </svg>
-                        </span>
-                        <div>
-                            <span class="pro-brand-name">Entertainment World</span>
-                            <span class="pro-brand-sub">PROFESSIONAL PORTAL</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pro-showcase-copy">
-                    <span class="pro-eyebrow">VERIFIED TALENT &amp; CASTING NETWORK</span>
-                    <h1>Step into your <em>spotlight</em> today.</h1>
-                    <p>Manage auditions, event appearances, brand sponsorships, and verified industry connections in one unified workspace.</p>
-
-                    <div class="pro-highlights">
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">01</span>
-                            <div>
-                                <strong>Audition, Event &amp; Brand Invites</strong>
-                                <span>Confirm casting slots, RSVP to premieres &amp; negotiate brand deals</span>
-                            </div>
-                        </div>
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">02</span>
-                            <div>
-                                <strong>Mutual Network &amp; Direct Chat</strong>
-                                <span>Two-way approved connections with casting directors &amp; producers</span>
-                            </div>
-                        </div>
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">03</span>
-                            <div>
-                                <strong>Showreels, AI Practice &amp; Media Kit</strong>
-                                <span>Showcase your portfolio and track every application in real time</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <button type="button" id="open-video-tour" class="pro-tour-card">
-                    <img src="/images/tour/tour-step1.jpg" alt="Platform Video Tour preview" class="pro-tour-thumb">
-                    <div class="pro-tour-card-text">
-                        <span class="pro-tour-badge">VIDEO TOUR • 0:28</span>
-                        <strong>Watch Professional Dashboard Tour</strong>
-                        <span>See how Talent &amp; Casting work together</span>
-                    </div>
-                    <span class="pro-tour-play" aria-hidden="true">&#9654;</span>
-                </button>
+<body class="ew-pro-page" data-role="ACTOR" data-endpoint="/api/auth/actors" data-mode="professional">
+    <main id="ew-pro-card" class="ew-pro-card" data-view="welcome">
+        <!-- WHITE WELCOME / AUTH PANE (Left on Welcome -> Slides Right on Sign In / Register) -->
+        <section class="ew-pro-form-pane" aria-label="Professionals authentication">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                <a href="/index.html" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:12px;font-weight:700;text-decoration:none;">&larr; All Modules</a>
+                <span style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#0284c7;">PROFESSIONALS PORTAL</span>
             </div>
-        </aside>
 
-        <!-- Right Auth Card (Warm Cream & Crimson/Gold Theme Matching Professional Dashboard) -->
-        <section class="pro-auth-pane">
-            <section class="auth-card pro-auth-card" aria-labelledby="module-title">
-                <header class="pro-card-header">
-                    <span class="pro-portal-pill">Actor &bull; Actress &bull; Influencer</span>
-                    <h2 id="module-title">Sign in to your workspace</h2>
-                    <p>Access your Professional Dashboard or create a verified talent profile.</p>
+            <!-- Welcome View (Initial State) -->
+            <div id="pro-welcome-view">
+                <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#ecfeff;color:#0369a1;font-size:11px;font-weight:800;letter-spacing:0.05em;margin-bottom:12px;">
+                    ★ ACTOR • DIRECTOR • SINGER • MODEL
+                </span>
+                <h1 style="font-size:2rem;font-weight:900;color:#0f172a;margin:0 0 8px;line-height:1.15;">Welcome Back</h1>
+                <p style="font-size:0.93rem;color:#475569;margin:0 0 22px;line-height:1.5;">
+                    Step into your spotlight. Manage verified auditions, premieres, showreels, and direct casting connections.
+                </p>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    <button type="button" id="pro-go-signin" class="ew-pro-btn-grad">Sign In &rarr;</button>
+                    <button type="button" id="pro-go-register" class="ew-pro-btn-outline">Register &amp; Verify Talent Profile</button>
+                </div>
+                <p style="margin-top:16px;font-size:12px;color:#64748b;">
+                    Want a quick walkthrough? <button type="button" id="open-video-tour" style="background:none;border:none;color:#0284c7;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Watch Video Tour (0:28)</button>
+                </p>
+            </div>
+
+            <!-- Actual Sign In / Register Auth Section (Revealed on 3D Slide) -->
+            <section id="pro-auth-container" class="auth-card pro-auth-card" aria-labelledby="module-title" style="box-shadow:none;border:none;padding:0;background:transparent;" hidden>
+                <header class="pro-card-header" style="margin-bottom:10px;">
+                    <span class="pro-portal-pill" style="background:#ecfeff;color:#0369a1;border-color:#bae6fd;">Actor &bull; Actress &bull; Influencer</span>
+                    <h2 id="module-title" style="margin:6px 0 2px;font-size:1.35rem;color:#0f172a;">Sign in to your workspace</h2>
+                    <p style="margin:0;font-size:0.84rem;color:#64748b;">Access your Professional Dashboard or create a verified talent profile.</p>
                 </header>
 
             <div class="tab-bar" role="tablist" aria-label="Professionals authentication">
@@ -212,6 +176,37 @@
             </form>
             </section>
         </section>
+
+        <!-- SAPPHIRE & EMERALD 3D ANIMATED SHOWCASE PANE (Right on Welcome -> Slides Left on Sign In / Register) -->
+        <aside class="ew-pro-overlay-pane" aria-label="Professionals 3D Showcase">
+            <div class="ew-pro-deco is-a" aria-hidden="true"></div>
+            <div class="ew-pro-deco is-b" aria-hidden="true"></div>
+            <div class="ew-pro-deco is-c" aria-hidden="true"></div>
+
+            <span class="ew-pro-pill-top">ENTERTAINMENT WORLD • TALENT NETWORK</span>
+
+            <div style="width:100%;">
+                <div class="ew-pro-stage-frame">
+                    <img id="pro-slide-img" src="/images/talent-actor.jpg" alt="Professionals Spotlight" class="ew-pro-stage-img">
+                    <div class="ew-pro-stage-gradient"></div>
+                    <div id="pro-slide-badge" class="ew-pro-stage-badge">&#9679; Cinema Auditions &amp; Spotlight</div>
+                </div>
+                <div class="ew-pro-dots" aria-hidden="true">
+                    <span class="ew-pro-dot active" data-dot="0"></span>
+                    <span class="ew-pro-dot" data-dot="1"></span>
+                    <span class="ew-pro-dot" data-dot="2"></span>
+                </div>
+            </div>
+
+            <div>
+                <h2 style="font-size:1.5rem;font-weight:900;margin:0 0 6px;">Hello, Star Performer!</h2>
+                <p style="font-size:0.84rem;color:rgba(255,255,255,0.88);margin:0;max-width:300px;line-height:1.45;">
+                    Manage auditions, premieres, showreels &amp; verified casting calls in one unified workspace.
+                </p>
+            </div>
+
+            <button type="button" id="pro-overlay-toggle" class="ew-pro-overlay-cta">Get Started &rarr;</button>
+        </aside>
     </main>
 
     <!-- Terms & Conditions Modal -->
@@ -575,5 +570,58 @@
     <script src="/js/email-otp-verification.js?v=3"></script>
     <script src="/js/module-auth.js?v=7"></script>
     <script src="/js/forgot-password.js?v=1"></script>
+    <script src="/js/ew-unified-rope-bg.js?v=2"></script>
+    <script>
+        (function () {
+            const card = document.getElementById('ew-pro-card');
+            const welcomeView = document.getElementById('pro-welcome-view');
+            const authContainer = document.getElementById('pro-auth-container');
+            const tabLogin = document.getElementById('tab-login');
+            const tabRegister = document.getElementById('tab-register');
+            const overlayBtn = document.getElementById('pro-overlay-toggle');
+            const goSignin = document.getElementById('pro-go-signin');
+            const goRegister = document.getElementById('pro-go-register');
+
+            function setView(view) {
+                card.setAttribute('data-view', view);
+                if (view === 'welcome') {
+                    welcomeView.hidden = false;
+                    authContainer.hidden = true;
+                    overlayBtn.innerHTML = 'Get Started &rarr;';
+                } else {
+                    welcomeView.hidden = true;
+                    authContainer.hidden = false;
+                    overlayBtn.innerHTML = '&larr; Back to Welcome';
+                    if (view === 'signin' && tabLogin) tabLogin.click();
+                    if (view === 'register' && tabRegister) tabRegister.click();
+                }
+            }
+
+            if (goSignin) goSignin.addEventListener('click', () => setView('signin'));
+            if (goRegister) goRegister.addEventListener('click', () => setView('register'));
+            if (overlayBtn) {
+                overlayBtn.addEventListener('click', () => {
+                    const cur = card.getAttribute('data-view');
+                    setView(cur === 'welcome' ? 'signin' : 'welcome');
+                });
+            }
+
+            const slides = [
+                { img: '/images/talent-actor.jpg', badge: '\u25CF Cinema Auditions & Spotlight' },
+                { img: '/images/talent-singer.jpg', badge: '\u25CF Playback Singers & Live Tours' },
+                { img: '/images/talent-model.jpg', badge: '\u25CF Models, Directors & Media Kit' }
+            ];
+            let sIdx = 0;
+            const slideImg = document.getElementById('pro-slide-img');
+            const slideBadge = document.getElementById('pro-slide-badge');
+            const dots = document.querySelectorAll('.ew-pro-dot');
+            setInterval(() => {
+                sIdx = (sIdx + 1) % slides.length;
+                if (slideImg) slideImg.src = slides[sIdx].img;
+                if (slideBadge) slideBadge.textContent = slides[sIdx].badge;
+                dots.forEach((d, i) => d.classList.toggle('active', i === sIdx));
+            }, 3000);
+        })();
+    </script>
 </body>
 </html>

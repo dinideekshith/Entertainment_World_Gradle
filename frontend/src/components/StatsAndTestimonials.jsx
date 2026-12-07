@@ -69,7 +69,7 @@ export default function StatsAndTestimonials() {
       </section>
 
       {/* Sample Testimonials Carousel */}
-      <section id="testimonials" className="bg-white py-16 sm:py-20">
+      <section id="testimonials" className="bg-white/70 py-16 sm:py-20">
         <div className="mx-auto max-w-5xl px-4">
           <header className="mx-auto mb-10 max-w-2xl text-center">
             <span className="mb-2 inline-block text-xs font-extrabold tracking-widest text-[#5B21B6]">

@@ -5,10 +5,205 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Brand Promotions Login — Entertainment World</title>
     <link rel="stylesheet" href="/css/auth.css">
+    <style>
+        /* Brand Login Slideshow Styles */
+        .pro-showcase-slideshow {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            border-radius: 16px;
+        }
+        .pro-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 40px;
+        }
+        .pro-slide.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(0);
+        }
+        .pro-slide.prev {
+            opacity: 0;
+            transform: translateX(-30px);
+        }
+        .pro-slide.next {
+            opacity: 0;
+            transform: translateX(30px);
+        }
+        .pro-slide-bg {
+            position: absolute;
+            inset: 0;
+            background-size: cover;
+            background-position: center;
+            filter: brightness(0.35);
+            z-index: 0;
+        }
+        .pro-slide-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(30,27,75,0.85) 50%, rgba(76,5,25,0.9) 100%);
+            z-index: 1;
+        }
+        .pro-slide-content {
+            position: relative;
+            z-index: 2;
+            max-width: 480px;
+            margin: 0 auto;
+            text-align: center;
+            color: #fff;
+        }
+        .pro-slide-tag {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(225,29,72,0.25);
+            border: 1px solid rgba(251,113,133,0.5);
+            color: #fecdd3;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+        .pro-slide-content h2 {
+            font-size: clamp(24px, 4vw, 32px);
+            font-weight: 800;
+            line-height: 1.2;
+            margin: 0 0 12px;
+            color: #fff;
+        }
+        .pro-slide-content p {
+            font-size: clamp(14px, 2vw, 16px);
+            line-height: 1.6;
+            color: rgba(255,255,255,0.85);
+            margin: 0 0 24px;
+        }
+        .pro-slide-ctas {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .pro-slide-cta {
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+        }
+        .pro-slide-cta.primary {
+            background: linear-gradient(135deg, #e11d48, #be123c);
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(225,29,72,0.35);
+        }
+        .pro-slide-cta.primary:hover {
+            background: linear-gradient(135deg, #be123c, #9f1239);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(225,29,72,0.45);
+        }
+        .pro-slide-cta.secondary {
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.25);
+        }
+        .pro-slide-cta.secondary:hover {
+            background: rgba(255,255,255,0.2);
+            border-color: rgba(255,255,255,0.4);
+        }
+        .pro-slide-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(15,23,42,0.6);
+            color: #fff;
+            font-size: 22px;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            z-index: 10;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(8px);
+        }
+        .pro-slide-nav:hover {
+            background: rgba(225,29,72,0.8);
+            border-color: #e11d48;
+            transform: translateY(-50%) scale(1.05);
+        }
+        .pro-slide-prev { left: 16px; }
+        .pro-slide-next { right: 16px; }
+        .pro-slide-dots {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+        }
+        .pro-slide-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.4);
+            cursor: pointer;
+            padding: 0;
+            transition: all 0.2s ease;
+        }
+        .pro-slide-dot.active {
+            width: 28px;
+            background: #fb7185;
+        }
+        .pro-slide-dot:hover:not(.active) {
+            background: rgba(255,255,255,0.7);
+        }
+        .pro-showcase-indicators {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+        .pro-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.4);
+            cursor: pointer;
+            padding: 0;
+            transition: all 0.2s ease;
+        }
+        .pro-indicator.active {
+            width: 28px;
+            background: #fb7185;
+        }
+        @media (max-width: 960px) {
+            .pro-slide-nav { display: none; }
+            .pro-slide { padding: 24px; }
+        }
+    </style>
+    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
 </head>
 <body data-role="BRAND" data-endpoint="/api/auth/brands" data-mode="brand-simple">
     <main class="pro-auth-shell">
-        <!-- Left Cinema Showcase Panel (Matches Vendor & Professional Login Portals) -->
+        <!-- Left Cinema Showcase Panel with Slideshow -->
         <aside class="pro-showcase" aria-label="Brand Promotions portal overview">
             <div class="pro-showcase-bg" aria-hidden="true"></div>
             <div class="pro-showcase-inner">
@@ -27,37 +222,83 @@
                     </div>
                 </div>
 
-                <div class="pro-showcase-copy">
-                    <span class="pro-eyebrow">CREATOR MARKETPLACE &amp; BRAND CAMPAIGNS</span>
-                    <h1>Launch your <em>campaigns</em> with verified talent.</h1>
-                    <p>Discover actors, models, and influencers, post campaign briefs, manage escrow payouts, and track GST-compliant invoices in one unified workspace.</p>
-
-                    <div class="pro-highlights">
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">01</span>
-                            <div>
-                                <strong>Discover &amp; Shortlist Creators</strong>
-                                <span>Filter verified talent by city, language, budget, and engagement</span>
-                            </div>
-                        </div>
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">02</span>
-                            <div>
-                                <strong>Campaign Briefs, Squads &amp; Direct Chat</strong>
-                                <span>Build influencer squads and collaborate with creators directly</span>
-                            </div>
-                        </div>
-                        <div class="pro-highlight-item">
-                            <span class="pro-hl-num">03</span>
-                            <div>
-                                <strong>Escrow, GST Invoices &amp; Analytics</strong>
-                                <span>Automate GST/TDS calculations and track campaign ROI in real time</span>
+                <!-- Slideshow Container -->
+                <div class="pro-showcase-slideshow" id="brand-login-slideshow" aria-label="Brand Promotions features showcase">
+                    <!-- Slide 1: Campaigns & Direct Hire -->
+                    <div class="pro-slide active" data-slide="0">
+                        <div class="pro-slide-bg" style="background-image: url('/images/vendor-slide-1.jpg');" aria-hidden="true"></div>
+                        <div class="pro-slide-overlay"></div>
+                        <div class="pro-slide-content">
+                            <span class="pro-slide-tag">Campaigns &amp; Direct Hire</span>
+                            <h2>Launch Ad Shoots, Review Pitches &amp; Hire Creators</h2>
+                            <p>Post multi-slot campaigns, review Applicant Inbox pitches, and manage shoot coordinates seamlessly in one workspace.</p>
+                            <div class="pro-slide-ctas">
+                                <button type="button" class="pro-slide-cta primary" onclick="location.href='/brands-login.html?demo=direct-hire'">Try Direct Hire Demo</button>
+                                <button type="button" class="pro-slide-cta secondary" onclick="location.href='/brands-login.html?demo=campaigns'">View Campaign Post</button>
                             </div>
                         </div>
                     </div>
+
+                    <!-- Slide 2: Creators & Squads -->
+                    <div class="pro-slide" data-slide="1">
+                        <div class="pro-slide-bg" style="background-image: url('/images/vendor-slide-2.jpg');" aria-hidden="true"></div>
+                        <div class="pro-slide-overlay"></div>
+                        <div class="pro-slide-content">
+                            <span class="pro-slide-tag">Creators &amp; Influencer Squads</span>
+                            <h2>Discover Talent, Shortlist &amp; Build Influencer Teams</h2>
+                            <p>Search verified actors and influencers, save shortlists to your Wishlist, and coordinate team group chats with real-time messaging.</p>
+                            <div class="pro-slide-ctas">
+                                <button type="button" class="pro-slide-cta primary" onclick="location.href='/brands-login.html?demo=talents'">Explore Creator Directory</button>
+                                <button type="button" class="pro-slide-cta secondary" onclick="location.href='/brands-login.html?demo=team-builder'">Try Team Builder</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 3: Escrow & Payments -->
+                    <div class="pro-slide" data-slide="2">
+                        <div class="pro-slide-bg" style="background-image: url('/images/vendor-slide-3.jpg');" aria-hidden="true"></div>
+                        <div class="pro-slide-overlay"></div>
+                        <div class="pro-slide-content">
+                            <span class="pro-slide-tag">Razorpay Escrow &amp; 0% Commission</span>
+                            <h2>Secure Payments, GST Invoices &amp; Brand Promo Videos</h2>
+                            <p>Fund campaigns securely with Razorpay Checkout, download GST-compliant invoices, and showcase brand promotional reels.</p>
+                            <div class="pro-slide-ctas">
+                                <button type="button" class="pro-slide-cta primary" onclick="location.href='/brands-login.html?demo=billing'">View Payments Demo</button>
+                                <button type="button" class="pro-slide-cta secondary" onclick="location.href='/brands-login.html?demo=subscription'">See Plans</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 4: Analytics & Insights -->
+                    <div class="pro-slide" data-slide="3">
+                        <div class="pro-slide-bg" style="background-image: url('/images/tour/tour-step2.jpg');" aria-hidden="true"></div>
+                        <div class="pro-slide-overlay"></div>
+                        <div class="pro-slide-content">
+                            <span class="pro-slide-tag">Analytics &amp; Audience Insights</span>
+                            <h2>Track Campaign ROI, Engagement &amp; Creator Performance</h2>
+                            <p>Monitor plan quotas, campaign reach, engagement rates, and audience demographics with real-time dashboards and exportable reports.</p>
+                            <div class="pro-slide-ctas">
+                                <button type="button" class="pro-slide-cta primary" onclick="location.href='/brands-login.html?demo=analytics'">View Analytics Demo</button>
+                                <button type="button" class="pro-slide-cta secondary" onclick="location.href='/brands-login.html?demo=support'">Dedicated Support</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Navigation Arrows -->
+                    <button type="button" id="slide-prev" class="pro-slide-nav pro-slide-prev" aria-label="Previous slide">&lsaquo;</button>
+                    <button type="button" id="slide-next" class="pro-slide-nav pro-slide-next" aria-label="Next slide">&rsaquo;</button>
+
+                    <!-- Slide Indicators -->
+                    <div class="pro-slide-dots" id="slide-dots">
+                        <button type="button" class="pro-slide-dot active" data-slide="0" aria-label="Slide 1: Campaigns & Direct Hire"></button>
+                        <button type="button" class="pro-slide-dot" data-slide="1" aria-label="Slide 2: Creators & Squads"></button>
+                        <button type="button" class="pro-slide-dot" data-slide="2" aria-label="Slide 3: Escrow & Payments"></button>
+                        <button type="button" class="pro-slide-dot" data-slide="3" aria-label="Slide 4: Analytics & Insights"></button>
+                    </div>
                 </div>
 
-                <button type="button" id="open-video-tour" class="pro-tour-card">
+                <!-- Video Tour Button (below slideshow) -->
+                <button type="button" id="open-video-tour" class="pro-tour-card" style="margin-top: 24px;">
                     <img src="/images/tour/tour-step2.jpg" alt="Brand Promotions Video Tour preview" class="pro-tour-thumb">
                     <div class="pro-tour-card-text">
                         <span class="pro-tour-badge">VIDEO TOUR • 0:28</span>
@@ -69,7 +310,7 @@
             </div>
         </aside>
 
-        <!-- Right Auth Card (Warm Cream & Crimson/Gold Theme Matching Vendor Login) -->
+        <!-- Right Auth Card -->
         <section class="pro-auth-pane">
             <section class="auth-card pro-auth-card" aria-labelledby="module-title">
                 <header class="pro-card-header">
@@ -210,10 +451,83 @@
         </div>
     </div>
 
+    <script>
+        // Slideshow Logic
+        (function() {
+            const slideshow = document.getElementById('brand-login-slideshow');
+            if (!slideshow) return;
+
+            const slides = slideshow.querySelectorAll('.pro-slide');
+            const dots = slideshow.querySelectorAll('.pro-slide-dot');
+            const prevBtn = slideshow.querySelector('#slide-prev');
+            const nextBtn = slideshow.querySelector('#slide-next');
+            let currentSlide = 0;
+            let slideInterval;
+            const SLIDE_DURATION = 5000;
+
+            function showSlide(index) {
+                // Remove active from all
+                slides.forEach((slide, i) => {
+                    slide.classList.remove('active', 'prev', 'next');
+                    if (i === index) {
+                        slide.classList.add('active');
+                    } else if (i === (index - 1 + slides.length) % slides.length) {
+                        slide.classList.add('prev');
+                    } else if (i === (index + 1) % slides.length) {
+                        slide.classList.add('next');
+                    }
+                });
+                dots.forEach((dot, i) => {
+                    dot.classList.toggle('active', i === index);
+                });
+                currentSlide = index;
+            }
+
+            function nextSlide() {
+                showSlide((currentSlide + 1) % slides.length);
+            }
+
+            function prevSlide() {
+                showSlide((currentSlide - 1 + slides.length) % slides.length);
+            }
+
+            function startAutoSlide() {
+                stopAutoSlide();
+                slideInterval = setInterval(nextSlide, SLIDE_DURATION);
+            }
+
+            function stopAutoSlide() {
+                if (slideInterval) clearInterval(slideInterval);
+            }
+
+            // Event listeners
+            if (nextBtn) nextBtn.addEventListener('click', () => { nextSlide(); startAutoSlide(); });
+            if (prevBtn) prevBtn.addEventListener('click', () => { prevSlide(); startAutoSlide(); });
+
+            dots.forEach((dot, i) => {
+                dot.addEventListener('click', () => { showSlide(i); startAutoSlide(); });
+            });
+
+            // Pause on hover
+            slideshow.addEventListener('mouseenter', stopAutoSlide);
+            slideshow.addEventListener('mouseleave', startAutoSlide);
+
+            // Keyboard navigation
+            slideshow.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft') { prevSlide(); startAutoSlide(); }
+                if (e.key === 'ArrowRight') { nextSlide(); startAutoSlide(); }
+            });
+
+            // Start auto-slide
+            startAutoSlide();
+        })();
+    </script>
+
     <script src="/js/email-otp-verification.js?v=3"></script>
     <script src="/js/module-auth.js?v=7"></script>
     <script src="/js/forgot-password.js?v=1"></script>
     <script src="/js/ew-terms.js?v=1"></script>
     <script src="/js/brand-invite.js?v=1"></script>
+    <script src="/js/ew-unified-rope-bg.js?v=2"></script>
 </body>
 </html>

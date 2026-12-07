@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Casting Company Dashboard — Entertainment World</title>
+  <title>Casting Company Dashboard � Entertainment World</title>
   <link rel="stylesheet" href="/css/ew-theme.css">
   <style>
     .dash-shell {
@@ -472,6 +472,7 @@
       .artists-grid { grid-template-columns: 1fr; }
     }
   </style>
+    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
 </head>
 <body>
   <header class="ew-navbar">
@@ -689,7 +690,7 @@
     <div class="modal-box" style="max-width:780px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h3 id="am-title">Details</h3>
-        <button type="button" onclick="closeArtistModal()" class="btn btn-outline-dark btn-sm">✕</button>
+        <button type="button" onclick="closeArtistModal()" class="btn btn-outline-dark btn-sm">?</button>
       </div>
       <div id="am-body"></div>
     </div>
@@ -700,7 +701,7 @@
     <div class="modal-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h3>Edit Recruiter Profile</h3>
-        <button type="button" onclick="closeModal('edit-profile-modal')" class="btn btn-outline-dark btn-sm">✕</button>
+        <button type="button" onclick="closeModal('edit-profile-modal')" class="btn btn-outline-dark btn-sm">?</button>
       </div>
       <form id="edit-profile-form">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
@@ -741,7 +742,7 @@
     <div class="modal-box" style="max-width:440px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h3>Tag Selected Artists to Folder</h3>
-        <button type="button" onclick="closeModal('tag-folder-modal')" class="btn btn-outline-dark btn-sm">✕</button>
+        <button type="button" onclick="closeModal('tag-folder-modal')" class="btn btn-outline-dark btn-sm">?</button>
       </div>
       <select id="tag-folder-select" class="form-select" style="margin-bottom:16px;"></select>
       <button type="button" onclick="confirmTagArtists()" class="btn btn-primary" style="width:100%;">Save to Folder</button>
@@ -753,7 +754,7 @@
     <div class="modal-box" style="max-width:460px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <h3>Share Casting Project</h3>
-        <button type="button" onclick="closeModal('share-modal')" class="btn btn-outline-dark btn-sm">✕</button>
+        <button type="button" onclick="closeModal('share-modal')" class="btn btn-outline-dark btn-sm">?</button>
       </div>
       <p id="share-proj-name" style="font-weight:700; margin-bottom:12px;"></p>
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
@@ -776,5 +777,6 @@
   <script src="/js/ew-dashboard.js?v=27"></script>
   <script src="/js/shared-platform-hub.js?v=24"></script>
   <script src="/js/ai-chatbot.js"></script>
+    <script src="/js/ew-unified-rope-bg.js?v=2"></script>
 </body>
 </html>
