@@ -48,6 +48,7 @@ public class Campaign {
     
     // Consolidated Escrow fields
     private boolean isEscrowFunded = false;
+    private boolean disputeFrozen = false;
     private BigDecimal totalTalentFees = BigDecimal.ZERO;
     private BigDecimal platformFee = BigDecimal.ZERO;
     private BigDecimal gstAmount = BigDecimal.ZERO;
@@ -99,6 +100,8 @@ public class Campaign {
     public void setLocationPinUrl(String locationPinUrl) { this.locationPinUrl = locationPinUrl; }
     public boolean isEscrowFunded() { return isEscrowFunded; }
     public void setEscrowFunded(boolean escrowFunded) { isEscrowFunded = escrowFunded; }
+    public boolean isDisputeFrozen() { return disputeFrozen; }
+    public void setDisputeFrozen(boolean disputeFrozen) { this.disputeFrozen = disputeFrozen; }
     public BigDecimal getTotalTalentFees() { return totalTalentFees; }
     public void setTotalTalentFees(BigDecimal totalTalentFees) { this.totalTalentFees = totalTalentFees; }
     public BigDecimal getPlatformFee() { return platformFee; }

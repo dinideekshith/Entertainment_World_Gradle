@@ -40,6 +40,10 @@ public class CampaignWorkflowService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Editors, Campaign Managers, or Admins can submit a campaign for review.");
         }
         Campaign campaign = requireCampaignInWorkspace(brandId, campaignId);
+        if (campaign.isDisputeFrozen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Payout release is frozen until the active dispute is resolved.");
+        }
         CampaignWorkflowStatus current = CampaignWorkflowStatus.fromString(campaign.getStatus());
         if (current != CampaignWorkflowStatus.DRAFT && current != CampaignWorkflowStatus.CHANGES_REQUESTED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only Draft or Changes Requested campaigns can be submitted for review.");
@@ -56,6 +60,10 @@ public class CampaignWorkflowService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Approvers, Content Reviewers, or Admins can request campaign changes.");
         }
         Campaign campaign = requireCampaignInWorkspace(brandId, campaignId);
+        if (campaign.isDisputeFrozen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Payout release is frozen until the active dispute is resolved.");
+        }
         CampaignWorkflowStatus current = CampaignWorkflowStatus.fromString(campaign.getStatus());
         if (current != CampaignWorkflowStatus.IN_REVIEW) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Changes can only be requested on campaigns currently In Review.");
@@ -74,6 +82,10 @@ public class CampaignWorkflowService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Approvers or Admins can approve campaigns.");
         }
         Campaign campaign = requireCampaignInWorkspace(brandId, campaignId);
+        if (campaign.isDisputeFrozen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Payout release is frozen until the active dispute is resolved.");
+        }
         CampaignWorkflowStatus current = CampaignWorkflowStatus.fromString(campaign.getStatus());
         if (current != CampaignWorkflowStatus.IN_REVIEW) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only campaigns currently In Review can be approved.");
@@ -96,6 +108,10 @@ public class CampaignWorkflowService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Admins can publish a campaign live.");
         }
         Campaign campaign = requireCampaignInWorkspace(brandId, campaignId);
+        if (campaign.isDisputeFrozen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Payout release is frozen until the active dispute is resolved.");
+        }
         CampaignWorkflowStatus current = CampaignWorkflowStatus.fromString(campaign.getStatus());
         if (current != CampaignWorkflowStatus.APPROVED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Campaign must be Approved by an Approver before Final Publish.");
@@ -114,6 +130,10 @@ public class CampaignWorkflowService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Admins or Finance Managers can mark a campaign Completed / Paid.");
         }
         Campaign campaign = requireCampaignInWorkspace(brandId, campaignId);
+        if (campaign.isDisputeFrozen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Payout release is frozen until the active dispute is resolved.");
+        }
         CampaignWorkflowStatus current = CampaignWorkflowStatus.fromString(campaign.getStatus());
         if (current != CampaignWorkflowStatus.LIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only Live campaigns can transition to Completed / Paid.");

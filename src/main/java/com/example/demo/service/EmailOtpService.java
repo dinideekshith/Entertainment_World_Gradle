@@ -61,6 +61,9 @@ public class EmailOtpService {
     @Value("${app.mail.enabled:true}")
     private boolean mailEnabled;
 
+    @Value("${app.mail.dev-fallback:true}")
+    private boolean mailDevFallback;
+
     @Value("${spring.mail.username:}")
     private String mailUsername;
 
@@ -179,39 +182,36 @@ public class EmailOtpService {
         entity.setInvalidated(false);
         EmailOtpVerification saved = otpRepository.save(entity);
 
-        if (!mailEnabled || mailSender == null) {
-            saved.setInvalidated(true);
-            otpRepository.save(saved);
-            log.error("OTP email send blocked: SMTP delivery disabled or JavaMailSender missing.");
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Email verification service is currently unavailable. Please contact support.");
-        }
-        if (mailUsername == null || mailUsername.isBlank()) {
-            saved.setInvalidated(true);
-            otpRepository.save(saved);
-            log.error("OTP email send failed: MAIL_USERNAME is missing.");
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Email service is not configured: MAIL_USERNAME is missing.");
-        }
-        if (mailPassword == null || mailPassword.isBlank()) {
-            saved.setInvalidated(true);
-            otpRepository.save(saved);
-            log.error("OTP email send failed: MAIL_PASSWORD is missing.");
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Email service is not configured: MAIL_PASSWORD is missing.");
-        }
-
-        try {
-            sendOtpHtmlEmail(email, role, otp);
-        } catch (Exception ex) {
-            saved.setInvalidated(true);
-            otpRepository.save(saved);
-            throw translateSmtpException(ex);
+        boolean devFallbackUsed = false;
+        if (!isSmtpConfigured()) {
+            if (!mailDevFallback) {
+                saved.setInvalidated(true);
+                otpRepository.save(saved);
+                log.error("OTP email send blocked: SMTP delivery disabled or credentials missing.");
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Email verification service is currently unavailable. Please contact support.");
+            }
+            devFallbackUsed = true;
+            log.info("[DEV OTP FALLBACK] Signup OTP for {} ({}): {}", email, role.name(), otp);
+        } else {
+            try {
+                sendOtpHtmlEmail(email, role, otp);
+            } catch (Exception ex) {
+                saved.setInvalidated(true);
+                otpRepository.save(saved);
+                throw translateSmtpException(ex);
+            }
         }
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("success", true);
-        res.put("message", "A 6-digit verification OTP has been sent to " + email + ". It expires in 5 minutes.");
+        if (devFallbackUsed) {
+            res.put("deliveryMode", "DEV_FALLBACK");
+            res.put("devOtp", otp);
+            res.put("message", "SMTP mail is not configured locally. Use verification OTP: " + otp);
+        } else {
+            res.put("message", "A 6-digit verification OTP has been sent to " + email + ". It expires in 5 minutes.");
+        }
         res.put("email", email);
         res.put("role", role.name());
         res.put("expiresInSeconds", OTP_EXPIRY_MINUTES * 60);
@@ -538,42 +538,53 @@ public class EmailOtpService {
         entity.setInvalidated(false);
         EmailOtpVerification saved = otpRepository.save(entity);
 
+        boolean devFallbackUsed = false;
         if (!isSmtpConfigured()) {
-            saved.setInvalidated(true);
-            otpRepository.save(saved);
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Email service is currently unavailable. Please check MAIL_USERNAME and MAIL_PASSWORD.");
+            if (!mailDevFallback) {
+                saved.setInvalidated(true);
+                otpRepository.save(saved);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Email service is currently unavailable. Please check MAIL_USERNAME and MAIL_PASSWORD.");
+            }
+            devFallbackUsed = true;
+            log.info("[DEV OTP FALLBACK] Password reset OTP for {} ({}): {}", email, role.name(), otp);
+        } else {
+            try {
+                MimeMessage message = mailSender.createMimeMessage();
+                MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+                helper.setFrom(resolveFromAddress());
+                helper.setTo(email);
+                helper.setSubject("Entertainment World — Password Reset OTP (" + role.getDisplayName() + ")");
+                helper.setText(
+                        "<div style='font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #ece6de;border-radius:14px;'>"
+                                + "<h2 style='margin:0 0 8px;color:#141418;'>Password Reset Verification</h2>"
+                                + "<p style='color:#4b5563;font-size:14px;'>Use the OTP below to reset your <strong>"
+                                + escapeHtml(role.getDisplayName()) + "</strong> password:</p>"
+                                + "<div style='margin:18px 0;padding:14px;text-align:center;background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;font-size:28px;font-weight:800;letter-spacing:6px;color:#e11d48;'>"
+                                + otp + "</div>"
+                                + "<p style='color:#6b7280;font-size:12px;'>This OTP expires in 5 minutes. If you did not request a password reset, ignore this email.</p>"
+                                + "</div>",
+                        true);
+                mailSender.send(message);
+            } catch (Exception ex) {
+                saved.setInvalidated(true);
+                otpRepository.save(saved);
+                throw translateSmtpException(ex);
+            }
         }
 
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(resolveFromAddress());
-            helper.setTo(email);
-            helper.setSubject("Entertainment World — Password Reset OTP (" + role.getDisplayName() + ")");
-            helper.setText(
-                    "<div style='font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #ece6de;border-radius:14px;'>"
-                            + "<h2 style='margin:0 0 8px;color:#141418;'>Password Reset Verification</h2>"
-                            + "<p style='color:#4b5563;font-size:14px;'>Use the OTP below to reset your <strong>"
-                            + escapeHtml(role.getDisplayName()) + "</strong> password:</p>"
-                            + "<div style='margin:18px 0;padding:14px;text-align:center;background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;font-size:28px;font-weight:800;letter-spacing:6px;color:#e11d48;'>"
-                            + otp + "</div>"
-                            + "<p style='color:#6b7280;font-size:12px;'>This OTP expires in 5 minutes. If you did not request a password reset, ignore this email.</p>"
-                            + "</div>",
-                    true);
-            mailSender.send(message);
-        } catch (Exception ex) {
-            saved.setInvalidated(true);
-            otpRepository.save(saved);
-            throw translateSmtpException(ex);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("success", true);
+        res.put("email", email);
+        res.put("role", role.name());
+        if (devFallbackUsed) {
+            res.put("deliveryMode", "DEV_FALLBACK");
+            res.put("devOtp", otp);
+            res.put("message", "SMTP mail is not configured locally. Use reset OTP: " + otp);
+        } else {
+            res.put("message", "Password reset OTP sent to " + email + ". Please check your inbox.");
         }
-
-        return Map.of(
-                "success", true,
-                "email", email,
-                "role", role.name(),
-                "message", "Password reset OTP sent to " + email + ". Please check your inbox."
-        );
+        return res;
     }
 
     @Transactional

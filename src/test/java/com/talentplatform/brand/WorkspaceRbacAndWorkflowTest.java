@@ -121,16 +121,18 @@ class WorkspaceRbacAndWorkflowTest {
                 .andExpect(jsonPath("$.workspaceRole").value("VIEWER"))
                 .andReturn().getRequest().getSession(false);
 
-        // Non-Admins are strictly blocked (403) from Team Management and Billing
-        mvc.perform(get("/api/v1/brand/" + brandId + "/team-members").session(editorSession)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/brand/" + brandId + "/team-members").session(approverSession)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/brand/" + brandId + "/team-members").session(viewerSession)).andExpect(status().isForbidden());
+        // Non-Admins can view team roster (read-only) but are strictly blocked (403) from modifying Team or Subscription
+        mvc.perform(get("/api/v1/brand/" + brandId + "/team-members").session(editorSession)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/brand/" + brandId + "/team-members").session(approverSession)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/brand/" + brandId + "/team-members").session(viewerSession)).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/brand/" + brandId + "/team-members").session(editorSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"x@test.com\",\"role\":\"EDITOR\"}")).andExpect(status().isForbidden());
         mvc.perform(put("/api/v1/brand/" + brandId + "/subscription").session(editorSession)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"planType\":\"PRO\"}")).andExpect(status().isForbidden());
 
-        // Viewer is read-only: can GET campaigns/invoices, blocked (403) from creating campaigns
+        // Viewer is read-only: can GET campaigns, blocked (403) from invoices and creating campaigns
         mvc.perform(get("/api/v1/brand/" + brandId + "/campaigns").session(viewerSession)).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/brand/" + brandId + "/invoices").session(viewerSession)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/brand/" + brandId + "/invoices").session(viewerSession)).andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/brand/" + brandId + "/campaigns").session(viewerSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Blocked Viewer Campaign\"}"))
@@ -190,7 +192,7 @@ class WorkspaceRbacAndWorkflowTest {
         mvc.perform(get("/api/v1/brand/" + brandId + "/audit-logs").session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].action", hasItems(
-                        "MEMBER_INVITED", "MEMBER_JOINED", "BRIEF_CREATED",
+                        "TEAMMATE_INVITED", "MEMBER_JOINED", "BRIEF_CREATED",
                         "SUBMITTED_FOR_REVIEW", "CHANGES_REQUESTED",
                         "CAMPAIGN_APPROVED", "CAMPAIGN_PUBLISHED", "PAYOUT_RELEASED"
                 )));

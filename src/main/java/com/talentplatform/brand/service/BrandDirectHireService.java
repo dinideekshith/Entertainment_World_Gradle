@@ -364,6 +364,11 @@ public class BrandDirectHireService {
         Campaign campaign = campaignRepository.findById(deliverable.getCampaignId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found"));
 
+        if (campaign.isDisputeFrozen() || contract.isDisputeFrozen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Payout release is frozen while an active dispute is under review.");
+        }
+
         deliverable.setStatus(DeliverableStatus.APPROVED);
         deliverable.setReviewedAt(LocalDateTime.now());
 

@@ -231,6 +231,8 @@
         $('#profile-category-input') && ($('#profile-category-input').value = u.professionalCategory || '');
         $('#profile-phone') && ($('#profile-phone').value = u.phone || '');
         $('#profile-city') && ($('#profile-city').value = u.city || '');
+        $('#profile-shipping-address') && ($('#profile-shipping-address').value = u.shippingAddress || '');
+        $('#profile-shipping-pincode') && ($('#profile-shipping-pincode').value = u.shippingPinCode || '');
         $('#profile-dob') && ($('#profile-dob').value = u.dateOfBirth || '');
         syncDobLockAndExperience(u);
         $('#profile-gender') && ($('#profile-gender').value = u.gender || '');
@@ -328,6 +330,8 @@
             professionalCategory: $('#profile-category-input').value.trim(),
             phone: $('#profile-phone').value.trim(),
             city: $('#profile-city').value.trim(),
+            shippingAddress: $('#profile-shipping-address') ? $('#profile-shipping-address').value.trim() : '',
+            shippingPinCode: $('#profile-shipping-pincode') ? $('#profile-shipping-pincode').value.trim() : '',
             dateOfBirth: $('#profile-dob').value,
             gender: $('#profile-gender').value,
             experienceCategory: $('#profile-experience').value,

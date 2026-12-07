@@ -23,6 +23,9 @@ public class TeamMember {
     @Column(length = 32)
     private String role = "VIEWER";
 
+    @Column(name = "allowed_roles", length = 500)
+    private String allowedRoles;
+
     @Column(length = 24)
     private String status = "ACTIVE";
 
@@ -40,6 +43,18 @@ public class TeamMember {
 
     @Column(name = "accepted_at")
     private LocalDateTime acceptedAt;
+
+    @Column(name = "permissions_json", columnDefinition = "TEXT")
+    private String permissionsJson;
+
+    @Column(name = "campaign_scope", length = 24)
+    private String campaignScope = "ALL";
+
+    @Column(name = "assigned_campaign_ids", columnDefinition = "TEXT")
+    private String assignedCampaignIds;
+
+    @Column(name = "access_expires_at")
+    private LocalDateTime accessExpiresAt;
 
     public Long getId() { return id; }
     public Long getBrandId() { return brandId; }
@@ -66,4 +81,14 @@ public class TeamMember {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getAcceptedAt() { return acceptedAt; }
     public void setAcceptedAt(LocalDateTime acceptedAt) { this.acceptedAt = acceptedAt; }
+    public String getPermissionsJson() { return permissionsJson; }
+    public void setPermissionsJson(String permissionsJson) { this.permissionsJson = permissionsJson; }
+    public String getAllowedRoles() { return allowedRoles; }
+    public void setAllowedRoles(String allowedRoles) { this.allowedRoles = allowedRoles; }
+    public String getCampaignScope() { return campaignScope; }
+    public void setCampaignScope(String campaignScope) { this.campaignScope = campaignScope; }
+    public String getAssignedCampaignIds() { return assignedCampaignIds; }
+    public void setAssignedCampaignIds(String assignedCampaignIds) { this.assignedCampaignIds = assignedCampaignIds; }
+    public LocalDateTime getAccessExpiresAt() { return accessExpiresAt; }
+    public void setAccessExpiresAt(LocalDateTime accessExpiresAt) { this.accessExpiresAt = accessExpiresAt; }
 }

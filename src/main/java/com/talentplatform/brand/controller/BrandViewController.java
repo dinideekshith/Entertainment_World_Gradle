@@ -10,4 +10,9 @@ public class BrandViewController {
     public String brandSpaRoutes() {
         return "forward:/dashboards/brands.html";
     }
+
+    @GetMapping("/brand/{brandSlug:^(?!onboarding$|dashboard$)[a-zA-Z0-9_-]+$}")
+    public String publicBrandMediaKit() {
+        return "forward:/public-brand.html";
+    }
 }

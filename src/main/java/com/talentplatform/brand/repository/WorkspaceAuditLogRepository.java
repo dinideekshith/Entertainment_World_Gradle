@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface WorkspaceAuditLogRepository extends JpaRepository<WorkspaceAuditLog, Long> {
     List<WorkspaceAuditLog> findTop100ByBrandIdOrderByCreatedAtDescIdDesc(Long brandId);
+    List<WorkspaceAuditLog> findByBrandIdOrderByCreatedAtDescIdDesc(Long brandId);
 }
