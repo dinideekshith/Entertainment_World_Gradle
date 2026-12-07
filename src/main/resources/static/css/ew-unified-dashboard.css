@@ -1,7 +1,8 @@
 /* ==========================================================================
    Entertainment World — Unified Dashboard Theme (Matched to index.html)
    Clean Frosted White & Slate Surfaces, Navy + Royal Purple + Gold Accents,
-   Inter + Plus Jakarta Sans Typography, and Moving Rope & Stars Canvas
+   Warm Ivory Highlights, Inter + Plus Jakarta Sans Typography, and
+   Moving Rope & Stars Canvas
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
@@ -23,15 +24,15 @@
     --ew-ink: #0F172A;
     --ew-muted-ink: #475569;
 
-    --ew-topbar-bg: rgba(255, 255, 255, 0.90);
-    --ew-sidebar-bg: rgba(255, 255, 255, 0.80);
+    --ew-topbar-bg: rgba(255, 255, 255, 0.92);
+    --ew-sidebar-bg: rgba(255, 255, 255, 0.82);
     --ew-sidebar-hover: rgba(108, 60, 233, 0.08);
     --ew-sidebar-active: #5B21B6;
     --ew-crimson: #5B21B6;
     --ew-crimson-hover: #4C1D95;
     --ew-gold-light: #F5B841;
     --ew-main-bg: transparent;
-    --ew-card-bg: rgba(255, 255, 255, 0.78);
+    --ew-card-bg: rgba(255, 255, 255, 0.80);
     --ew-border: #E2E8F0;
     --ew-text: #0F172A;
     --ew-text-secondary: #475569;
@@ -39,15 +40,15 @@
     --ew-dark: #FFFFFF;
     --ew-dark-2: #F6F7FB;
     --ew-cream: #FFFFFF;
-    --ew-card: rgba(255, 255, 255, 0.78);
+    --ew-card: rgba(255, 255, 255, 0.80);
     --ew-muted: #475569;
     --accent: #5B21B6;
     --accent-hover: #6C3CE9;
     --accent-glow: rgba(91, 33, 182, 0.22);
     --bg-primary: transparent;
     --bg-ivory: transparent;
-    --bg-card: rgba(255, 255, 255, 0.78);
-    --bg-surface: rgba(255, 255, 255, 0.82);
+    --bg-card: rgba(255, 255, 255, 0.80);
+    --bg-surface: rgba(255, 255, 255, 0.84);
     --border-light: #E2E8F0;
     --border-subtle: #E2E8F0;
     --text-dark: #0B132B;
@@ -73,6 +74,16 @@ body.vendor-shell {
     -webkit-font-smoothing: antialiased;
 }
 
+body[data-role="INFLUENCER"] {
+    display: block !important;
+    padding: 24px 16px 60px !important;
+}
+
+.dashboard-page {
+    margin: 0 auto !important;
+    max-width: 1120px !important;
+}
+
 h1, h2, h3, h4,
 .title,
 .ew-brand,
@@ -83,7 +94,7 @@ h1, h2, h3, h4,
     color: var(--ew-navy);
 }
 
-body > *:not(#ew-rope-stars-canvas):not(.ew-topbar):not(.ew-navbar):not(.ew-sidebar-backdrop):not(.ew-popover):not(.ew-modal):not(.vp-modal-backdrop):not(.modal):not(.ew-toast):not(.ew-ai-fab):not(.ew-ai-drawer) {
+body > *:not(#ew-rope-stars-canvas):not(.ew-topbar):not(.ew-navbar):not(.ew-sidebar-backdrop):not(.ew-popover):not(.ew-modal):not(.vp-modal-backdrop):not(.modal):not(.ew-toast):not(.ew-ai-fab):not(.ew-ai-drawer):not(.mobile-nav) {
     position: relative;
     z-index: 1;
 }
@@ -130,12 +141,19 @@ header.topbar,
 .topbar,
 nav.navbar,
 .dashboard-topbar {
-    background: rgba(255, 255, 255, 0.90) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
     color: var(--ew-navy) !important;
     border-bottom: 1px solid var(--ew-border) !important;
     box-shadow: 0 2px 14px rgba(11, 19, 43, 0.08) !important;
     backdrop-filter: blur(12px) !important;
     -webkit-backdrop-filter: blur(12px) !important;
+}
+
+.dashboard-topbar {
+    padding: 16px 22px !important;
+    border: 1px solid var(--ew-border) !important;
+    border-radius: 16px !important;
+    margin-bottom: 20px !important;
 }
 
 .ew-topbar a,
@@ -305,6 +323,7 @@ aside.sidebar,
 .sidebar-nav .nav-item,
 .dash-sidebar .side-link,
 .side .nav,
+.side .nav-sub-action,
 .ew-nav-link {
     color: #334155 !important;
     border-radius: 10px !important;
@@ -318,6 +337,7 @@ aside.sidebar,
 .sidebar-nav .nav-item:hover,
 .dash-sidebar .side-link:hover,
 .side .nav:hover,
+.side .nav-sub-action:hover,
 .ew-nav-link:hover {
     background: rgba(108, 60, 233, 0.08) !important;
     color: var(--ew-purple) !important;
@@ -364,14 +384,24 @@ aside.sidebar,
     color: var(--ew-muted) !important;
 }
 
+.mobile-nav {
+    background: rgba(255, 255, 255, 0.95) !important;
+    border-top: 1px solid var(--ew-border) !important;
+    color: var(--ew-navy) !important;
+    backdrop-filter: blur(10px) !important;
+}
+
 /* ==========================================================================
-   3. Hero Strips, Top Banners & Spotlight Cards (Matches index.html)
+   3. Hero Strips, Top Banners & Showcase Cards (Matches index.html)
    ========================================================================== */
 .ew-pass-banner,
-.ew-pass-strip {
-    background: linear-gradient(135deg, rgba(253, 243, 231, 0.90) 0%, rgba(255, 255, 255, 0.90) 100%) !important;
+.ew-pass-strip,
+.brand-pass-banner,
+.team-summary {
+    background: linear-gradient(135deg, rgba(253, 243, 231, 0.92) 0%, rgba(246, 226, 204, 0.65) 55%, rgba(255, 255, 255, 0.92) 100%) !important;
     border: 1px solid rgba(217, 119, 6, 0.28) !important;
     border-radius: 14px !important;
+    color: var(--ew-navy) !important;
     box-shadow: var(--ew-shadow-sm) !important;
     backdrop-filter: blur(8px) !important;
 }
@@ -380,11 +410,18 @@ aside.sidebar,
     color: var(--ew-muted) !important;
 }
 
+.brand-pass-pill {
+    background: rgba(108, 60, 233, 0.10) !important;
+    border: 1px solid rgba(108, 60, 233, 0.24) !important;
+    color: var(--ew-purple) !important;
+}
+
 .ew-hero-card,
 .studio-topbar,
 .ew-plan-quota-card {
-    background: rgba(255, 255, 255, 0.84) !important;
+    background: linear-gradient(135deg, rgba(253, 243, 231, 0.72) 0%, rgba(255, 255, 255, 0.92) 55%, rgba(248, 250, 252, 0.90) 100%) !important;
     border: 1px solid var(--ew-border) !important;
+    border-top: 3px solid var(--ew-purple) !important;
     border-radius: 18px !important;
     box-shadow: var(--ew-shadow-md) !important;
     color: var(--ew-text) !important;
@@ -398,14 +435,15 @@ aside.sidebar,
     color: var(--ew-navy) !important;
 }
 
-/* Navy-to-Purple Showcase Banners (Brands Top, Investor Banner, Vendor Promo) */
+/* Navy-to-Purple Showcase Banners (Matches index.html Stats/CTA Band) */
 .top,
 .campaign-industry-hero,
+.brand-hero-card,
 .ew-featured-banner,
 .vp-promo-banner {
     background: var(--industry-header-bg, linear-gradient(125deg, var(--ew-navy) 0%, var(--ew-purple) 66%, #3B0764 100%)) !important;
     border: 1px solid rgba(245, 184, 65, 0.30) !important;
-    border-radius: 16px !important;
+    border-radius: 18px !important;
     color: #FFFFFF !important;
     box-shadow: 0 16px 38px rgba(11, 19, 43, 0.16) !important;
 }
@@ -417,6 +455,8 @@ aside.sidebar,
 .top h1,
 .top h2,
 .top h3,
+.brand-hero-card h2,
+.brand-hero-title h2,
 .campaign-industry-hero h2,
 .campaign-industry-hero h3,
 .ew-featured-banner h2,
@@ -428,6 +468,20 @@ aside.sidebar,
 .top .eyebrow,
 .campaign-industry-hero .eyebrow {
     color: var(--ew-gold) !important;
+}
+
+.brand-hero-avatar {
+    background: linear-gradient(135deg, var(--ew-purple), var(--ew-purple-bright)) !important;
+}
+
+.brand-slide-tag {
+    background: rgba(245, 184, 65, 0.20) !important;
+    border-color: rgba(245, 184, 65, 0.45) !important;
+    color: var(--ew-gold) !important;
+}
+
+.brand-slide-dot.active {
+    background: var(--ew-gold) !important;
 }
 
 /* ==========================================================================
@@ -455,6 +509,8 @@ aside.sidebar,
 .ew-aud-card,
 .ew-action-tile,
 .ew-usage-strip,
+.module-card,
+.team-choice,
 .plan,
 .profile-card,
 .campaign-form,
@@ -468,9 +524,14 @@ aside.sidebar,
 .modal-card,
 .ew-modal-card,
 .vp-modal-card,
+.modal-box,
+.drawer,
 .ew-popover,
-.table-wrap {
-    background: rgba(255, 255, 255, 0.78) !important;
+.table-wrap,
+.admin-table-card,
+.chat-box,
+.empty {
+    background: rgba(255, 255, 255, 0.80) !important;
     border: 1px solid rgba(226, 232, 240, 0.92) !important;
     border-radius: 16px !important;
     box-shadow: var(--ew-shadow-sm) !important;
@@ -488,7 +549,9 @@ aside.sidebar,
 .ew-opp-card:hover,
 .ew-app-card:hover,
 .ew-aud-card:hover,
-.ew-action-tile:hover {
+.ew-action-tile:hover,
+.module-card:hover,
+.ew-cards-grid > .ew-panel:hover {
     border-color: var(--ew-purple-bright) !important;
     box-shadow: var(--ew-shadow-md) !important;
 }
@@ -500,6 +563,12 @@ aside.sidebar,
 .ew-aud-card,
 .ew-my-app-card {
     border-top: 3px solid var(--ew-purple) !important;
+}
+
+.kpi-val,
+.kpi-num,
+.kpi-card strong {
+    color: var(--ew-navy) !important;
 }
 
 .ew-aud-card.is-confirmed,
@@ -526,14 +595,36 @@ aside.sidebar,
 
 .ew-inv-summary-strip,
 .ew-aud-note,
-.ew-deal-thread {
-    background: rgba(248, 250, 252, 0.86) !important;
+.ew-deal-thread,
+.doc-link-row,
+.bubble:not(.brand-msg),
+.ew-cards-grid > .ew-meta-note {
+    background: rgba(248, 250, 252, 0.88) !important;
     border-color: var(--ew-border) !important;
+    color: var(--ew-text) !important;
+}
+
+.bubble.brand-msg {
+    background: linear-gradient(135deg, var(--ew-purple) 0%, var(--ew-purple-bright) 100%) !important;
+    border-color: transparent !important;
+    color: #FFFFFF !important;
+}
+
+.ew-soft-lock-panel {
+    background: rgba(248, 250, 252, 0.90) !important;
+    border: 2px dashed rgba(91, 33, 182, 0.35) !important;
+}
+
+.ew-progress-fill,
+.ew-chart-bar-fill {
+    background: linear-gradient(90deg, var(--ew-purple), var(--ew-purple-bright), var(--ew-gold)) !important;
 }
 
 table thead th,
 .ew-table th,
-.vp-table th {
+.vp-table th,
+.ew-compare-table th,
+table.adm-tbl th {
     background: #F6F7FB !important;
     color: var(--ew-navy) !important;
     border-bottom: 1px solid var(--ew-border) !important;
@@ -541,7 +632,9 @@ table thead th,
 
 table tbody td,
 .ew-table td,
-.vp-table td {
+.vp-table td,
+.ew-compare-table td,
+table.adm-tbl td {
     border-bottom: 1px solid #EEF2F6 !important;
     color: var(--ew-text);
 }
@@ -580,9 +673,24 @@ button.primary:hover {
     box-shadow: 0 10px 24px rgba(91, 33, 182, 0.34) !important;
 }
 
+.btn-gold {
+    background: linear-gradient(135deg, var(--ew-gold), #E5A93C) !important;
+    color: var(--ew-navy) !important;
+    border: none !important;
+    border-radius: 9px !important;
+    box-shadow: 0 8px 24px rgba(245, 184, 65, 0.34) !important;
+}
+
+.btn-dark {
+    background: var(--ew-navy) !important;
+    color: #FFFFFF !important;
+    border-radius: 9px !important;
+}
+
 .ew-btn-outline,
 .btn-secondary,
 .btn-outline,
+.btn-outline-dark,
 .vp-btn-outline,
 .button.secondary {
     background: #FFFFFF !important;
@@ -595,11 +703,18 @@ button.primary:hover {
 .ew-btn-outline:hover,
 .btn-secondary:hover,
 .btn-outline:hover,
+.btn-outline-dark:hover,
 .vp-btn-outline:hover,
 .button.secondary:hover {
     border-color: var(--ew-purple) !important;
     color: var(--ew-purple) !important;
     background: #F8FAFC !important;
+}
+
+.button.light {
+    background: rgba(108, 60, 233, 0.08) !important;
+    color: var(--ew-purple) !important;
+    border: 1px solid rgba(108, 60, 233, 0.22) !important;
 }
 
 .vp-quick-btn,
@@ -618,15 +733,25 @@ button.primary:hover {
 }
 
 .ew-chip,
-.filter-pill {
+.filter-pill,
+.ew-subtab {
     background: #FFFFFF !important;
     color: #334155 !important;
     border: 1px solid var(--ew-border) !important;
     border-radius: 999px !important;
 }
 
+.ew-subtab:hover,
+.ew-chip:hover,
+.filter-pill:hover {
+    background: rgba(108, 60, 233, 0.08) !important;
+    border-color: var(--ew-purple-bright) !important;
+    color: var(--ew-purple) !important;
+}
+
 .ew-chip.active,
 .filter-pill.active,
+.ew-subtab.active,
 .ew-stage-step.active {
     background: linear-gradient(135deg, var(--ew-purple) 0%, var(--ew-purple-bright) 100%) !important;
     color: #FFFFFF !important;
@@ -640,9 +765,11 @@ button.primary:hover {
     color: var(--ew-purple) !important;
 }
 
-.badge,
+.badge:not(.badge-approved):not(.badge-verified):not(.badge-active):not(.badge-paid):not(.badge-pending):not(.badge-rejected):not(.badge-suspended):not(.badge-neutral):not(.badge-showcase),
 .module-count,
+.tag,
 .ew-category-pill,
+.ew-tier-PRO,
 .vp-kpi-icon-pill:not(.green),
 .vp-cat-icon {
     background: rgba(108, 60, 233, 0.08) !important;
