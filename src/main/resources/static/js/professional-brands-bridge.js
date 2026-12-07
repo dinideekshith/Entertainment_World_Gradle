@@ -219,13 +219,229 @@
         });
     }
 
+    function syncBrandContractsToUnifiedStore(contracts) {
+        window.__ewContractsStore = window.__ewContractsStore || { MOVIE: [], EVENT: [], BRAND: [] };
+        window.__ewContractsStore.BRAND = (Array.isArray(contracts) ? contracts : []).map((c) => {
+            const status = String(c.contractStatus || 'SENT').toUpperCase();
+            const isSigned = ['SIGNED', 'ACTIVE', 'COMPLETED', 'ACCEPTED'].includes(status);
+            let savedSig = null;
+            try { savedSig = JSON.parse(localStorage.getItem(`ew_br_sig_${c.id}`) || 'null'); } catch (_) { savedSig = null; }
+            const dates = [c.startDate, c.endDate].filter(Boolean).join(' → ') || 'As scheduled';
+            return {
+                source: 'BRAND',
+                sourceLabel: '🏷️ Brand',
+                kind: 'BRAND',
+                id: c.id,
+                title: c.contractNumber || `Brand Contract #${c.id}`,
+                subtitle: `${c.firstPartyName || 'Brand'} — ${c.serviceDetails || 'Brand Collaboration Agreement'}`,
+                companyName: c.firstPartyName || 'Brand',
+                projectTitle: c.serviceDetails || 'Brand Collaboration Agreement',
+                roleName: 'Creator / Talent',
+                paymentTerms: c.contractType || 'Brand Campaign Agreement',
+                shootingDates: dates,
+                actorSignedAt: c.acceptedAt || savedSig?.signedAt || '',
+                amount: c.agreedAmount,
+                meta: `${c.contractType || 'Brand Agreement'} • Dates: ${dates}`,
+                conditions: c.termsAndConditions || '',
+                signedBy: savedSig?.signatureName || (isSigned ? (c.secondPartyName || 'Accepted') : ''),
+                signedData: savedSig?.signatureDataUrl || '',
+                documentPath: '',
+                status,
+                isSigned
+            };
+        });
+        window.__ewRenderUnifiedContracts?.();
+    }
+
+    let cachedBrandPromos = [];
+    let bpFilter = 'ALL';
+
+    function renderBrandPromotionsModule() {
+        const listEl = document.getElementById('brand-promotions-list');
+        const badgeEl = document.getElementById('brand-promotions-nav-badge');
+        const allItems = Array.isArray(cachedBrandPromos) ? cachedBrandPromos : [];
+        const pendingCount = allItems.filter((m) => ['REQUEST_SENT', 'PENDING_RESPONSE', 'PENDING', 'INVITED', 'NEGOTIATING'].includes(String(m.status || '').toUpperCase())).length;
+        if (badgeEl) badgeEl.textContent = String(pendingCount > 0 ? pendingCount : allItems.length);
+        if (!listEl) return;
+
+        const q = (document.getElementById('brand-promotions-search')?.value || '').trim().toLowerCase();
+        const filtered = allItems.filter((m) => {
+            const st = String(m.status || '').toUpperCase();
+            const paySt = String(m.paymentStatus || '').toUpperCase();
+            if (bpFilter === 'PENDING' && !['REQUEST_SENT', 'PENDING_RESPONSE', 'PENDING', 'INVITED', 'NEGOTIATING'].includes(st)) return false;
+            if (bpFilter === 'ACTIVE' && !['ACCEPTED', 'ACTIVE', 'IN_PROGRESS', 'APPROVED', 'DRAFT_SUBMITTED', 'CHANGES_REQUESTED', 'APPROVED_LIVE'].includes(st)) return false;
+            if (bpFilter === 'PAID' && !['PAID', 'ESCROW_FUNDED', 'RELEASED'].includes(paySt)) return false;
+            if (bpFilter === 'COMPLETED' && st !== 'COMPLETED') return false;
+            if (q && ![m.title, m.brandName, m.deliverables, m.city, m.shootType, m.message, st, paySt].join(' ').toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        if (!filtered.length) {
+            listEl.innerHTML = '<div class="ew-panel"><p class="ew-app-meta" style="margin:0;">No brand promotion requests match your filter yet.</p></div>';
+            return;
+        }
+
+        listEl.innerHTML = filtered.map((m) => {
+            const st = String(m.status || 'PENDING').toUpperCase();
+            const paySt = String(m.paymentStatus || 'UNPAID').toUpperCase();
+            const isPaid = ['PAID', 'ESCROW_FUNDED', 'RELEASED'].includes(paySt);
+            const isPending = ['REQUEST_SENT', 'PENDING_RESPONSE', 'PENDING', 'INVITED', 'NEGOTIATING'].includes(st);
+            const canSubmitDraft = m.kind === 'BRAND_PROMO' && ['ACCEPTED', 'CHANGES_REQUESTED', 'DRAFT_SUBMITTED', 'APPROVED_LIVE'].includes(st);
+            const payBadgeStyle = isPaid ? 'background:#dcfce7;color:#166534;font-weight:700;' : '';
+            const payLabel = paySt === 'RELEASED' ? '✓ Payment Released'
+                : (paySt === 'ESCROW_FUNDED' ? '💳 Escrow Funded (Payment Secured)'
+                    : (paySt === 'PAID' ? '✓ Payment Completed' : paySt.replaceAll('_', ' ')));
+            return `
+            <article class="ew-panel ew-bridge-row" style="${m.isBoosted ? 'border:2px solid #f59e0b;background:#fffbeb;' : ''}">
+                <div class="ew-bridge-row-info">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px;">
+                        ${m.isBoosted ? '<span class="ew-badge" style="background:#f59e0b;color:#fff;font-weight:800;">★ URGENT FEATURED</span>' : ''}
+                        <span class="ew-badge audition">${esc(st.replaceAll('_', ' '))}</span>
+                        <span class="ew-badge" style="${payBadgeStyle}">${esc(payLabel)}</span>
+                    </div>
+                    <strong>${esc(m.title)}</strong> <span class="ew-app-meta">(${esc(m.brandName)}${m.shootType ? ' • ' + esc(m.shootType) : ''})</span>
+                    <div class="ew-app-meta" style="margin-top:4px;">Budget: <strong>₹${Number(m.amount || 0).toLocaleString('en-IN')}</strong>${m.city ? ` • ${esc(m.city)}` : ''}${m.deliverables ? ` • ${esc(m.deliverables)}` : ''}</div>
+                    ${isPaid && m.transactionRef ? `<div class="ew-app-meta" style="color:#059669;font-weight:600;">Razorpay Payment ID: ${esc(m.transactionRef)}</div>` : ''}
+                    ${m.negotiatedPrice ? `<div class="ew-app-meta" style="color:#b45309;font-weight:600;">Counteroffer: ₹${Number(m.negotiatedPrice).toLocaleString('en-IN')}</div>` : ''}
+                    ${m.message ? `<div class="ew-app-meta">${esc(m.message)}</div>` : ''}
+                    ${m.draftUrl ? `<div class="ew-app-meta"><strong>Draft Link:</strong> <a href="${esc(m.draftUrl)}" target="_blank" rel="noopener noreferrer">${esc(m.draftUrl)} ↗</a></div>` : ''}
+                    ${m.livePostUrl ? `<div class="ew-app-meta"><strong>Live Post:</strong> <a href="${esc(m.livePostUrl)}" target="_blank" rel="noopener noreferrer">${esc(m.livePostUrl)} ↗</a></div>` : ''}
+                    ${m.sentAt ? `<div class="ew-app-meta">Sent: ${esc(m.sentAt)}</div>` : ''}
+                </div>
+                <div class="ew-bridge-row-actions">
+                    ${isPending ? `
+                        <button type="button" class="ew-btn ew-btn-primary ew-btn-sm bp-mod-resp" data-kind="${m.kind}" data-id="${m.id}" data-act="ACCEPT">Accept</button>
+                        ${m.kind === 'BRAND_INVITE' ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm bp-mod-neg" data-id="${m.id}" data-fee="${Number(m.amount || 0)}">Negotiate</button>` : ''}
+                        <button type="button" class="ew-btn ew-btn-outline ew-btn-sm bp-mod-resp" data-kind="${m.kind}" data-id="${m.id}" data-act="DECLINE">Decline</button>
+                    ` : ''}
+                    ${canSubmitDraft ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm bp-mod-draft" data-id="${m.id}" data-cur="${esc(m.draftUrl || '')}">Submit Draft / Live Link</button>` : ''}
+                </div>
+            </article>`;
+        }).join('');
+
+        listEl.querySelectorAll('.bp-mod-resp').forEach((b) => b.addEventListener('click', async () => {
+            const url = b.dataset.kind === 'BRAND_PROMO'
+                ? `/api/professional/brand-promotions/${b.dataset.id}/respond`
+                : (b.dataset.kind === 'BRAND_INVITE'
+                    ? `/api/professional/brand-invitations/${b.dataset.id}/respond`
+                    : `/api/professional/campaigns/invitations/${b.dataset.id}/respond`);
+            await api(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: b.dataset.act, status: b.dataset.act })
+            });
+            await loadBrandPromotionsModule();
+        }));
+        listEl.querySelectorAll('.bp-mod-draft').forEach((b) => b.addEventListener('click', async () => {
+            const draftUrl = prompt('Paste your Draft Video / Reel Review Link:', b.dataset.cur || 'https://drive.google.com/...');
+            if (draftUrl === null) return;
+            const livePostUrl = prompt('Live Post URL (leave blank if still in draft review):', '') || '';
+            await api(`/api/professional/brand-promotions/${b.dataset.id}/submit-deliverable`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ draftUrl: draftUrl.trim(), livePostUrl: livePostUrl.trim() })
+            });
+            await loadBrandPromotionsModule();
+        }));
+        listEl.querySelectorAll('.bp-mod-neg').forEach((b) => b.addEventListener('click', async () => {
+            const raw = prompt('Enter your proposed fee (₹):', b.dataset.fee || '25000');
+            if (raw === null) return;
+            const fee = Number(raw);
+            if (!Number.isFinite(fee) || fee <= 0) return;
+            const note = prompt('Optional negotiation note:', '') || '';
+            await api(`/api/professional/brand-invitations/${b.dataset.id}/respond`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'NEGOTIATING', negotiatedPrice: fee, note })
+            });
+            await loadBrandPromotionsModule();
+        }));
+    }
+
+    async function loadBrandPromotionsModule() {
+        const [brandPromos, brandInvites, campInvites, payments] = await Promise.all([
+            api('/api/professional/brand-promotions').catch(() => []),
+            api('/api/professional/brand-invitations').catch(() => []),
+            api('/api/professional/campaigns/invitations').catch(() => []),
+            api('/api/professional/campaigns/payments').catch(() => [])
+        ]);
+        const payByRecord = new Map();
+        (Array.isArray(payments) ? payments : []).forEach((p) => {
+            if (p.relatedRecordId != null) payByRecord.set(String(p.relatedRecordId), p);
+        });
+        const items = [
+            ...(Array.isArray(brandPromos) ? brandPromos : []).map((m) => ({
+                kind: 'BRAND_PROMO',
+                id: m.id,
+                title: m.campaignTitle || 'Brand Promotion',
+                brandName: m.brandName || 'Brand',
+                shootType: m.offerType || 'Brand Promotion',
+                city: m.targetLanguage || '',
+                deliverables: m.deliverables || '',
+                amount: m.offerAmount || 0,
+                negotiatedPrice: null,
+                message: [m.customBrief, m.mandatoryHashtags ? 'Hashtags: ' + m.mandatoryHashtags : ''].filter(Boolean).join(' • '),
+                status: m.status || 'REQUEST_SENT',
+                paymentStatus: m.paymentStatus || 'UNPAID',
+                transactionRef: m.razorpayPaymentId || '',
+                isBoosted: Boolean(m.isBoosted),
+                draftUrl: m.draftUrl || '',
+                livePostUrl: m.livePostUrl || '',
+                sentAt: m.createdAt ? String(m.createdAt).slice(0, 10) : ''
+            })),
+            ...(Array.isArray(brandInvites) ? brandInvites : []).map((r) => {
+                const pay = r.campaignId != null ? payByRecord.get(String(r.campaignId)) : null;
+                return {
+                    kind: 'BRAND_INVITE',
+                    id: r.id,
+                    title: r.campaignTitle || 'Brand Collaboration',
+                    brandName: r.brandName || 'Brand',
+                    shootType: r.shootType || 'Brand Campaign',
+                    city: r.city || 'Remote',
+                    deliverables: r.deliverables || '',
+                    amount: r.negotiatedPrice || r.budgetPerTalent || 0,
+                    negotiatedPrice: r.negotiatedPrice,
+                    message: r.message || '',
+                    status: r.status || 'PENDING_RESPONSE',
+                    paymentStatus: pay ? (pay.paymentStatus || 'PAID') : 'UNPAID',
+                    transactionRef: pay ? (pay.transactionReference || '') : '',
+                    sentAt: r.sentAt || ''
+                };
+            }),
+            ...(Array.isArray(campInvites) ? campInvites : []).map((r) => {
+                const pay = r.campaignId != null ? payByRecord.get(String(r.campaignId)) : null;
+                return {
+                    kind: 'CAMPAIGN_INVITE',
+                    id: r.id,
+                    title: r.campaignTitle || 'Brand Campaign Invitation',
+                    brandName: r.brandName || 'Brand',
+                    shootType: r.campaignType || 'Brand Campaign',
+                    city: r.city || '',
+                    deliverables: r.deliverables || '',
+                    amount: r.proposedCompensation || 0,
+                    negotiatedPrice: null,
+                    message: r.message || '',
+                    status: r.status || 'PENDING',
+                    paymentStatus: pay ? (pay.paymentStatus || 'PAID') : 'UNPAID',
+                    transactionRef: pay ? (pay.transactionReference || '') : '',
+                    sentAt: r.invitedAt || ''
+                };
+            })
+        ];
+        cachedBrandPromos = items;
+        renderBrandPromotionsModule();
+    }
+
     async function loadContractsAndPayments() {
-        const box = document.getElementById('pro-br-contracts-list');
-        if (!box) return;
         const [contracts, payments] = await Promise.all([
             api('/api/professional/campaigns/contracts'),
             api('/api/professional/campaigns/payments')
         ]);
+        syncBrandContractsToUnifiedStore(contracts);
+        await loadBrandPromotionsModule();
+
+        const box = document.getElementById('pro-br-contracts-list');
+        if (!box) return;
         if (!contracts.length && !payments.length) {
             box.innerHTML = '<p style="color:#64748b;">No brand campaign contracts or payment records yet.</p>';
             return;
@@ -416,8 +632,21 @@
         }
     }
 
+    window.__ewReloadBrandContracts = loadContractsAndPayments;
+
     document.addEventListener('DOMContentLoaded', () => {
         renderShell();
+        document.getElementById('brand-promotions-filters')?.addEventListener('click', (e) => {
+            const chip = e.target.closest('[data-bp-filter]');
+            if (!chip) return;
+            document.querySelectorAll('#brand-promotions-filters .ew-chip').forEach((c) => c.classList.remove('active'));
+            chip.classList.add('active');
+            bpFilter = chip.dataset.bpFilter || 'ALL';
+            renderBrandPromotionsModule();
+        });
+        document.getElementById('brand-promotions-search')?.addEventListener('input', renderBrandPromotionsModule);
+        document.getElementById('brand-promotions-refresh')?.addEventListener('click', loadBrandPromotionsModule);
+        document.querySelector('[data-view="brand-promotions"]')?.addEventListener('click', loadBrandPromotionsModule);
         setTimeout(loadAll, 600);
     });
 })();

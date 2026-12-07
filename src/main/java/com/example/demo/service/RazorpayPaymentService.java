@@ -66,6 +66,7 @@ public class RazorpayPaymentService {
     private final BrandProfileRepository brandProfileRepository;
     private final PaymentInvoiceRepository brandInvoiceRepository;
     private final MoviePromotionService moviePromotionService;
+    private final BrandPromotionService brandPromotionService;
     private final UserAccountRepository userAccountRepository;
 
     public RazorpayPaymentService(
@@ -91,6 +92,7 @@ public class RazorpayPaymentService {
             BrandProfileRepository brandProfileRepository,
             PaymentInvoiceRepository brandInvoiceRepository,
             MoviePromotionService moviePromotionService,
+            BrandPromotionService brandPromotionService,
             UserAccountRepository userAccountRepository
     ) {
         this.environment = environment;
@@ -115,6 +117,7 @@ public class RazorpayPaymentService {
         this.brandProfileRepository = brandProfileRepository;
         this.brandInvoiceRepository = brandInvoiceRepository;
         this.moviePromotionService = moviePromotionService;
+        this.brandPromotionService = brandPromotionService;
         this.userAccountRepository = userAccountRepository;
     }
 
@@ -486,6 +489,16 @@ public class RazorpayPaymentService {
                 yield moviePromotionService.resolveEscrowAmount(company, requestId);
             }
             case "MOVIE_PROMO_BOOST" -> MoviePromotionService.BOOST_FEE_INR;
+            case "BRAND_PROMO_ESCROW" -> {
+                Long brandId = parseLong(metadata.get("brandId"));
+                Long requestId = parseLong(metadata.get("requestId"));
+                if (requestId == null) requestId = parseLong(metadata.get("targetId"));
+                if (requestId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "metadata.requestId is required.");
+                }
+                yield brandPromotionService.resolveEscrowAmount(brandId, requestId);
+            }
+            case "BRAND_PROMO_BOOST" -> BrandPromotionService.BOOST_FEE_INR;
             case "MOVIE_TRANCHE_RELEASE" -> {
                 if (payer.user() == null) {
                     throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Investor session required.");
@@ -779,6 +792,28 @@ public class RazorpayPaymentService {
                 }
                 yield moviePromotionService.activateVerifiedBoost(
                         company, reqId, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId()
+                );
+            }
+            case "BRAND_PROMO_ESCROW" -> {
+                Long brandId = parseLong(metadata.get("brandId"));
+                Long reqId = parseLong(metadata.get("requestId"));
+                if (reqId == null) reqId = tx.getReferenceId();
+                if (reqId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "requestId is required.");
+                }
+                yield brandPromotionService.activateVerifiedEscrow(
+                        brandId, reqId, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId(), tx.getAmountInr()
+                );
+            }
+            case "BRAND_PROMO_BOOST" -> {
+                Long brandId = parseLong(metadata.get("brandId"));
+                Long reqId = parseLong(metadata.get("requestId"));
+                if (reqId == null) reqId = tx.getReferenceId();
+                if (reqId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "requestId is required.");
+                }
+                yield brandPromotionService.activateVerifiedBoost(
+                        brandId, reqId, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId()
                 );
             }
             case "MOVIE_TRANCHE_RELEASE" -> {

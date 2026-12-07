@@ -248,9 +248,10 @@
                 <td style="display:flex;gap:0.35rem;flex-wrap:wrap;">
                     ${b.status === 'COUNTEROFFER' ? `<button type="button" class="btn-sm btn-primary p6-bk-act" data-id="${b.id}" data-act="ACCEPT_COUNTEROFFER">Accept Counter</button>` : ''}
                     ${(b.status === 'PENDING' || b.status === 'ACCEPTED') ? `<button type="button" class="btn-sm btn-primary p6-bk-act" data-id="${b.id}" data-act="CONFIRM">Confirm</button>` : ''}
+                    ${b.status === 'CONFIRMED' ? `<button type="button" class="btn-sm btn-secondary" disabled style="background:#dcfce7;color:#166534;border-color:#86efac;font-weight:700;cursor:default;">✓ Confirmed</button>` : ''}
                     ${b.status === 'CONFIRMED' ? `<button type="button" class="btn-sm btn-secondary p6-bk-contract" data-id="${b.id}">Issue Contract</button>` : ''}
                     ${b.status === 'CONFIRMED' ? `<button type="button" class="btn-sm btn-secondary p6-bk-act" data-id="${b.id}" data-act="COMPLETE">Complete</button>` : ''}
-                    ${(b.status === 'PENDING' || b.status === 'CONFIRMED' || b.status === 'COUNTEROFFER') ? `<button type="button" class="btn-sm btn-danger p6-bk-act" data-id="${b.id}" data-act="CANCEL">Cancel</button>` : ''}
+                    ${(b.status === 'PENDING' || b.status === 'ACCEPTED' || b.status === 'CONFIRMED' || b.status === 'COUNTEROFFER') ? `<button type="button" class="btn-sm btn-danger p6-bk-act" data-id="${b.id}" data-act="CANCEL">Cancel</button>` : ''}
                     ${b.professionalId ? `<button type="button" class="btn-sm btn-secondary p6-connect" data-ew-connect-user="${b.professionalId}">🤝 Mutual Connect</button>` : ''}
                 </td>
             </tr>
