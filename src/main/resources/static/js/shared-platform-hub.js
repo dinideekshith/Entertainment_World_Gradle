@@ -22,6 +22,9 @@
     let me = null;
     let activeTab = 'notifications';
     let activePartnerId = null;
+    let wfChatSearchQuery = '';
+    let wfThreadSearchQuery = '';
+    let wfLastThreadMsgs = [];
     let hubState = 'CLOSED'; // 'OPEN' | 'MINIMIZED' | 'CLOSED'
     let hasLoadedInitialTab = false;
 
@@ -1392,45 +1395,93 @@
 
         if (wfChatView !== 'thread' || !activePartnerId || !validIds.has(String(activePartnerId))) {
             wfChatView = 'list';
+            wfThreadSearchQuery = '';
             body.style.padding = '0';
             body.style.overflowY = 'auto';
             body.style.background = '#fff';
-            body.innerHTML = `<div id="ew-wf-chat-list" style="background:#fff;">${sortedContacts.map(c => {
-                const initials = esc((c.displayName || 'U').slice(0, 2).toUpperCase());
-                const timeStr = c.lastSentAt ? formatTimeLabel(c.lastSentAt) : '';
-                let preview = `<span style="color:#64748b;">${esc(c.roleDisplay)}${c.city ? ' • ' + esc(c.city) : ''} • Tap to chat</span>`;
-                if (c.lastMessage) {
-                    const tick = c.lastMine
-                        ? (c.lastRead
-                            ? '<span style="color:#0284c7;font-weight:800;letter-spacing:-1px;margin-right:4px;">✓✓</span>'
-                            : '<span style="color:#64748b;font-weight:700;margin-right:4px;">✓</span>')
-                        : '';
-                    preview = `${tick}<span style="${c.unreadCount > 0 ? 'font-weight:700;color:#111b21;' : ''}">${esc(c.lastMessage)}</span>`;
-                }
-                return `
-                    <div class="ew-wa-chat-row" data-partner-id="${c.id}">
-                        <span style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#075e54,#10b981);color:#fff;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${initials}</span>
-                        <div style="flex:1;min-width:0;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                                <strong style="font-size:13.5px;color:#111b21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.displayName)}</strong>
-                                <span style="font-size:11px;color:${c.unreadCount > 0 ? '#00a884' : '#667781'};font-weight:${c.unreadCount > 0 ? '700' : '500'};flex-shrink:0;">${esc(timeStr)}</span>
-                            </div>
-                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px;">
-                                <div style="font-size:12px;color:#667781;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${preview}</div>
-                                ${c.unreadCount > 0 ? `<span style="background:#25d366;color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800;flex-shrink:0;">${c.unreadCount}</span>` : ''}
-                            </div>
-                        </div>
-                    </div>`;
-            }).join('')}</div>`;
 
-            body.querySelectorAll('.ew-wa-chat-row').forEach(row => {
-                row.addEventListener('click', async () => {
-                    activePartnerId = row.dataset.partnerId;
-                    wfChatView = 'thread';
-                    lastThreadSignature = '';
-                    await renderMessages(body, false);
+            const renderChatRows = () => {
+                const rowsBox = document.getElementById('ew-wf-chat-rows');
+                const clearBtn = document.getElementById('ew-wf-chat-search-clear');
+                if (clearBtn) clearBtn.style.display = wfChatSearchQuery ? 'inline-flex' : 'none';
+                if (!rowsBox) return;
+                const q = wfChatSearchQuery.trim().toLowerCase();
+                const filtered = q
+                    ? sortedContacts.filter(c => [c.displayName, c.fullName, c.roleDisplay, c.city, c.lastMessage]
+                        .some(v => String(v || '').toLowerCase().includes(q)))
+                    : sortedContacts;
+                rowsBox.innerHTML = filtered.length ? filtered.map(c => {
+                    const initials = esc((c.displayName || 'U').slice(0, 2).toUpperCase());
+                    const timeStr = c.lastSentAt ? formatTimeLabel(c.lastSentAt) : '';
+                    let preview = `<span style="color:#64748b;">${esc(c.roleDisplay)}${c.city ? ' • ' + esc(c.city) : ''} • Tap to chat</span>`;
+                    if (c.lastMessage) {
+                        const tick = c.lastMine
+                            ? (c.lastRead
+                                ? '<span style="color:#0284c7;font-weight:800;letter-spacing:-1px;margin-right:4px;">✓✓</span>'
+                                : '<span style="color:#64748b;font-weight:700;margin-right:4px;">✓</span>')
+                            : '';
+                        preview = `${tick}<span style="${c.unreadCount > 0 ? 'font-weight:700;color:#111b21;' : ''}">${esc(c.lastMessage)}</span>`;
+                    }
+                    return `
+                        <div class="ew-wa-chat-row" data-partner-id="${c.id}">
+                            <span style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#075e54,#10b981);color:#fff;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${initials}</span>
+                            <div style="flex:1;min-width:0;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                                    <strong style="font-size:13.5px;color:#111b21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.displayName)}</strong>
+                                    <span style="font-size:11px;color:${c.unreadCount > 0 ? '#00a884' : '#667781'};font-weight:${c.unreadCount > 0 ? '700' : '500'};flex-shrink:0;">${esc(timeStr)}</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px;">
+                                    <div style="font-size:12px;color:#667781;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${preview}</div>
+                                    ${c.unreadCount > 0 ? `<span style="background:#25d366;color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800;flex-shrink:0;">${c.unreadCount}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>`;
+                }).join('') : `<div style="padding:28px 16px;text-align:center;color:#64748b;font-size:12.5px;">No chats matched &ldquo;${esc(wfChatSearchQuery)}&rdquo;.</div>`;
+
+                rowsBox.querySelectorAll('.ew-wa-chat-row').forEach(row => {
+                    row.addEventListener('click', async () => {
+                        activePartnerId = row.dataset.partnerId;
+                        wfChatView = 'thread';
+                        wfThreadSearchQuery = '';
+                        lastThreadSignature = '';
+                        await renderMessages(body, false);
+                    });
                 });
+            };
+
+            if (isPoll && document.getElementById('ew-wf-chat-search') && document.getElementById('ew-wf-chat-rows')) {
+                renderChatRows();
+                return;
+            }
+
+            body.innerHTML = `
+                <div id="ew-wf-chat-list" style="background:#fff;">
+                    <div style="position:sticky;top:0;z-index:2;padding:8px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:6px;">
+                        <div style="position:relative;flex:1;display:flex;align-items:center;">
+                            <span style="position:absolute;left:10px;font-size:12px;color:#64748b;pointer-events:none;">🔍</span>
+                            <input id="ew-wf-chat-search" type="search" value="${esc(wfChatSearchQuery)}" placeholder="Search chats by name, role, city, or message..." autocomplete="off" style="width:100%;padding:7px 28px 7px 30px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;font-size:12.5px;color:#0f172a;outline:none;">
+                            <button type="button" id="ew-wf-chat-search-clear" title="Clear search" aria-label="Clear search" style="position:absolute;right:6px;border:none;background:#e2e8f0;color:#475569;width:18px;height:18px;border-radius:50%;font-size:12px;line-height:1;cursor:pointer;display:${wfChatSearchQuery ? 'inline-flex' : 'none'};align-items:center;justify-content:center;">&times;</button>
+                        </div>
+                    </div>
+                    <div id="ew-wf-chat-rows"></div>
+                </div>`;
+
+            const searchInput = document.getElementById('ew-wf-chat-search');
+            const clearBtn = document.getElementById('ew-wf-chat-search-clear');
+            searchInput?.addEventListener('input', () => {
+                wfChatSearchQuery = searchInput.value || '';
+                renderChatRows();
             });
+            clearBtn?.addEventListener('click', () => {
+                wfChatSearchQuery = '';
+                if (searchInput) {
+                    searchInput.value = '';
+                    searchInput.focus();
+                }
+                renderChatRows();
+            });
+
+            renderChatRows();
             return;
         }
 
@@ -1451,6 +1502,14 @@
                         </div>
                     </div>
                     <button type="button" id="ew-wf-chat-block-btn" style="padding:5px 10px;border:1px solid #fecdd3;border-radius:8px;background:#fff1f2;color:#be123c;font-weight:700;font-size:11.5px;cursor:pointer;flex-shrink:0;">🚫 Block</button>
+                </div>
+                <div style="padding:6px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:6px;">
+                    <div style="position:relative;flex:1;display:flex;align-items:center;">
+                        <span style="position:absolute;left:10px;font-size:11.5px;color:#64748b;pointer-events:none;">🔍</span>
+                        <input id="ew-wf-thread-search" type="search" value="${esc(wfThreadSearchQuery)}" placeholder="Search messages in this chat..." autocomplete="off" style="width:100%;padding:5px 26px 5px 28px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;font-size:12px;color:#0f172a;outline:none;">
+                        <button type="button" id="ew-wf-thread-search-clear" title="Clear search" aria-label="Clear message search" style="position:absolute;right:6px;border:none;background:#e2e8f0;color:#475569;width:16px;height:16px;border-radius:50%;font-size:11px;line-height:1;cursor:pointer;display:${wfThreadSearchQuery ? 'inline-flex' : 'none'};align-items:center;justify-content:center;">&times;</button>
+                    </div>
+                    <span id="ew-wf-thread-search-count" style="font-size:11px;color:#64748b;font-weight:600;white-space:nowrap;display:none;"></span>
                 </div>
                 <div id="ew-wf-block-banner" style="display:none;padding:6px 12px;background:#fef2f2;color:#991b1b;font-size:11.5px;font-weight:600;border-bottom:1px solid #fecaca;text-align:center;"></div>
                 <div id="ew-msg-thread" class="ew-wa-thread"></div>
@@ -1493,8 +1552,24 @@
         document.getElementById('ew-wf-back-to-list')?.addEventListener('click', async () => {
             wfChatView = 'list';
             activePartnerId = null;
+            wfThreadSearchQuery = '';
             lastThreadSignature = '';
             await renderMessages(body, false);
+        });
+
+        const threadSearchInput = document.getElementById('ew-wf-thread-search');
+        const threadSearchClear = document.getElementById('ew-wf-thread-search-clear');
+        threadSearchInput?.addEventListener('input', () => {
+            wfThreadSearchQuery = threadSearchInput.value || '';
+            renderThreadMessages(wfLastThreadMsgs);
+        });
+        threadSearchClear?.addEventListener('click', () => {
+            wfThreadSearchQuery = '';
+            if (threadSearchInput) {
+                threadSearchInput.value = '';
+                threadSearchInput.focus();
+            }
+            renderThreadMessages(wfLastThreadMsgs);
         });
 
         let threadBlockState = { blocked: false, blockedByMe: false, blockedByOther: false };
@@ -1665,17 +1740,33 @@
         await loadThread(false);
     }
 
-    async function loadThread(isPoll) {
+    function renderThreadMessages(msgs) {
         const box = document.getElementById('ew-msg-thread');
-        if (!box || !activePartnerId) return;
-        const msgs = await api(`/api/platform/messages/with/${activePartnerId}`);
-        const sig = JSON.stringify(msgs.map(m => [m.id, m.read]));
-        if (isPoll && sig === lastThreadSignature) return;
-        lastThreadSignature = sig;
+        if (!box) return;
+        const list = Array.isArray(msgs) ? msgs : [];
+        const q = wfThreadSearchQuery.trim().toLowerCase();
+        const clearBtn = document.getElementById('ew-wf-thread-search-clear');
+        const countEl = document.getElementById('ew-wf-thread-search-count');
+        if (clearBtn) clearBtn.style.display = wfThreadSearchQuery ? 'inline-flex' : 'none';
+
+        const visibleMsgs = q
+            ? list.filter(m => String(m.messageText || '').toLowerCase().includes(q)
+                || String(m.attachmentName || '').toLowerCase().includes(q))
+            : list;
+
+        if (countEl) {
+            if (q) {
+                countEl.textContent = `${visibleMsgs.length} match${visibleMsgs.length === 1 ? '' : 'es'}`;
+                countEl.style.display = 'inline';
+            } else {
+                countEl.textContent = '';
+                countEl.style.display = 'none';
+            }
+        }
 
         let lastDateKey = '';
-        box.innerHTML = msgs.length
-            ? msgs.map(m => {
+        box.innerHTML = visibleMsgs.length
+            ? visibleMsgs.map(m => {
                 let dateSep = '';
                 if (m.sentAt) {
                     const d = new Date(m.sentAt);
@@ -1717,8 +1808,21 @@
                     </div>
                 </div>`;
             }).join('')
-            : '<p style="color:#54656f;text-align:center;margin:28px 0;font-size:12.5px;">No messages yet. Say hello! 👋</p>';
+            : (q
+                ? `<p style="color:#54656f;text-align:center;margin:28px 0;font-size:12.5px;">No messages matched &ldquo;${esc(wfThreadSearchQuery)}&rdquo;.</p>`
+                : '<p style="color:#54656f;text-align:center;margin:28px 0;font-size:12.5px;">No messages yet. Say hello! 👋</p>');
         box.scrollTop = box.scrollHeight;
+    }
+
+    async function loadThread(isPoll) {
+        const box = document.getElementById('ew-msg-thread');
+        if (!box || !activePartnerId) return;
+        const msgs = await api(`/api/platform/messages/with/${activePartnerId}`);
+        const sig = JSON.stringify(msgs.map(m => [m.id, m.read]));
+        if (isPoll && sig === lastThreadSignature) return;
+        lastThreadSignature = sig;
+        wfLastThreadMsgs = Array.isArray(msgs) ? msgs : [];
+        renderThreadMessages(wfLastThreadMsgs);
         api('/api/platform/messages/unread-count').then((u) => {
             const c = Number((u && u.unreadCount) || 0);
             const b = document.getElementById('ew-wf-chat-badge');

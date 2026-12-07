@@ -669,6 +669,7 @@
     document.getElementById('ev-type')?.addEventListener('change', () => applyEventTypeForm(false));
     applyEventTypeForm(true);
 
+    // 4 & 5. CREATE & MANAGE EVENTS (WITH MULTI-PHOTO + VIDEO GALLERY)
     let pendingPhotoFiles = [];
     let existingEventPhotos = [];
     let pendingVideoFiles = [];
@@ -778,6 +779,7 @@
         if (idEl) idEl.value = '';
         const titleEl = document.getElementById('ev-form-title');
         if (titleEl) titleEl.textContent = 'Create Event';
+        applyEventTypeForm(false);
         pendingPhotoFiles = [];
         existingEventPhotos = [];
         pendingVideoFiles = [];
@@ -926,6 +928,7 @@
         document.getElementById('ev-form-title').textContent = `Edit Event — ${ev.eventName}`;
         document.getElementById('ev-name').value = ev.eventName || '';
         document.getElementById('ev-type').value = ev.eventType || 'Other';
+        applyEventTypeForm(true);
         document.getElementById('ev-date').value = ev.eventDate || '';
         document.getElementById('ev-start').value = ev.startTime || '';
         document.getElementById('ev-end').value = ev.endTime || '';
@@ -1007,7 +1010,6 @@
             }
             notify(`Event saved (${status}).`);
             resetEventFormState();
-            applyEventTypeForm(false);
             openSection('manage-events');
         } catch (err) { notify(err.message, 'error'); }
     }
@@ -1215,18 +1217,68 @@
                     });
                     return;
                 }
+                const buildLocStr = (ev) => [ev?.address, ev?.area, ev?.city, ev?.state, ev?.country].filter(Boolean).join(', ');
+                const renderHireEventPreview = (ev) => {
+                    const box = document.getElementById('hire-event-preview');
+                    if (!box || !ev) return;
+                    const loc = buildLocStr(ev) || 'Location TBD';
+                    const timeStr = [ev.startTime, ev.endTime].filter(Boolean).join(' – ') || 'Time TBD';
+                    const budgetStr = (ev.budgetMin || ev.budgetMax)
+                        ? `₹${Number(ev.budgetMin || 0).toLocaleString('en-IN')} – ₹${Number(ev.budgetMax || ev.budgetMin || 0).toLocaleString('en-IN')}`
+                        : (ev.budget ? `₹${Number(ev.budget).toLocaleString('en-IN')}` : 'TBD');
+                    box.innerHTML = `
+                        <div style="font-size:0.78rem;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:4px;">Selected Event Details</div>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;font-size:0.83rem;color:#1e293b;">
+                            <div><strong>Type:</strong> ${esc(ev.eventType || 'Event')} (${esc(ev.expectedGuests || 0)} guests)</div>
+                            <div><strong>Date &amp; Time:</strong> ${esc(ev.eventDate || 'TBD')} (${esc(timeStr)})</div>
+                            <div><strong>Budget:</strong> ${esc(budgetStr)}</div>
+                            <div style="grid-column:1/-1;"><strong>Location:</strong> ${esc(loc)}${ev.mapLink ? ` &nbsp;<a href="${esc(ev.mapLink)}" target="_blank" rel="noopener noreferrer" style="color:#be123c;font-weight:600;">📍 Map</a>` : ''}</div>
+                            ${ev.requirements ? `<div style="grid-column:1/-1;"><strong>Event Requirements:</strong> ${esc(ev.requirements)}</div>` : ''}
+                        </div>`;
+                };
+                const syncHireFieldsFromEvent = (ev) => {
+                    if (!ev) return;
+                    const dEl = document.getElementById('hire-date');
+                    const sEl = document.getElementById('hire-start');
+                    const eEl = document.getElementById('hire-end');
+                    const lEl = document.getElementById('hire-location');
+                    const rEl = document.getElementById('hire-req');
+                    if (dEl) dEl.value = ev.eventDate || '';
+                    if (sEl) sEl.value = ev.startTime || '';
+                    if (eEl) eEl.value = ev.endTime || '';
+                    if (lEl) lEl.value = buildLocStr(ev);
+                    if (rEl) rEl.value = ev.requirements || '';
+                    renderHireEventPreview(ev);
+                };
+
                 openModal(`Send Booking Request — ${p.fullName}`, `
                     <form id="hire-prof-form" class="form-grid">
                         <label class="field-group full">Select Event
                             <select id="hire-event-id" required>
-                                ${eventsCache.map((ev) => `<option value="${ev.id}">${esc(ev.eventName)} (${esc(ev.eventDate || 'TBD')})</option>`).join('')}
+                                ${eventsCache.map((ev) => `<option value="${ev.id}">${esc(ev.eventName)} (${esc(ev.eventDate || 'TBD')}${ev.city ? ' • ' + esc(ev.city) : ''})</option>`).join('')}
                             </select>
+                        </label>
+                        <div id="hire-event-preview" class="full" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;"></div>
+                        <label class="field-group">Event Date
+                            <input type="date" id="hire-date">
+                        </label>
+                        <label class="field-group">Category
+                            <input type="text" id="hire-cat" value="${esc(p.category || 'Entertainment Professional')}" required>
+                        </label>
+                        <label class="field-group">Start Time
+                            <input type="time" id="hire-start">
+                        </label>
+                        <label class="field-group">End Time
+                            <input type="time" id="hire-end">
+                        </label>
+                        <label class="field-group full">Event Location / Venue Address
+                            <input type="text" id="hire-location" placeholder="Venue address, area, city, state">
                         </label>
                         <label class="field-group">Offered Fee (₹)
                             <input type="number" id="hire-fee" min="1" step="1" value="25000" required>
                         </label>
-                        <label class="field-group">Category
-                            <input type="text" id="hire-cat" value="${esc(p.category || 'Entertainment Professional')}" required>
+                        <label class="field-group">Requirements / Role Notes
+                            <input type="text" id="hire-req" placeholder="Stage setup, dress code, deliverables...">
                         </label>
                         <label class="field-group full">Message
                             <textarea id="hire-msg" rows="3" placeholder="Share event timing, deliverables, or expectations...">Looking forward to working together.</textarea>
@@ -1237,6 +1289,11 @@
                         </div>
                     </form>
                 `);
+                const hireEventSel = document.getElementById('hire-event-id');
+                const getSelectedHireEvent = () => eventsCache.find((ev) => String(ev.id) === String(hireEventSel?.value));
+                syncHireFieldsFromEvent(getSelectedHireEvent() || eventsCache[0]);
+                hireEventSel?.addEventListener('change', () => syncHireFieldsFromEvent(getSelectedHireEvent()));
+
                 document.getElementById('hire-prof-form')?.addEventListener('submit', async (e) => {
                     e.preventDefault();
                     const errEl = document.getElementById('hire-err');
@@ -1245,6 +1302,11 @@
                     const eventId = Number(document.getElementById('hire-event-id').value);
                     const fee = Number(document.getElementById('hire-fee').value || '0');
                     const requiredCategory = document.getElementById('hire-cat').value.trim() || p.category;
+                    const eventDate = document.getElementById('hire-date')?.value || undefined;
+                    const startTime = document.getElementById('hire-start')?.value || undefined;
+                    const endTime = document.getElementById('hire-end')?.value || undefined;
+                    const eventLocation = document.getElementById('hire-location')?.value.trim() || undefined;
+                    const requirements = document.getElementById('hire-req')?.value.trim() || undefined;
                     const message = document.getElementById('hire-msg').value.trim();
                     if (!eventId || fee <= 0) {
                         errEl.textContent = 'Please select an event and enter a valid offered fee.';
@@ -1256,7 +1318,7 @@
                         await api('/api/organizer/bookings', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ eventId, professionalId: p.id, requiredCategory, offeredFee: fee, message })
+                            body: JSON.stringify({ eventId, professionalId: p.id, requiredCategory, offeredFee: fee, eventDate, startTime, endTime, eventLocation, requirements, message })
                         });
                         document.getElementById('org-modal').hidden = true;
                         notify(`Booking request sent to ${p.fullName}!`);
@@ -1366,7 +1428,11 @@
         rows.forEach((b) => {
             const card = document.createElement('div');
             card.className = 'card';
-            const isCounter = String(b.status || '').toUpperCase() === 'COUNTEROFFER';
+            const statusUpper = String(b.status || '').toUpperCase();
+            const isCounter = statusUpper === 'COUNTEROFFER';
+            const isConfirmed = statusUpper === 'CONFIRMED';
+            const isCompleted = statusUpper === 'COMPLETED';
+            const isCancelled = statusUpper === 'CANCELLED' || statusUpper === 'REJECTED';
             const connStatus = String(b.connectionStatus || 'NONE').toUpperCase();
             const isConnected = connStatus === 'ACCEPTED';
             const isPendingSent = connStatus === 'PENDING_SENT';
@@ -1386,8 +1452,8 @@
                 <div style="font-size:0.86rem;margin-bottom:6px;"><strong>Offered Fee:</strong> ${offeredStr}${counterStr}</div>
                 ${b.message ? `<p style="font-size:0.82rem;color:#5c5966;margin:0 0 8px;">${esc(b.message)}</p>` : ''}
                 <div class="btn-row" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;">
-                    ${isCounter ? '<button type="button" class="btn-sm btn-primary pb-acc-counter">Accept Counter</button>' : '<button type="button" class="btn-sm btn-primary pb-conf">Confirm</button>'}
-                    <button type="button" class="btn-sm btn-secondary pb-comp">Complete</button>
+                    ${isCounter ? '<button type="button" class="btn-sm btn-primary pb-acc-counter">Accept Counter</button>' : (isConfirmed ? '<button type="button" class="btn-sm btn-secondary pb-conf-done" disabled style="background:#dcfce7;color:#166534;border-color:#86efac;font-weight:700;cursor:default;">✓ Confirmed</button>' : (!isCompleted && !isCancelled ? '<button type="button" class="btn-sm btn-primary pb-conf">Confirm</button>' : ''))}
+                    ${!isCompleted && !isCancelled ? '<button type="button" class="btn-sm btn-secondary pb-comp">Complete</button>' : ''}
                     ${b.professionalId ? `<button type="button" class="btn-sm ${isConnected ? 'btn-primary' : 'btn-secondary'} pb-connect" data-ew-connect-user="${b.professionalId}" ${isPendingSent ? 'disabled' : ''}>${formatBookingConnectLabel(connStatus)}</button>` : ''}
                 </div>
             `;

@@ -346,11 +346,14 @@ public class EventProfessionalIntegrationService {
         String prev = b.getStatus();
 
         switch (action) {
-            case "ACCEPT_COUNTEROFFER", "CONFIRM" -> {
-                checkProfessionalScheduleConflict(b.getProfessional().getId(), b.getEventDate(), b.getStartTime(), b.getEndTime(), b.getId());
-                if ("ACCEPT_COUNTEROFFER".equals(action) && b.getCounterOfferFee() != null) {
+            case "ACCEPT_COUNTEROFFER" -> {
+                if (b.getCounterOfferFee() != null) {
                     b.setOfferedFee(b.getCounterOfferFee());
                 }
+                b.setStatus("ACCEPTED");
+            }
+            case "CONFIRM" -> {
+                checkProfessionalScheduleConflict(b.getProfessional().getId(), b.getEventDate(), b.getStartTime(), b.getEndTime(), b.getId());
                 b.setStatus("CONFIRMED");
                 syncBookingExpense(org, b.getEvent(), b, b.getOfferedFee());
             }

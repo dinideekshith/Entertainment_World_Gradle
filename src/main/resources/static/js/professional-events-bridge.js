@@ -229,13 +229,49 @@
         });
     }
 
+    function syncEventContractsToUnifiedStore(contracts) {
+        window.__ewContractsStore = window.__ewContractsStore || { MOVIE: [], EVENT: [], BRAND: [] };
+        window.__ewContractsStore.EVENT = (Array.isArray(contracts) ? contracts : []).map((c) => {
+            const status = String(c.contractStatus || 'SENT').toUpperCase();
+            const isSigned = ['SIGNED', 'ACTIVE', 'COMPLETED', 'ACCEPTED'].includes(status);
+            let savedSig = null;
+            try { savedSig = JSON.parse(localStorage.getItem(`ew_ev_sig_${c.id}`) || 'null'); } catch (_) { savedSig = null; }
+            const dates = [c.startDate, c.endDate].filter(Boolean).join(' → ') || 'As scheduled';
+            return {
+                source: 'EVENT',
+                sourceLabel: '🎭 Event',
+                kind: 'EVENT',
+                id: c.id,
+                title: c.contractNumber || `Event Contract #${c.id}`,
+                subtitle: `${c.firstPartyName || 'Event Organizer'} — ${c.serviceDetails || 'Event Attendance Agreement'}`,
+                companyName: c.firstPartyName || 'Event Organizer',
+                projectTitle: c.serviceDetails || 'Event Attendance Agreement',
+                roleName: 'Event Professional',
+                paymentTerms: c.contractType || 'Event Performance / Attendance',
+                shootingDates: dates,
+                actorSignedAt: c.acceptedAt || savedSig?.signedAt || '',
+                amount: c.agreedAmount,
+                meta: `${c.contractType || 'Event Agreement'} • Event Dates: ${dates}`,
+                conditions: c.termsAndConditions || '',
+                signedBy: savedSig?.signatureName || (isSigned ? (c.secondPartyName || 'Accepted') : ''),
+                signedData: savedSig?.signatureDataUrl || '',
+                documentPath: '',
+                status,
+                isSigned
+            };
+        });
+        window.__ewRenderUnifiedContracts?.();
+    }
+
     async function loadAssignmentsAndContracts() {
-        const container = document.getElementById('pro-ev-assignments-list');
-        if (!container) return;
         const [assignData, contracts] = await Promise.all([
             api('/api/professional/events/assignments'),
             api('/api/professional/events/contracts')
         ]);
+        syncEventContractsToUnifiedStore(contracts);
+
+        const container = document.getElementById('pro-ev-assignments-list');
+        if (!container) return;
         const bookings = (assignData && assignData.bookings) || [];
         const schedules = (assignData && assignData.schedules) || [];
 
@@ -276,6 +312,8 @@
             console.warn('Phase 6 professional events bridge error:', err.message);
         }
     }
+
+    window.__ewReloadEventContracts = loadAssignmentsAndContracts;
 
     document.addEventListener('DOMContentLoaded', () => {
         renderPanelShell();

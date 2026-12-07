@@ -274,6 +274,10 @@
         lockOnceSaved($('#profile-gender'), $('#profile-gender-lock-note'), Boolean((u?.gender || '').trim()));
         if (!expEl) return;
         const age = calculateAgeFromDob(dobVal);
+        const ageEl = $('#profile-age');
+        if (ageEl) {
+            ageEl.value = (age !== null && age >= 0) ? `${age} years` : '';
+        }
         const startAge = Number(u?.actingStartAge || 0);
         if (age !== null && age >= 0) {
             const baselineStart = (startAge >= 1 && startAge <= age) ? startAge : Math.min(age, 18);
@@ -289,6 +293,7 @@
     }
 
     $('#profile-dob')?.addEventListener('change', () => syncDobLockAndExperience(state.user || {}));
+    $('#profile-dob')?.addEventListener('input', () => syncDobLockAndExperience(state.user || {}));
 
     function renderKpisAndUsage() {
         const ov = state.overview || {};
