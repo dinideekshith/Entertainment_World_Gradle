@@ -68,7 +68,7 @@ public class BrandPromotionalVideoController {
     public BrandPromotionalVideo addVideoByUrl(@PathVariable("brandId") Long brandId,
                                                @RequestBody Map<String, String> body,
                                                HttpServletRequest request) {
-        var membership = accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
+        var membership = accessService.requireModulePermission(request, brandId, "CAMPAIGN_POST", "edit");
         BrandProfile profile = membership.brand();
         String title = body == null ? "" : body.getOrDefault("title", "").trim();
         String videoUrl = body == null ? "" : body.getOrDefault("videoUrl", "").trim();
@@ -98,7 +98,7 @@ public class BrandPromotionalVideoController {
                                                  @RequestParam(value = "description", required = false, defaultValue = "") String description,
                                                  @RequestParam(value = "category", required = false, defaultValue = "Brand Promo") String category,
                                                  HttpServletRequest request) {
-        BrandProfile profile = accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN).brand();
+        BrandProfile profile = accessService.requireModulePermission(request, brandId, "CAMPAIGN_POST", "edit").brand();
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a video file to upload.");
         }
@@ -133,7 +133,7 @@ public class BrandPromotionalVideoController {
 
     @DeleteMapping("/api/v1/brand/{brandId}/videos/{videoId}")
     public Map<String, Boolean> deleteVideo(@PathVariable("brandId") Long brandId, @PathVariable("videoId") Long videoId, HttpServletRequest request) {
-        accessService.requireAccess(request, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
+        accessService.requireModulePermission(request, brandId, "CAMPAIGN_POST", "edit");
         BrandPromotionalVideo video = videoRepository.findById(videoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found."));
         if (!Objects.equals(video.getBrandId(), brandId)) {

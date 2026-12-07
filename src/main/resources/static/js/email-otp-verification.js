@@ -105,6 +105,9 @@
                             resendBtn.textContent = 'Resend OTP';
                             return setModalMsg(data.message || data.error || 'Failed to resend OTP.', true);
                         }
+                        if (data.devOtp) {
+                            otpInput.value = String(data.devOtp);
+                        }
                         setModalMsg(data.message || 'A new OTP has been sent to your email.', false);
                         startModalCooldown(Number(data.resendCooldownSeconds || 60));
                     } catch (err) {
@@ -184,8 +187,10 @@
                             }
                             activeEmail = email;
                             pendingCallback = onVerified;
-                            otpInput.value = '';
-                            descEl.innerHTML = `We sent a 6-digit OTP to <strong>${email}</strong>. Enter the OTP below to submit your account for Admin approval.`;
+                            otpInput.value = data.devOtp ? String(data.devOtp) : '';
+                            descEl.innerHTML = data.devOtp
+                                ? `Local dev mode (SMTP disabled): use OTP <strong>${data.devOtp}</strong> for <strong>${email}</strong> to complete verification.`
+                                : `We sent a 6-digit OTP to <strong>${email}</strong>. Enter the OTP below to submit your account for Admin approval.`;
                             setModalMsg(data.message || 'OTP sent to your email.', false);
                             startModalCooldown(Number(data.resendCooldownSeconds || 60));
                             modal.style.display = 'flex';
@@ -310,6 +315,9 @@
                         return setMsg(data.message || data.error || 'Failed to send OTP.', true);
                     }
                     verifyRow.style.display = 'flex';
+                    if (data.devOtp) {
+                        otpInput.value = String(data.devOtp);
+                    }
                     setMsg(data.message || 'OTP sent to your email.', false);
                     startCooldown(Number(data.resendCooldownSeconds || 60));
                 } catch (err) {

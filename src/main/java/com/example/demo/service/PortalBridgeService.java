@@ -435,6 +435,8 @@ public class PortalBridgeService {
         m.put("gender", user.getGender() == null ? "" : user.getGender());
         m.put("phone", user.getPhone() == null ? "" : user.getPhone());
         m.put("city", user.getCity() == null ? "" : user.getCity());
+        m.put("shippingAddress", user.getShippingAddress() == null ? "" : user.getShippingAddress());
+        m.put("shippingPinCode", user.getShippingPinCode() == null ? "" : user.getShippingPinCode());
         m.put("portfolioOrBio", user.getPortfolioOrBio() == null ? "" : user.getPortfolioOrBio());
         m.put("profilePhotoUrl", buildPhotoUrl(user.getProfilePhotoFileName()));
         m.put("verificationStatus", user.getVerificationStatus() == null ? VerificationStatus.APPROVED.name() : user.getVerificationStatus().name());

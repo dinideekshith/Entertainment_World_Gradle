@@ -25,6 +25,7 @@ public class HireRequest {
     @Enumerated(EnumType.STRING)
     @Column(length = 40, columnDefinition = "varchar(40)")
     private HireRequestStatus status = HireRequestStatus.PENDING_RESPONSE;
+    private boolean requiresPhysicalShipment = false;
     public Long getId() { return id; }
     public Long getBrandId() { return brandId; }
     public void setBrandId(Long brandId) { this.brandId = brandId; }
@@ -46,4 +47,6 @@ public class HireRequest {
     public void setNegotiationNote(String negotiationNote) { this.negotiationNote = negotiationNote; }
     public HireRequestStatus getStatus() { return status; }
     public void setStatus(HireRequestStatus status) { this.status = status; }
+    public boolean isRequiresPhysicalShipment() { return requiresPhysicalShipment; }
+    public void setRequiresPhysicalShipment(boolean requiresPhysicalShipment) { this.requiresPhysicalShipment = requiresPhysicalShipment; }
 }

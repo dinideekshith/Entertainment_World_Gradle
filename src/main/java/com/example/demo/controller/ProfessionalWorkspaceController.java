@@ -202,6 +202,8 @@ public class ProfessionalWorkspaceController {
         }
         if (body.containsKey("phone")) me.setPhone(strOrNull(body.get("phone")));
         if (body.containsKey("city")) me.setCity(strOrNull(body.get("city")));
+        if (body.containsKey("shippingAddress")) me.setShippingAddress(strOrNull(body.get("shippingAddress")));
+        if (body.containsKey("shippingPinCode")) me.setShippingPinCode(strOrNull(body.get("shippingPinCode")));
         if (body.containsKey("portfolioOrBio")) me.setPortfolioOrBio(strOrNull(body.get("portfolioOrBio")));
         List<ProfessionalAvailability> calDates = availabilityRepository.findByUserOrderByAvailableDateAsc(me);
         if (!calDates.isEmpty()) {
@@ -903,6 +905,7 @@ public class ProfessionalWorkspaceController {
                     m.put("message", r.getMessage() == null ? "" : r.getMessage());
                     m.put("negotiatedPrice", r.getNegotiatedPrice());
                     m.put("negotiationNote", r.getNegotiationNote() == null ? "" : r.getNegotiationNote());
+                    m.put("requiresPhysicalShipment", r.isRequiresPhysicalShipment());
                     m.put("status", r.getStatus().name());
                     m.put("sentAt", r.getSentAt() != null ? r.getSentAt().toLocalDate().toString() : "");
                     Object brandUserIdObj = company.get("brandUserId");
@@ -1041,6 +1044,9 @@ public class ProfessionalWorkspaceController {
             hire.setStatus("DECLINED".equals(action) ? HireRequestStatus.DECLINED : HireRequestStatus.ACCEPTED);
         }
         HireRequest saved = hireRequestRepo.save(hire);
+        if (saved.getStatus() == HireRequestStatus.ACCEPTED && shipmentService != null) {
+            shipmentService.unlockForAcceptedInvitation(saved);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", saved.getId());
         out.put("status", saved.getStatus().name());
@@ -1051,6 +1057,10 @@ public class ProfessionalWorkspaceController {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AccountPreferenceAlertService accountPreferenceAlertService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.talentplatform.brand.service.ProductSeedingShipmentService shipmentService;
 
     @PutMapping("/settings")
     public Map<String, Object> updateSettings(@RequestBody Map<String, Boolean> body, HttpServletRequest request) {

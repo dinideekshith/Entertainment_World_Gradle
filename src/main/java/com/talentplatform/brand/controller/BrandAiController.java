@@ -6,6 +6,7 @@ import com.example.demo.service.SessionAuthService;
 import com.talentplatform.brand.enums.HireRequestStatus;
 import com.talentplatform.brand.model.*;
 import com.talentplatform.brand.repository.*;
+import com.talentplatform.brand.service.BrandProfessionalContractService;
 import com.talentplatform.brand.service.SubscriptionGuardService;
 import com.talentplatform.brand.service.WorkspaceAccessService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,6 +36,7 @@ public class BrandAiController {
     private final WishlistItemRepository wishlists;
     private final BrandPromotionalVideoRepository videos;
     private final InfluencerTeamSquadRepository squads;
+    private final BrandProfessionalContractService contractService;
 
     @Value("${gemini.api.key:${GEMINI_API_KEY:}}")
     private String geminiApiKey;
@@ -53,7 +55,8 @@ public class BrandAiController {
                              PaymentInvoiceRepository invoices,
                              WishlistItemRepository wishlists,
                              BrandPromotionalVideoRepository videos,
-                             InfluencerTeamSquadRepository squads) {
+                             InfluencerTeamSquadRepository squads,
+                             BrandProfessionalContractService contractService) {
         this.guard = guard;
         this.accessService = accessService;
         this.sessionAuthService = sessionAuthService;
@@ -66,6 +69,7 @@ public class BrandAiController {
         this.wishlists = wishlists;
         this.videos = videos;
         this.squads = squads;
+        this.contractService = contractService;
     }
 
     @PostMapping("/{brandId}/ai-assistant")
@@ -105,17 +109,29 @@ public class BrandAiController {
                 .map(c -> c.getTitle() + " (" + c.getStatus() + ", ₹" + c.getBudgetPerTalent() + ")")
                 .collect(Collectors.joining("; "));
 
+        String contractSummary = contractService.summarizeContractsForBrand(brandId);
+
         String contextSnapshot = String.format(
-                "Brand: %s | Industry: %s | Plan: %s (%s) | Campaigns: %d (%s) | Pending Pitches: %d | Total Pitches: %d | Wishlist: %d | Unread Notifications: %d | Pending Hire Requests: %d | Team Seats Used: %d | Invoices: %d | Promotional Videos: %d",
+                "Brand: %s | Industry: %s | Plan: %s (%s) | Campaigns: %d (%s) | Pending Pitches: %d | Total Pitches: %d | Wishlist: %d | Unread Notifications: %d | Pending Hire Requests: %d | Team Seats Used: %d | Invoices: %d | Promotional Videos: %d | Contracts with Professionals:\n%s",
                 brandName, industry, planName, profile.getBillingCycle(),
                 brandCampaigns.size(), campaignSummary,
                 brandPitches.stream().filter(p -> "PENDING".equalsIgnoreCase(p.getStatus())).count(),
-                brandPitches.size(), wishlistCount, unreadNotifs, pendingRequests, teamCount, brandInvoices.size(), brandVideos.size()
+                brandPitches.size(), wishlistCount, unreadNotifs, pendingRequests, teamCount, brandInvoices.size(), brandVideos.size(), contractSummary
         );
 
         String geminiReply = tryCallGemini(prompt, mode, contextSnapshot, profile);
         if (geminiReply != null && !geminiReply.isBlank()) {
             return Map.of("reply", geminiReply, "provider", "gemini", "contextSummary", contextSnapshot);
+        }
+
+        if (prompt.toLowerCase().contains("contract") || prompt.toLowerCase().contains("agreement")
+                || prompt.toLowerCase().contains("nda") || prompt.toLowerCase().contains("expir")) {
+            return Map.of(
+                    "reply", "Contracts with Professionals for " + brandName + ":\n\n" + contractSummary
+                            + "\nOpen the 'Contract with Professional' module to create, send, countersign, renew, or download PDFs.",
+                    "provider", "live-context",
+                    "contextSummary", contextSnapshot
+            );
         }
 
         String smartReply = buildContextualReply(prompt, mode, brandName, industry, planName,
@@ -420,8 +436,7 @@ public class BrandAiController {
                         + "• Collaboration Invitations: 20/month\n"
                         + "• Analytics: Basic profile stats\n"
                         + "• Promotional Listings: 5\n"
-                        + "• Booking Commission: 0%%\n"
-                        + "• Team Seats: 1 user\n\n"
+                        + "• Booking Commission: 0%%\n\n"
                         + "2. Brand Growth / Pro%s — ₹4,999/mo (₹49,990/yr)\n"
                         + "• Campaigns: 20/month (10 Ad / Shoot)\n"
                         + "• Influencer Searches: 500/month\n"
@@ -430,8 +445,7 @@ public class BrandAiController {
                         + "• Analytics: Advanced engagement & reach\n"
                         + "• Promotional Listings: 25\n"
                         + "• Booking Commission: 0%%\n"
-                        + "• Audience Insights: Yes\n"
-                        + "• Team Seats: 3 users\n\n"
+                        + "• Audience Insights: Yes\n\n"
                         + "3. Agency / Enterprise%s — ₹9,999/mo (₹99,990/yr)\n"
                         + "• Campaigns: Unlimited\n"
                         + "• Influencer Searches: Unlimited*\n"
@@ -441,8 +455,7 @@ public class BrandAiController {
                         + "• Promotional Listings: Unlimited\n"
                         + "• Booking Commission: 0%%\n"
                         + "• Audience Insights: Yes\n"
-                        + "• Dedicated Support: Yes\n"
-                        + "• Team Seats: 10 users\n\n"
+                        + "• Dedicated Support: Yes\n\n"
                         + "How to Switch or Upgrade:\n"
                         + "Open Subscription in the sidebar → choose Monthly or Annual → click Choose / Upgrade on your desired plan to complete Razorpay checkout.",
                 brandName, starterTag, growthTag, agencyTag);

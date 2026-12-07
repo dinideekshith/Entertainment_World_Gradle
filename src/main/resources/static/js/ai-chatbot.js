@@ -17,7 +17,7 @@
             hasPlans: true,
             planKey: 'Professionals',
             summary: 'Build your digital portfolio, upload showreels, apply to casting auditions, pitch directly to Brand & Event campaigns, join Influencer Team group chats, and track payouts.',
-            plans: '• **Free**: ₹0/mo — Basic portfolio & 5 applications/mo\n• **Pro**: ₹999/mo — Unlimited auditions, verified badge & Brand pitches\n• **Enterprise**: ₹2,499/mo — Priority casting boost, analytics & manager tools'
+            plans: '• **Professional Free**: ₹0/mo — Profile, 5 portfolio uploads, audition applications & calendar\n• **Professional Premium**: ₹199/mo — 20 portfolio uploads, AI Portfolio Builder, analytics & AI Audition Practice (5/mo)\n• **Professional Pro**: ₹399/mo — 50 portfolio uploads, AI Audition Practice (20/mo), priority support & 500 wishlist items'
         },
         {
             name: 'Vendors Management',
@@ -25,7 +25,7 @@
             hasPlans: true,
             planKey: 'Vendors',
             summary: 'List shooting venues, studios, lighting, sound & production gear across categories, manage bookings & quotations, and pitch to Brand & Event shoots.',
-            plans: '• **Starter**: ₹0/mo — 1 venue/service listing & basic enquiries\n• **Growth**: ₹1,999/mo — Multi-category listings, quotations & 360° tour\n• **Enterprise**: ₹4,999/mo — Unlimited listings, priority placement & Razorpay payouts'
+            plans: '• **Vendors Free**: ₹0/mo — 1 listing, 5 photos/listing, availability calendar & booking enquiries\n• **Vendors Premium**: ₹999/mo — 3 listings, 20 photos/listing, 360° venue tour, multi-location, analytics & 3 team accounts\n• **Vendors Pro**: ₹2,499/mo — 10 listings, 50 photos/listing, expanded multi-location, report export & 10 team accounts'
         },
         {
             name: 'Event Management',
@@ -33,7 +33,7 @@
             hasPlans: true,
             planKey: 'Event Management',
             summary: 'Organize live shows, concerts & award nights, sell audience passes via Razorpay, book venues & talent, and pitch sponsorships to Brands.',
-            plans: '• **Starter**: ₹0/mo — 1 active event & basic pass tracking\n• **Growth**: ₹2,499/mo — Multi-event manager, vendor/talent booking & analytics\n• **Enterprise**: ₹5,999/mo — Unlimited events, sponsorship pitching & VIP passes'
+            plans: '• **Event Management Free**: ₹0/mo — 1 active event, basic professional/vendor search & booking requests\n• **Event Management Premium**: ₹799/mo — 5 active events, Event Team Builder, AI matching (20/mo), budget planner & 3 team accounts\n• **Event Management Pro**: ₹1,999/mo — 20 active events, AI matching (100/mo), detailed event reports & 10 team accounts'
         },
         {
             name: 'Casting Productions',
@@ -41,14 +41,14 @@
             hasPlans: true,
             planKey: 'Casting Productions',
             summary: 'Publish casting calls, showcase movies & reels, shortlist verified artists, schedule auditions, issue contracts, and pitch film slates to Investors.',
-            plans: '• **Starter**: ₹0/mo — 2 active casting calls & talent search\n• **Pro**: ₹2,999/mo — Unlimited casting calls, audition scheduling & contracts\n• **Enterprise**: ₹6,999/mo — Studio slate investor pitching & full production suite'
+            plans: '• **Contact View Pass**: ₹3,150/mo — 65 contact views/mo, 200 audition views/mo & 75 profile views\n• **Project Promotion Pass**: ₹4,050/mo — 250 contact views (all applications of promoted project), 1,000 audition views & 1 promoted project\n• **Subscription Pass**: ₹13,500 / 3 months (Recommended) — 600 contact views/mo, unlimited audition views, 2 promoted projects/quarter & priority support'
         },
         {
             name: 'Brand Promotions',
             href: '/brands-login.html',
             hasPlans: true,
             planKey: 'Brand Promotions',
-            summary: 'Post ad & photoshoot campaigns, hire creators via Direct Hire, review Applicant Inbox pitches, publish promotional videos, chat in Influencer Team groups, and fund Razorpay escrow.',
+            summary: 'Post ad & photoshoot campaigns, hire creators via Direct Hire, review Applicant Inbox pitches, publish promotional videos, chat in Creator Squads, and fund Razorpay escrow.',
             plans: '• **Brand Starter / Starter**: ₹1,999/mo (₹19,990/yr) — 5 campaigns/mo, 50 searches, 30 unlocks, 1 seat\n• **Brand Growth / Pro**: ₹4,999/mo (₹49,990/yr) — 20 campaigns/mo, 500 searches, 150 unlocks, 3 seats\n• **Agency / Enterprise**: ₹9,999/mo (₹99,990/yr) — Unlimited campaigns, searches & unlocks, dedicated support, 10 seats'
         },
         {
@@ -57,7 +57,7 @@
             hasPlans: true,
             planKey: 'Users',
             summary: 'Stream movies & trailers, explore Brand Promotional Videos, book live event passes, follow favorite stars & brands, and manage your wishlist.',
-            plans: '• **Free**: ₹0/mo — Trailers, promos & public event discovery\n• **Plus**: ₹299/mo — Full HD streaming & early event pass access\n• **VIP**: ₹799/mo — Ad-free streaming, VIP passes & exclusive premieres'
+            plans: '• **Free**: ₹0/mo — Trailers, promos & public event discovery\n• **Premium**: ₹199/mo — Full streaming access, downloads & event pass perks\n• **Pro**: ₹399/mo — Unlimited streaming, priority passes & VIP features'
         },
         {
             name: 'Investors',
@@ -65,7 +65,7 @@
             hasPlans: true,
             planKey: 'Investors',
             summary: 'Discover funding-open film slates, review studio pitches & financial projections, and manage active Deal Rooms with Casting Studios.',
-            plans: '• **Explorer**: ₹0/mo — Browse public film slates\n• **Pro Investor**: ₹4,999/mo — Full pitch decks, ROI models & Deal Rooms\n• **Syndicate VIP**: ₹12,999/mo — Priority studio allocations & dedicated analyst support'
+            plans: '• **Investor Free**: ₹0/mo — Max 3 outgoing requests/mo, basic profile & public project summaries\n• **Investor Pro**: ₹3,999/mo — Unlimited funding requests, verified badge, NDA-gated pitch decks, advanced filters & direct messaging\n• **Investor Enterprise**: ₹14,999/mo — Milestone & tranche funding tracker, ROI analytics charts, priority placement & 10 team seats'
         }
     ];
 
@@ -188,7 +188,10 @@
         {
             label: '💳 Packages & Settings',
             keywords: ['package', 'pass', 'subscri', 'plan', 'transaction', 'history', 'setting', 'overview', 'dashboard'],
-            reply: '**Packages, Transactions & Studio Settings:**\n'
+            reply: '**Casting Studio Subscription Passes & Settings:**\n'
+                + '• **Contact View Pass** (`₹3,150/mo`) — 65 contact views/mo, 200 audition views/mo, 75 profile views.\n'
+                + '• **Project Promotion Pass** (`₹4,050/mo`) — 250 contact views (all applications of promoted project), 1,000 audition views, 1 promoted project.\n'
+                + '• **Subscription Pass** (`₹13,500 / 3 months`) — 600 contact views/mo, unlimited audition views, 2 promoted projects/quarter & priority support.\n\n'
                 + '1. **Get Package** — View or upgrade your Casting Studio subscription pass.\n'
                 + '2. **Transaction History** — Review payments, invoices & escrow logs.\n'
                 + '3. **Settings** — Update studio profile & account preferences.\n'
@@ -260,9 +263,9 @@
             label: '💎 Plans & Promote',
             keywords: ['subscri', 'plan', 'upgrade', 'razorpay', 'enterprise', 'pro', 'explorer', 'vip', 'promot', 'brand'],
             reply: '**Investor Plans & Brand Promotion:**\n'
-                + '• **Explorer (Free)** — Browse public film slates & direct inbox.\n'
-                + '• **Pro Investor** — Full pitch decks, Min ROI % filters & Deal Rooms.\n'
-                + '• **Syndicate VIP / Enterprise** — Unlocks **Tranche Tracker**, **ROI Analytics**, and **Team Access**.\n\n'
+                + '• **Investor Free (`₹0/mo`)** — Max 3 outgoing requests/mo, basic profile & public project summaries.\n'
+                + '• **Investor Pro (`₹3,999/mo`)** — Unlimited funding requests, verified badge, NDA-gated pitch decks, advanced filters & direct messaging.\n'
+                + '• **Investor Enterprise (`₹14,999/mo`)** — Unlocks **Tranche Tracker**, **ROI Analytics**, priority placement & **10 Team Seats**.\n\n'
                 + 'Click **Upgrade via Razorpay** or **Promote Brand** in the sidebar footer.',
             clickSelector: '#side-upgrade-btn',
             pageLabel: 'Upgrade via Razorpay →',
@@ -341,9 +344,9 @@
         },
         {
             label: '💎 Plans & Settings',
-            keywords: ['subscri', 'plan', 'pric', 'starter', 'growth', 'enterprise', 'setting', 'notif', 'alert', 'overview', 'dashboard'],
+            keywords: ['subscri', 'plan', 'pric', 'free', 'premium', 'pro', 'starter', 'growth', 'enterprise', 'setting', 'notif', 'alert', 'overview', 'dashboard'],
             reply: '**Subscription, Settings & Dashboard Home:**\n'
-                + '1. **Subscription** — Starter (`₹0/mo`), Growth (`₹1,999/mo`), Enterprise (`₹4,999/mo`) via Razorpay.\n'
+                + '1. **Subscription** — Vendors Free (`₹0/mo` · 1 listing), Vendors Premium (`₹999/mo` · 3 listings, 360° tour & 3 seats), Vendors Pro (`₹2,499/mo` · 10 listings, report export & 10 seats) via Razorpay.\n'
                 + '2. **Notifications & Settings** — Manage alerts, notifications, and account preferences.\n'
                 + '3. **Dashboard** — View live vendor KPIs and quick summaries.',
             view: 'subscription',
@@ -434,7 +437,7 @@
             label: '🎟️ Plans, Reports & Profile',
             keywords: ['subscri', 'plan', 'pric', 'report', 'analytic', 'profile', 'verif', 'setting', 'alert', 'notif', 'chat', 'overview', 'home'],
             reply: '**Subscription, Reports, Profile & Settings:**\n'
-                + '1. **Subscription** — Starter (`Free`), Growth (`₹2,499/mo`), Enterprise (`₹5,999/mo`) via Razorpay.\n'
+                + '1. **Subscription** — Event Management Free (`₹0/mo` · 1 event), Premium (`₹799/mo` · 5 events, Team Builder & budget planner), Pro (`₹1,999/mo` · 20 events, detailed reports & 10 seats) via Razorpay.\n'
                 + '2. **Reports** — View event analytics, pass revenue, and performance reports.\n'
                 + '3. **Profile & Verification** — Update organizer profile and upload verification documents.\n'
                 + '4. **Settings, Chat & Alerts** — Manage notifications, alerts, and account settings.\n'
@@ -521,9 +524,9 @@
             label: '⭐ Subscription',
             prompt: 'Tell me about Professional Dashboard subscription plans and billing.',
             reply: '**Professional Dashboard Subscription Plans:**\n'
-                + '• **Basic (Free)** — `₹0/mo`: Standard profile, up to `5 videos`, and `5 applications/mo`.\n'
-                + '• **Premium** — `₹199/mo`: Enhanced analytics, up to `20 videos`, and `25 applications/mo`.\n'
-                + '• **Pro Elite** — `₹399/mo`: Priority verified badge, up to `50 videos`, `unlimited applications`, and unlimited AI Audition Practice.\n\n'
+                + '• **Professional Free** — `₹0/mo`: Create profile, up to `5 portfolio uploads`, audition applications & calendar.\n'
+                + '• **Professional Premium** — `₹199/mo`: Up to `20 portfolio uploads`, AI Portfolio Builder, portfolio analytics & AI Audition Practice (`5/mo`).\n'
+                + '• **Professional Pro** — `₹399/mo`: Up to `50 portfolio uploads`, AI Audition Practice (`20/mo`), priority support & `500 wishlist items`.\n\n'
                 + 'Open **Plans & Billing** to upgrade via Razorpay, compare features, or download past **Invoice PDFs**.',
             view: 'plans',
             pageLabel: 'Open Plans & Billing →'
@@ -539,8 +542,16 @@
             pageLabel: 'Brand Direct Hire →',
             extraPages: [
                 { page: 'campaigns', label: 'Campaign Post →' },
+                { page: 'contracts', label: 'Contract with Professional →' },
                 { page: 'messages', label: 'Messages →' }
             ]
+        },
+        {
+            label: '📜 Contracts',
+            prompt: 'Summarize our contracts with professionals, statuses, deliverables, and expiration dates.',
+            mode: 'support',
+            page: 'contracts',
+            pageLabel: 'Contract with Professional →'
         },
         {
             label: '⌕ Creators & Wishlist',
@@ -554,35 +565,35 @@
             ]
         },
         {
-            label: '◈ Teams, Roles & Workflow',
-            prompt: 'How do team roles, permissions, step-by-step workflow, SOP rules, and team seats work?',
+            label: '◈ Teams, Roles & Squads',
+            prompt: 'How do Team Seats & Roles, Creator Squads, permissions, and SOP rules work?',
             mode: 'support',
             page: 'team-seats',
-            pageLabel: 'Teams →',
+            pageLabel: 'Team Seats & Roles →',
             extraPages: [
-                { page: 'team-builder', label: 'Team Builder →' }
+                { page: 'team-builder', label: 'Creator Squads →' }
             ]
         },
         {
-            label: '◷ Alerts & Company',
-            prompt: 'Tell me about our notifications, company profile, and promotional videos.',
+            label: '◷ Alerts & Promo Videos',
+            prompt: 'Tell me about Request & Alerts, company profile, and Promotional Videos.',
             mode: 'support',
             page: 'requests',
-            pageLabel: 'Notifications →',
+            pageLabel: 'Request & Alerts →',
             extraPages: [
-                { page: 'company', label: 'Company Profile →' }
+                { page: 'promo-videos', label: 'Promotional Videos →' },
+                { page: 'company', label: 'My Profile / Company →' }
             ]
         },
         {
-            label: '💳 Plans, Analytics & Support',
-            prompt: 'What is our current subscription plan, campaign analytics, and support SLA?',
+            label: '💳 Plans, Analytics & Billing',
+            prompt: 'What is our current subscription plan, campaign analytics, and GST billing?',
             mode: 'support',
             page: 'subscription',
             pageLabel: 'Subscription →',
             extraPages: [
                 { page: 'analytics', label: 'Analytics & Insights →' },
-                { page: 'support', label: 'Dedicated Support →' },
-                { page: 'billing', label: 'Payments & Invoices →' },
+                { page: 'billing', label: 'Billing & GST Invoices →' },
                 { page: 'overview', label: 'Dashboard →' }
             ]
         },
@@ -666,10 +677,13 @@
                 border-radius: 50%;
                 border: 2px solid rgba(255,255,255,0.85);
                 background: linear-gradient(135deg, #fff1f2 0%, #ffffff 100%);
-                cursor: pointer;
+                cursor: grab;
+                touch-action: none;
+                user-select: none;
                 box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24);
                 transition: transform 0.18s ease, box-shadow 0.18s ease;
             }
+            .ew-ai-fab.ew-ai-dragging { cursor: grabbing; transition: none; }
             .ew-ai-fab:hover {
                 transform: translateY(-3px) scale(1.05);
                 box-shadow: 0 16px 36px rgba(225, 29, 72, 0.30);
@@ -706,7 +720,11 @@
                 padding: 14px 16px;
                 background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
                 color: #ffffff;
+                cursor: grab;
+                touch-action: none;
+                user-select: none;
             }
+            .ew-ai-header.ew-ai-dragging { cursor: grabbing; }
             .ew-ai-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
             .ew-ai-avatar {
                 width: 34px;
@@ -1597,6 +1615,19 @@
                 return wrap;
             }
 
+            if (m.actionType === 'open_users_view' && m.usersView) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ew-ai-chip primary';
+                btn.textContent = m.usersPageLabel || 'Open Subscription →';
+                btn.addEventListener('click', () => {
+                    const nav = document.querySelector(`.ew-nav-item[data-view="${m.usersView}"], [data-view="${m.usersView}"]`);
+                    if (nav) nav.click();
+                });
+                wrap.appendChild(btn);
+                return wrap;
+            }
+
             if (m.actionType === 'open_about') {
                 const btn = document.createElement('button');
                 btn.type = 'button';
@@ -1688,6 +1719,72 @@
             } catch {}
         }
 
+        function matchCurrentDashboardPlanQuery(text) {
+            const lower = String(text || '').toLowerCase().trim();
+            const isPlanQuery = /\b(subscription|subscrib\w*|plans?|pricing|packages?|pass(?:es)?|tier|tiers)\b/i.test(lower);
+            if (!isPlanQuery) return null;
+
+            const dashPlanText = (dashName) => DASHBOARDS.find((d) => d.name === dashName)?.plans || '';
+
+            if (isBrandDashboard()) {
+                return {
+                    text: `**Brand Promotions Subscription Plans:**\n${dashPlanText('Brand Promotions')}`,
+                    actionType: 'open_brand_page',
+                    brandPage: 'subscription',
+                    brandPageLabel: 'Go to Subscription Plan →'
+                };
+            }
+            if (isCastingDashboard()) {
+                return {
+                    text: `**Casting Productions Subscription Passes:**\n${dashPlanText('Casting Productions')}`,
+                    actionType: 'open_casting_section',
+                    castingHref: '/passes.html',
+                    castingPageLabel: 'Go to Packages & Passes →'
+                };
+            }
+            if (isProfessionalDashboard()) {
+                return {
+                    text: `**Professionals Subscription Plans:**\n${dashPlanText('Professionals')}`,
+                    actionType: 'open_professional_view',
+                    proView: 'plans',
+                    proPageLabel: 'Go to Plans & Billing →'
+                };
+            }
+            if (isVendorDashboard()) {
+                return {
+                    text: `**Vendors Management Subscription Plans:**\n${dashPlanText('Vendors Management')}`,
+                    actionType: 'open_vendor_view',
+                    vendorView: 'subscription',
+                    vendorPageLabel: 'Go to Subscription →'
+                };
+            }
+            if (isEventDashboard()) {
+                return {
+                    text: `**Event Management Subscription Plans:**\n${dashPlanText('Event Management')}`,
+                    actionType: 'open_event_view',
+                    eventView: 'subscription',
+                    eventPageLabel: 'Go to Subscription →'
+                };
+            }
+            if (isInvestorDashboard()) {
+                return {
+                    text: `**Investors Subscription Plans:**\n${dashPlanText('Investors')}`,
+                    actionType: 'open_investor_view',
+                    investorClickSelector: '#side-upgrade-btn',
+                    investorPageLabel: 'Go to Upgrade / Plans →'
+                };
+            }
+            if (isUsersDashboard()) {
+                return {
+                    text: `**Users Subscription Plans:**\n${dashPlanText('Users')}`,
+                    actionType: 'open_users_view',
+                    usersView: 'subscription',
+                    usersPageLabel: 'Go to My Subscription →'
+                };
+            }
+            return null;
+        }
+
         async function submitMessage(rawText) {
             if (isLoading) return;
             const text = String(rawText ?? inputEl.value ?? '').trim();
@@ -1697,6 +1794,50 @@
             if (lower === 'services' || lower === 'service') {
                 inputEl.value = '';
                 handleQuickCategory('services');
+                return;
+            }
+            const dashPlanReply = matchCurrentDashboardPlanQuery(text);
+            if (dashPlanReply) {
+                inputEl.value = '';
+                inputEl.style.height = 'auto';
+                messages.push({ role: 'user', text, time: nowTime() });
+                messages.push({ ...dashPlanReply, time: nowTime() });
+                saveMessages();
+                renderMessages();
+                inputEl.focus();
+                return;
+            }
+            if (isProfessionalDashboard() && /\b(brand contract|contracts?|agreement|expir|sign)\b/i.test(lower)) {
+                inputEl.value = '';
+                inputEl.style.height = 'auto';
+                messages.push({ role: 'user', text, time: nowTime() });
+                try {
+                    const res = await fetch('/api/professional/brand-contracts', { credentials: 'same-origin' });
+                    const list = res.ok ? await res.json() : [];
+                    const summary = Array.isArray(list) && list.length
+                        ? list.slice(0, 6).map((c) => `• **${c.title}** (${c.brandName}) — Status: \`${c.status}\`, Deliverables: ${c.deliverables || 'N/A'}, Ends: ${c.endDate || 'TBD'}`).join('\n')
+                        : 'You have no Brand contracts assigned yet.';
+                    messages.push({
+                        role: 'model',
+                        text: `**Your Brand Contracts:**\n${summary}`,
+                        time: nowTime(),
+                        actionType: 'open_professional_view',
+                        proView: 'brand-contracts',
+                        proPageLabel: 'Open Brand Contracts →'
+                    });
+                } catch {
+                    messages.push({
+                        role: 'model',
+                        text: 'Open **Brand Contracts** to view your assigned contracts, deliverables, and e-signature status.',
+                        time: nowTime(),
+                        actionType: 'open_professional_view',
+                        proView: 'brand-contracts',
+                        proPageLabel: 'Open Brand Contracts →'
+                    });
+                }
+                saveMessages();
+                renderMessages();
+                inputEl.focus();
                 return;
             }
             if (lower === 'plans' || lower === 'plan') {
@@ -1894,6 +2035,119 @@
             }
         }
 
+        const FAB_POS_KEY = 'ew_ai_fab_pos_v1';
+        let fabDragged = false;
+
+        function clampPos(el, left, top) {
+            const margin = 8;
+            const maxLeft = Math.max(margin, window.innerWidth - el.offsetWidth - margin);
+            const maxTop = Math.max(margin, window.innerHeight - el.offsetHeight - margin);
+            return {
+                left: Math.min(Math.max(margin, left), maxLeft),
+                top: Math.min(Math.max(margin, top), maxTop)
+            };
+        }
+
+        function applyElementPosition(el, left, top) {
+            const pos = clampPos(el, left, top);
+            el.style.left = `${pos.left}px`;
+            el.style.top = `${pos.top}px`;
+            el.style.right = 'auto';
+            el.style.bottom = 'auto';
+            return pos;
+        }
+
+        function restoreFabPosition() {
+            try {
+                const raw = localStorage.getItem(FAB_POS_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (typeof saved?.left === 'number' && typeof saved?.top === 'number') {
+                    applyElementPosition(fab, saved.left, saved.top);
+                }
+            } catch {}
+        }
+
+        function positionPanelNearFab() {
+            if (panel.dataset.userMoved === '1') {
+                const rect = panel.getBoundingClientRect();
+                applyElementPosition(panel, rect.left, rect.top);
+                return;
+            }
+            const fabRect = fab.getBoundingClientRect();
+            const panelW = panel.offsetWidth || 410;
+            const panelH = panel.offsetHeight || 560;
+            let left = fabRect.right - panelW;
+            if (left < 8) left = fabRect.left;
+            let top = fabRect.top - panelH - 12;
+            if (top < 8) top = fabRect.bottom + 12;
+            applyElementPosition(panel, left, top);
+        }
+
+        function makeDraggable(targetEl, handleEl, { onDragEnd, ignoreSelector } = {}) {
+            let dragging = false;
+            let startX = 0, startY = 0, origLeft = 0, origTop = 0, moved = false;
+
+            handleEl.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0 && e.pointerType === 'mouse') return;
+                if (ignoreSelector && e.target.closest(ignoreSelector)) return;
+                const rect = targetEl.getBoundingClientRect();
+                dragging = true;
+                moved = false;
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = rect.left;
+                origTop = rect.top;
+                handleEl.classList.add('ew-ai-dragging');
+                handleEl.setPointerCapture?.(e.pointerId);
+            });
+
+            handleEl.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                if (!moved && Math.hypot(dx, dy) < 5) return;
+                moved = true;
+                applyElementPosition(targetEl, origLeft + dx, origTop + dy);
+            });
+
+            const finish = (e) => {
+                if (!dragging) return;
+                dragging = false;
+                handleEl.classList.remove('ew-ai-dragging');
+                handleEl.releasePointerCapture?.(e.pointerId);
+                if (moved && onDragEnd) onDragEnd(targetEl.getBoundingClientRect());
+            };
+            handleEl.addEventListener('pointerup', finish);
+            handleEl.addEventListener('pointercancel', finish);
+        }
+
+        restoreFabPosition();
+        makeDraggable(fab, fab, {
+            onDragEnd: (rect) => {
+                fabDragged = true;
+                try { localStorage.setItem(FAB_POS_KEY, JSON.stringify({ left: rect.left, top: rect.top })); } catch {}
+                if (isOpen && panel.dataset.userMoved !== '1') positionPanelNearFab();
+            }
+        });
+        const headerEl = panel.querySelector('.ew-ai-header');
+        if (headerEl) {
+            makeDraggable(panel, headerEl, {
+                ignoreSelector: 'button, a, input, textarea',
+                onDragEnd: () => { panel.dataset.userMoved = '1'; }
+            });
+        }
+        window.addEventListener('resize', () => {
+            if (fab.style.left) {
+                const r = fab.getBoundingClientRect();
+                applyElementPosition(fab, r.left, r.top);
+            }
+            if (isOpen) {
+                const pr = panel.getBoundingClientRect();
+                applyElementPosition(panel, pr.left, pr.top);
+            }
+        });
+
         function setOpen(next) {
             isOpen = next;
             panel.classList.toggle('open', isOpen);
@@ -1902,13 +2156,20 @@
                 clearStoredMessages();
                 renderMessages();
             } else {
+                positionPanelNearFab();
                 checkStatus();
                 renderMessages();
                 setTimeout(() => inputEl.focus(), 120);
             }
         }
 
-        fab.addEventListener('click', () => setOpen(!isOpen));
+        fab.addEventListener('click', () => {
+            if (fabDragged) {
+                fabDragged = false;
+                return;
+            }
+            setOpen(!isOpen);
+        });
         document.getElementById('ew-ai-close-btn').addEventListener('click', () => setOpen(false));
         document.getElementById('ew-ai-clear-btn').addEventListener('click', () => {
             if (isLoading) return;

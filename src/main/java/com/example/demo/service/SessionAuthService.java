@@ -25,6 +25,9 @@ public class SessionAuthService {
 
     private final UserAccountRepository userAccountRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.talentplatform.brand.service.WorkspaceJwtService workspaceJwtService;
+
     public SessionAuthService(UserAccountRepository userAccountRepository) {
         this.userAccountRepository = userAccountRepository;
     }
@@ -45,16 +48,33 @@ public class SessionAuthService {
 
     public java.util.Optional<UserAccount> getCurrentUser(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
-        if (session == null || session.getAttribute(SESSION_USER_ID) == null) {
-            return java.util.Optional.empty();
+        if (session != null && session.getAttribute(SESSION_USER_ID) != null) {
+            Long userId = (Long) session.getAttribute(SESSION_USER_ID);
+            return userAccountRepository.findById(userId).filter(u -> !u.isSuspended());
         }
-        Long userId = (Long) session.getAttribute(SESSION_USER_ID);
-        return userAccountRepository.findById(userId).filter(u -> !u.isSuspended());
+        return resolveBearerUser(request);
+    }
+
+    private java.util.Optional<UserAccount> resolveBearerUser(HttpServletRequest request) {
+        if (workspaceJwtService == null || request == null) return java.util.Optional.empty();
+        String auth = request.getHeader("Authorization");
+        if (auth == null || !auth.startsWith("Bearer ")) return java.util.Optional.empty();
+        return workspaceJwtService.parseUserId(auth.substring(7))
+                .flatMap(userAccountRepository::findById)
+                .filter(u -> !u.isSuspended());
     }
 
     public UserAccount requireUser(HttpServletRequest request, UserRole... allowedRoles) {
         HttpSession session = request.getSession(false);
         if (session == null) {
+            UserAccount bearerUser = resolveBearerUser(request).orElse(null);
+            if (bearerUser != null) {
+                if (allowedRoles != null && allowedRoles.length > 0 && Arrays.stream(allowedRoles).noneMatch(r -> r == bearerUser.getRole())) {
+                    validateUserStatus(bearerUser);
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied for role: " + bearerUser.getRole().getDisplayName());
+                }
+                return validateUserStatus(bearerUser);
+            }
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in first.");
         }
 

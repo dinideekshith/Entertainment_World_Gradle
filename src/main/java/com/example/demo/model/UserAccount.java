@@ -59,6 +59,12 @@ public class UserAccount {
     private String city;
 
     @Column(length = 500)
+    private String shippingAddress;
+
+    @Column(length = 20)
+    private String shippingPinCode;
+
+    @Column(length = 500)
     private String portfolioOrBio;
 
     // Document verification fields (Vendors / Event Management, Casting Productions, Brand Promotions)
@@ -225,6 +231,22 @@ public class UserAccount {
 
     public void setCity(String city) {
         this.city = city;
+    }
+
+    public String getShippingAddress() {
+        return shippingAddress;
+    }
+
+    public void setShippingAddress(String shippingAddress) {
+        this.shippingAddress = shippingAddress;
+    }
+
+    public String getShippingPinCode() {
+        return shippingPinCode;
+    }
+
+    public void setShippingPinCode(String shippingPinCode) {
+        this.shippingPinCode = shippingPinCode;
     }
 
     public String getPortfolioOrBio() {
