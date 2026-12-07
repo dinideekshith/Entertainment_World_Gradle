@@ -1,0 +1,200 @@
+/* ==========================================================================
+   Entertainment World — Brand Promotions Animated 3D Rocket Login
+   Clean White + Metallic Purple/Violet + Soft Pink Asymmetric Curved Panel
+   ========================================================================== */
+
+.ew-br-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: #ffffff;
+  position: relative;
+  overflow-x: hidden;
+}
+
+.ew-br-ambient {
+  position: fixed;
+  border-radius: 999px;
+  pointer-events: none;
+  filter: blur(70px);
+  z-index: 0;
+  opacity: 0.45;
+}
+.ew-br-ambient.is-1 { width: 380px; height: 380px; top: -110px; left: -90px; background: #ede9fe; }
+.ew-br-ambient.is-2 { width: 320px; height: 320px; bottom: -90px; right: -70px; background: #fce7f3; }
+
+.ew-br-card {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 1120px;
+  min-height: 670px;
+  background: #ffffff;
+  border-radius: 30px;
+  border: 1px solid rgba(109, 40, 217, 0.12);
+  box-shadow:
+    0 30px 75px rgba(76, 29, 149, 0.14),
+    0 8px 24px rgba(236, 72, 153, 0.08);
+  display: flex;
+  overflow: hidden;
+}
+
+/* Curved Asymmetric Sliding Purple Panel */
+.ew-br-purple-pane {
+  position: relative;
+  width: 50%;
+  flex-shrink: 0;
+  background: linear-gradient(145deg, #3b0764 0%, #5b21b6 45%, #7c3aed 78%, #be185d 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 32px 34px;
+  overflow: hidden;
+  transition:
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 760ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 20;
+}
+
+/* Welcome state: Purple panel on right with curved left edge */
+.ew-br-card[data-stage='welcome'] .ew-br-purple-pane {
+  order: 2;
+  border-top-left-radius: 96px;
+  border-bottom-left-radius: 46px;
+}
+.ew-br-card[data-stage='welcome'] .ew-br-form-pane {
+  order: 1;
+}
+
+/* Auth state: Purple panel slides left with curved right edge */
+.ew-br-card[data-stage='auth'] .ew-br-purple-pane {
+  order: 1;
+  border-top-right-radius: 96px;
+  border-bottom-right-radius: 46px;
+  animation: ewBrPanelSlideIn 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ew-br-card[data-stage='auth'] .ew-br-form-pane {
+  order: 2;
+}
+
+@keyframes ewBrPanelSlideIn {
+  0% { transform: translateX(14%); opacity: 0.92; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+.ew-br-form-pane {
+  width: 50%;
+  flex-shrink: 0;
+  padding: 32px 38px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #ffffff;
+  position: relative;
+  z-index: 15;
+  overflow-y: auto;
+  max-height: 760px;
+}
+
+@keyframes ewBrFadeSlideUp {
+  0% { opacity: 0; transform: translate3d(20px, 10px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.ew-br-reveal {
+  animation: ewBrFadeSlideUp 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 3D Rocket Float & Diagonal Flight Animations */
+@keyframes ewRocketFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+  50% { transform: translate3d(0, -14px, 0) rotate(2deg); }
+}
+
+@keyframes ewCloudDrift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(14px, -6px, 0); }
+}
+
+@keyframes ewStarTwinkle {
+  0%, 100% { opacity: 0.45; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+@keyframes ewExhaustPulse {
+  0%, 100% { transform: scaleY(0.92) scaleX(0.96); opacity: 0.85; }
+  50% { transform: scaleY(1.14) scaleX(1.06); opacity: 1; }
+}
+
+.ew-rocket-actor {
+  position: relative;
+  transform-origin: center center;
+  transition: transform 950ms cubic-bezier(0.32, 0.08, 0.24, 1), opacity 850ms ease;
+  will-change: transform, opacity;
+}
+
+.ew-rocket-actor.is-floating {
+  animation: ewRocketFloat 3.6s ease-in-out infinite;
+}
+
+.ew-rocket-actor.is-launching {
+  animation: none;
+  transform: translate3d(145%, -75%, 0) rotate(-18deg) scale(1.14);
+  opacity: 0;
+}
+
+.ew-rocket-exhaust {
+  transform-origin: center top;
+  animation: ewExhaustPulse 0.45s ease-in-out infinite;
+}
+
+.ew-rocket-actor.is-launching .ew-rocket-exhaust {
+  transform: scaleY(1.9) scaleX(1.35);
+  filter: drop-shadow(0 0 22px #f472b6) drop-shadow(0 0 36px #c084fc);
+}
+
+.ew-rocket-trail {
+  position: absolute;
+  left: 10%;
+  top: 56%;
+  width: 220px;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, rgba(244, 114, 182, 0.75) 55%, rgba(255, 255, 255, 0.95) 100%);
+  filter: blur(4px);
+  transform: rotate(-26deg) scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease;
+}
+.ew-rocket-trail.is-active {
+  transform: rotate(-26deg) scaleX(1.35);
+  opacity: 1;
+}
+
+@media (max-width: 960px) {
+  .ew-br-card {
+    flex-direction: column;
+    min-height: auto;
+    border-radius: 24px;
+  }
+  .ew-br-purple-pane,
+  .ew-br-form-pane {
+    width: 100%;
+    max-height: none;
+  }
+  .ew-br-card[data-stage='welcome'] .ew-br-purple-pane,
+  .ew-br-card[data-stage='auth'] .ew-br-purple-pane {
+    order: 1;
+    border-radius: 0 0 40px 40px;
+    padding: 24px 20px;
+  }
+  .ew-br-card[data-stage='welcome'] .ew-br-form-pane,
+  .ew-br-card[data-stage='auth'] .ew-br-form-pane {
+    order: 2;
+    padding: 24px 20px;
+  }
+}

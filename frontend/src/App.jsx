@@ -8,6 +8,7 @@ import StatsAndTestimonials from './components/StatsAndTestimonials';
 import { ContactModal, Footer, PortalModal } from './components/FooterAndModals';
 import UnifiedRopeBackground from './components/UnifiedRopeBackground';
 import EventManagementLogin from './pages/EventManagementLogin';
+import BrandPromotionsLogin from './pages/BrandPromotionsLogin';
 
 function HomePage() {
   const [portalMode, setPortalMode] = useState(null);
@@ -39,6 +40,8 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/events-login" element={<EventManagementLogin />} />
         <Route path="/events-login.html" element={<EventManagementLogin />} />
+        <Route path="/brands-login" element={<BrandPromotionsLogin />} />
+        <Route path="/brands-login.html" element={<BrandPromotionsLogin />} />
       </Routes>
     </BrowserRouter>
   );

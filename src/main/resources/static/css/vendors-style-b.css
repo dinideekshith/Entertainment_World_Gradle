@@ -1,0 +1,150 @@
+/* ==========================================================================
+   Entertainment World — Vendors Dashboard Style B (Warm Cream & Crimson)
+   Preserves Moving 3D Rope & Stars Background + Outfit Typography
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap');
+
+html,
+body {
+    background: #fffaf5 !important;
+    font-family: 'Outfit', system-ui, -apple-system, sans-serif !important;
+    color: #0b132b !important;
+}
+
+#ew-rope-stars-canvas {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    z-index: 0 !important;
+    pointer-events: none !important;
+}
+
+/* Crisp Frosted Topbar with Dark-Contrast Nav Links */
+.ew-topbar {
+    background: rgba(255, 255, 255, 0.90) !important;
+    backdrop-filter: blur(14px) !important;
+    border-bottom: 1px solid rgba(185, 28, 28, 0.14) !important;
+    box-shadow: 0 6px 24px rgba(139, 26, 26, 0.06) !important;
+}
+
+.ew-brand {
+    color: #8b1a1a !important;
+    font-weight: 800 !important;
+}
+
+.ew-brand-sub {
+    color: #dc2626 !important;
+    font-weight: 800 !important;
+}
+
+.ew-topbar-link {
+    color: #1e293b !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+.ew-topbar-link:hover,
+.ew-topbar-link.is-active {
+    color: #991b1b !important;
+    background: #fef2f2 !important;
+    border-radius: 999px;
+}
+
+.ew-logout-btn,
+#logout-btn {
+    background: linear-gradient(135deg, #991b1b 0%, #dc2626 55%, #f59e0b 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: 0 8px 20px rgba(185, 28, 28, 0.24) !important;
+}
+
+/* Dock Sidebar Cleanly on Left & Keep Content Full-Width */
+.ew-shell,
+.ew-layout {
+    position: relative;
+    z-index: 2;
+}
+
+@media (min-width: 1024px) {
+    .ew-layout {
+        display: flex !important;
+        flex-direction: row-reverse !important;
+        align-items: flex-start !important;
+        gap: 22px !important;
+    }
+    .ew-sidebar {
+        position: sticky !important;
+        top: 86px !important;
+        width: 256px !important;
+        flex-shrink: 0 !important;
+        background: rgba(255, 255, 255, 0.88) !important;
+        backdrop-filter: blur(14px) !important;
+        border: 1px solid rgba(185, 28, 28, 0.14) !important;
+        border-radius: 22px !important;
+        box-shadow: 0 18px 42px rgba(139, 26, 26, 0.08) !important;
+    }
+    .ew-main {
+        flex: 1 !important;
+        min-width: 0 !important;
+    }
+}
+
+.ew-nav-link.is-active,
+.ew-nav-item.is-active,
+.ew-sidebar a.active,
+.ew-sidebar button.active {
+    background: linear-gradient(135deg, #991b1b 0%, #dc2626 55%, #f59e0b 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 20px rgba(185, 28, 28, 0.25) !important;
+}
+
+/* Warm Cream & Crimson Hero Cards */
+.ew-pass-strip,
+.ew-hero-card {
+    background: linear-gradient(135deg, rgba(253, 243, 231, 0.94), rgba(246, 226, 204, 0.94)) !important;
+    backdrop-filter: blur(14px) !important;
+    border: 1px solid rgba(185, 28, 28, 0.18) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 18px 44px rgba(139, 26, 26, 0.09) !important;
+}
+
+.ew-hero-title {
+    color: #8b1a1a !important;
+    font-weight: 800 !important;
+}
+
+/* Crimson Top-Accented KPI Cards */
+.ew-kpi,
+.vp-kpi-card,
+.mc-kpi-card,
+.ew-kpi-card {
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(12px) !important;
+    border: 1px solid rgba(185, 28, 28, 0.14) !important;
+    border-top: 3px solid #dc2626 !important;
+    border-radius: 18px !important;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* Frosted Glass Bento Panels */
+.ew-card,
+.vp-panel,
+.mc-panel,
+.vp-quick-card {
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(12px) !important;
+    border: 1px solid rgba(185, 28, 28, 0.14) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.05) !important;
+}
+
+.btn-primary,
+.vp-btn-primary,
+.cta-glow-btn {
+    background: linear-gradient(135deg, #991b1b 0%, #dc2626 55%, #f59e0b 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: 0 8px 20px rgba(185, 28, 28, 0.24) !important;
+}
