@@ -1,10 +1,12 @@
 package com.example.demo;
 
+import com.example.demo.model.ProductionCoordinationRequest;
 import com.example.demo.model.SubscriptionPlan;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.model.UserSubscription;
 import com.example.demo.model.VerificationStatus;
+import com.example.demo.repository.ProductionCoordinationRequestRepository;
 import com.example.demo.repository.SubscriptionPlanRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.repository.UserSubscriptionRepository;
@@ -63,6 +65,9 @@ class EventPhotosPropagationIntegrationTest {
 
     @Autowired
     private UserSubscriptionRepository userSubscriptionRepository;
+
+    @Autowired
+    private ProductionCoordinationRequestRepository coordRequestRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -451,5 +456,243 @@ class EventPhotosPropagationIntegrationTest {
                         .session(castSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.works[?(@.workId==" + hostedEventId + ")].customerUpdateInfo.foodHospitality", hasItem("Welcome drink, tea/coffee, lunch included")));
+
+        // 6. Custom Request Type, Location Type (EVENT_OWN_LOCATION & OUR_LAND), 12-hr cancel restriction & delete
+        mockMvc.perform(post("/api/dashboard/event-coordination/requests")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectId + ",\"eventManagerUserId\":" + org.getId() + ",\"eventId\":" + hostedEventId + ",\"requestType\":\"Drone Aerial Unit\",\"locationType\":\"OUR_LAND\",\"location\":\"\",\"venueRequirements\":\"Open ground\",\"requireHostedEvent\":true}"))
+                .andExpect(status().isBadRequest());
+
+        MvcResult customReqRes = mockMvc.perform(post("/api/dashboard/event-coordination/requests")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectId + ",\"eventManagerUserId\":" + org.getId() + ",\"eventId\":" + hostedEventId + ",\"requestType\":\"Drone Aerial Unit\",\"locationType\":\"EVENT_OWN_LOCATION\",\"venueRequirements\":\"Need hosted venue location\",\"requireHostedEvent\":true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.requestType").value("Drone Aerial Unit"))
+                .andExpect(jsonPath("$.locationType").value("EVENT_OWN_LOCATION"))
+                .andExpect(jsonPath("$.canCancel").value(true))
+                .andReturn();
+        long customReqId = objectMapper.readTree(customReqRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Accept and cancel within 12 hours -> succeeds
+        mockMvc.perform(post("/api/organizer/casting-requests/" + customReqId + "/respond")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"ACCEPTED\",\"responseNote\":\"Accepted\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.canCancel").value(true));
+
+        mockMvc.perform(post("/api/organizer/casting-requests/" + customReqId + "/cancel")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"responseNote\":\"Schedule clash\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.canCancel").value(false));
+
+        // Original request aged > 12 hours -> cannot cancel
+        ProductionCoordinationRequest agedReq = coordRequestRepository.findById(reqId).orElseThrow();
+        agedReq.setCreatedAt(LocalDateTime.now().minusHours(13));
+        agedReq.setUpdatedAt(LocalDateTime.now().minusHours(13));
+        coordRequestRepository.saveAndFlush(agedReq);
+
+        mockMvc.perform(get("/api/organizer/casting-requests").session(orgSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + reqId + ")].canCancel", hasItem(false)));
+
+        mockMvc.perform(post("/api/organizer/casting-requests/" + reqId + "/cancel")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"responseNote\":\"Too late\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Post a coordination message then delete request -> cleans up messages and deletes request
+        mockMvc.perform(post("/api/organizer/casting-requests/" + customReqId + "/messages")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"messageText\":\"Please check updated schedule\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/organizer/casting-requests/" + customReqId).session(orgSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value(true));
+
+        mockMvc.perform(get("/api/organizer/casting-requests").session(orgSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + customReqId + ")]", empty()));
+    }
+
+    @Test
+    void castingCoordinationSlotCompletionAndAutoExpiryLifecycle() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(wac).build();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        UserAccount org = ensureApprovedUser("Slot Events " + suffix, "slotev-" + suffix + "@ew.com", "Pass@123", UserRole.EVENT_MANAGEMENT);
+
+        CastingCompany studioA = new CastingCompany();
+        studioA.setRepresentativeName("Lead A " + suffix);
+        studioA.setCompanyName("Studio A " + suffix);
+        studioA.setCompanyLogoPath("/images/default-studio.png");
+        studioA.setCompanyEmail("casta-" + suffix + "@ew.com");
+        studioA.setContactNumber("+91 9820012350");
+        studioA.setPasswordHash("unused");
+        studioA.setCompanyAddress("Bandra");
+        studioA.setCity("Hyderabad");
+        studioA.setState("Telangana");
+        studioA.setCountry("India");
+        studioA.setCompanyDescription("Studio A");
+        studioA.setAccountStatus("Approved");
+        studioA.setAccountSuspension("Active");
+        studioA.setSubscriptionActive(true);
+        studioA.setSubscriptionExpiry(LocalDate.now().plusMonths(3));
+        studioA = castingCompanyRepository.save(studioA);
+
+        CastingCompany studioB = new CastingCompany();
+        studioB.setRepresentativeName("Lead B " + suffix);
+        studioB.setCompanyName("Studio B " + suffix);
+        studioB.setCompanyLogoPath("/images/default-studio.png");
+        studioB.setCompanyEmail("castb-" + suffix + "@ew.com");
+        studioB.setContactNumber("+91 9820012351");
+        studioB.setPasswordHash("unused");
+        studioB.setCompanyAddress("Jubilee Hills");
+        studioB.setCity("Hyderabad");
+        studioB.setState("Telangana");
+        studioB.setCountry("India");
+        studioB.setCompanyDescription("Studio B");
+        studioB.setAccountStatus("Approved");
+        studioB.setAccountSuspension("Active");
+        studioB.setSubscriptionActive(true);
+        studioB.setSubscriptionExpiry(LocalDate.now().plusMonths(3));
+        studioB = castingCompanyRepository.save(studioB);
+
+        MockHttpSession orgSession = loginAs(mockMvc, "/api/auth/events/login", org.getEmail(), "Pass@123");
+        MockHttpSession castASession = new MockHttpSession();
+        castASession.setAttribute(SessionAuthHelper.SESSION_ROLE, SessionAuthHelper.ROLE_COMPANY);
+        castASession.setAttribute(SessionAuthHelper.SESSION_USER_ID, studioA.getId());
+        MockHttpSession castBSession = new MockHttpSession();
+        castBSession.setAttribute(SessionAuthHelper.SESSION_ROLE, SessionAuthHelper.ROLE_COMPANY);
+        castBSession.setAttribute(SessionAuthHelper.SESSION_USER_ID, studioB.getId());
+
+        MvcResult projARes = mockMvc.perform(multipart("/api/dashboard/projects")
+                        .session(castASession)
+                        .param("projectTitle", "Slot Movie A " + suffix)
+                        .param("projectType", "Feature Film")
+                        .param("productionHouseName", studioA.getCompanyName())
+                        .param("castingCompanyName", studioA.getCompanyName())
+                        .param("projectDetails", "Shoot A")
+                        .param("projectLanguage", "Telugu")
+                        .param("projectStage", "Pre-production")
+                        .param("targetCategory", "Actor")
+                        .param("status", "ACTIVE"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectAId = objectMapper.readTree(projARes.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult projBRes = mockMvc.perform(multipart("/api/dashboard/projects")
+                        .session(castBSession)
+                        .param("projectTitle", "Slot Movie B " + suffix)
+                        .param("projectType", "Short Film")
+                        .param("productionHouseName", studioB.getCompanyName())
+                        .param("castingCompanyName", studioB.getCompanyName())
+                        .param("projectDetails", "Shoot B")
+                        .param("projectLanguage", "Telugu")
+                        .param("projectStage", "Pre-production")
+                        .param("targetCategory", "Actor")
+                        .param("status", "ACTIVE"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectBId = objectMapper.readTree(projBRes.getResponse().getContentAsString()).get("id").asLong();
+
+        LocalDate slotStart = LocalDate.now().plusDays(10);
+        LocalDate slotEnd = LocalDate.now().plusDays(15);
+        MvcResult evRes = mockMvc.perform(post("/api/events")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventName\":\"Open Land " + suffix + "\",\"eventType\":\"land\",\"city\":\"Hyderabad\",\"eventDate\":\"" + slotStart + "\",\"expectedGuests\":200,\"budget\":100000,\"status\":\"PUBLISHED\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long hostedEventId = objectMapper.readTree(evRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 1. Studio A books 10th to 15th and Event Manager accepts it
+        MvcResult reqARes = mockMvc.perform(post("/api/dashboard/event-coordination/requests")
+                        .session(castASession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectAId + ",\"eventManagerUserId\":" + org.getId() + ",\"eventId\":" + hostedEventId + ",\"requestType\":\"Shooting Arrangement\",\"locationType\":\"EVENT_OWN_LOCATION\",\"shootingStartDate\":\"" + slotStart + "\",\"shootingEndDate\":\"" + slotEnd + "\",\"venueRequirements\":\"Plain land\",\"requireHostedEvent\":true}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long reqAId = objectMapper.readTree(reqARes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/organizer/casting-requests/" + reqAId + "/respond")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"ACCEPTED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        // Hosted events shows active booked slot
+        mockMvc.perform(get("/api/dashboard/event-coordination/hosted-events")
+                        .param("companyUserId", String.valueOf(org.getId()))
+                        .session(castBSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.eventId==" + hostedEventId + ")].hasActiveBookings", hasItem(true)))
+                .andExpect(jsonPath("$[?(@.eventId==" + hostedEventId + ")].bookedSlots[0].startDate", hasItem(slotStart.toString())))
+                .andExpect(jsonPath("$[?(@.eventId==" + hostedEventId + ")].bookedSlots[0].endDate", hasItem(slotEnd.toString())));
+
+        // 2. Studio B cannot book overlapping dates (13th to 14th) while Studio A's booking is ACCEPTED
+        LocalDate midStart = LocalDate.now().plusDays(13);
+        LocalDate midEnd = LocalDate.now().plusDays(14);
+        mockMvc.perform(post("/api/dashboard/event-coordination/requests")
+                        .session(castBSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectBId + ",\"eventManagerUserId\":" + org.getId() + ",\"eventId\":" + hostedEventId + ",\"requestType\":\"Shooting Arrangement\",\"locationType\":\"EVENT_OWN_LOCATION\",\"shootingStartDate\":\"" + midStart + "\",\"shootingEndDate\":\"" + midEnd + "\",\"venueRequirements\":\"Need same venue\",\"requireHostedEvent\":true}"))
+                .andExpect(status().isConflict());
+
+        // 3. Event Manager presses Completed early -> status becomes COMPLETED and slot opens up
+        mockMvc.perform(post("/api/organizer/casting-requests/" + reqAId + "/complete")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.autoCompleted").value(false))
+                .andExpect(jsonPath("$.slotReleased").value(true));
+
+        // 4. Now Studio B CAN book that same slot (13th to 15th) and Event Manager can accept it
+        MvcResult reqBRes = mockMvc.perform(post("/api/dashboard/event-coordination/requests")
+                        .session(castBSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectBId + ",\"eventManagerUserId\":" + org.getId() + ",\"eventId\":" + hostedEventId + ",\"requestType\":\"Shooting Arrangement\",\"locationType\":\"EVENT_OWN_LOCATION\",\"shootingStartDate\":\"" + midStart + "\",\"shootingEndDate\":\"" + slotEnd + "\",\"venueRequirements\":\"Now available\",\"requireHostedEvent\":true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn();
+        long reqBId = objectMapper.readTree(reqBRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/organizer/casting-requests/" + reqBId + "/respond")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"ACCEPTED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        // 5. If owner does NOT press Completed and end date expires -> auto-completes to COMPLETED
+        ProductionCoordinationRequest expiredReq = coordRequestRepository.findById(reqBId).orElseThrow();
+        expiredReq.setShootingStartDate(LocalDate.now().minusDays(4));
+        expiredReq.setShootingEndDate(LocalDate.now().minusDays(1));
+        coordRequestRepository.saveAndFlush(expiredReq);
+
+        mockMvc.perform(get("/api/organizer/casting-requests").session(orgSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + reqBId + ")].status", hasItem("COMPLETED")))
+                .andExpect(jsonPath("$[?(@.id==" + reqBId + ")].autoCompleted", hasItem(true)))
+                .andExpect(jsonPath("$[?(@.id==" + reqBId + ")].slotReleased", hasItem(true)));
+
+        // Slot is once again free for anyone to book
+        mockMvc.perform(get("/api/dashboard/event-coordination/hosted-events")
+                        .param("companyUserId", String.valueOf(org.getId()))
+                        .session(castASession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.eventId==" + hostedEventId + ")].hasActiveBookings", hasItem(false)));
     }
 }

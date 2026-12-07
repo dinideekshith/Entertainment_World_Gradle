@@ -540,18 +540,34 @@
             <select name="projectId" class="form-select" required>${optionsHtml(false)}</select>
           </div>
           <div>
-            <label class="form-label">Request Type *</label>
-            <select name="requestType" class="form-select">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+              <label class="form-label" style="margin-bottom:0;">Request Type *</label>
+              <button type="button" id="ev-custom-type-btn" class="btn btn-outline-dark btn-sm" style="padding:2px 8px; font-size:0.74rem; line-height:1.2;" title="Enter a custom request type">+ Custom</button>
+            </div>
+            <select id="ev-request-type-select" name="requestType" class="form-select">
               <option>Shooting Arrangement</option>
               <option>Venue Arrangement</option>
               <option>Production Meeting</option>
               <option>Full Event Support</option>
+              <option value="__CUSTOM__">Custom (Enter your own)...</option>
             </select>
+            <input type="text" id="ev-request-type-custom" class="form-control" maxlength="80" placeholder="Enter custom request type..." style="display:none;">
           </div>
           <div>
-            <label class="form-label">Shooting / Coordination Location</label>
-            <input name="location" class="form-control" value="${esc(presetEvent?.city || '')}" placeholder="e.g. Mumbai Film City">
+            <label class="form-label">Location Type *</label>
+            <select id="ev-location-type-select" name="locationType" class="form-select" required>
+              <option value="EVENT_OWN_LOCATION">Your Event Own Location</option>
+              <option value="OUR_LAND">Our Land</option>
+            </select>
           </div>
+          <div id="ev-loc-event-own-box" style="grid-column:span 2; padding:10px 12px; background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; font-size:0.84rem; color:#92400E;">
+            📍 <strong>Your Event Own Location:</strong> <span id="ev-loc-event-own-text">This request will ask Event Manager (<strong>${esc(targetCompanyName)}</strong>) to share their event location details${presetEvent?.city ? ` (${esc(presetEvent.city)})` : ''}.</span>
+          </div>
+          <div id="ev-loc-our-land-wrap" style="grid-column:span 2; display:none;">
+            <label class="form-label">Casting Company Decided Location *</label>
+            <input id="ev-location-input" name="location" class="form-control" maxlength="180" placeholder="Enter your casting company's decided location (e.g. Mumbai Film City, Studio 4)">
+          </div>
+          <div id="ev-booked-slots-banner" style="grid-column:span 2; padding:8px 10px; border-radius:8px; font-size:0.8rem; display:none;"></div>
           <div>
             <label class="form-label">Shooting Start Date</label>
             <input type="date" name="shootingStartDate" class="form-control" value="${esc(presetEvent?.eventDate || '')}">
@@ -582,15 +598,145 @@
           </div>
         </form>`;
       document.getElementById('artist-modal').classList.add('open');
+
+      const reqTypeSelect = document.getElementById('ev-request-type-select');
+      const reqTypeCustomInput = document.getElementById('ev-request-type-custom');
+      const reqTypeToggleBtn = document.getElementById('ev-custom-type-btn');
+      let isCustomRequestType = false;
+
+      const setCustomRequestTypeMode = (enableCustom) => {
+        isCustomRequestType = Boolean(enableCustom);
+        if (isCustomRequestType) {
+          reqTypeSelect.style.display = 'none';
+          reqTypeSelect.value = '__CUSTOM__';
+          reqTypeCustomInput.style.display = '';
+          reqTypeCustomInput.required = true;
+          reqTypeToggleBtn.textContent = '← Presets';
+          reqTypeToggleBtn.title = 'Switch back to preset request types';
+          reqTypeCustomInput.focus();
+        } else {
+          reqTypeCustomInput.style.display = 'none';
+          reqTypeCustomInput.required = false;
+          reqTypeCustomInput.value = '';
+          reqTypeSelect.style.display = '';
+          if (reqTypeSelect.value === '__CUSTOM__') {
+            reqTypeSelect.value = 'Shooting Arrangement';
+          }
+          reqTypeToggleBtn.textContent = '+ Custom';
+          reqTypeToggleBtn.title = 'Enter a custom request type';
+        }
+      };
+
+      reqTypeToggleBtn.addEventListener('click', () => setCustomRequestTypeMode(!isCustomRequestType));
+      reqTypeSelect.addEventListener('change', () => {
+        if (reqTypeSelect.value === '__CUSTOM__') {
+          setCustomRequestTypeMode(true);
+        }
+      });
+
+      const locTypeSelect = document.getElementById('ev-location-type-select');
+      const locEventOwnBox = document.getElementById('ev-loc-event-own-box');
+      const locEventOwnText = document.getElementById('ev-loc-event-own-text');
+      const locOurLandWrap = document.getElementById('ev-loc-our-land-wrap');
+      const locDecidedInput = document.getElementById('ev-location-input');
+      const eventIdSelect = document.querySelector('#ev-coord-form select[name="eventId"]');
+      const bookedSlotsBanner = document.getElementById('ev-booked-slots-banner');
+
+      const getSelectedHostedEvent = () => presetEvent || availableEvents.find(x => String(x.eventId) === String(eventIdSelect?.value || ''));
+
+      const renderBookedSlotsBanner = () => {
+        if (!bookedSlotsBanner) return;
+        const selectedEv = getSelectedHostedEvent();
+        const slots = Array.isArray(selectedEv?.bookedSlots) ? selectedEv.bookedSlots : [];
+        if (slots.length) {
+          bookedSlotsBanner.style.display = '';
+          bookedSlotsBanner.style.background = '#FFF7ED';
+          bookedSlotsBanner.style.border = '1px solid #FED7AA';
+          bookedSlotsBanner.style.color = '#9A3412';
+          bookedSlotsBanner.innerHTML = `🔒 <strong>Currently Booked Slots:</strong> ${slots.map(s => `${esc(s.startDate)} → ${esc(s.endDate)}`).join(' · ')} <span style="display:block;font-size:0.74rem;margin-top:2px;">Choose dates outside these slots (or wait until marked Completed).</span>`;
+        } else if (selectedEv) {
+          bookedSlotsBanner.style.display = '';
+          bookedSlotsBanner.style.background = '#ECFDF5';
+          bookedSlotsBanner.style.border = '1px solid #A7F3D0';
+          bookedSlotsBanner.style.color = '#065F46';
+          bookedSlotsBanner.innerHTML = `✅ <strong>Slot Available:</strong> No active bookings currently block dates for this hosted event.`;
+        } else {
+          bookedSlotsBanner.style.display = 'none';
+        }
+      };
+
+      const updateEventOwnLocationPrompt = () => {
+        const selectedEv = getSelectedHostedEvent();
+        const cityNote = selectedEv?.city ? ` (${esc(selectedEv.city)})` : '';
+        locEventOwnText.innerHTML = `This request will ask Event Manager (<strong>${esc(targetCompanyName)}</strong>) to share their event location details${cityNote}.`;
+        renderBookedSlotsBanner();
+      };
+
+      const syncLocationTypeUI = (focusInput = false) => {
+        const isOurLand = locTypeSelect.value === 'OUR_LAND';
+        if (isOurLand) {
+          locEventOwnBox.style.display = 'none';
+          locOurLandWrap.style.display = '';
+          locDecidedInput.required = true;
+          if (focusInput) locDecidedInput.focus();
+        } else {
+          locOurLandWrap.style.display = 'none';
+          locDecidedInput.required = false;
+          locEventOwnBox.style.display = '';
+          updateEventOwnLocationPrompt();
+        }
+      };
+
+      locTypeSelect.addEventListener('change', () => syncLocationTypeUI(true));
+      eventIdSelect?.addEventListener('change', updateEventOwnLocationPrompt);
+      syncLocationTypeUI(false);
+
       document.getElementById('ev-coord-form').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const payload = Object.fromEntries(new FormData(ev.target).entries());
+        if (isCustomRequestType || payload.requestType === '__CUSTOM__') {
+          const customType = reqTypeCustomInput.value.trim();
+          if (!customType) {
+            EW.toast('Please enter a custom request type.', 'error');
+            reqTypeCustomInput.focus();
+            return;
+          }
+          payload.requestType = customType;
+        }
+        payload.locationType = locTypeSelect.value;
+        if (payload.locationType === 'OUR_LAND') {
+          const decidedLoc = locDecidedInput.value.trim();
+          if (!decidedLoc) {
+            EW.toast("Please enter your casting company's decided location.", 'error');
+            locDecidedInput.focus();
+            return;
+          }
+          payload.location = decidedLoc;
+        } else {
+          const selectedEv = presetEvent || availableEvents.find(x => Number(x.eventId) === Number(payload.eventId));
+          payload.location = selectedEv?.city
+            ? `${selectedEv.city} — Requested Event Manager to share location`
+            : 'Requested Event Manager to share location';
+        }
         payload.eventManagerUserId = Number(targetManagerId);
         payload.projectId = Number(payload.projectId);
         payload.eventId = Number(payload.eventId);
         payload.requireHostedEvent = true;
         if (!payload.eventId) {
           EW.toast('Please select a hosted event first.', 'error');
+          return;
+        }
+        const selectedEv = getSelectedHostedEvent();
+        const reqStart = payload.shootingStartDate || selectedEv?.eventDate || '';
+        const reqEnd = payload.shootingEndDate || reqStart;
+        if (reqStart && reqEnd && reqEnd < reqStart) {
+          EW.toast('Shooting End Date cannot be before Shooting Start Date.', 'error');
+          return;
+        }
+        const activeSlots = Array.isArray(selectedEv?.bookedSlots) ? selectedEv.bookedSlots : [];
+        const conflictSlot = reqStart ? activeSlots.find(s => reqEnd >= s.startDate && s.endDate >= reqStart) : null;
+        if (conflictSlot) {
+          EW.toast(`This slot is already booked (${conflictSlot.startDate} → ${conflictSlot.endDate}). Choose other dates or wait until it is marked Completed.`, 'error');
           return;
         }
         try {
@@ -657,6 +803,9 @@
         <div style="font-size:0.8rem; color:var(--text-muted);">📍 ${esc(ev.city || 'India')} · 📅 ${esc(ev.eventDate || 'TBD')} · 👥 ${ev.expectedGuests || 0} Guests</div>
         <div style="font-size:0.8rem;">Hosted by <strong>${esc(ev.companyName)}</strong> <span style="color:#B45309;">(★ ${Number(ev.avgRating || 0).toFixed(1)})</span></div>
         ${ev.description ? `<div style="font-size:0.78rem; color:var(--text-muted);">${esc(ev.description).slice(0, 110)}</div>` : ''}
+        ${Array.isArray(ev.bookedSlots) && ev.bookedSlots.length
+          ? `<div style="font-size:0.74rem; color:#9A3412; background:#FFF7ED; border:1px solid #FED7AA; border-radius:8px; padding:4px 8px; font-weight:600;">🔒 Booked Slots: ${ev.bookedSlots.map(s => `${esc(s.startDate)} → ${esc(s.endDate)}`).join(', ')}</div>`
+          : `<div style="font-size:0.74rem; color:#065F46; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; padding:4px 8px; font-weight:600;">✅ Slot Available for Booking</div>`}
         ${ev.customerUpdateInfo?.hasInfo ? `<div style="font-size:0.74rem; color:#065F46; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; padding:4px 8px; font-weight:600;">📋 Facilities &amp; Customer Info Updated ✓</div>` : ''}
         <div style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
           <button type="button" class="btn btn-outline-dark btn-sm ev-about-event-btn" data-event-id="${ev.eventId}" style="flex:1;">About Event</button>
@@ -732,7 +881,7 @@
                 ${requests.map(r => `
                   <tr>
                     <td class="mono">${esc(r.requestCode)}</td>
-                    <td><strong>${esc(r.projectTitle)}</strong><br><small>${esc(r.location)}</small></td>
+                    <td><strong>${esc(r.projectTitle)}</strong>${r.locationType === 'OUR_LAND' ? ' <span class="badge badge-neutral" style="font-size:0.68rem;">Our Land</span>' : (r.locationType === 'EVENT_OWN_LOCATION' ? ' <span class="badge badge-showcase" style="font-size:0.68rem;">Event Own Location</span>' : '')}<br><small>${esc(r.location)}</small></td>
                     <td>${r.hostedEventName ? `<strong>${esc(r.hostedEventName)}</strong><br><small>${esc(r.hostedEventType || '')} · ${esc(r.hostedEventDate || '')}</small>` : '<span style="color:var(--text-muted);">—</span>'}</td>
                     <td>${esc(r.eventManagerOrg)}<br><small>${esc(r.eventManagerName)}</small></td>
                     <td>${esc(r.requestType)}<br><small>${esc(r.shootingStartDate || 'TBD')} → ${esc(r.shootingEndDate || 'TBD')}</small></td>

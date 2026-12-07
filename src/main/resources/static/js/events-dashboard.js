@@ -146,6 +146,12 @@
             reqBox.innerHTML = reqs.length ? reqs.map(r => {
                 const meetTime = r.meetingScheduledAt ? String(r.meetingScheduledAt).replace('T', ' ').slice(0, 16) : '';
                 const docs = Array.isArray(r.sharedDocuments) ? r.sharedDocuments : [];
+                const st = String(r.status || '').toUpperCase();
+                const isActive = ['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(st);
+                const deadlineMs = r.cancelDeadline ? Date.parse(r.cancelDeadline) : NaN;
+                const within12h = Number.isFinite(deadlineMs) ? (Date.now() <= deadlineMs) : (r.canCancel !== false);
+                const canCancel = isActive && (r.canCancel !== undefined ? Boolean(r.canCancel) && within12h : within12h);
+                const cancelDeadlineText = Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '';
                 return `
                 <div class="panel-card" style="padding:14px; margin-bottom:10px; border:1px solid #e5e0d5;">
                     <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:flex-start;">
@@ -154,13 +160,14 @@
                             <div style="flex:1;">
                                 <div><strong>${esc(r.projectTitle)}</strong> <small>(${esc(r.requestCode)})</small></div>
                                 ${r.hostedEventName ? `<div style="font-size:0.84rem; color:#9f1239; font-weight:600; margin-top:2px;">🎯 Hosted Event: ${esc(r.hostedEventName)}${r.hostedEventDate ? ' (' + esc(r.hostedEventDate) + ')' : ''}</div>` : ''}
-                                <div style="font-size:0.85rem; color:#555; margin-top:2px;">From: <strong>${esc(r.companyName || r.castingCompanyName || 'Casting Studio')}</strong> · Type: <strong>${esc(r.requestType || r.serviceCategory || '')}</strong> · Status: <span class="pill">${esc(r.status)}</span></div>
+                                <div style="font-size:0.85rem; color:#555; margin-top:2px;">From: <strong>${esc(r.companyName || r.castingCompanyName || 'Casting Studio')}</strong> · Type: <strong>${esc(r.requestType || r.serviceCategory || '')}</strong> · Status: <span class="pill">${esc(r.status)}</span>${st === 'COMPLETED' ? ` <span class="pill" style="background:#dcfce7;color:#166534;">${r.autoCompleted ? 'Auto-Completed (Date Expired) • Slot Open' : 'Slot Open for Booking'}</span>` : ''}</div>
                                 ${r.projectDetailsSnapshot ? `<div style="font-size:0.8rem; color:#64748b; margin-top:3px;"><strong>Project Brief:</strong> ${esc(r.projectDetailsSnapshot)}</div>` : ''}
                                 ${(r.venueRequirements || r.requestDetails) ? `<div style="font-size:0.84rem; margin-top:5px;"><strong>Arrangement Requirements:</strong> ${esc(r.venueRequirements || r.requestDetails)}</div>` : ''}
                                 ${r.requirements ? `<div style="font-size:0.83rem; color:#475569; margin-top:3px;"><strong>Additional Notes:</strong> ${esc(r.requirements)}</div>` : ''}
                                 <div style="font-size:0.8rem; color:#666; margin-top:4px;">
                                     ${(r.shootingStartDate || r.shootingDates) ? `📆 Shoot Dates: <strong>${esc(r.shootingDates || (r.shootingStartDate + (r.shootingEndDate ? ' → ' + r.shootingEndDate : '')))}</strong> · ` : ''}
                                     📍 Location: <strong>${esc(r.location || 'TBD')}</strong>
+                                    ${r.locationType === 'EVENT_OWN_LOCATION' ? ' <span class="pill" style="background:#fef3c7;color:#92400e;">Your Event Own Location · Share Requested</span>' : (r.locationType === 'OUR_LAND' ? ' <span class="pill" style="background:#e0f2fe;color:#075985;">Our Land (Casting Decided)</span>' : '')}
                                 </div>
                                 ${(meetTime || r.meetingLinkOrPlace) ? `
                                     <div style="margin-top:8px; padding:8px 10px; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; font-size:0.82rem;">
@@ -175,12 +182,19 @@
                                 ${r.managerResponseNote ? `<div style="font-size:0.8rem; color:#0f766e; margin-top:4px;"><strong>Your Response Note:</strong> ${esc(r.managerResponseNote)}</div>` : ''}
                             </div>
                         </div>
-                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                             ${r.companyId ? `<button type="button" class="btn-sm btn-secondary org-cr-explore" data-company-id="${r.companyId}">🏢 Explore About Company</button>` : ''}
                             ${r.status === 'PENDING' ? `
                                 <button type="button" class="btn-sm btn-primary org-cr-act" data-id="${r.id}" data-act="ACCEPTED">Accept</button>
                                 <button type="button" class="btn-sm btn-secondary org-cr-act" data-id="${r.id}" data-act="REJECTED">Reject</button>
                             ` : ''}
+                            ${(st === 'ACCEPTED' || st === 'IN_PROGRESS') ? `
+                                <button type="button" class="btn-sm btn-success org-cr-complete" data-id="${r.id}" title="Mark work completed early so anyone can book this slot">Completed</button>
+                            ` : ''}
+                            ${isActive ? (canCancel
+                                ? `<button type="button" class="btn-sm btn-secondary org-cr-cancel" data-id="${r.id}" title="${cancelDeadlineText ? 'Cancel allowed within 12 hrs (until ' + esc(cancelDeadlineText) + ')' : 'Cancel within 12 hours'}">Cancel</button>`
+                                : `<button type="button" class="btn-sm btn-secondary" disabled style="opacity:0.55; cursor:not-allowed;" title="Cannot cancel after 12 hours">Cancel (12h Expired)</button>`) : ''}
+                            <button type="button" class="btn-sm btn-danger org-cr-del" data-id="${r.id}">Delete</button>
                             <button type="button" class="btn-sm btn-secondary org-cr-chat" data-id="${r.id}">Details, Chat &amp; Docs (${docs.length})</button>
                         </div>
                     </div>
@@ -202,12 +216,60 @@
             reqBox.querySelectorAll('.org-cr-act').forEach(b => b.addEventListener('click', async () => {
                 const note = prompt(`Optional response note (${b.dataset.act}):`, b.dataset.act === 'ACCEPTED' ? 'Confirmed for production support' : 'Unable to accommodate dates');
                 if (note === null) return;
-                await api(`/api/organizer/casting-requests/${b.dataset.id}/respond`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: b.dataset.act, responseNote: note })
-                });
-                notify(`Request ${b.dataset.act.toLowerCase()}.`);
-                loadCastingRequests();
+                try {
+                    await api(`/api/organizer/casting-requests/${b.dataset.id}/respond`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: b.dataset.act, responseNote: note })
+                    });
+                    notify(`Request ${b.dataset.act.toLowerCase()}.`);
+                    loadCastingRequests();
+                } catch (err) {
+                    notify(err.message || 'Unable to update request.', 'error');
+                }
+            }));
+
+            reqBox.querySelectorAll('.org-cr-complete').forEach(b => b.addEventListener('click', async () => {
+                b.disabled = true;
+                const origText = b.textContent;
+                b.textContent = 'Completing...';
+                try {
+                    await api(`/api/organizer/casting-requests/${b.dataset.id}/complete`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({})
+                    });
+                    notify('Booking marked Completed. This slot is now open for anyone to book.');
+                    loadCastingRequests();
+                } catch (err) {
+                    b.disabled = false;
+                    b.textContent = origText;
+                    notify(err.message || 'Unable to mark request as completed.', 'error');
+                }
+            }));
+
+            reqBox.querySelectorAll('.org-cr-cancel').forEach(b => b.addEventListener('click', async () => {
+                const note = prompt('Optional cancellation reason (allowed within 12 hours):', 'Cancelled by event management team');
+                if (note === null) return;
+                try {
+                    await api(`/api/organizer/casting-requests/${b.dataset.id}/cancel`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ responseNote: note })
+                    });
+                    notify('Request cancelled.');
+                    loadCastingRequests();
+                } catch (err) {
+                    notify(err.message || 'Cannot cancel request after 12 hours.', 'error');
+                }
+            }));
+
+            reqBox.querySelectorAll('.org-cr-del').forEach(b => b.addEventListener('click', async () => {
+                if (!confirm('Delete this coordination request? This will permanently remove the request and its messages.')) return;
+                try {
+                    await api(`/api/organizer/casting-requests/${b.dataset.id}`, { method: 'DELETE' });
+                    notify('Request deleted.');
+                    loadCastingRequests();
+                } catch (err) {
+                    notify(err.message || 'Unable to delete request.', 'error');
+                }
             }));
 
             reqBox.querySelectorAll('.org-cr-chat').forEach(b => b.addEventListener('click', async () => {
@@ -227,7 +289,7 @@
                                 <div><strong>From Studio:</strong> ${esc(r?.companyName || 'Casting Studio')} · <strong>Type:</strong> ${esc(r?.requestType || '')} · <strong>Status:</strong> ${esc(r?.status || '')}</div>
                                 ${r?.companyId ? `<button type="button" id="org-cr-modal-explore" class="btn-sm btn-secondary" data-company-id="${r.companyId}">🏢 Explore About ${esc(r?.companyName || 'Company')} →</button>` : ''}
                             </div>
-                            <div><strong>Shoot Dates:</strong> ${esc(r?.shootingStartDate || 'TBD')} → ${esc(r?.shootingEndDate || 'TBD')} · <strong>Location:</strong> ${esc(r?.location || 'TBD')}</div>
+                            <div><strong>Shoot Dates:</strong> ${esc(r?.shootingStartDate || 'TBD')} → ${esc(r?.shootingEndDate || 'TBD')} · <strong>Location:</strong> ${esc(r?.location || 'TBD')}${r?.locationType === 'EVENT_OWN_LOCATION' ? ' <span class="pill" style="background:#fef3c7;color:#92400e;">Your Event Own Location — Please share location</span>' : (r?.locationType === 'OUR_LAND' ? ' <span class="pill" style="background:#e0f2fe;color:#075985;">Our Land (Casting Company Decided)</span>' : '')}</div>
                             ${meetTime ? `<div><strong>📅 Meeting Scheduled:</strong> ${esc(meetTime)}</div>` : ''}
                             ${r?.meetingLinkOrPlace ? `<div><strong>🔗 Meeting Link / Venue:</strong> ${formatMeetingLinkHtml(r.meetingLinkOrPlace)}</div>` : ''}
                             ${r?.venueRequirements ? `<div><strong>Venue &amp; Arrangements:</strong> ${esc(r.venueRequirements)}</div>` : ''}

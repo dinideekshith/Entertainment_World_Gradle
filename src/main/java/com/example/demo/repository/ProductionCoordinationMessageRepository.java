@@ -6,4 +6,5 @@ import java.util.List;
 
 public interface ProductionCoordinationMessageRepository extends JpaRepository<ProductionCoordinationMessage, Long> {
     List<ProductionCoordinationMessage> findByRequestIdOrderBySentAtAscIdAsc(Long requestId);
+    void deleteByRequestId(Long requestId);
 }

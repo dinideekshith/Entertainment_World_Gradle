@@ -2,6 +2,7 @@ package com.example.demo.repository;
 
 import com.example.demo.model.ProductionCoordinationRequest;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,4 +13,7 @@ public interface ProductionCoordinationRequestRepository extends JpaRepository<P
     Optional<ProductionCoordinationRequest> findByIdAndCompanyId(Long id, Long companyId);
     Optional<ProductionCoordinationRequest> findByIdAndEventManagerId(Long id, Long eventManagerUserId);
     long countByCompanyIdAndStatusIgnoreCase(Long companyId, String status);
+    List<ProductionCoordinationRequest> findByStatusIn(Collection<String> statuses);
+    List<ProductionCoordinationRequest> findByHostedEventIdAndStatusIn(Long hostedEventId, Collection<String> statuses);
+    List<ProductionCoordinationRequest> findByHostedEventIdInAndStatusIn(Collection<Long> hostedEventIds, Collection<String> statuses);
 }

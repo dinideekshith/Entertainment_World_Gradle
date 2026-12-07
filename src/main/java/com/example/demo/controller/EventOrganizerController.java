@@ -611,6 +611,38 @@ public class EventOrganizerController {
         return castingCoordinationService.respondEventRequestAsOrganizer(org, id, body);
     }
 
+    @PostMapping("/organizer/casting-requests/{id}/cancel")
+    public Map<String, Object> cancelCastingRequest(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        if (body != null) payload.putAll(body);
+        payload.put("action", "CANCELLED");
+        return castingCoordinationService.respondEventRequestAsOrganizer(org, id, payload);
+    }
+
+    @PostMapping("/organizer/casting-requests/{id}/complete")
+    public Map<String, Object> completeCastingRequest(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        if (body != null) payload.putAll(body);
+        payload.put("action", "COMPLETED");
+        return castingCoordinationService.respondEventRequestAsOrganizer(org, id, payload);
+    }
+
+    @DeleteMapping("/organizer/casting-requests/{id}")
+    public Map<String, Object> deleteCastingRequest(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return castingCoordinationService.deleteEventRequestAsOrganizer(org, id);
+    }
+
     @GetMapping("/organizer/casting-requests/{id}/messages")
     public List<Map<String, Object>> listCastingRequestMessages(@PathVariable Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);

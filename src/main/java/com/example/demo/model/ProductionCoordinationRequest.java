@@ -51,6 +51,9 @@ public class ProductionCoordinationRequest {
     private LocalDate shootingStartDate;
     private LocalDate shootingEndDate;
 
+    @Column(length = 40)
+    private String locationType; // EVENT_OWN_LOCATION, OUR_LAND
+
     @Column(length = 180)
     private String location;
 
@@ -73,6 +76,12 @@ public class ProductionCoordinationRequest {
 
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
+
+    private LocalDateTime acceptedAt;
+
+    private LocalDateTime completedAt;
+
+    private Boolean autoCompleted = Boolean.FALSE;
 
     private LocalDateTime updatedAt = LocalDateTime.now();
 
@@ -112,6 +121,9 @@ public class ProductionCoordinationRequest {
     public LocalDate getShootingEndDate() { return shootingEndDate; }
     public void setShootingEndDate(LocalDate shootingEndDate) { this.shootingEndDate = shootingEndDate; }
 
+    public String getLocationType() { return locationType; }
+    public void setLocationType(String locationType) { this.locationType = locationType; }
+
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
 
@@ -135,6 +147,15 @@ public class ProductionCoordinationRequest {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDateTime getAcceptedAt() { return acceptedAt; }
+    public void setAcceptedAt(LocalDateTime acceptedAt) { this.acceptedAt = acceptedAt; }
+
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+
+    public Boolean getAutoCompleted() { return autoCompleted; }
+    public void setAutoCompleted(Boolean autoCompleted) { this.autoCompleted = autoCompleted; }
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }

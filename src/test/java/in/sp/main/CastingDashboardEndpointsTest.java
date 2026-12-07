@@ -266,7 +266,7 @@ class CastingDashboardEndpointsTest {
         MvcResult teamCreateRes = mockMvc.perform(post("/api/dashboard/ops/team")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Test Coordinator\",\"email\":\"coord-test@example.in\",\"roleTitle\":\"Casting Coordinator\"}"))
+                        .content("{\"fullName\":\"Test Coordinator\",\"email\":\"coord-test@example.in\",\"password\":\"TeamPass123!\",\"roleTitle\":\"Casting Coordinator\"}"))
                 .andExpect(status().isCreated())
                 .andReturn();
         long teamId = extractFirstId(teamCreateRes.getResponse().getContentAsString());

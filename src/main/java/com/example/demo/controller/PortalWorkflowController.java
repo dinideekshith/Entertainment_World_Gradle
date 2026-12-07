@@ -29,6 +29,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -101,6 +102,7 @@ public class PortalWorkflowController {
      * and open Brand Promotion campaigns so signed-in Professionals can browse and apply.
      */
     @GetMapping("/opportunities")
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listApprovedOpportunities(HttpServletRequest request) {
         sessionAuthService.requireUser(request);
 
@@ -244,6 +246,7 @@ public class PortalWorkflowController {
      * and active casting requirements to Professionals, Event Organizers, and Vendors.
      */
     @GetMapping("/casting-studios")
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listApprovedCastingStudios(HttpServletRequest request) {
         sessionAuthService.requireUser(request);
 
@@ -265,6 +268,7 @@ public class PortalWorkflowController {
     }
 
     @GetMapping("/casting-studios/{companyId}")
+    @Transactional(readOnly = true)
     public Map<String, Object> getCastingStudioProfile(@PathVariable Long companyId, HttpServletRequest request) {
         sessionAuthService.requireUser(request);
         CastingCompany company = companyRepo.findById(companyId)
@@ -425,6 +429,7 @@ public class PortalWorkflowController {
      * Returns all casting applications for the authenticated Professional.
      */
     @GetMapping("/professional/applications")
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listProfessionalApplications(HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         Optional<ArtistProfile> artistOpt = artistRepo.findByEmailIgnoreCase(me.getEmail());
@@ -480,6 +485,7 @@ public class PortalWorkflowController {
      * Submits the authenticated Professional's application to a Casting Production project and notifies the studio.
      */
     @PostMapping("/professional/apply")
+    @Transactional
     public ResponseEntity<?> applyToCastingProject(@RequestBody Map<String, Object> payload, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         Object projectIdRaw = payload.get("projectId");
