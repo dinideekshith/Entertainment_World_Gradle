@@ -106,12 +106,12 @@ public class AdminGovernanceController {
     }
 
     @PostMapping("/api/admin/users/{id}/suspend")
-    public Map<String, Object> suspendUser(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> suspendUser(@PathVariable("id") Long id, HttpServletRequest request) {
         return toggleUserSuspension(id, true, request);
     }
 
     @PostMapping("/api/admin/users/{id}/reactivate")
-    public Map<String, Object> reactivateUser(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> reactivateUser(@PathVariable("id") Long id, HttpServletRequest request) {
         return toggleUserSuspension(id, false, request);
     }
 
@@ -258,7 +258,7 @@ public class AdminGovernanceController {
 
     @PostMapping("/api/admin/fundraising-requests/{id}/approve")
     public Map<String, Object> approveFundraisingRequest(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -269,7 +269,7 @@ public class AdminGovernanceController {
 
     @PostMapping("/api/admin/fundraising-requests/{id}/reject")
     public Map<String, Object> rejectFundraisingRequest(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -304,7 +304,7 @@ public class AdminGovernanceController {
     }
 
     @DeleteMapping("/api/admin/announcements/{id}")
-    public Map<String, Boolean> deleteAnnouncement(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteAnnouncement(@PathVariable("id") Long id, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         announcementRepository.deleteById(id);
         return Map.of("deleted", true);

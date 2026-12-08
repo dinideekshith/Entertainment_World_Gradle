@@ -32,14 +32,14 @@ public class ProductSeedingShipmentController {
     // ==================== BRAND LOGISTICS ENDPOINTS ====================
 
     @GetMapping("/api/v1/brand/{brandId}/shipments")
-    public List<Map<String, Object>> listForBrand(@PathVariable Long brandId, HttpServletRequest request) {
+    public List<Map<String, Object>> listForBrand(@PathVariable("brandId") Long brandId, HttpServletRequest request) {
         accessService.requireAccess(request, brandId);
         return shipmentService.listForBrand(brandId);
     }
 
     @PostMapping("/api/v1/brand/{brandId}/shipments")
     public Map<String, Object> createShipment(
-            @PathVariable Long brandId,
+            @PathVariable("brandId") Long brandId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -49,8 +49,8 @@ public class ProductSeedingShipmentController {
 
     @PutMapping("/api/v1/brand/{brandId}/shipments/{shipmentId}")
     public Map<String, Object> updateShipment(
-            @PathVariable Long brandId,
-            @PathVariable Long shipmentId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("shipmentId") Long shipmentId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -67,7 +67,7 @@ public class ProductSeedingShipmentController {
     }
 
     @PostMapping("/api/professional/shipments/{shipmentId}/confirm-received")
-    public Map<String, Object> confirmReceived(@PathVariable Long shipmentId, HttpServletRequest request) {
+    public Map<String, Object> confirmReceived(@PathVariable("shipmentId") Long shipmentId, HttpServletRequest request) {
         UserAccount user = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         return shipmentService.confirmProductReceived(user, shipmentId);
     }

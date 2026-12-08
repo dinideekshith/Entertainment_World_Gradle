@@ -57,7 +57,7 @@ public class AdminVendorController {
     }
 
     @PostMapping("/{id}/suspend")
-    public Map<String, Object> suspendVendor(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> suspendVendor(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
         Map<String, Object> res = vendorPortalService.setVendorSuspended(id, true);
         auditLogService.record(admin, "ACCOUNT_SUSPENDED", "ADMIN_VENDORS", id, "ACTIVE", "SUSPENDED",
@@ -66,7 +66,7 @@ public class AdminVendorController {
     }
 
     @PostMapping("/{id}/reactivate")
-    public Map<String, Object> reactivateVendor(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> reactivateVendor(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
         Map<String, Object> res = vendorPortalService.setVendorSuspended(id, false);
         auditLogService.record(admin, "ACCOUNT_REACTIVATED", "ADMIN_VENDORS", id, "SUSPENDED", "ACTIVE",
@@ -82,7 +82,7 @@ public class AdminVendorController {
 
     @PostMapping("/services/{serviceId}/flag")
     public ServiceDto flagService(
-            @PathVariable Long serviceId,
+            @PathVariable("serviceId") Long serviceId,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -92,7 +92,7 @@ public class AdminVendorController {
     }
 
     @PostMapping("/services/{serviceId}/unflag")
-    public ServiceDto unflagService(@PathVariable Long serviceId, HttpServletRequest request) {
+    public ServiceDto unflagService(@PathVariable("serviceId") Long serviceId, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         return vendorPortalService.flagService(serviceId, false, null);
     }
@@ -113,7 +113,7 @@ public class AdminVendorController {
     }
 
     @GetMapping("/{id}/categories")
-    public List<Map<String, Object>> listVendorCategories(@PathVariable Long id, HttpServletRequest request) {
+    public List<Map<String, Object>> listVendorCategories(@PathVariable("id") Long id, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         UserAccount vendor = userAccountRepository.findById(id)
                 .filter(u -> u.getRole() == UserRole.VENDOR)
@@ -123,7 +123,7 @@ public class AdminVendorController {
 
     @PatchMapping("/categories/{categoryId}/status")
     public Map<String, Object> moderateVendorCategory(
-            @PathVariable Long categoryId,
+            @PathVariable("categoryId") Long categoryId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {

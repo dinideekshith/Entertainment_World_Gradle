@@ -44,7 +44,7 @@ public class EventProfessionalIntegrationController {
     @PatchMapping("/api/organizer/events/opportunities/{id}/status")
     public Map<String, Object> updateOpportunityStatus(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return integrationService.updateOpportunityStatus(org, id, String.valueOf(body.getOrDefault("status", "")));
@@ -74,7 +74,7 @@ public class EventProfessionalIntegrationController {
     @PatchMapping("/api/organizer/events/applications/{id}/status")
     public Map<String, Object> updateApplicationStatus(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return integrationService.updateApplicationStatus(org, id, body);
@@ -83,7 +83,7 @@ public class EventProfessionalIntegrationController {
     @PostMapping("/api/organizer/events/bookings/{bookingId}/contract")
     public Map<String, Object> createBookingContract(
             HttpServletRequest request,
-            @PathVariable Long bookingId,
+            @PathVariable("bookingId") Long bookingId,
             @RequestBody Map<String, Object> body) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return integrationService.createBookingContract(org, bookingId, body);
@@ -92,7 +92,7 @@ public class EventProfessionalIntegrationController {
     @PatchMapping("/api/organizer/events/bookings/{bookingId}/lifecycle")
     public Map<String, Object> updateOrganizerBookingLifecycle(
             HttpServletRequest request,
-            @PathVariable Long bookingId,
+            @PathVariable("bookingId") Long bookingId,
             @RequestBody Map<String, Object> body) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return integrationService.updateOrganizerBookingLifecycle(org, bookingId, body);
@@ -150,7 +150,7 @@ public class EventProfessionalIntegrationController {
     @PostMapping("/api/professional/events/opportunities/{id}/apply")
     public Map<String, Object> applyToOpportunity(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         return integrationService.applyToOpportunity(prof, id, body);
@@ -165,7 +165,7 @@ public class EventProfessionalIntegrationController {
     @PostMapping("/api/professional/events/applications/{id}/withdraw")
     public Map<String, Object> withdrawApplication(
             HttpServletRequest request,
-            @PathVariable Long id) {
+            @PathVariable("id") Long id) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         return integrationService.withdrawApplication(prof, id);
     }
@@ -179,7 +179,7 @@ public class EventProfessionalIntegrationController {
     @PostMapping("/api/professional/events/invitations/{bookingId}/respond")
     public Map<String, Object> respondToInvitation(
             HttpServletRequest request,
-            @PathVariable Long bookingId,
+            @PathVariable("bookingId") Long bookingId,
             @RequestBody Map<String, Object> body) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         return integrationService.respondToInvitation(prof, bookingId, body);

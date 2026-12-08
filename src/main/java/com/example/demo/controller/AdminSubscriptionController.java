@@ -44,13 +44,13 @@ public class AdminSubscriptionController {
     }
 
     @PutMapping("/subscriptions/plans/{id}")
-    public Map<String, Object> updatePlan(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updatePlan(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         return subscriptionService.adminSavePlan(id, body);
     }
 
     @PatchMapping("/subscriptions/plans/{id}/toggle")
-    public Map<String, Object> togglePlan(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> togglePlan(@PathVariable("id") Long id, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         return subscriptionService.adminTogglePlan(id);
     }
@@ -68,7 +68,7 @@ public class AdminSubscriptionController {
     }
 
     @PutMapping("/subscriptions/commissions/{id}")
-    public PlatformCommission updateCommission(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public PlatformCommission updateCommission(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         BigDecimal pct = body.get("commissionPercent") == null ? null : new BigDecimal(String.valueOf(body.get("commissionPercent")));
         String desc = body.get("description") == null ? null : String.valueOf(body.get("description"));
@@ -99,7 +99,7 @@ public class AdminSubscriptionController {
     }
 
     @PostMapping("/support-tickets/{id}/resolve")
-    public SupportTicket resolveTicket(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body, HttpServletRequest request) {
+    public SupportTicket resolveTicket(@PathVariable("id") Long id, @RequestBody(required = false) Map<String, String> body, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         SupportTicket ticket = supportTicketRepository.findById(id).orElseThrow();
         ticket.setStatus("RESOLVED");

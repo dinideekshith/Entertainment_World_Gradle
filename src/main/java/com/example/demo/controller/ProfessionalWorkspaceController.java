@@ -309,7 +309,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @GetMapping("/videos/file/{fileName}")
-    public ResponseEntity<Resource> serveVideo(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> serveVideo(@PathVariable("fileName") String fileName) throws IOException {
         Path path = VIDEO_DIR.resolve(fileName).normalize();
         if (!path.startsWith(VIDEO_DIR) || !Files.exists(path)) {
             return ResponseEntity.notFound().build();
@@ -323,7 +323,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @DeleteMapping("/videos/{id}")
-    public Map<String, Boolean> deleteVideo(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteVideo(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         ProfessionalVideo video = videoRepository.findByIdAndUser(id, me)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found."));
@@ -363,7 +363,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @DeleteMapping("/availability/{date}")
-    public Map<String, Boolean> deleteAvailability(@PathVariable String date, HttpServletRequest request) {
+    public Map<String, Boolean> deleteAvailability(@PathVariable("date") String date, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         availabilityRepository.findByUserAndAvailableDate(me, LocalDate.parse(date))
                 .ifPresent(availabilityRepository::delete);
@@ -473,7 +473,7 @@ public class ProfessionalWorkspaceController {
 
     @PostMapping("/audition-invitations/{id}/respond")
     public Map<String, Object> respondAudition(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -547,7 +547,7 @@ public class ProfessionalWorkspaceController {
 
     @PostMapping(value = "/audition-invitations/{id}/self-tape", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> submitSelfTape(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "videoUrl", required = false) String videoUrl,
             HttpServletRequest request
@@ -719,7 +719,7 @@ public class ProfessionalWorkspaceController {
 
     @PostMapping("/casting/offers/{id}/respond")
     public Map<String, Object> respondToRoleOffer(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -845,7 +845,7 @@ public class ProfessionalWorkspaceController {
 
     @PostMapping("/casting/artist-contracts/{id}/sign")
     public Map<String, Object> signArtistContract(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -1591,7 +1591,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @PostMapping("/event-invitations/{id}/respond")
-    public Map<String, Object> respondEventInvitation(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> respondEventInvitation(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         EventProfessionalBooking b = eventBookingRepository.findByIdAndProfessional(id, me)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event booking invitation not found."));
@@ -1691,7 +1691,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @GetMapping("/brands/{brandId}")
-    public Map<String, Object> brandCompanyDetails(@PathVariable Long brandId, HttpServletRequest request) {
+    public Map<String, Object> brandCompanyDetails(@PathVariable("brandId") Long brandId, HttpServletRequest request) {
         requireProfessional(request);
         BrandProfile brand = brandProfileRepo.findById(brandId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand company not found."));
@@ -1758,7 +1758,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @PostMapping("/brand-invitations/{id}/respond")
-    public Map<String, Object> respondBrandInvitation(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> respondBrandInvitation(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         TalentProfile talent = talentRepo.findByAccountEmailIgnoreCase(me.getEmail())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Creator profile not found."));

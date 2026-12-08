@@ -56,13 +56,13 @@ public class PublicVenueController {
     }
 
     @GetMapping("/{id}")
-    public Map<String, Object> detail(@PathVariable Long id) {
+    public Map<String, Object> detail(@PathVariable("id") Long id) {
         return venueService.getPublicVenueDetail(id);
     }
 
     @GetMapping("/{id}/availability")
     public List<Map<String, Object>> availability(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(required = false) LocalDate start,
             @RequestParam(required = false) LocalDate end
     ) {
@@ -71,7 +71,7 @@ public class PublicVenueController {
 
     @PostMapping("/{id}/enquiries")
     public ResponseEntity<Map<String, Object>> sendEnquiry(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -89,7 +89,7 @@ public class PublicVenueController {
     }
 
     @GetMapping("/media/{fileName}")
-    public ResponseEntity<Resource> getMedia(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> getMedia(@PathVariable("fileName") String fileName) throws IOException {
         Path file = VenueManagementService.VENUE_MEDIA_DIR.resolve(fileName).normalize();
         if (!file.startsWith(VenueManagementService.VENUE_MEDIA_DIR) || !Files.exists(file)) {
             return ResponseEntity.notFound().build();

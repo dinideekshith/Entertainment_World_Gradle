@@ -47,7 +47,7 @@ public class PublicBrandMediaKitController {
     }
 
     @GetMapping("/api/public/brands/{slug}")
-    public Map<String, Object> getPublicBrand(@PathVariable String slug) {
+    public Map<String, Object> getPublicBrand(@PathVariable("slug") String slug) {
         BrandProfile brand = resolveBrandBySlug(slug);
         String computedSlug = buildSlug(brand);
 
@@ -100,8 +100,8 @@ public class PublicBrandMediaKitController {
 
     @PostMapping("/api/public/brands/{slug}/campaigns/{campaignId}/apply")
     public Map<String, Object> applyToCampaign(
-            @PathVariable String slug,
-            @PathVariable Long campaignId,
+            @PathVariable("slug") String slug,
+            @PathVariable("campaignId") Long campaignId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {

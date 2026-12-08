@@ -48,8 +48,8 @@
             href: '/brands-login.html',
             hasPlans: true,
             planKey: 'Brand Promotions',
-            summary: 'Post ad & photoshoot campaigns, hire creators via Direct Hire, review Applicant Inbox pitches, publish promotional videos, chat in Creator Squads, and fund Razorpay escrow.',
-            plans: '• **Brand Starter / Starter**: ₹1,999/mo (₹19,990/yr) — 5 campaigns/mo, 50 searches, 30 unlocks, 1 seat\n• **Brand Growth / Pro**: ₹4,999/mo (₹49,990/yr) — 20 campaigns/mo, 500 searches, 150 unlocks, 3 seats\n• **Agency / Enterprise**: ₹9,999/mo (₹99,990/yr) — Unlimited campaigns, searches & unlocks, dedicated support, 10 seats'
+            summary: 'Post ad & photoshoot campaigns, hire creators via Direct Hire, review Applicant Inbox pitches, publish promotional videos, and fund Razorpay escrow.',
+            plans: '• **Brand Starter / Starter**: ₹1,999/mo (₹19,990/yr) — 5 campaigns/mo, 50 searches, 30 unlocks, 1 seat\n• **Brand Growth / Pro**: ₹4,999/mo (₹49,990/yr) — 20 campaigns/mo, 500 searches, 150 unlocks, 5 seats\n• **Agency / Enterprise**: ₹9,999/mo (₹99,990/yr) — Unlimited campaigns, searches & unlocks, dedicated support, 10 seats'
         },
         {
             name: 'Users',
@@ -565,16 +565,6 @@
             ]
         },
         {
-            label: '◈ Teams, Roles & Squads',
-            prompt: 'How do Team Seats & Roles, Creator Squads, permissions, and SOP rules work?',
-            mode: 'support',
-            page: 'team-seats',
-            pageLabel: 'Team Seats & Roles →',
-            extraPages: [
-                { page: 'team-builder', label: 'Creator Squads →' }
-            ]
-        },
-        {
             label: '◷ Alerts & Promo Videos',
             prompt: 'Tell me about Request & Alerts, company profile, and Promotional Videos.',
             mode: 'support',
@@ -866,7 +856,7 @@
         `;
 
         function getDashboardBotMeta() {
-            if (isBrandDashboard()) return { title: 'Brand Workspace AI', status: 'Online \u2022 Brand Assistant', welcome: 'Hi! Welcome to <strong>Brand Workspace</strong>. Choose a feature below or ask about your campaigns, plans, creators, or team:' };
+            if (isBrandDashboard()) return { title: 'Brand Workspace AI', status: 'Online \u2022 Brand Assistant', welcome: 'Hi! Welcome to <strong>Brand Workspace</strong>. Ask me about Campaigns &amp; Direct Hire, Find Creators, Past Collaborators, Contracts, Logistics &amp; Seeding, Billing &amp; GST Invoices, Analytics, Subscription Plans (1 / 5 / 10 seats), or Team Seats &amp; Management:' };
             if (isProfessionalDashboard()) return { title: 'Professional Support Bot', status: 'Online \u2022 Talent Assistant', welcome: 'Hi! Welcome to <strong>Professional Dashboard Support</strong>. Choose a guide below or ask about adding photos &amp; reels, connecting with casting/brand companies &amp; actors, movie contracts, or subscriptions:' };
             if (isEventDashboard()) return { title: 'Event Management Bot', status: 'Online \u2022 Event Assistant', welcome: 'Hi! Welcome to <strong>Event Management Bot</strong>. Pick a module group below or ask about Events, Passes, Venues, Service Vendors, Talent, Casting, Brands, Team, Budget, Schedule, Payments, Reports, or Subscription:' };
             if (isServiceVendorDashboard()) return { title: 'Service Vendor Bot', status: 'Online \u2022 Service Vendor Assistant', welcome: 'Hi! Welcome to <strong>Service Vendor Dashboard</strong>. Ask me about listing production &amp; event services, managing bookings, quotations, or payouts:' };
@@ -1353,12 +1343,6 @@
             }
             if (lower.includes('wishlist') || lower.includes('shortlist') || lower.includes('saved')) {
                 return { page: 'wishlist', pageLabel: 'Wishlisted →' };
-            }
-            if (lower.includes('team builder') || lower.includes('squad')) {
-                return { page: 'team-builder', pageLabel: 'Team Builder →', extraPages: [{ page: 'team-seats', label: 'Teams →' }] };
-            }
-            if (lower.includes('team') || lower.includes('seat') || lower.includes('role') || lower.includes('permission') || lower.includes('matrix') || lower.includes('workflow') || lower.includes('sop') || lower.includes('invite')) {
-                return { page: 'team-seats', pageLabel: 'Teams →', extraPages: [{ page: 'team-builder', label: 'Team Builder →' }] };
             }
             if (lower.includes('message') || lower.includes('chat') || lower.includes('inbox')) {
                 return { page: 'messages', pageLabel: 'Messages →' };

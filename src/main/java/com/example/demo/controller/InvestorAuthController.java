@@ -26,9 +26,9 @@ public class InvestorAuthController {
 
     @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AuthResponse> registerMultipart(
-            @RequestParam String fullName,
-            @RequestParam String email,
-            @RequestParam String password,
+            @RequestParam("fullName") String fullName,
+            @RequestParam("email") String email,
+            @RequestParam("password") String password,
             @RequestParam(required = false) String phone,
             @RequestParam(required = false) String firmName,
             @RequestParam(required = false) String minTicketSize,

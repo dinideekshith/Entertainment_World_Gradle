@@ -187,7 +187,7 @@ public class PortalWorkflowController {
 
     @PostMapping("/brand-campaigns/{campaignId}/pitch")
     public Map<String, Object> pitchBrandCampaign(
-            @PathVariable Long campaignId,
+            @PathVariable("campaignId") Long campaignId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request) {
         UserAccount user = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.VENDOR, UserRole.EVENT_MANAGEMENT);
@@ -227,7 +227,7 @@ public class PortalWorkflowController {
     }
 
     @PostMapping("/brand-campaigns/{campaignId}/interest")
-    public Map<String, Object> showBrandCampaignInterest(@PathVariable Long campaignId, HttpServletRequest request) {
+    public Map<String, Object> showBrandCampaignInterest(@PathVariable("campaignId") Long campaignId, HttpServletRequest request) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR);
         Campaign campaign = campaignRepo.findById(campaignId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand campaign not found."));
@@ -269,7 +269,7 @@ public class PortalWorkflowController {
 
     @GetMapping("/casting-studios/{companyId}")
     @Transactional(readOnly = true)
-    public Map<String, Object> getCastingStudioProfile(@PathVariable Long companyId, HttpServletRequest request) {
+    public Map<String, Object> getCastingStudioProfile(@PathVariable("companyId") Long companyId, HttpServletRequest request) {
         sessionAuthService.requireUser(request);
         CastingCompany company = companyRepo.findById(companyId)
                 .filter(this::isApprovedActiveCompany)
@@ -590,7 +590,7 @@ public class PortalWorkflowController {
     }
 
     @PostMapping("/professional/applications/{applicationId}/withdraw")
-    public ResponseEntity<?> withdrawApplication(@PathVariable Long applicationId, HttpServletRequest request) {
+    public ResponseEntity<?> withdrawApplication(@PathVariable("applicationId") Long applicationId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         ArtistProfile artist = artistRepo.findByEmailIgnoreCase(me.getEmail()).orElse(null);
         ProjectApplication app = applicationRepo.findById(applicationId).orElse(null);
@@ -616,7 +616,7 @@ public class PortalWorkflowController {
      */
     @PostMapping("/professional/invitations/{applicationId}/respond")
     public ResponseEntity<?> respondToInvitation(
-            @PathVariable Long applicationId,
+            @PathVariable("applicationId") Long applicationId,
             @RequestBody Map<String, String> payload,
             HttpServletRequest request
     ) {

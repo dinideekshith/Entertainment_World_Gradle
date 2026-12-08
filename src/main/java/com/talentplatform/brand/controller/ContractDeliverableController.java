@@ -41,8 +41,8 @@ public class ContractDeliverableController {
 
     @GetMapping("/api/v1/brand/{brandId}/contracts/{contractId}/deliverables")
     public Map<String, Object> listForBrand(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
             HttpServletRequest request
     ) {
         accessService.requireAccess(request, brandId);
@@ -53,8 +53,8 @@ public class ContractDeliverableController {
 
     @PostMapping("/api/v1/brand/{brandId}/contracts/{contractId}/deliverables")
     public Map<String, Object> addDeliverable(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -64,9 +64,9 @@ public class ContractDeliverableController {
 
     @PostMapping("/api/v1/brand/{brandId}/contracts/{contractId}/deliverables/{delivId}/review")
     public Map<String, Object> reviewDeliverable(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
-            @PathVariable Long delivId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
+            @PathVariable("delivId") Long delivId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -80,7 +80,7 @@ public class ContractDeliverableController {
 
     @GetMapping("/api/professional/brand-contracts/{contractId}/deliverables")
     public Map<String, Object> listForProfessional(
-            @PathVariable Long contractId,
+            @PathVariable("contractId") Long contractId,
             HttpServletRequest request
     ) {
         UserAccount user = sessionAuthService.requireUser(request, UserRole.ACTOR);
@@ -97,8 +97,8 @@ public class ContractDeliverableController {
 
     @PostMapping("/api/professional/brand-contracts/{contractId}/deliverables/{delivId}/submit")
     public Map<String, Object> submitDraftJson(
-            @PathVariable Long contractId,
-            @PathVariable Long delivId,
+            @PathVariable("contractId") Long contractId,
+            @PathVariable("delivId") Long delivId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -111,8 +111,8 @@ public class ContractDeliverableController {
 
     @PostMapping(value = "/api/professional/brand-contracts/{contractId}/deliverables/{delivId}/submit-upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> submitDraftUpload(
-            @PathVariable Long contractId,
-            @PathVariable Long delivId,
+            @PathVariable("contractId") Long contractId,
+            @PathVariable("delivId") Long delivId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "captionText", required = false) String caption,
             @RequestParam(value = "creatorNotes", required = false) String notes,

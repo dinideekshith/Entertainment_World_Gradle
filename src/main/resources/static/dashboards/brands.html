@@ -44,7 +44,7 @@ body { margin: 0; background: #faf7f2; color: #141219; }
     color: #F4EFE7;
     border: 1px solid rgba(229, 169, 60, 0.22);
     border-radius: 20px;
-    padding: 20px 14px 96px;
+    padding: 20px 14px 120px;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -388,16 +388,14 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 .brand-slide-dots{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:7px}
 .brand-slide-dot{width:8px;height:8px;border-radius:999px;border:0;background:rgba(255,255,255,.4);cursor:pointer;padding:0}
 .brand-slide-dot.active{width:22px;background:#fb7185}
-</style>    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=6">
-<link rel="stylesheet" href="/css/brand-dashboard.css?v=3">
-</head><body data-role="BRAND" data-login="/brands-login.html">
+</style></head><body data-role="BRAND" data-login="/brands-login.html">
 <aside id="workspaceSide" class="side"><div class="brand"><div class="mark" id="sidebarBrandMark">B</div><div><b id="sidebarBrandName">Your Brand</b><div class="muted" style="font-size:10px;letter-spacing:.14em">CREATOR MARKETPLACE</div></div></div>
 <div class="muted" style="font-size:10px;font-weight:800;letter-spacing:.18em;padding:0 12px;margin-bottom:8px">WORKSPACE</div>
 <div class="nav" data-page="overview">⌂ &nbsp;Dashboard</div>
 <div class="nav" data-page="company">⚙ &nbsp;My Profile / Company</div><button id="editCompanyNav" class="nav nav-sub-action" type="button">✎ &nbsp;Edit company details</button>
 <div class="nav" data-page="promo-videos">🎬 &nbsp;Promotional Videos <span id="sidebarPromoVideoCount" class="nav-plan-badge">0</span></div>
 <div class="nav" data-page="subscription">✦ &nbsp;Subscription Plan <span id="sidebarPlan" class="nav-plan-badge">Select plan</span></div>
-<div class="nav" data-page="talents" data-feature="FIND_CREATORS">⌕ &nbsp;Find Creators</div><div class="nav" data-page="campaigns" data-feature="PROJECT_POST">📣 &nbsp;Campaign Post</div><div class="nav" data-page="direct-hire" data-feature="PROJECT_POST">🎯 &nbsp;Brand Direct Hire &amp; Campaigns</div><div class="nav" data-page="contracts">📜 &nbsp;Contract with Professional <span id="sidebarContractCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="logistics">📦 &nbsp;Logistics &amp; Seeding <span id="sidebarLogisticsCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="invitations" data-feature="REQUEST_ALERTS">✉ &nbsp;My Invitations <span id="sidebarInvitationCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="wishlist" data-feature="WISHLISTED">♡ &nbsp;Wishlisted</div><div class="nav" data-page="requests" data-feature="REQUEST_ALERTS">◷ &nbsp;Request &amp; Alerts <span id="sidebarNotificationCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="messages" data-feature="MESSAGES">▱ &nbsp;Messages <span id="sidebarMessageCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="team-seats" data-feature="TEAMS">♙ &nbsp;Teams &amp; RBAC</div><div class="nav" data-page="team-builder" data-feature="INFLUENCER_TEAM_BUILDER">◈ &nbsp;Team Builder</div><div class="nav" data-page="reviews" data-feature="CREATOR_REVIEW">★ &nbsp;Creator Review</div><div class="nav" data-page="analytics">📊 &nbsp;Analytics &amp; Insights</div><div class="nav" data-page="billing">🧾 &nbsp;Billing &amp; GST Invoices</div><div class="nav" data-page="support">🎧 &nbsp;Dedicated Support</div>
+<div class="nav" data-page="talents" data-feature="FIND_CREATORS">⌕ &nbsp;Find Creators</div><div class="nav" data-page="direct-hire" data-feature="PROJECT_POST">🎯 &nbsp;Brand Direct Hire &amp; Campaigns</div><div class="nav" data-page="contracts">📜 &nbsp;Contract with Professional <span id="sidebarContractCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="logistics">📦 &nbsp;Logistics &amp; Seeding <span id="sidebarLogisticsCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="invitations" data-feature="REQUEST_ALERTS">✉ &nbsp;My Invitations <span id="sidebarInvitationCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="wishlist" data-feature="WISHLISTED">♡ &nbsp;Wishlisted</div><div class="nav" data-page="requests" data-feature="REQUEST_ALERTS">◷ &nbsp;Request &amp; Alerts <span id="sidebarNotificationCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="messages" data-feature="MESSAGES">▱ &nbsp;Messages <span id="sidebarMessageCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="reviews" data-feature="CREATOR_REVIEW">★ &nbsp;Creator Review</div><div class="nav" data-page="past-collaborators">🤝 &nbsp;Past Collaborators <span id="sidebarPastCollabCount" class="nav-plan-badge">0</span></div><div class="nav" data-page="analytics">📊 &nbsp;Analytics &amp; Insights</div><div class="nav" data-page="billing">🧾 &nbsp;Billing &amp; GST Invoices</div><div class="nav" data-page="team-seats">👥 &nbsp;Team Seats &amp; Management</div>
 <div class="plan-summary"><div class="muted" style="font-size:11px;font-weight:700">YOUR CURRENT PLAN</div><div id="currentPlan" style="font-weight:750;margin-top:5px">No plan selected</div><div class="muted" style="font-size:12px;margin-top:3px">Manage your plan below</div></div></aside>
 <main id="workspaceMain" class="content"><header class="top"><div><div class="muted" style="font-size:12px">Brand workspace / <span id="crumb">My subscription</span></div><div id="pageTitle" style="font-weight:700;margin-top:4px">My subscription</div></div><div class="user"><button id="headerNewCampaignBtn" type="button" class="button" onclick="setPage('campaigns')" style="padding:9px 14px;white-space:nowrap">+ New Campaign</button><div class="avatar" id="brandAvatar">B</div><span><span id="brandLabel">Your Brand</span><small id="accountEmailLabel" class="muted" style="display:block;font-size:11px"></small></span><button id="signOut" class="button secondary" type="button" style="padding:9px 12px">Sign out</button></div></header>
 <section id="page-overview">
@@ -412,10 +410,10 @@ body { margin: 0; background: #faf7f2; color: #141219; }
       </div>
       <p class="brand-hero-sub">Launch ad &amp; photoshoot campaigns, hire verified creators, and manage influencer squads in one workspace.</p>
       <div class="brand-hero-stats">
-        <span><strong id="ovHeroCampaigns">0</strong> Campaigns</span>
-        <span><strong id="ovHeroPitches">0</strong> Pitches</span>
-        <span><strong id="ovHeroWishlist">0</strong> Wishlisted</span>
-        <span><strong id="ovHeroMessages">0</strong> Messages</span>
+        <span style="cursor:pointer" onclick="setPage('direct-hire')" title="Go to Campaigns"><strong id="ovHeroCampaigns">0</strong> Campaigns</span>
+        <span style="cursor:pointer" onclick="setPage('direct-hire')" title="Go to Applicant Inbox"><strong id="ovHeroPitches">0</strong> Pitches</span>
+        <span style="cursor:pointer" onclick="setPage('wishlist')" title="Go to Wishlisted"><strong id="ovHeroWishlist">0</strong> Wishlisted</span>
+        <span style="cursor:pointer" onclick="setPage('messages')" title="Go to Messages"><strong id="ovHeroMessages">0</strong> Messages</span>
       </div>
     </div>
   </div>
@@ -429,35 +427,42 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 <div style="margin-bottom:14px">
   <div class="eyebrow">BRAND WORKSPACE</div><h1 class="title" style="margin-bottom:0">Your workspace</h1>
 </div>
-<div class="module-grid" aria-label="Brand dashboard pages">
+<h3 style="margin:18px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#6b7280">Brand &amp; Account</h3>
+<div class="module-grid" aria-label="Brand & Account" style="margin-top:0">
 <button class="module-card" type="button" data-page="overview"><div class="module-card-head"><span class="module-icon">⌂</span><span class="module-count">Live</span></div><strong>Dashboard</strong><small>Overview of your brand workspace, plans, and activity.</small></button>
 <button class="module-card" type="button" data-page="company"><div class="module-card-head"><span class="module-icon">⚙</span><span class="module-count" id="ovProfileStatus">Setup</span></div><strong>My Profile / Company</strong><small>View or update your brand identity, address, and industry.</small></button>
 <button class="module-card" type="button" data-page="promo-videos"><div class="module-card-head"><span class="module-icon">🎬</span><span class="module-count" id="ovPromoVideoCount">0</span></div><strong>Promotional Videos</strong><small>Publish multiple promotional videos via URL or file upload.</small></button>
 <button class="module-card" type="button" data-page="subscription"><div class="module-card-head"><span class="module-icon">✦</span><span class="module-count" id="ovPlanName">No plan</span></div><strong>Subscription Plan</strong><small>View or change your chosen Brand subscription tier.</small></button>
+</div>
+
+<h3 style="margin:24px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#6b7280">Hiring &amp; Talent</h3>
+<div class="module-grid" aria-label="Hiring & Talent" style="margin-top:0">
 <button class="module-card" type="button" data-page="talents" data-feature="FIND_CREATORS"><div class="module-card-head"><span class="module-icon">⌕</span></div><strong>Find Creators</strong><small>Search and connect with professionals and influencers.</small></button>
-<button class="module-card" type="button" data-page="campaigns" data-feature="PROJECT_POST"><div class="module-card-head"><span class="module-icon">📣</span><span class="module-count" id="ovCampaignCount">0</span></div><strong>Campaign Post</strong><small>Create and manage campaign posts, briefs, and approvals.</small></button>
 <button class="module-card" type="button" data-page="direct-hire" data-feature="PROJECT_POST"><div class="module-card-head"><span class="module-icon">🎯</span><span class="module-count" id="ovPitchCount">0</span></div><strong>Brand Direct Hire &amp; Campaigns</strong><small>Post campaigns, manage multi-slot shoots, and review Applicant Inbox pitches.</small></button>
-<button class="module-card" type="button" data-page="contracts"><div class="module-card-head"><span class="module-icon">📜</span><span class="module-count" id="ovContractCount">0</span></div><strong>Contract with Professional</strong><small>Draft, e-sign, countersign, renew, and track expiration alerts.</small></button>
-<button class="module-card" type="button" data-page="logistics"><div class="module-card-head"><span class="module-icon">📦</span><span class="module-count" id="ovLogisticsCount">0</span></div><strong>Logistics &amp; Seeding</strong><small>Track product seeding, privacy-safe shipping addresses, and delivery countdowns.</small></button>
 <button class="module-card" type="button" data-page="invitations" data-feature="REQUEST_ALERTS"><div class="module-card-head"><span class="module-icon">✉</span><span class="module-count" id="ovInvitationCount">0</span></div><strong>My Invitations</strong><small>Track invited creators, negotiated prices, profiles, and accept offers.</small></button>
 <button class="module-card" type="button" data-page="wishlist" data-feature="WISHLISTED"><div class="module-card-head"><span class="module-icon">♡</span><span class="module-count" id="ovWishlistCount">0</span></div><strong>Wishlisted</strong><small>Open your saved creators and shortlists.</small></button>
-<button class="module-card" type="button" data-page="requests" data-feature="REQUEST_ALERTS"><div class="module-card-head"><span class="module-icon">◷</span><span class="module-count" id="ovNotificationCount">0</span></div><strong>Request &amp; Alerts</strong><small>Notifications for creator requests, campaign updates, and alerts.</small></button>
 <button class="module-card" type="button" data-page="messages" data-feature="MESSAGES"><div class="module-card-head"><span class="module-icon">▱</span><span class="module-count" id="ovMessageCardCount">0</span></div><strong>Messages</strong><small>Discuss campaign briefs, rates, and timelines directly with creators.</small></button>
-<button class="module-card" type="button" data-page="team-seats" data-feature="TEAMS"><div class="module-card-head"><span class="module-icon">♙</span></div><strong>Teams &amp; RBAC</strong><small>Manage workspace seats, team credentials, and permissions.</small></button>
-<button class="module-card" type="button" data-page="team-builder" data-feature="INFLUENCER_TEAM_BUILDER"><div class="module-card-head"><span class="module-icon">◈</span></div><strong>Influencers Team Builder</strong><small>Plan influencer squads, budgets, and team group chats.</small></button>
 <button class="module-card" type="button" data-page="reviews" data-feature="CREATOR_REVIEW"><div class="module-card-head"><span class="module-icon">★</span></div><strong>Creator Review</strong><small>Review deliverables and past collaborations.</small></button>
+<button class="module-card" type="button" data-page="past-collaborators"><div class="module-card-head"><span class="module-icon">🤝</span><span class="module-count" id="ovPastCollabCount">0</span></div><strong>Past Collaborators</strong><small>View reviewed creators, star ratings, internal team notes, and 1-click re-hire.</small></button>
+</div>
+
+<h3 style="margin:24px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#6b7280">Operations &amp; Billing</h3>
+<div class="module-grid" aria-label="Operations & Billing" style="margin-top:0">
+<button class="module-card" type="button" data-page="contracts"><div class="module-card-head"><span class="module-icon">📜</span><span class="module-count" id="ovContractCount">0</span></div><strong>Contract with Professional</strong><small>Draft, e-sign, countersign, renew, and track expiration alerts.</small></button>
+<button class="module-card" type="button" data-page="logistics"><div class="module-card-head"><span class="module-icon">📦</span><span class="module-count" id="ovLogisticsCount">0</span></div><strong>Logistics &amp; Seeding</strong><small>Track product seeding, privacy-safe shipping addresses, and delivery countdowns.</small></button>
+<button class="module-card" type="button" data-page="requests" data-feature="REQUEST_ALERTS"><div class="module-card-head"><span class="module-icon">◷</span><span class="module-count" id="ovNotificationCount">0</span></div><strong>Request &amp; Alerts</strong><small>Notifications for creator requests, campaign updates, and alerts.</small></button>
 <button class="module-card" type="button" data-page="analytics"><div class="module-card-head"><span class="module-icon">📊</span><span class="module-count" id="ovAnalyticsTier">Basic</span></div><strong>Analytics &amp; Insights</strong><small>Track plan quotas, campaign reach, engagement, and audience insights.</small></button>
-<button class="module-card" type="button" data-page="billing"><div class="module-card-head"><span class="module-icon">🧾</span><span class="module-count">GST</span></div><strong>Billing &amp; GST Invoices</strong><small>Generate GST-compliant brand invoices and track Razorpay settlements.</small></button>
-<button class="module-card" type="button" data-page="support"><div class="module-card-head"><span class="module-icon">🎧</span><span class="module-count" id="ovSupportTier">Standard</span></div><strong>Dedicated Support</strong><small>Open priority support tickets with our platform operations team.</small></button>
+<button class="module-card" type="button" data-page="billing"><div class="module-card-head"><span class="module-icon">🧾</span><span class="module-count">GST</span></div><strong>Billing &amp; GST Invoices</strong><small>View payment history, pay pending creator milestones via Razorpay, and download GST tax invoices.</small></button>
+<button class="module-card" type="button" data-page="team-seats"><div class="module-card-head"><span class="module-icon">👥</span><span class="module-count">Team</span></div><strong>Team Seats &amp; Management</strong><small>Add team members, assign campaigns, and manage role permissions.</small></button>
 </div></section>
-<section id="page-subscription"><div class="eyebrow">BRAND SUBSCRIPTION PLANS</div><h1 class="title">Brand &amp; Agency Plans</h1><p class="sub">Ad &amp; photoshoot campaigns, influencer promotion, talent contact unlocks, 0% booking commission, and team seats. Annual billing includes 2 months free. Powered by Razorpay (18% GST applies).</p><div class="cycle-toggle" role="group" aria-label="Billing cycle"><button id="cycleMonthly" class="button is-on" type="button">Monthly</button><button id="cycleQuarterly" class="button secondary" type="button">3 Months · 5% off</button><button id="cycleHalfYearly" class="button secondary" type="button">6 Months · 10% off</button><button id="cycleAnnual" class="button secondary" type="button">Annual · 2 months free</button></div><div id="adsPlans" class="plans"></div><p class="note" style="font-style:italic">Unlimited access should have reasonable usage limits, anti-scraping controls and fair-use conditions.</p><p id="subscriptionMessage" class="note">Select a plan to complete payment securely via Razorpay Checkout (UPI, Card, NetBanking, Wallets).</p><div id="brand-razorpay-sub-history"></div></section>
+<section id="page-subscription"><div class="eyebrow">BRAND SUBSCRIPTION PLANS</div><h1 class="title">Brand &amp; Agency Plans</h1><p class="sub">Ad &amp; photoshoot campaigns, influencer promotion, talent contact unlocks, 0% booking commission, and team seats. Annual billing includes 2 months free. Powered by Razorpay (18% GST applies).</p><div class="cycle-toggle" role="group" aria-label="Billing cycle"><button id="cycleMonthly" class="button is-on" type="button">Monthly</button><button id="cycleQuarterly" class="button secondary" type="button">3 Months · 5% off</button><button id="cycleHalfYearly" class="button secondary" type="button">6 Months · 10% off</button><button id="cycleAnnual" class="button secondary" type="button">Annual · 2 months free</button></div><div id="adsPlans" class="plans"></div><p class="note" style="font-style:italic">Unlimited access should have reasonable usage limits, anti-scraping controls and fair-use conditions.</p><p id="subscriptionMessage" class="note">Select a plan to complete payment securely via Razorpay Checkout (UPI, Card, NetBanking, Wallets).</p></section>
 <section id="page-company" hidden><div class="eyebrow">YOUR BRAND PROFILE</div><h1 class="title">Company details</h1><p class="sub">Add the information creators need to understand and trust your company. Fields marked <span class="required-star">*</span> are required.</p>
 <form id="companyForm" class="profile-card"><div class="form-grid">
-<label class="field">Company / brand name <span class="required-star" aria-label="required">*</span><input name="brandName" required autocomplete="organization"></label><label class="field">Contact person <span class="required-star" aria-label="required">*</span><input name="contactPerson" required autocomplete="name"></label><label class="field">GSTIN<input name="gstin" maxlength="15" autocomplete="off"></label><label class="field">Registered legal name<input name="legalEntityName" autocomplete="organization"></label>
+<label class="field">Company / brand name <span class="required-star" aria-label="required">*</span><input name="brandName" required autocomplete="organization"></label><label class="field">Contact person <span class="required-star" aria-label="required">*</span><input name="contactPerson" required autocomplete="name"></label><label class="field">GSTIN (optional)<input name="gstin" maxlength="15" autocomplete="off" placeholder="e.g. 29ABCDE1234F1Z5"></label><label class="field">Company Legal Name<input name="legalEntityName" autocomplete="organization" placeholder="Registered legal entity name"></label>
 <label class="field">Company type <span class="required-star" aria-label="required">*</span><select name="companyType" required><option value="">Select type</option><option>Private Limited</option><option>Public Limited</option><option>LLP</option><option>Partnership</option><option>Sole Proprietorship</option><option>Other</option></select></label>
 <label class="field">Industry <span class="required-star" aria-label="required">*</span><select name="industryCategory" required><option value="">Select industry</option><option>Fashion &amp; Apparel</option><option>Beauty &amp; Personal Care</option><option>Food &amp; Beverage</option><option>Health &amp; Wellness</option><option>Travel &amp; Hospitality</option><option>Technology</option><option>Consumer Electronics</option><option>Home &amp; Lifestyle</option><option>Entertainment &amp; Media</option><option>Education</option><option>Finance</option><option>Automotive</option><option>Retail &amp; E-commerce</option><option>Sports &amp; Fitness</option><option>Other</option></select></label>
 <label class="field">Year established<input name="establishedYear" type="number" min="1800" max="2100"></label><label class="field">Company website<input name="websiteUrl" type="url" placeholder="https://example.com"></label>
-<label class="field">Instagram handle<input name="instagramHandle" placeholder="@yourbrand"></label><label class="field">Company logo URL or Upload Photo <span class="required-star" aria-label="required">*</span><input name="logoUrl" type="text" required placeholder="https://example.com/logo.png or upload below"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><label class="button light" for="companyLogoFile" style="padding:7px 12px;font-size:12px;cursor:pointer;margin:0">Upload Logo Photo<input id="companyLogoFile" type="file" accept=".png,.jpg,.jpeg,.webp,.gif" hidden></label><span id="companyLogoUploadStatus" class="muted" style="font-size:12px">PNG, JPG, WEBP, GIF</span></div><img id="companyLogoPreview" alt="Company logo preview" hidden style="max-width:180px;max-height:90px;object-fit:contain;margin-top:6px"></label><label class="field">Your designation<input name="contactDesignation" maxlength="120" placeholder="e.g. Marketing Director"></label><label class="field">Billing country<input name="billingCountry" autocomplete="country-name" placeholder="Country"></label><label class="field">Billing state / region<input name="billingState" autocomplete="address-level1"></label><label class="field full">Permanent address <span class="required-star" aria-label="required">*</span><textarea name="permanentAddress" required maxlength="1000" autocomplete="street-address" placeholder="Street, city, state, postal code"></textarea></label>
+<label class="field">Instagram handle<input name="instagramHandle" placeholder="@yourbrand"></label><label class="field">Company logo URL or Upload Photo <span class="required-star" aria-label="required">*</span><input name="logoUrl" type="text" required placeholder="https://example.com/logo.png or upload below"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><label class="button light" for="companyLogoFile" style="padding:7px 12px;font-size:12px;cursor:pointer;margin:0">Upload Logo Photo<input id="companyLogoFile" type="file" accept=".png,.jpg,.jpeg,.webp,.gif" hidden></label><span id="companyLogoUploadStatus" class="muted" style="font-size:12px">PNG, JPG, WEBP, GIF</span></div><img id="companyLogoPreview" alt="Company logo preview" hidden style="max-width:180px;max-height:90px;object-fit:contain;margin-top:6px"></label><label class="field">Your designation<input name="contactDesignation" maxlength="120" placeholder="e.g. Marketing Director"></label><label class="field">Billing country<input name="billingCountry" autocomplete="country-name" placeholder="Country"></label><label class="field">Billing state / region<input name="billingState" autocomplete="address-level1"></label><label class="field full">Billing address (optional)<textarea name="billingAddress" maxlength="1000" autocomplete="street-address" placeholder="Optional separate billing address for GST invoices (defaults to permanent address if blank)"></textarea></label><label class="field full">Permanent address <span class="required-star" aria-label="required">*</span><textarea name="permanentAddress" required maxlength="1000" autocomplete="street-address" placeholder="Street, city, state, postal code"></textarea></label>
 <label class="field full">About your company<textarea name="aboutCompany" maxlength="2000" placeholder="Tell creators what your company does and what makes your brand unique."></textarea></label>
 </div><div class="form-actions"><button id="editCompany" class="button light" type="button" hidden>Edit company details</button><button id="saveCompany" class="button" type="submit" hidden>Save company details</button><button id="goDiscover" class="button light" type="button" hidden>Find creators</button><span id="companyMessage" class="status" role="status"></span></div></form>
 </section>
@@ -548,8 +553,8 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 </section>
 <section id="page-team-seats" hidden>
   <div class="eyebrow">TEAM WORKSPACE</div>
-  <h1 class="title">Team Invites</h1>
-  <p class="sub">Manage group logins, workspace seats, and role access for your brand teams.</p>
+  <h1 class="title">Team Seats &amp; Management</h1>
+  <p class="sub">Manage team logins, workspace seats, campaign assignments, and granular role permissions.</p>
   <div class="team-summary">
     <div><b id="seatUsage">Loading seat usage...</b><div class="muted" style="font-size:12px">The brand owner (Admin) uses one seat.</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -557,50 +562,87 @@ body { margin: 0; background: #faf7f2; color: #141219; }
     </div>
   </div>
 
-  <form id="teamSeatForm" class="profile-card" style="margin-top:18px;display:none">
-    <h2 style="margin-top:0">Add a team &amp; assign role</h2>
-    <div class="form-grid">
-      <label class="field">Team / Group Name<input name="fullName" required maxlength="120" placeholder="e.g. Casting Team"></label>
-      <label class="field">Group Email<input name="email" type="email" required maxlength="255" placeholder="team@company.com"></label>
-      <label class="field">Designation<input name="designation" required maxlength="120" placeholder="e.g. Campaign Manager"></label>
-      <label class="field">Dashboard Role<select name="role" required><option value="ADMIN">Admin — Full control &amp; publishing</option><option value="EDITOR" selected>Editor — Create &amp; edit drafts</option><option value="APPROVER">Approver — Review &amp; sign-off gate</option><option value="VIEWER">Viewer — Read-only analytics</option><option value="CAMPAIGN_MANAGER">Campaign Manager — Manage campaigns &amp; briefs</option><option value="FINANCE_MANAGER">Finance Manager — Invoices, billing &amp; payouts</option><option value="TALENT_SCOUT">Talent Scout — Find &amp; shortlist creators</option><option value="CONTENT_REVIEWER">Content Reviewer — Review scripts &amp; cuts</option></select></label>
-    </div>
-    <div class="form-actions"><button id="addTeamSeat" class="button" type="submit">Add team</button><span id="teamSeatMessage" class="status" role="status"></span></div>
-  </form>
+  <div style="display:grid;grid-template-columns:minmax(320px,1fr) minmax(340px,1.25fr);gap:20px;margin-top:20px;align-items:start">
+    <form id="brandTeamMgmtForm" class="profile-card" style="margin-top:0">
+      <h2 style="margin-top:0;font-size:18px">+ Add Team Member</h2>
+      <div style="display:grid;gap:12px">
+        <label class="field">Full Name <span class="required-star">*</span><input id="tmFullName" name="fullName" required maxlength="120" placeholder="e.g. Priya Sharma"></label>
+        <label class="field">Official Email (Login ID) <span class="required-star">*</span><input id="tmEmail" name="email" type="email" required maxlength="255" placeholder="priya@company.com"></label>
+        <label class="field">Login Password <span class="required-star">*</span>
+          <div style="display:flex;gap:8px">
+            <input id="tmPassword" name="password" type="text" required minlength="6" placeholder="Min 6 characters" style="flex:1">
+            <button type="button" id="tmGenPassBtn" class="button secondary" style="white-space:nowrap;padding:8px 12px;font-size:12px">Generate Password</button>
+          </div>
+        </label>
+        <label class="field">Mobile Number<input id="tmMobile" name="mobile" type="tel" maxlength="20" placeholder="+91 98765 43210"></label>
+        <label class="field">Role <span class="required-star">*</span>
+          <select id="tmRole" name="role" required>
+            <option value="Brand Admin">Brand Admin</option>
+            <option value="Campaign Manager" selected>Campaign Manager</option>
+            <option value="Creative & Video Reviewer">Creative &amp; Video Reviewer</option>
+            <option value="Logistics & Seeding Coordinator">Logistics &amp; Seeding Coordinator</option>
+            <option value="Finance & Billing Manager">Finance &amp; Billing Manager</option>
+          </select>
+        </label>
+        <div>
+          <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">Assign Brand Campaigns</div>
+          <div id="tmCampaignList" style="max-height:130px;overflow-y:auto;border:1px solid #e5ddd3;border-radius:10px;padding:8px 10px;background:#faf7f2;display:grid;gap:6px;font-size:13px">
+            <div class="muted">Loading active campaigns…</div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">Permissions</div>
+          <div id="tmPermissionsGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:12px">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="perm" value="POST CAMPAIGNS"> POST CAMPAIGNS</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="perm" value="SHORTLIST & HIRE CREATORS"> SHORTLIST &amp; HIRE CREATORS</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="perm" value="APPROVE PROMO VIDEOS"> APPROVE PROMO VIDEOS</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="perm" value="REVIEW & LIKE VIDEOS"> REVIEW &amp; LIKE VIDEOS</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="perm" value="MANAGE LOGISTICS & SEEDING"> MANAGE LOGISTICS &amp; SEEDING</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="perm" value="MANAGE CONTRACTS"> MANAGE CONTRACTS</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="perm" value="VIEW BILLING & GST INVOICES"> VIEW BILLING &amp; GST INVOICES</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="perm" value="MANAGE TEAM SEATS"> MANAGE TEAM SEATS</label>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions" style="margin-top:16px;flex-direction:column;align-items:stretch">
+        <button id="tmSubmitBtn" class="button" type="submit" style="width:100%">Add Team Member</button>
+        <span id="tmFormMsg" class="status" role="status" style="margin-top:6px"></span>
+      </div>
+    </form>
 
-  <h2 id="legacyTeamRosterHeading" style="margin-top:26px">Your Team Roster</h2>
+    <div>
+      <div class="profile-card" style="margin-top:0;margin-bottom:14px;background:#f0fdf4;border-color:#bbf7d0">
+        <strong style="color:#166534;font-size:13.5px">✓ Direct Member Login Enabled</strong>
+        <p class="muted" style="margin:4px 0 0;font-size:12.5px;color:#15803d">Created team members can log in directly at <code>/login</code> using their Official Email and Password. Their dashboard access is restricted to their assigned role &amp; permissions.</p>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 12px">
+        <h2 style="margin:0;font-size:18px">Active Brand Team</h2>
+        <button type="button" id="tmClearAllBtn" class="button secondary" style="padding:5px 10px;font-size:12px;color:#b91c1c">Remove All</button>
+      </div>
+      <div id="tmRosterList" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+  </div>
+
+  <form id="teamSeatForm" style="display:none"></form>
+  <div id="teamSeatResults" style="display:none"></div>
+  <span id="teamSeatMessage" style="display:none"></span>
+</section>
+
+<div id="tmProfileModal" class="modal" hidden>
+  <div class="modal-card" style="max-width:560px">
+    <div class="card-top">
+      <h2 id="tmModalName" style="margin:0">Team Member Profile</h2>
+      <button type="button" class="button secondary" onclick="$('#tmProfileModal').hidden=true">Close</button>
+    </div>
+    <div id="tmModalBody" style="margin-top:14px;line-height:1.6;font-size:13.5px"></div>
+  </div>
+</div>
   <div id="teamSeatResults" class="campaign-list"></div>
-</section><section id="page-reviews" hidden><div class="eyebrow">PAST COLLABORATIONS</div><h1 class="title">Creator reviews</h1><p class="sub">Rate creators after a collaboration is marked complete. Your review helps brands and creators build trust.</p><div id="reviewResults" class="results"></div></section>
+</section><section id="page-reviews" hidden><div class="eyebrow">PAST COLLABORATIONS</div><h1 class="title">Creator reviews</h1><p class="sub">Rate creators after a collaboration is marked complete. Your review helps brands and creators build trust.</p><div id="reviewResults" class="results"></div></section><section id="page-past-collaborators" hidden><div class="eyebrow">BRAND ROSTER &amp; HISTORY</div><h1 class="title">Past Collaborators</h1><p class="sub">Creators you have completed campaigns with and reviewed. View public star ratings, total campaigns together, private internal team notes, and 1-click re-hire.</p><div id="pastCollaboratorsResults" class="results"></div></section>
 <section id="page-requests" hidden><div class="eyebrow">REQUEST TRACKER</div><h1 class="title">Requests &amp; alerts</h1><p class="sub">Unanswered campaign requests are withdrawn after 15 days. You will get a reminder before expiry.</p><div id="requestResults" class="campaign-list"></div><h2 style="margin-top:30px">Notifications</h2><div id="notificationResults" class="campaign-list"></div></section>
 <section id="page-invitations" hidden><div class="eyebrow">INVITED CREATORS</div><h1 class="title">My Invitations</h1><p class="sub">Track invited creators, review negotiated prices, view creator profiles, and accept collaboration offers.</p><div id="invitationResults" class="campaign-list"></div></section>
 <div id="creatorProfileModal" class="modal" hidden><div class="modal-card"><div class="card-top"><h2 id="cpModalName" style="margin:0">Creator Profile</h2><button id="cpModalClose" class="button secondary" type="button">Close</button></div><p id="cpModalSub" class="muted" style="margin-top:4px"></p><div id="cpModalBody" style="margin-top:12px;line-height:1.6"></div><div id="cpModalActions" class="card-actions" style="margin-top:16px"></div></div></div>
-<div id="brandActionModal" class="modal" hidden><div class="modal-card" style="max-width:560px;"><div class="card-top"><h2 id="baModalTitle" style="margin:0">Details</h2><button id="baModalClose" class="button secondary" type="button">Close</button></div><p id="baModalSub" class="muted" style="margin-top:4px"></p><div id="baModalBody" style="margin-top:12px;"></div></div></div>
-<section id="page-billing" hidden><div class="eyebrow">PAYMENT RECORDS &amp; RAZORPAY</div><h1 class="title">Payments &amp; invoices</h1><p class="sub">Log &amp; settle Brand-to-Professional campaign fees, or create GST invoices and pay via Razorpay.</p>
-<div class="profile-card" id="brand-pro-payments-panel" style="margin-bottom:24px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-        <div>
-            <h2 style="margin:0;">Brand Professionals &amp; Agreements — Contract &amp; Payment Ledger</h2>
-            <p class="sub" id="bpPaySummary" style="margin:4px 0 0;">Paid: ₹0 • Pending: ₹0 • Total: ₹0</p>
-        </div>
-        <button type="button" id="bpPayRefreshBtn" class="button secondary" style="padding:7px 12px;font-size:12.5px;">Refresh</button>
-    </div>
-    <div id="bpAgreementsCards" style="display:grid;gap:12px;margin-bottom:18px;"></div>
-    <form id="brandProPayForm" style="margin-bottom:18px;">
-        <div class="form-grid">
-            <label class="field">Campaign (optional)<select id="bpPayCampaign"><option value="">-- General Brand Collaboration --</option></select></label>
-            <label class="field">Professional *<select id="bpPayProfessional" required><option value="">-- Select Professional --</option></select></label>
-            <label class="field">Fee Title *<input id="bpPayTitle" type="text" required placeholder="e.g. Reel Deliverable Fee / 50% Advance"></label>
-            <label class="field">Amount (₹) *<input id="bpPayAmount" type="number" min="1" step="0.01" required placeholder="15000"></label>
-            <label class="field">Payment Type / Status<select id="bpPayStatus"><option value="PENDING">PENDING (Due)</option><option value="ADVANCE_PAID">ADVANCE PAID (Booking Advance)</option><option value="PARTIALLY_PAID">PARTIALLY PAID (Installment)</option><option value="PAID">PAID (Full Payment)</option></select></label>
-            <label class="field">Method<select id="bpPayMethod"><option value="UPI">UPI</option><option value="BANK_TRANSFER">BANK_TRANSFER</option><option value="RAZORPAY">RAZORPAY</option><option value="CASH">CASH</option></select></label>
-            <label class="field">Payment Date<input id="bpPayDate" type="date"></label>
-            <label class="field">Notes<input id="bpPayNotes" type="text" placeholder="Optional UTR, milestone, or settlement notes..."></label>
-        </div>
-        <div class="form-actions"><button class="button" type="submit">Log / Save Professional Payment</button><span id="bpPayMessage" class="status" role="status"></span></div>
-    </form>
-    <div id="brandProPaymentsList" class="campaign-list"></div>
-</div>
-<form id="invoiceForm" class="profile-card"><div class="form-grid"><label class="field">Invoice amount before tax (₹)<input name="subtotal" type="number" min="1" step="0.01" required placeholder="25000"></label></div><div class="form-actions"><button class="button" type="submit">Create invoice</button><span id="invoiceMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Invoices</h2><div id="invoiceResults" class="campaign-list"></div><div id="brand-razorpay-billing-history" style="margin-top:20px;"></div></section>
+<section id="page-billing" hidden><div class="eyebrow">PAYMENT RECORDS &amp; RAZORPAY</div><h1 class="title">Billing &amp; GST Invoices</h1><p class="sub">View payment history, pay pending creator milestones via Razorpay Standard Checkout (UPI, Card, NetBanking, Wallets), and download auto-generated GST tax invoices.</p><form id="invoiceForm" class="profile-card"><div class="form-grid"><label class="field">Invoice amount before tax (₹)<input name="subtotal" type="number" min="1" step="0.01" required placeholder="25000"></label></div><div class="form-actions"><button class="button" type="submit">Create invoice</button><span id="invoiceMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Subscription Billing &amp; Invoices</h2><div class="profile-card" style="margin-top:12px"><div style="overflow-x:auto"><table id="subBillingTable" style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr style="border-bottom:1px solid #e5ddd3;text-align:left"><th style="padding:10px 8px">Date</th><th style="padding:10px 8px">Plan Name</th><th style="padding:10px 8px">Razorpay Transaction ID</th><th style="padding:10px 8px">Amount</th><th style="padding:10px 8px">Invoice</th></tr></thead><tbody id="subBillingTableBody"><tr><td colspan="5" class="muted" style="padding:12px 8px">Loading subscription invoices…</td></tr></tbody></table></div></div><h2 style="margin-top:30px">Pending Creator Milestones</h2><div id="pendingMilestonesResults" class="campaign-list"></div><h2 style="margin-top:30px">GST Tax Invoices</h2><div id="invoiceResults" class="campaign-list"></div><div id="brand-razorpay-billing-history" style="margin-top:20px;"></div></section>
 <section id="page-messages" hidden><div class="eyebrow">COLLABORATION INBOX</div><h1 class="title">Messages</h1><p class="sub">Discuss ad details, timelines, rates, and collaboration ideas with creators.</p>
 <div class="message-layout"><div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><label class="field chat-picker" style="flex:1;min-width:220px">Choose a creator<select id="chatTalent"><option value="">Select a creator to open chat</option></select></label><button id="blockChatBtn" class="button secondary" type="button" hidden>Block</button></div><div id="chatMessages" class="chat-box"><div class="empty">Choose a creator to start or view a collaboration conversation.</div></div>
 <form id="chatForm" class="chat-form"><textarea id="chatText" maxlength="4000" required placeholder="Write a message about your ad or collaboration idea…" disabled></textarea><button id="sendChat" class="button" type="submit" disabled>Send message</button></form><p id="chatMessage" class="status" role="status"></p></div></section>
@@ -1004,7 +1046,7 @@ const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>
 async function api(path,options={}){const jwt=sessionStorage.getItem('ew_brand_jwt');const hdrs={'Content-Type':'application/json',...(jwt?{Authorization:'Bearer '+jwt}:{}),...(options.headers||{})};const r=await fetch(API_ROOT+'/'+brandId+path,{credentials:'same-origin',...options,headers:hdrs});if(r.status===401){window.location.href='/brands-login.html';throw new Error('Authentication required')}if(!r.ok){let reason='Request failed ('+r.status+')';try{const d=await r.json();reason=d.detail||d.message||d.error||reason}catch{}throw new Error(reason)}if(r.status===204)return null;return r.json()}
 function openUpgrade(feature){const modal=$('#upgradeModal');$('#upgradeFeature').textContent=feature||'This feature';modal.hidden=false}
 function applyFeatureNavigation(){document.querySelectorAll('.nav[data-feature],.module-card[data-feature]').forEach(n=>{const unlocked=featureFlags[n.dataset.feature]!==false;n.classList.toggle('locked',!unlocked);n.setAttribute('aria-label',unlocked?n.textContent.trim():n.textContent.trim()+' — upgrade required');let badge=n.querySelector('.lock-badge');if(!unlocked&&!badge){badge=document.createElement('span');badge.className='lock-badge';badge.textContent='🔒';n.append(badge)}if(unlocked&&badge)badge.remove()})}
-function setPage(page,pushHistory=true){if(!profileComplete){const nextPage=!subscriptionSelected?'subscription':'company';if(page!=='subscription'&&page!=='company'){setPage(nextPage);return}if(page==='company'&&!subscriptionSelected){setPage('subscription');return}}const nav=document.querySelector('.nav[data-page="'+page+'"]');const module=document.querySelector('.module-card[data-page="'+page+'"]');const target=nav||module;if(target?.dataset.feature&&featureFlags[target.dataset.feature]===false){openUpgrade(target.textContent.replace('🔒','').trim());return}if(pushHistory&&currentPage!==page)history.pushState({brandPage:page},'',location.pathname);currentPage=page;const topHdr=$('header.top');if(topHdr)topHdr.hidden=(page==='overview');const hdrNewCamp=$('#headerNewCampaignBtn');if(hdrNewCamp){const canEditCamp=!(window.__ewPerms?.CAMPAIGN_POST&&!window.__ewPerms.CAMPAIGN_POST.edit);hdrNewCamp.style.display=(page==='direct-hire'&&canEditCamp)?'':'none';}document.querySelectorAll('main section[id^="page-"]').forEach(s=>s.hidden=(s.id!=='page-'+page&&!(s.id==='page-overview'&&profileComplete)));const mainEl=$('#workspaceMain');if(mainEl)mainEl.classList.toggle('is-subpage',page!=='overview'&&profileComplete);document.querySelectorAll('.module-card[data-page]').forEach(m=>m.classList.toggle('is-active-module',m.dataset.page===page));document.querySelectorAll('.nav[data-page]').forEach(n=>n.classList.toggle('active',n.dataset.page===page));if(pushHistory)window.scrollTo({top:0,behavior:'smooth'});const labels={overview:'Your workspace',subscription:'Subscription Plan','direct-hire':'Brand Direct Hire',contracts:'Contract with Professional',logistics:'Logistics & Seeding',invitations:'My Invitations',company:'My Profile / Company','promo-videos':'Promotional Videos',talents:'Find Creators',wishlist:'Wishlisted',campaigns:'Campaign Post',messages:'Messages',reviews:'Creator Review',requests:'Request & Alerts',analytics:'Analytics & Insights',support:'Dedicated Support',billing:'Billing & GST Invoices','team-builder':'Creator Squads','team-seats':'Team Seats & Roles'};const title=labels[page]||labels.subscription;$('#crumb').textContent=title;$('#pageTitle').textContent=title;if(page==='direct-hire')loadDirectHire();if(page==='contracts')loadContracts();if(page==='logistics')loadLogistics();if(page==='invitations')loadMyInvitations();if(page==='company')loadCompany();if(page==='promo-videos')loadBrandVideos();if(page==='talents')searchTalents();if(page==='wishlist')loadWishlist();if(page==='campaigns')loadCampaigns();if(page==='messages')loadMessageContacts();if(page==='reviews')loadReviews();if(page==='requests')loadRequestsAndNotifications();if(page==='analytics')loadAnalytics();if(page==='support')loadSupport();if(page==='billing'){loadInvoices();loadBrandProPayments();}if(page==='team-builder')loadTeamBuilder();if(page==='team-seats')loadTeamSeats()}
+function setPage(page,pushHistory=true){if(!profileComplete){const nextPage=!subscriptionSelected?'subscription':'company';if(page!=='subscription'&&page!=='company'){setPage(nextPage);return}if(page==='company'&&!subscriptionSelected){setPage('subscription');return}}const nav=document.querySelector('.nav[data-page="'+page+'"]');const module=document.querySelector('.module-card[data-page="'+page+'"]');const target=nav||module;if(target?.dataset.feature&&featureFlags[target.dataset.feature]===false){openUpgrade(target.textContent.replace('🔒','').trim());return}if(pushHistory&&currentPage!==page)history.pushState({brandPage:page},'',location.pathname);currentPage=page;const topHdr=$('header.top');if(topHdr)topHdr.hidden=(page==='overview');const hdrNewCamp=$('#headerNewCampaignBtn');if(hdrNewCamp){const canEditCamp=!(window.__ewPerms?.CAMPAIGN_POST&&!window.__ewPerms.CAMPAIGN_POST.edit);hdrNewCamp.style.display=(page==='direct-hire'&&canEditCamp)?'':'none';}document.querySelectorAll('main section[id^="page-"]').forEach(s=>s.hidden=s.id!=='page-'+page);document.querySelectorAll('.nav[data-page]').forEach(n=>n.classList.toggle('active',n.dataset.page===page));const labels={overview:'Your workspace',subscription:'Subscription Plan','direct-hire':'Brand Direct Hire',contracts:'Contract with Professional',logistics:'Logistics & Seeding',invitations:'My Invitations',company:'My Profile / Company','promo-videos':'Promotional Videos',talents:'Find Creators',wishlist:'Wishlisted',campaigns:'Campaign Post',messages:'Messages',reviews:'Creator Review','past-collaborators':'Past Collaborators',requests:'Request & Alerts',analytics:'Analytics & Insights',support:'Dedicated Support',billing:'Billing & GST Invoices','team-builder':'Creator Squads','team-seats':'Team Seats & Roles'};const title=labels[page]||labels.subscription;$('#crumb').textContent=title;$('#pageTitle').textContent=title;if(page==='direct-hire')loadDirectHire();if(page==='contracts')loadContracts();if(page==='logistics')loadLogistics();if(page==='invitations')loadMyInvitations();if(page==='company')loadCompany();if(page==='promo-videos')loadBrandVideos();if(page==='talents')searchTalents();if(page==='wishlist')loadWishlist();if(page==='campaigns')loadCampaigns();if(page==='messages')loadMessageContacts();if(page==='reviews')loadReviews();if(page==='past-collaborators')loadPastCollaborators();if(page==='requests')loadRequestsAndNotifications();if(page==='analytics')loadAnalytics();if(page==='support')loadSupport();if(page==='billing')loadInvoices();if(page==='team-builder')loadTeamBuilder();if(page==='team-seats')loadTeamSeats();applyTeamMemberReadOnlyMode(page)}
 window.addEventListener('popstate',event=>setPage(event.state?.brandPage||'overview',false));
 document.querySelectorAll('[data-page]').forEach(n=>n.addEventListener('click',()=>setPage(n.dataset.page)));$('#upgradeClose').onclick=()=>$('#upgradeModal').hidden=true;$('#upgradeChoose').onclick=()=>{$('#upgradeModal').hidden=true;setPage('subscription')};
 function rememberCycle(source){const cycle=String(source&&source.billingCycle||'').toUpperCase();if(['ANNUAL','HALF_YEARLY','QUARTERLY','MONTHLY'].includes(cycle)){savedBillingCycle=cycle;billingCycle=cycle}if(source&&source.subscriptionLockedUntil!==undefined)subscriptionLockedUntil=source.subscriptionLockedUntil}
@@ -1033,7 +1075,10 @@ const industryBackgrounds={
 };
 function applyIndustryTheme(industry){const url=industryBackgrounds[industry]||'';const root=document.documentElement;if(url){root.style.setProperty('--industry-header-bg','linear-gradient(120deg, rgba(22,21,31,0.52), rgba(32,28,43,0.38)), url("'+url+'")');root.style.setProperty('--industry-campaign-bg','linear-gradient(120deg, rgba(22,21,31,0.58), rgba(76,17,48,0.44)), url("'+url+'")')}else{root.style.removeProperty('--industry-header-bg');root.style.removeProperty('--industry-campaign-bg')}}
 async function refreshWorkspaceSummary(overviewData){const active=catalogPlan(current);const planText=(!subscriptionSelected&&current==='FREE')?'No plan':active.name;if($('#ovPlanName'))$('#ovPlanName').textContent=planText;if($('#ovHeroPlanBadge'))$('#ovHeroPlanBadge').textContent=planText;if($('#ovProfileStatus'))$('#ovProfileStatus').textContent=profileComplete?'Complete':'Setup';const isAdvanced=['BRAND_GROWTH','BRAND_AGENCY','PRO','ENTERPRISE','PRO_3999'].includes(current);const isDedicated=['BRAND_AGENCY','ENTERPRISE'].includes(current);if($('#ovAnalyticsTier'))$('#ovAnalyticsTier').textContent=isAdvanced?'Advanced':'Basic';if($('#ovSupportTier'))$('#ovSupportTier').textContent=isDedicated?'Priority 2h':'Standard';try{const [ov,campaigns]=await Promise.all([overviewData?Promise.resolve(overviewData):api('/overview'),api('/campaigns').catch(()=>[])]);const campTotal=Array.isArray(campaigns)?campaigns.length:0;if($('#ovCampaignCount'))$('#ovCampaignCount').textContent=String(campTotal);if($('#ovHeroCampaigns'))$('#ovHeroCampaigns').textContent=String(campTotal);if($('#ovWishlistCount')&&ov.wishlistedTalent!=null)$('#ovWishlistCount').textContent=String(ov.wishlistedTalent);if($('#ovHeroWishlist')&&ov.wishlistedTalent!=null)$('#ovHeroWishlist').textContent=String(ov.wishlistedTalent);const notifTotal=Number(ov.unreadNotifications||0);if($('#ovNotificationCount'))$('#ovNotificationCount').textContent=String(notifTotal);if($('#sidebarNotificationCount')){$('#sidebarNotificationCount').textContent=String(notifTotal);$('#sidebarNotificationCount').hidden=notifTotal===0}const msgTotal=Number(ov.messageCount||0);if($('#ovMessageCount'))$('#ovMessageCount').textContent=String(msgTotal);if($('#ovMessageCardCount'))$('#ovMessageCardCount').textContent=String(msgTotal);if($('#ovHeroMessages'))$('#ovHeroMessages').textContent=String(msgTotal);if($('#sidebarMessageCount')){$('#sidebarMessageCount').textContent=String(msgTotal);$('#sidebarMessageCount').hidden=false}if($('#ovPitchCount')&&ov.pendingPitches!=null)$('#ovPitchCount').textContent=String(ov.pendingPitches);if($('#ovHeroPitches')&&ov.pendingPitches!=null)$('#ovHeroPitches').textContent=String(ov.pendingPitches);api('/videos').then(vids=>{const vCnt=Array.isArray(vids)?vids.length:0;if($('#ovPromoVideoCount'))$('#ovPromoVideoCount').textContent=String(vCnt);if($('#sidebarPromoVideoCount'))$('#sidebarPromoVideoCount').textContent=String(vCnt)}).catch(()=>{});api('/contracts').then(res=>{const cCnt=Array.isArray(res?.contracts)?res.contracts.length:0;if($('#ovContractCount'))$('#ovContractCount').textContent=String(cCnt);if($('#sidebarContractCount'))$('#sidebarContractCount').textContent=String(cCnt)}).catch(()=>{});api('/shipments').then(list=>{const sCnt=Array.isArray(list)?list.length:0;if($('#ovLogisticsCount'))$('#ovLogisticsCount').textContent=String(sCnt);if($('#sidebarLogisticsCount'))$('#sidebarLogisticsCount').textContent=String(sCnt)}).catch(()=>{});api('/requests').then(reqs=>{const cnt=Array.isArray(reqs)?reqs.length:0;if($('#ovInvitationCount'))$('#ovInvitationCount').textContent=String(cnt);if($('#sidebarInvitationCount')){$('#sidebarInvitationCount').textContent=String(cnt);$('#sidebarInvitationCount').hidden=false}}).catch(()=>{})}catch{}}
-function renderPlans(){const active=catalogPlan(current);const isAdsPlan=adsPlans.some(p=>p.code===current);$('#sidebarPlan').textContent=active.name;const cBadge=isAdsPlan?cycleBadgeText(savedBillingCycle):'';$('#currentPlan').textContent=(!subscriptionSelected&&current==='FREE')?'No plan selected':active.name+(cBadge?' · '+cBadge:'');if($('#ovPlanName'))$('#ovPlanName').textContent=(!subscriptionSelected&&current==='FREE')?'No plan':active.name;$('#adsPlans').innerHTML=adsPlans.map(p=>planCard(p,true)).join('');const monthlyBtn=$('#cycleMonthly'),qBtn=$('#cycleQuarterly'),hBtn=$('#cycleHalfYearly'),annualBtn=$('#cycleAnnual');if(monthlyBtn)monthlyBtn.className='button'+(billingCycle==='MONTHLY'?' is-on':' secondary');if(qBtn)qBtn.className='button'+(billingCycle==='QUARTERLY'?' is-on':' secondary');if(hBtn)hBtn.className='button'+(billingCycle==='HALF_YEARLY'?' is-on':' secondary');if(annualBtn)annualBtn.className='button'+(billingCycle==='ANNUAL'?' is-on':' secondary');if(window.EWRazorpay&&$('#brand-razorpay-sub-history')){window.EWRazorpay.renderHistoryPanel('#brand-razorpay-sub-history','Verified Brand Razorpay Payments').catch(()=>{})}document.querySelectorAll('#adsPlans [data-plan]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const planCode=b.dataset.plan;const cycle=b.dataset.ads==='1'?billingCycle:'MONTHLY';const planMeta=catalogPlan(planCode);const baseAmt=cycleAmount(planMeta,cycle);if(baseAmt>0){if(!window.EWRazorpay)throw new Error('Razorpay Checkout utility is not loaded.');const totalInr=Math.round((baseAmt*1.18)*100)/100;$('#subscriptionMessage').textContent='Opening Razorpay Checkout for '+planMeta.name+' ('+money(totalInr)+' incl. 18% GST)...';const verifyRes=await window.EWRazorpay.checkout({amount:totalInr,currency:'INR',receipt:'brand_sub_'+brandId+'_'+planCode,description:'Brand Promotion '+planMeta.name+' ('+cycle+' · Incl. 18% GST)',buttonEl:b,metadata:{moduleType:'BRAND_SUBSCRIPTION',brandId,planType:planCode,subscriptionTier:planCode,billingCycle:cycle}});const fr=verifyRes?.fulfillmentResult||{};current=fr.subscriptionTier||fr.planType||planCode;rememberCycle(fr);subscriptionSelected=true;applyPlanEntitlements();renderPlans();try{const ov=await api('/overview');featureFlags={...featureFlags,...(ov.featureFlags||{})};rememberCycle(ov);applyPlanEntitlements();applyFeatureNavigation();refreshWorkspaceSummary(ov)}catch{}$('#subscriptionMessage').textContent='Plan activated via Razorpay: '+planMeta.name+' (Payment ID: '+(verifyRes.paymentId||'')+').'}else{const p=await api('/subscription',{method:'PUT',body:JSON.stringify({planType:planCode,subscriptionTier:planCode,billingCycle:cycle})});current=p.subscriptionTier||p.planType||planCode;rememberCycle(p);subscriptionSelected=true;applyPlanEntitlements();renderPlans();$('#subscriptionMessage').textContent='Plan saved: '+planMeta.name+'.'}if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your company details to open your workspace.'}else{setPage('overview')}}catch(e){if(e&&e.cancelled){$('#subscriptionMessage').textContent='Payment cancelled. Your plan was not changed.';b.disabled=false;return}$('#subscriptionMessage').textContent=e.message;b.disabled=false}})}
+function buildSimplePdf(lines){const escPdf=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/[^\x20-\x7E]/g,' ');let stream='BT\n/F1 11 Tf\n50 760 Td\n16 TL\n';lines.forEach((line,idx)=>{if(idx===0){stream+='/F1 15 Tf ('+escPdf(line)+') Tj T* /F1 11 Tf\n'}else{stream+='('+escPdf(line)+') Tj T*\n'}});stream+='ET';const objs=['1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n','2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n','3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n','4 0 obj << /Length '+stream.length+' >> stream\n'+stream+'\nendstream endobj\n','5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n'];let pdf='%PDF-1.4\n';const offsets=[0];objs.forEach(o=>{offsets.push(pdf.length);pdf+=o});const xrefPos=pdf.length;pdf+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';for(let i=1;i<=objs.length;i++){pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n'}pdf+='trailer << /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+xrefPos+'\n%%EOF';return new Blob([pdf],{type:'application/pdf'})}
+function downloadSubscriptionPdfInvoice(tx){const f=$('#companyForm');const brandName=(f?.elements?.brandName?.value||$('#brandLabel')?.textContent||'Brand').trim();const legalName=(f?.elements?.legalEntityName?.value||brandName).trim();const gstin=(f?.elements?.gstin?.value||'Unregistered').trim();const billingAddr=(f?.elements?.billingAddress?.value||f?.elements?.permanentAddress?.value||'Address not provided').trim();const txId=tx.paymentId||tx.razorpayPaymentId||tx.id||'TXN-N/A';const planName=tx.planName||tx.description||'Brand Subscription Plan';const dateStr=(tx.date||tx.createdAt||new Date().toISOString()).replace('T',' ').slice(0,16);const total=Number(tx.amount||0);const base=Math.round((total/1.18)*100)/100;const gst=Math.round((total-base)*100)/100;const cgst=(gst/2).toFixed(2);const sgst=(gst/2).toFixed(2);const invNo='EW-SUB-'+String(txId).slice(-8).toUpperCase();const lines=['TAX INVOICE (GST) - '+invNo,'------------------------------------------------------------','Platform: Entertainment World Platform Pvt. Ltd.','Platform GSTIN: 29AABCE1234F1Z5 | Bengaluru, Karnataka, India','------------------------------------------------------------','Billed To: '+legalName+' ('+brandName+')','Brand GSTIN: '+gstin,'Billing Address: '+billingAddr,'------------------------------------------------------------','Invoice Date: '+dateStr,'Razorpay Transaction ID: '+txId,'Plan Name: '+planName,'------------------------------------------------------------','Base Plan Amount: INR '+base.toFixed(2),'CGST (9%): INR '+cgst,'SGST (9%): INR '+sgst,'Total GST (18%): INR '+gst.toFixed(2),'Total Paid (incl. 18% GST): INR '+total.toFixed(2),'------------------------------------------------------------','Status: PAID & VERIFIED VIA RAZORPAY'];const blob=buildSimplePdf(lines);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=invNo+'.pdf';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
+async function renderSubBillingTable(){const tbody=$('#subBillingTableBody');if(!tbody)return;try{const res=await fetch('/api/payments/razorpay/history',{credentials:'same-origin'});const rows=res.ok?await res.json():[];const subRows=(Array.isArray(rows)?rows:[]).filter(r=>String(r.moduleType||'').toUpperCase()==='BRAND_SUBSCRIPTION'||String(r.description||'').toLowerCase().includes('brand promotion'));tbody.innerHTML=subRows.length?subRows.map((r,idx)=>'<tr style="border-bottom:1px solid #f1ece6"><td style="padding:10px 8px">'+esc((r.createdAt||'').replace('T',' ').slice(0,16))+'</td><td style="padding:10px 8px">'+esc(r.description||'Brand Subscription')+'</td><td style="padding:10px 8px"><code>'+esc(r.razorpayPaymentId||r.paymentId||('TXN-'+r.id))+'</code></td><td style="padding:10px 8px"><b>'+money(r.amount)+'</b></td><td style="padding:10px 8px"><button type="button" class="button secondary" style="padding:5px 10px;font-size:12px" data-sub-pdf="'+idx+'">Download PDF Invoice</button></td></tr>').join(''):'<tr><td colspan="5" class="muted" style="padding:12px 8px">No subscription payments recorded yet.</td></tr>';tbody.querySelectorAll('[data-sub-pdf]').forEach(b=>b.onclick=()=>downloadSubscriptionPdfInvoice(subRows[Number(b.dataset.subPdf)]))}catch{tbody.innerHTML='<tr><td colspan="5" class="muted" style="padding:12px 8px">No subscription payments recorded yet.</td></tr>'}}
+function renderPlans(){const active=catalogPlan(current);const isAdsPlan=adsPlans.some(p=>p.code===current);$('#sidebarPlan').textContent=active.name;const cBadge=isAdsPlan?cycleBadgeText(savedBillingCycle):'';$('#currentPlan').textContent=(!subscriptionSelected&&current==='FREE')?'No plan selected':active.name+(cBadge?' · '+cBadge:'');if($('#ovPlanName'))$('#ovPlanName').textContent=(!subscriptionSelected&&current==='FREE')?'No plan':active.name;$('#adsPlans').innerHTML=adsPlans.map(p=>planCard(p,true)).join('');const monthlyBtn=$('#cycleMonthly'),qBtn=$('#cycleQuarterly'),hBtn=$('#cycleHalfYearly'),annualBtn=$('#cycleAnnual');if(monthlyBtn)monthlyBtn.className='button'+(billingCycle==='MONTHLY'?' is-on':' secondary');if(qBtn)qBtn.className='button'+(billingCycle==='QUARTERLY'?' is-on':' secondary');if(hBtn)hBtn.className='button'+(billingCycle==='HALF_YEARLY'?' is-on':' secondary');if(annualBtn)annualBtn.className='button'+(billingCycle==='ANNUAL'?' is-on':' secondary');document.querySelectorAll('#adsPlans [data-plan]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const planCode=b.dataset.plan;const cycle=b.dataset.ads==='1'?billingCycle:'MONTHLY';const planMeta=catalogPlan(planCode);const baseAmt=cycleAmount(planMeta,cycle);if(baseAmt>0){if(!window.EWRazorpay)throw new Error('Razorpay Checkout utility is not loaded.');const totalInr=Math.round((baseAmt*1.18)*100)/100;$('#subscriptionMessage').textContent='Opening Razorpay Checkout for '+planMeta.name+' ('+money(totalInr)+' incl. 18% GST)...';const verifyRes=await window.EWRazorpay.checkout({amount:totalInr,currency:'INR',receipt:'brand_sub_'+brandId+'_'+planCode,description:'Brand Promotion '+planMeta.name+' ('+cycle+' · Incl. 18% GST)',buttonEl:b,metadata:{moduleType:'BRAND_SUBSCRIPTION',brandId,planType:planCode,subscriptionTier:planCode,billingCycle:cycle}});const fr=verifyRes?.fulfillmentResult||{};current=fr.subscriptionTier||fr.planType||planCode;rememberCycle(fr);subscriptionSelected=true;applyPlanEntitlements();renderPlans();downloadSubscriptionPdfInvoice({paymentId:verifyRes.paymentId||'RAZORPAY',planName:planMeta.name+' ('+cycle+')',amount:totalInr,date:new Date().toISOString()});try{const ov=await api('/overview');featureFlags={...featureFlags,...(ov.featureFlags||{})};rememberCycle(ov);applyPlanEntitlements();applyFeatureNavigation();refreshWorkspaceSummary(ov)}catch{}$('#subscriptionMessage').textContent='Plan activated via Razorpay: '+planMeta.name+' (Payment ID: '+(verifyRes.paymentId||'')+'). GST Tax Invoice PDF downloaded.'}else{const p=await api('/subscription',{method:'PUT',body:JSON.stringify({planType:planCode,subscriptionTier:planCode,billingCycle:cycle})});current=p.subscriptionTier||p.planType||planCode;rememberCycle(p);subscriptionSelected=true;applyPlanEntitlements();renderPlans();$('#subscriptionMessage').textContent='Plan saved: '+planMeta.name+'.'}if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your company details to open your workspace.'}else{setPage('overview')}}catch(e){if(e&&e.cancelled){$('#subscriptionMessage').textContent='Payment cancelled. Your plan was not changed.';b.disabled=false;return}$('#subscriptionMessage').textContent=e.message;b.disabled=false}})}
 function applyPlanEntitlements(){const code=current;const teams=['PRO','ENTERPRISE','PRO_3999','BRAND_GROWTH','BRAND_AGENCY'].includes(code);const full=['PRO','ENTERPRISE','PRO_3999','BRAND_AGENCY'].includes(code);featureFlags={FIND_CREATORS:true,WISHLISTED:true,TEAMS:teams,PROJECT_POST:true,INFLUENCER_TEAM_BUILDER:full,MESSAGES:true,CREATOR_REVIEW:full,REQUEST_ALERTS:true};applyFeatureNavigation()}
 $('#cycleMonthly').onclick=()=>{billingCycle='MONTHLY';renderPlans()};$('#cycleQuarterly').onclick=()=>{billingCycle='QUARTERLY';renderPlans()};$('#cycleHalfYearly').onclick=()=>{billingCycle='HALF_YEARLY';renderPlans()};$('#cycleAnnual').onclick=()=>{billingCycle='ANNUAL';renderPlans()};
 function setBrandIdentityUI(brandName,logoUrl){const clean=String(brandName||'Your Brand').trim()||'Your Brand';if($('#brandLabel'))$('#brandLabel').textContent=clean;if($('#sidebarBrandName'))$('#sidebarBrandName').textContent=clean;if($('#ovHeroBrandName'))$('#ovHeroBrandName').textContent=clean;if($('#sidebarBrandMark'))$('#sidebarBrandMark').textContent=clean.slice(0,1).toUpperCase();updateBrandAvatar(clean,logoUrl)}
@@ -1181,428 +1226,10 @@ async function loadMyInvitations(){
     }
 }
 async function loadRequestsAndNotifications(){const requestBox=$('#requestResults'),noticeBox=$('#notificationResults');requestBox.innerHTML='<div class="empty">Loading requests…</div>';noticeBox.innerHTML='<div class="empty">Loading notifications…</div>';try{const [requests,notifications,talents]=await Promise.all([api('/requests'),api('/notifications'),api('/talents')]);const unreadCount=notifications.filter(n=>!n.read).length;if($('#ovNotificationCount'))$('#ovNotificationCount').textContent=String(unreadCount);if($('#sidebarNotificationCount')){$('#sidebarNotificationCount').textContent=String(unreadCount);$('#sidebarNotificationCount').hidden=unreadCount===0}const names=new Map(talents.map(t=>[String(t.id),t.fullName]));requestBox.innerHTML=requests.length?requests.slice().sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt))).map(r=>{const status=String(r.status||'').replaceAll('_',' ');const expiry=r.expiresAt?new Date(r.expiresAt):null;let timing='';if(r.status==='PENDING_RESPONSE'&&expiry&&!Number.isNaN(expiry.valueOf())){const ms=expiry-Date.now();timing=ms>0?' · Expires in '+Math.ceil(ms/86400000)+' day(s)':' · Withdrawal is being processed'}const isAccepted=String(r.status||'').toUpperCase()==='ACCEPTED';const acceptedActions=isAccepted?'<div class="card-actions"><button class="button" type="button" data-req-msg="'+r.talentId+'">💬 Message</button><button class="button secondary" type="button" data-req-neg="'+r.talentId+'" data-req-id="'+r.id+'">🤝 Negotiate</button></div>':'';return '<article class="card"><div class="card-top"><div><h3>'+esc(names.get(String(r.talentId))||'Creator #'+r.talentId)+'</h3><div class="muted">Campaign request #'+r.id+'</div></div><span class="badge">'+esc(status)+'</span></div><p class="sub">Sent '+esc((r.sentAt||'').replace('T',' ').slice(0,16))+esc(timing)+'</p>'+acceptedActions+'</article>'}).join(''):'<div class="empty">No campaign requests yet. Send a collaboration request to a creator to track it here.</div>';requestBox.querySelectorAll('[data-req-msg]').forEach(b=>b.onclick=()=>openChat(b.dataset.reqMsg));requestBox.querySelectorAll('[data-req-neg]').forEach(b=>b.onclick=()=>openChat(b.dataset.reqNeg,'Hi! Let\'s negotiate rates, deliverables, and timeline for Campaign Request #'+b.dataset.reqId+'.'));const markAllBar=unreadCount>0?'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:8px 12px;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3"><strong style="font-size:13px;color:#be123c">Unread Alerts: '+unreadCount+'</strong><button type="button" class="button secondary" id="brandNotifReadAllBtn" style="padding:5px 10px;font-size:12px">Mark All Read</button></div>':'';noticeBox.innerHTML=notifications.length?(markAllBar+notifications.map(n=>'<article class="card" style="'+(n.read?'':'border-left:4px solid #e11d48;background:#fffafa')+'"><div class="card-top"><div><h3>'+esc(String(n.type||'Notification').replaceAll('_',' '))+'</h3><p class="sub">'+esc(n.message)+'</p><div class="muted">'+esc((n.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><span class="badge">'+(n.read?'Read':'New')+'</span></div>'+(n.read?'':'<div class="card-actions"><button class="button secondary" data-read="'+n.id+'">Mark as read</button></div>')+'</article>').join('')):'<div class="empty">No notifications yet. Request reminders and automatic withdrawals will appear here.</div>';$('#brandNotifReadAllBtn')?.addEventListener('click',async()=>{await api('/notifications/read-all',{method:'PATCH'});await loadRequestsAndNotifications();refreshWorkspaceSummary()});noticeBox.querySelectorAll('[data-read]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/notifications/'+b.dataset.read+'/read',{method:'PATCH'});await loadRequestsAndNotifications();refreshWorkspaceSummary()}catch(e){b.disabled=false;b.textContent='Could not mark as read'}})}catch(e){requestBox.innerHTML='<div class="empty">Could not load requests: '+esc(e.message)+'</div>';noticeBox.innerHTML='<div class="empty">Could not load notifications: '+esc(e.message)+'</div>'}}
-async function bpApi(path, opts = {}) {
-    const res = await fetch(path, {
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
-        ...opts
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
-    return data;
-}
-function fmtBpDateTime(raw) {
-    if (!raw) return '';
-    const d = new Date(String(raw));
-    if (Number.isNaN(d.getTime())) return String(raw);
-    const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    const hasTime = /T\d{2}:\d{2}/.test(String(raw));
-    if (!hasTime) return datePart;
-    const timePart = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
-    return `${datePart}, ${timePart}`;
-}
-function openBrandActionModal(title, sub, bodyHtml) {
-    const modal = $('#brandActionModal');
-    if (!modal) return;
-    $('#baModalTitle').textContent = title || 'Details';
-    $('#baModalSub').textContent = sub || '';
-    $('#baModalBody').innerHTML = bodyHtml || '';
-    modal.hidden = false;
-}
-$('#baModalClose')?.addEventListener('click', () => { const m = $('#brandActionModal'); if (m) m.hidden = true; });
-$('#brandActionModal')?.addEventListener('click', (e) => { if (e.target && e.target.id === 'brandActionModal') e.target.hidden = true; });
-
-function openBrandAgreementModal(a) {
-    if (!a || !a.professionalId || !a.campaignId) return;
-    const agreedDefault = Number(a.agreedCompensation || a.contractedInr || 15000);
-    const defaultService = `Brand Campaign Collaboration — ${a.campaignTitle || 'Brand Promotion'}`;
-    const defaultTerms = [
-        `1. Collaboration: ${a.professionalName || 'Professional'} agrees to deliver promotional content for "${a.campaignTitle || 'Brand Campaign'}".`,
-        `2. Compensation: Agreed total fee of ₹${agreedDefault.toLocaleString('en-IN')} settled per approved deliverables and milestones.`,
-        `3. Usage & Exclusivity: Brand may feature approved campaign assets across official channels during the campaign period.`,
-        `4. Schedule: Deliverables and timelines must be adhered to as mutually agreed.`
-    ].join('\n');
-
-    openBrandActionModal(
-        'Create Brand Campaign Agreement',
-        `${a.professionalName || 'Professional'} • ${a.campaignTitle || 'Brand Campaign'}`,
-        `<form id="baAgreementForm" class="form-grid">
-            <label class="field full">Agreement / Service Details *
-                <input type="text" id="baAgService" required value="${esc(defaultService)}">
-            </label>
-            <label class="field">Agreed Fee (₹) *
-                <input type="number" id="baAgAmount" min="0" step="0.01" required value="${esc(agreedDefault)}">
-            </label>
-            <label class="field">Advance Amount (₹)
-                <input type="number" id="baAgAdvance" min="0" step="0.01" value="0">
-            </label>
-            <label class="field full">Terms &amp; Conditions *
-                <textarea id="baAgTerms" rows="5" required style="width:100%;padding:8px 10px;border:1px solid #d6d3d1;border-radius:8px;font-family:inherit;font-size:13px;">${esc(defaultTerms)}</textarea>
-            </label>
-            <div id="baAgErr" class="status" role="status" style="grid-column:1/-1;color:#b91c1c;"></div>
-            <div class="form-actions" style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-                <button type="button" class="button secondary" id="baAgCancel">Cancel</button>
-                <button type="submit" class="button" id="baAgSubmit">Create &amp; Send Agreement →</button>
-            </div>
-        </form>`
-    );
-
-    $('#baAgCancel')?.addEventListener('click', () => { $('#brandActionModal').hidden = true; });
-    $('#baAgreementForm')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = $('#baAgSubmit');
-        const err = $('#baAgErr');
-        if (err) err.textContent = '';
-        if (btn) btn.disabled = true;
-        try {
-            await bpApi(`/api/v1/brand/campaigns/${a.campaignId}/contracts`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    secondPartyId: Number(a.professionalId),
-                    agreedAmount: Number($('#baAgAmount')?.value || 0),
-                    advanceAmount: Number($('#baAgAdvance')?.value || 0),
-                    serviceDetails: ($('#baAgService')?.value || '').trim(),
-                    termsAndConditions: ($('#baAgTerms')?.value || '').trim(),
-                    contractStatus: 'SENT'
-                })
-            });
-            $('#brandActionModal').hidden = true;
-            if ($('#bpPayMessage')) $('#bpPayMessage').textContent = `Agreement sent to ${a.professionalName}! Payment unlocks once signed.`;
-            await loadBrandProPayments();
-        } catch (ex) {
-            if (btn) btn.disabled = false;
-            if (err) err.textContent = ex.message || 'Could not send agreement.';
-        }
-    });
-}
-
-function openBrandPayModal(p) {
-    const total = Number(p.totalAmount || 0);
-    const alreadyPaid = Number(p.paidAmount || 0);
-    const remaining = Number(p.pendingAmount != null ? p.pendingAmount : Math.max(0, total - alreadyPaid));
-    const suggestedAdv = Number(p.advanceAmount || 0) > 0 && alreadyPaid === 0
-        ? Math.min(remaining, Number(p.advanceAmount))
-        : Math.max(1, Math.round(remaining * 0.3));
-
-    openBrandActionModal(
-        `Make Payment — ${p.professionalName || 'Professional'}`,
-        `${p.title || 'Brand Campaign Fee'} • ${p.transactionReference || ''}`,
-        `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12.5px;text-align:center;">
-                <div><span class="muted">Total</span><br><strong>${money(total)}</strong></div>
-                <div><span class="muted">Paid</span><br><strong style="color:#0d7f44;">${money(alreadyPaid)}</strong></div>
-                <div><span class="muted">Remaining</span><br><strong style="color:#b45309;">${money(remaining)}</strong></div>
-            </div>
-        </div>
-        <form id="baPayForm" class="form-grid">
-            <label class="field full">Payment Type *
-                <select id="baPayType" required>
-                    <option value="FULL">${alreadyPaid > 0 ? `Pay Remaining Balance (${money(remaining)})` : `Full Payment (Settle ${money(remaining)})`}</option>
-                    <option value="ADVANCE">Advance Payment (Upfront / Booking Advance)</option>
-                    <option value="PARTIAL">Partial / Milestone Payment</option>
-                </select>
-            </label>
-            <label class="field">Amount to Pay Now (₹) *
-                <input type="number" id="baPayAmount" min="1" max="${remaining}" step="0.01" required value="${remaining}" readonly style="background:#f1f5f9;">
-            </label>
-            <label class="field">Payment Method *
-                <select id="baPayMode" required>
-                    <option value="RAZORPAY">Online via Razorpay</option>
-                    <option value="UPI">Manual Record — UPI</option>
-                    <option value="BANK_TRANSFER">Manual Record — Bank Transfer</option>
-                    <option value="CASH">Manual Record — Cash</option>
-                </select>
-            </label>
-            <label class="field full">Notes / Reference
-                <input type="text" id="baPayNotes" placeholder="e.g. 30% booking advance, final settlement, UTR...">
-            </label>
-            <div id="baPayErr" class="status" role="status" style="grid-column:1/-1;color:#b91c1c;"></div>
-            <div class="form-actions" style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-                <button type="button" class="button secondary" id="baPayCancel">Cancel</button>
-                <button type="submit" class="button" id="baPaySubmit">Proceed to Pay →</button>
-            </div>
-        </form>`
-    );
-
-    const typeSel = $('#baPayType');
-    const amtInput = $('#baPayAmount');
-    const errEl = $('#baPayErr');
-
-    const syncBaAmount = () => {
-        if (!amtInput || !typeSel) return;
-        if (typeSel.value === 'FULL') {
-            amtInput.value = String(remaining);
-            amtInput.readOnly = true;
-            amtInput.style.background = '#f1f5f9';
-        } else {
-            amtInput.readOnly = false;
-            amtInput.style.background = '';
-            amtInput.value = typeSel.value === 'ADVANCE'
-                ? String(suggestedAdv)
-                : String(Math.max(1, Math.round(remaining / 2)));
-        }
-    };
-    typeSel?.addEventListener('change', syncBaAmount);
-    amtInput?.addEventListener('input', () => {
-        const val = Number(amtInput.value || 0);
-        if (val > remaining) {
-            amtInput.value = String(remaining);
-            if (errEl) errEl.textContent = `Amount cannot exceed remaining balance (${money(remaining)}).`;
-        } else if (errEl) {
-            errEl.textContent = '';
-        }
-    });
-    $('#baPayCancel')?.addEventListener('click', () => { $('#brandActionModal').hidden = true; });
-    $('#baPayForm')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (errEl) errEl.textContent = '';
-        const payType = typeSel?.value || 'FULL';
-        const payAmt = Number(amtInput?.value || 0);
-        const payMode = $('#baPayMode')?.value || 'RAZORPAY';
-        const payNotes = ($('#baPayNotes')?.value || '').trim();
-        const submitBtn = $('#baPaySubmit');
-
-        if (!Number.isFinite(payAmt) || payAmt <= 0 || payAmt > remaining) {
-            if (errEl) errEl.textContent = `Enter a valid amount between ₹1 and ${money(remaining)}.`;
-            return;
-        }
-
-        if (payMode === 'RAZORPAY') {
-            if (!window.EWRazorpay) {
-                if (errEl) errEl.textContent = 'Razorpay Checkout utility is not loaded.';
-                return;
-            }
-            try {
-                const verifyRes = await window.EWRazorpay.checkout({
-                    amount: payAmt,
-                    currency: 'INR',
-                    receipt: 'brand_pro_' + p.id,
-                    description: `${payType === 'ADVANCE' ? 'Advance' : (payType === 'PARTIAL' ? 'Partial' : 'Full')} Payout: ${p.title || 'Brand Fee'}`,
-                    buttonEl: submitBtn,
-                    metadata: { moduleType: 'BRAND_PRO_PAYMENT', paymentRecordId: Number(p.id), paymentType: payType }
-                });
-                await bpApi(`/api/v1/brand/payments/${p.id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify({
-                        incremental: true,
-                        paidAmount: payAmt,
-                        paymentType: payType,
-                        paymentMethod: 'RAZORPAY',
-                        razorpayPaymentId: verifyRes?.paymentId || ''
-                    })
-                });
-                $('#brandActionModal').hidden = true;
-                await loadBrandProPayments();
-            } catch (ex) {
-                if (ex && ex.cancelled) return;
-                if (errEl) errEl.textContent = ex.message || 'Razorpay payment failed.';
-            }
-        } else {
-            if (submitBtn) submitBtn.disabled = true;
-            try {
-                await bpApi(`/api/v1/brand/payments/${p.id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify({
-                        incremental: true,
-                        paidAmount: payAmt,
-                        paymentType: payType,
-                        paymentMethod: payMode,
-                        paymentDate: new Date().toISOString().slice(0, 10),
-                        description: payNotes ? `${p.title || 'Brand Fee'} — ${payNotes}` : undefined
-                    })
-                });
-                $('#brandActionModal').hidden = true;
-                await loadBrandProPayments();
-            } catch (ex) {
-                if (submitBtn) submitBtn.disabled = false;
-                if (errEl) errEl.textContent = ex.message || 'Could not record payment.';
-            }
-        }
-    });
-}
-
-async function loadBrandProPayments() {
-    const listBox = $('#brandProPaymentsList');
-    const sumEl = $('#bpPaySummary');
-    const campSel = $('#bpPayCampaign');
-    const proSel = $('#bpPayProfessional');
-    const dateEl = $('#bpPayDate');
-    if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
-    if (!listBox) return;
-    listBox.innerHTML = '<div class="empty">Loading professional payments…</div>';
-    try {
-        const data = await bpApi('/api/v1/brand/payments/overview');
-        const rows = data.payments || [];
-        const s = data.summary || {};
-        const camps = data.campaigns || [];
-        const pros = data.professionals || [];
-        const agreements = data.agreements || pros;
-        if (sumEl) {
-            sumEl.textContent = `Paid: ${money(s.paidInr || 0)} • Pending: ${money(s.pendingInr || 0)} • Total: ${money(s.totalInr || 0)}`;
-        }
-        const agBox = $('#bpAgreementsCards');
-        if (agBox) {
-            agBox.innerHTML = agreements.length ? agreements.map(a => `
-                <div style="border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;background:#fff;">
-                    <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:12px;align-items:start;">
-                        <div>
-                            <div style="font-weight:700;font-size:15px;">${esc(a.professionalName)}</div>
-                            <div class="muted" style="font-size:12.5px;">${esc(a.campaignTitle || 'Brand Collaboration')}${a.professionalEmail ? ` · ${esc(a.professionalEmail)}` : ''}</div>
-                        </div>
-                        <div style="background:#f9fafb;padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb;font-size:12.5px;">
-                            <div style="font-weight:700;margin-bottom:4px;">Agreement &amp; Contract</div>
-                            <div>${a.contractStatus ? `${esc(a.contractNumber || 'Contract')} <span class="badge">${esc(a.contractStatus)}</span>` : '<span style="color:#b45309;">Contract not issued yet</span>'}</div>
-                            ${a.contractSigned
-                                ? `<div style="color:#0d7f44;font-weight:700;margin-top:4px;">✍ Signed by ${esc(a.professionalName)}${a.signedAt ? ` (${esc(String(a.signedAt).replace('T', ' ').slice(0, 16))})` : ''}</div>`
-                                : `<div style="color:#b45309;font-weight:600;margin-top:4px;">🔒 Awaiting professional signature before payment</div>`}
-                        </div>
-                        <div style="background:#fff;padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb;font-size:12.5px;">
-                            <div style="font-weight:700;margin-bottom:4px;">Compensation Ledger</div>
-                            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;">
-                                <div style="background:#f9fafb;padding:4px;border-radius:6px;"><div style="font-size:10px;color:#6b7280;">CONTRACT</div><strong>${money(a.contractedInr || 0)}</strong></div>
-                                <div style="background:#ecfdf5;padding:4px;border-radius:6px;"><div style="font-size:10px;color:#065f46;">PAID</div><strong style="color:#0d7f44;">${money(a.paidInr || 0)}</strong></div>
-                                <div style="background:#fef3c7;padding:4px;border-radius:6px;"><div style="font-size:10px;color:#92400e;">PENDING</div><strong style="color:#b45309;">${money(a.pendingInr || 0)}</strong></div>
-                            </div>
-                            <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
-                                ${a.contractSigned
-                                    ? (Number(a.contractedInr || 0) > 0 && Number(a.pendingInr || 0) <= 0 && Number(a.paidInr || 0) > 0
-                                        ? `<span class="badge" style="background:#dcfce7;color:#166534;">✓ Contract Fully Paid</span>`
-                                        : `<button type="button" class="button" style="padding:5px 10px;font-size:12px;" data-bp-ag-pay="${a.professionalId}" data-camp="${esc(a.campaignId || '')}" data-fee="${esc(a.pendingInr > 0 ? a.pendingInr : (a.contractedInr || 0))}">${Number(a.paidInr || 0) > 0 && Number(a.pendingInr || 0) > 0 ? `💳 Pay Remaining (${money(a.pendingInr)})` : '💳 Log / Pay Fee'}</button>`)
-                                    : (!a.contractStatus && a.campaignId
-                                        ? `<button type="button" class="button secondary" style="padding:5px 10px;font-size:12px;" data-bp-ag-issue="${a.professionalId}">📄 Create Agreement</button>`
-                                        : `<span class="badge" style="background:#fef3c7;color:#92400e;">🔒 Sign Contract First</span>`)}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `).join('') : '<div class="empty">No campaign participants or agreements yet.</div>';
-
-            agBox.querySelectorAll('[data-bp-ag-pay]').forEach(btn => btn.onclick = () => {
-                if (proSel) {
-                    proSel.value = btn.dataset.bpAgPay;
-                }
-                if (campSel && btn.dataset.camp) campSel.value = btn.dataset.camp;
-                if ($('#bpPayAmount') && Number(btn.dataset.fee || 0) > 0) $('#bpPayAmount').value = btn.dataset.fee;
-                $('#bpPayTitle')?.focus();
-            });
-            agBox.querySelectorAll('[data-bp-ag-issue]').forEach(btn => btn.onclick = () => {
-                const ag = agreements.find(x => String(x.professionalId) === String(btn.dataset.bpAgIssue));
-                if (ag) openBrandAgreementModal(ag);
-            });
-        }
-        if (campSel) {
-            const prev = campSel.value;
-            campSel.innerHTML = '<option value="">-- General Brand Collaboration --</option>' + camps.map(c =>
-                `<option value="${c.id}">${esc(c.title)} (${money(c.budget || 0)})</option>`
-            ).join('');
-            if (prev) campSel.value = prev;
-        }
-        if (proSel) {
-            const prev = proSel.value;
-            proSel.innerHTML = pros.length
-                ? '<option value="">-- Select Signed-Contract Professional --</option>' + pros.map(p => {
-                    const isFullySettled = Number(p.contractedInr || 0) > 0 && Number(p.pendingInr || 0) <= 0 && Number(p.paidInr || 0) > 0;
-                    const tag = !p.contractSigned ? ' [🔒 Sign Contract First]' : (isFullySettled ? ' [✓ Fully Paid]' : '');
-                    return `<option value="${p.professionalId}" ${(!p.contractSigned || isFullySettled) ? 'disabled' : ''} data-fee="${esc(p.pendingInr > 0 ? p.pendingInr : (p.agreedCompensation || 0))}" data-camp="${esc(p.campaignId || '')}">${esc(p.professionalName)}${p.campaignTitle ? ` — ${esc(p.campaignTitle)}` : ''}${tag}</option>`;
-                }).join('')
-                : '<option value="">No campaign participants yet</option>';
-            if (prev) proSel.value = prev;
-        }
-        if (!rows.length) {
-            listBox.innerHTML = '<div class="empty">No professional fee payments logged yet. Use the form above to log or pay a creator fee.</div>';
-            return;
-        }
-        listBox.innerHTML = rows.map(p => {
-            const st = String(p.paymentStatus || 'PENDING').toUpperCase();
-            const isPaid = st === 'PAID';
-            const paidSoFar = Number(p.paidAmount || 0);
-            const stLabel = st === 'ADVANCE_PAID' ? 'ADVANCE PAYMENT' : st.replace(/_/g, ' ');
-            const pendingAmt = Number(p.pendingAmount ?? p.totalAmount ?? 0);
-            const dtFormatted = fmtBpDateTime(p.paymentDateTime || p.paymentDate);
-            const pillStyle = isPaid
-                ? 'background:#dcfce7;color:#166534;'
-                : (st === 'ADVANCE_PAID' || st === 'PARTIALLY_PAID' ? 'background:#dbeafe;color:#1d4ed8;' : '');
-            const payBtnLabel = paidSoFar > 0 && pendingAmt > 0
-                ? `Pay Remaining (${money(pendingAmt)})`
-                : 'Pay (Advance / Full)';
-            return `<article class="card">
-                <div class="card-top">
-                    <div>
-                        <h3>${esc(p.title || 'Brand Campaign Fee')}</h3>
-                        <div class="muted">${esc(p.professionalName || 'Professional')} • ${esc(p.campaignTitle || 'Brand Collaboration')} • ${esc(p.transactionReference || '')}</div>
-                    </div>
-                    <span class="badge" style="${pillStyle}">${esc(stLabel)}</span>
-                </div>
-                <p class="sub">Total: <b>${money(p.totalAmount || 0)}</b> · Paid: <b>${money(paidSoFar)}</b> · Pending: <b>${money(pendingAmt)}</b> · ${esc(p.paymentMethod || 'UPI')}${dtFormatted ? ` · 🕒 ${esc(dtFormatted)}` : ''}</p>
-                <div class="card-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
-                    ${!isPaid && p.contractSigned && pendingAmt > 0 ? `<button type="button" class="button" data-bp-pay-modal="${p.id}">${esc(payBtnLabel)}</button>` : ''}
-                    ${!isPaid && !p.contractSigned ? `<span class="badge" style="background:#fef3c7;color:#92400e;">🔒 Sign Contract First</span>` : ''}
-                    <button type="button" class="button light" data-bp-del="${p.id}">Delete</button>
-                </div>
-            </article>`;
-        }).join('');
-        listBox.querySelectorAll('[data-bp-pay-modal]').forEach(b => b.onclick = () => {
-            const rec = rows.find(x => String(x.id) === String(b.dataset.bpPayModal));
-            if (rec) openBrandPayModal(rec);
-        });
-        listBox.querySelectorAll('[data-bp-del]').forEach(b => b.onclick = async () => {
-            if (!confirm('Delete this payment record?')) return;
-            b.disabled = true;
-            try {
-                await bpApi(`/api/v1/brand/payments/${b.dataset.bpDel}`, { method: 'DELETE' });
-                await loadBrandProPayments();
-            } catch (e) { alert(e.message); b.disabled = false; }
-        });
-    } catch (e) {
-        listBox.innerHTML = '<div class="empty">Could not load professional payments: ' + esc(e.message) + '</div>';
-    }
-}
-$('#bpPayRefreshBtn')?.addEventListener('click', loadBrandProPayments);
-$('#bpPayProfessional')?.addEventListener('change', (ev) => {
-    const opt = ev.target.selectedOptions[0];
-    if (!opt) return;
-    if (opt.dataset.camp && $('#bpPayCampaign') && !$('#bpPayCampaign').value) $('#bpPayCampaign').value = opt.dataset.camp;
-    if (opt.dataset.fee && Number(opt.dataset.fee) > 0 && $('#bpPayAmount') && !$('#bpPayAmount').value) $('#bpPayAmount').value = opt.dataset.fee;
-});
-$('#brandProPayForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = $('#bpPayMessage');
-    const receiverId = $('#bpPayProfessional')?.value;
-    const campaignId = $('#bpPayCampaign')?.value;
-    const title = $('#bpPayTitle')?.value?.trim();
-    const amountInr = Number($('#bpPayAmount')?.value || 0);
-    const paymentStatus = $('#bpPayStatus')?.value || 'PENDING';
-    const paymentMethod = $('#bpPayMethod')?.value || 'UPI';
-    const paymentDate = $('#bpPayDate')?.value || '';
-    const notes = $('#bpPayNotes')?.value?.trim() || '';
-    if (!receiverId || !title || amountInr <= 0) {
-        if (msg) msg.textContent = 'Select a professional and enter a valid title and amount.';
-        return;
-    }
-    if (msg) msg.textContent = 'Saving payment…';
-    try {
-        await bpApi('/api/v1/brand/payments', {
-            method: 'POST',
-            body: JSON.stringify({
-                receiverId: Number(receiverId),
-                campaignId: campaignId ? Number(campaignId) : null,
-                title,
-                amountInr,
-                paymentStatus,
-                paymentMethod,
-                paymentDate,
-                notes
-            })
-        });
-        if (msg) msg.textContent = 'Payment saved & professional notified.';
-        $('#bpPayTitle').value = '';
-        $('#bpPayNotes').value = '';
-        await loadBrandProPayments();
-    } catch (err) {
-        if (msg) msg.textContent = 'Error: ' + err.message;
-    }
-});
-async function loadInvoices(){const box=$('#invoiceResults');box.innerHTML='<div class="empty">Loading invoices…</div>';if(window.EWRazorpay&&$('#brand-razorpay-billing-history')){window.EWRazorpay.renderHistoryPanel('#brand-razorpay-billing-history','Verified Brand Razorpay Payments').catch(()=>{})}try{const invoices=await api('/invoices');box.innerHTML=invoices.length?invoices.map(i=>'<article class="card"><div class="card-top"><div><h3>'+esc(i.invoiceNumber||'Invoice #'+i.id)+'</h3><div class="muted">Issued '+esc((i.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><span class="badge">'+esc(i.status||'PENDING')+'</span></div><p class="sub">Subtotal '+money(i.subtotal)+' · GST '+money(i.gstAmount)+' · TDS '+money(i.tdsAmount)+'</p><p><b>Total due: '+money(i.totalAmount)+'</b></p>'+(i.status==='PAID'?'<p class="status">✓ Paid &amp; Verified via Razorpay.</p>':'<div class="card-actions"><button class="button" data-paid="'+i.id+'" data-amount="'+Number(i.totalAmount||0)+'" data-invno="'+esc(i.invoiceNumber||('INV-'+i.id))+'">Pay via Razorpay ('+money(i.totalAmount)+')</button></div>')+'</article>').join(''):'<div class="empty">No invoices yet. Enter an amount above to create one.</div>';box.querySelectorAll('[data-paid]').forEach(b=>b.onclick=async()=>{const invoiceId=Number(b.dataset.paid);const amount=Number(b.dataset.amount||0);const invNo=b.dataset.invno||('INV-'+invoiceId);b.disabled=true;try{if(amount>0){if(!window.EWRazorpay)throw new Error('Razorpay Checkout utility is not loaded.');await window.EWRazorpay.checkout({amount,currency:'INR',receipt:'brand_inv_'+invoiceId,description:'Brand Promotion Invoice '+invNo,buttonEl:b,metadata:{moduleType:'BRAND_INVOICE',brandId,invoiceId}})}else{await api('/invoices/'+invoiceId+'/paid',{method:'PATCH',body:JSON.stringify({})})}await loadInvoices()}catch(e){if(e&&e.cancelled){b.disabled=false;return}b.disabled=false;b.textContent='Payment failed: '+e.message}})}catch(e){box.innerHTML='<div class="empty">Could not load invoices: '+esc(e.message)+'</div>'}}
+function downloadGstInvoice(inv){const f=$('#companyForm');const brandName=(f?.elements?.brandName?.value||$('#brandLabel')?.textContent||'Brand').trim();const legalName=(f?.elements?.legalEntityName?.value||brandName).trim();const gstin=(f?.elements?.gstin?.value||'Unregistered').trim();const billingAddr=(f?.elements?.billingAddress?.value||f?.elements?.permanentAddress?.value||'Address not provided').trim();const invNo=inv.invoiceNumber||('INV-'+inv.id);const issued=(inv.createdAt||'').replace('T',' ').slice(0,16)||new Date().toISOString().slice(0,10);const sub=Number(inv.subtotal||0);const gst=Number(inv.gstAmount||0);const cgst=(gst/2).toFixed(2);const sgst=(gst/2).toFixed(2);const tds=Number(inv.tdsAmount||0);const total=Number(inv.totalAmount||0);const html=`<!doctype html><html><head><meta charset="utf-8"><title>GST Tax Invoice ${esc(invNo)}</title><style>body{font-family:Arial,sans-serif;max-width:760px;margin:32px auto;color:#1f2937;line-height:1.5}h1{margin:0 0 4px;color:#be123c}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #e5e7eb;padding:10px;text-align:left}th{background:#f9fafb}.right{text-align:right}.muted{color:#6b7280;font-size:13px}.box{background:#f9fafb;padding:14px;border-radius:8px;margin-top:16px}</style></head><body><h1>TAX INVOICE (GST)</h1><div class="muted">Invoice No: <strong>${esc(invNo)}</strong> &bull; Issued: ${esc(issued)} &bull; Status: <strong>${esc(inv.status||'PENDING')}</strong></div><div class="box"><strong>Billed To:</strong><br>${esc(legalName)} (${esc(brandName)})<br>GSTIN: ${esc(gstin)}<br>Billing Address: ${esc(billingAddr)}</div><table><thead><tr><th>Description</th><th class="right">Amount (INR)</th></tr></thead><tbody><tr><td>Brand Campaign / Creator Milestone Subtotal</td><td class="right">₹${sub.toFixed(2)}</td></tr><tr><td>CGST (9%)</td><td class="right">₹${cgst}</td></tr><tr><td>SGST (9%)</td><td class="right">₹${sgst}</td></tr><tr><td>Less: TDS (10%)</td><td class="right">-₹${tds.toFixed(2)}</td></tr><tr><th>Total Payable / Paid</th><th class="right">₹${total.toFixed(2)}</th></tr></tbody></table><p class="muted" style="margin-top:20px">This is an auto-generated GST tax invoice from Entertainment World.${inv.status==='PAID'?' Payment verified via Razorpay.':''}</p></body></html>`;const blob=new Blob([html],{type:'text/html'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=invNo+'-GST-Tax-Invoice.html';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
+async function loadPendingMilestones(){const mBox=$('#pendingMilestonesResults');if(!mBox)return;mBox.innerHTML='<div class="empty">Checking pending creator milestones…</div>';try{const camps=await dhFetch('/campaigns');const pending=(camps||[]).filter(c=>!c.escrowFunded&&c.status==='READY_FOR_ESCROW'&&Number(c.totalEscrowAmount||0)>0);mBox.innerHTML=pending.length?pending.map(c=>'<article class="card"><div class="card-top"><div><h3>'+esc(c.title||'Campaign #'+c.id)+'</h3><div class="muted">Creator Milestone / Escrow Settlement</div></div><span class="badge">PENDING</span></div><p class="sub">Total Milestone Escrow (incl. 18% GST): <b>'+money(c.totalEscrowAmount)+'</b></p><div class="card-actions"><button class="button" type="button" onclick="fundCampaignEscrowAction('+c.id+','+Number(c.totalEscrowAmount||0)+',this)">Pay Milestone via Razorpay ('+money(c.totalEscrowAmount)+')</button></div></article>').join(''):'<div class="empty">No pending creator milestones awaiting payment.</div>'}catch(e){mBox.innerHTML='<div class="empty">No pending creator milestones awaiting payment.</div>'}}
+async function loadPastCollaborators(){const box=$('#pastCollaboratorsResults');if(!box)return;box.innerHTML='<div class="empty">Loading past collaborators…</div>';try{const [reviews,talents]=await Promise.all([api('/reviews').catch(()=>[]),api('/talents').catch(()=>[])]);const tMap=new Map((talents||[]).map(t=>[String(t.id),t]));const saved=JSON.parse(localStorage.getItem('ew_past_collabs_'+brandId)||'[]');const byTalent=new Map();(Array.isArray(reviews)?reviews:[]).forEach(r=>{const tid=String(r.talentId||r.hireRequestId||'');if(!tid)return;const prev=byTalent.get(tid)||{talentId:tid,name:r.talentName||(tMap.get(tid)?.fullName)||('Creator #'+tid),ratings:[],campaigns:0};prev.ratings.push(Number(r.overallRating||r.rating||5));prev.campaigns+=1;byTalent.set(tid,prev)});(Array.isArray(saved)?saved:[]).forEach(s=>{const tid=String(s.talentId||'');if(!tid)return;if(!byTalent.has(tid)){byTalent.set(tid,{talentId:tid,name:s.name||(tMap.get(tid)?.fullName)||('Creator #'+tid),ratings:[Number(s.rating||5)],campaigns:Number(s.campaigns||1)})}});const list=[...byTalent.values()];if($('#ovPastCollabCount'))$('#ovPastCollabCount').textContent=String(list.length);if($('#sidebarPastCollabCount'))$('#sidebarPastCollabCount').textContent=String(list.length);box.innerHTML=list.length?list.map(c=>{const avg=(c.ratings.reduce((a,b)=>a+b,0)/Math.max(1,c.ratings.length)).toFixed(1);const tInfo=tMap.get(String(c.talentId));const noteKey='ew_team_notes_'+brandId+'_'+c.talentId;const noteVal=localStorage.getItem(noteKey)||'';return '<article class="card"><div class="card-top"><div><h3>'+esc(c.name)+'</h3><div class="muted">'+(tInfo?esc(tInfo.category||'Creator')+' · '+esc(tInfo.city||''):'Verified Collaborator')+'</div></div><span class="badge">★ '+esc(avg)+' / 5</span></div><p class="sub">Total campaigns worked together: <strong>'+c.campaigns+'</strong></p><label class="field" style="margin-top:8px">Internal Team Notes <span class="muted" style="font-size:11px">(Private to brand workspace team seats)</span><textarea rows="2" data-collab-note="'+esc(c.talentId)+'" placeholder="Add private notes about working with this creator…">'+esc(noteVal)+'</textarea></label><div class="card-actions" style="margin-top:10px"><button type="button" class="button secondary" data-save-note="'+esc(c.talentId)+'">Save Note</button><button type="button" class="button" data-rehire="'+esc(c.talentId)+'">1-Click Re-hire</button></div></article>'}).join(''):'<div class="empty">No past collaborators yet. Complete a campaign and submit a Creator Review to add creators here.</div>';box.querySelectorAll('[data-save-note]').forEach(b=>b.onclick=()=>{const tid=b.dataset.saveNote;const ta=box.querySelector('[data-collab-note="'+tid+'"]');localStorage.setItem('ew_team_notes_'+brandId+'_'+tid,ta?ta.value:'');b.textContent='Saved ✓';setTimeout(()=>b.textContent='Save Note',1500)});box.querySelectorAll('[data-rehire]').forEach(b=>b.onclick=()=>{setPage('direct-hire')})}catch(e){box.innerHTML='<div class="empty">Could not load past collaborators: '+esc(e.message)+'</div>'}}
+async function loadInvoices(){const box=$('#invoiceResults');box.innerHTML='<div class="empty">Loading invoices…</div>';renderSubBillingTable();loadPendingMilestones();if(window.EWRazorpay&&$('#brand-razorpay-billing-history')){window.EWRazorpay.renderHistoryPanel('#brand-razorpay-billing-history','Verified Brand Razorpay Payments').catch(()=>{})}try{const invoices=await api('/invoices');box.innerHTML=invoices.length?invoices.map((i,idx)=>'<article class="card"><div class="card-top"><div><h3>'+esc(i.invoiceNumber||'Invoice #'+i.id)+'</h3><div class="muted">Issued '+esc((i.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><span class="badge">'+esc(i.status||'PENDING')+'</span></div><p class="sub">Subtotal '+money(i.subtotal)+' · GST '+money(i.gstAmount)+' · TDS '+money(i.tdsAmount)+'</p><p><b>Total due: '+money(i.totalAmount)+'</b></p><div class="card-actions">'+(i.status==='PAID'?'<span class="status" style="margin-right:8px">✓ Paid &amp; Verified via Razorpay</span>':'<button class="button" data-paid="'+i.id+'" data-amount="'+Number(i.totalAmount||0)+'" data-invno="'+esc(i.invoiceNumber||('INV-'+i.id))+'">Pay via Razorpay ('+money(i.totalAmount)+')</button>')+'<button class="button secondary" type="button" data-dl-inv="'+idx+'">⬇ Download GST Invoice</button></div></article>').join(''):'<div class="empty">No invoices yet. Enter an amount above to create one.</div>';box.querySelectorAll('[data-dl-inv]').forEach(b=>b.onclick=()=>downloadGstInvoice(invoices[Number(b.dataset.dlInv)]));box.querySelectorAll('[data-paid]').forEach(b=>b.onclick=async()=>{const invoiceId=Number(b.dataset.paid);const amount=Number(b.dataset.amount||0);const invNo=b.dataset.invno||('INV-'+invoiceId);b.disabled=true;try{if(amount>0){if(!window.EWRazorpay)throw new Error('Razorpay Checkout utility is not loaded.');await window.EWRazorpay.checkout({amount,currency:'INR',receipt:'brand_inv_'+invoiceId,description:'Brand Promotion Invoice '+invNo,buttonEl:b,metadata:{moduleType:'BRAND_INVOICE',brandId,invoiceId}})}else{await api('/invoices/'+invoiceId+'/paid',{method:'PATCH',body:JSON.stringify({})})}await loadInvoices()}catch(e){if(e&&e.cancelled){b.disabled=false;return}b.disabled=false;b.textContent='Payment failed: '+e.message}})}catch(e){box.innerHTML='<div class="empty">Could not load invoices: '+esc(e.message)+'</div>'}}
 $('#invoiceForm').addEventListener('submit',async e=>{e.preventDefault();const message=$('#invoiceMessage'),btn=e.currentTarget.querySelector('button'),subtotal=Number(new FormData(e.currentTarget).get('subtotal'));btn.disabled=true;message.textContent='Creating invoice…';try{await api('/invoices',{method:'POST',body:JSON.stringify({subtotal})});e.currentTarget.reset();message.textContent='Invoice created.';await loadInvoices()}catch(err){message.textContent='Could not create invoice: '+err.message}finally{btn.disabled=false}});
 async function loadTeamBuilder(){const creatorBox=$('#teamCreatorList'),savedBox=$('#squadResults');creatorBox.innerHTML='<div class="empty">Loading creators…</div>';$('#teamMessage').textContent='';try{const [talents,campaigns]=await Promise.all([api('/talents'),api('/campaigns')]);teamTalents=talents;$('#teamCampaign').innerHTML='<option value="">No linked project</option>'+campaigns.map(c=>'<option value="'+c.id+'">'+esc(c.title)+'</option>').join('');creatorBox.innerHTML=talents.length?talents.map(t=>'<label class="team-choice"><input type="checkbox" name="talentIds" value="'+t.id+'" data-rate="'+Number(t.baseRate||0)+'"><span><strong>'+esc(t.fullName)+'</strong><span class="muted">'+esc(t.category)+' · '+esc(t.specialty||'Creator')+' · '+esc(t.city||'Location not listed')+'</span><span class="muted" style="display:block;font-size:12px;margin-top:5px">Estimated base rate '+money(t.baseRate)+'</span></span></label>').join(''):'<div class="empty">No creators are available right now.</div>';creatorBox.querySelectorAll('input[type="checkbox"]').forEach(input=>input.addEventListener('change',renderTeamBudget));renderTeamBudget();const pro=(current==='PRO'||current==='ENTERPRISE'||current==='BRAND_AGENCY');$('#teamPlanNotice').hidden=pro;$('#saveTeam').disabled=!pro;$('#saveTeam').textContent=pro?'Save creator team':'Agency / Enterprise plan required to save';if(pro){await loadSavedTeams()}else{savedBox.innerHTML='<div class="empty">Saved teams are available on the Agency / Enterprise plan.</div>'}}catch(e){creatorBox.innerHTML='<div class="empty">Could not load creators: '+esc(e.message)+'</div>';savedBox.innerHTML=''}}function renderTeamBudget(){const chosen=[...document.querySelectorAll('#teamCreatorList input[type="checkbox"]:checked')];const total=chosen.reduce((sum,input)=>sum+Number(input.dataset.rate||0),0);$('#selectedTalentCount').textContent=chosen.length+' '+(chosen.length===1?'creator':'creators')+' selected';$('#teamTotal').textContent=money(total)}let activeSquadChatId=null;
 function linkifySquadText(txt){return esc(txt).replace(/(https?:\/\/[^\s<]+)/g,u=>'<a href="'+u+'" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;font-weight:600">'+u+'</a>')}
@@ -1612,10 +1239,99 @@ $('#squadChatRefreshBtn')?.addEventListener('click',loadSquadGroupMessages);
 $('#squadChatCloseBtn')?.addEventListener('click',()=>{$('#squadGroupChatPanel').hidden=true;activeSquadChatId=null});
 $('#squadChatForm')?.addEventListener('submit',async e=>{e.preventDefault();if(!activeSquadChatId)return;const msg=$('#squadChatMsg').value.trim(),linkUrl=$('#squadChatLink').value.trim(),photoUrl=$('#squadChatPhotoUrl').value.trim(),file=$('#squadChatPhotoFile')?.files?.[0],btn=$('#squadChatSendBtn'),status=$('#squadChatStatus');if(!msg&&!linkUrl&&!photoUrl&&!file){status.textContent='Enter a message, link, or photo.';return}btn.disabled=true;btn.textContent='Sending…';status.textContent='';try{if(file){const fd=new FormData();fd.append('photo',file);fd.append('message',msg);fd.append('linkUrl',linkUrl);const r=await fetch(API_ROOT+'/'+brandId+'/squads/'+activeSquadChatId+'/messages/upload',{method:'POST',credentials:'same-origin',body:fd});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||'Upload failed')}}else{await api('/squads/'+activeSquadChatId+'/messages',{method:'POST',body:JSON.stringify({message:msg,linkUrl,photoUrl})})}$('#squadChatForm').reset();status.textContent='Sent to team group.';await loadSquadGroupMessages()}catch(err){status.textContent='Failed: '+err.message}finally{btn.disabled=false;btn.textContent='Send to Team Group'}});
 async function loadSavedTeams(){const box=$('#squadResults');try{const squads=await api('/squads');box.innerHTML=squads.length?squads.map(s=>{const names=(s.talentIds||'').split(',').map(id=>teamTalents.find(t=>String(t.id)===id.trim())?.fullName).filter(Boolean);return '<article class="card"><div class="card-top"><div><h3>'+esc(s.squadName||'Creator team')+'</h3><div class="muted">'+(names.length?names.map(esc).join(' · '):'Creators selected')+'</div></div><strong>'+money(s.combinedBudget)+'</strong></div><div class="card-actions"><button class="button" type="button" data-open-squad-chat="'+s.id+'">💬 Group Chat</button></div></article>'}).join(''):'<div class="empty">No teams saved yet. Select creators above to create your first campaign team.</div>';const byId=new Map(squads.map(s=>[String(s.id),s]));box.querySelectorAll('[data-open-squad-chat]').forEach(b=>b.onclick=()=>{const sq=byId.get(String(b.dataset.openSquadChat));if(!sq)return;const names=(sq.talentIds||'').split(',').map(id=>teamTalents.find(t=>String(t.id)===id.trim())?.fullName).filter(Boolean);openSquadGroupChat(sq,names)})}catch(e){box.innerHTML='<div class="empty">Could not load saved teams: '+esc(e.message)+'</div>'}}$('#teamUpgrade').onclick=()=>setPage('subscription');$('#teamForm').addEventListener('submit',async e=>{e.preventDefault();if(!['PRO','ENTERPRISE','BRAND_AGENCY'].includes(current))return;const form=e.currentTarget,chosen=[...form.querySelectorAll('input[name="talentIds"]:checked')],message=$('#teamMessage'),button=$('#saveTeam');if(chosen.length<2){message.textContent='Select at least two creators to build a team.';return}const campaignId=$('#teamCampaign').value;const body={squadName:form.elements.squadName.value.trim(),talentIds:chosen.map(input=>input.value).join(','),campaignId:campaignId?Number(campaignId):null};button.disabled=true;message.textContent='Saving team…';try{const savedSquad=await api('/squads',{method:'POST',body:JSON.stringify(body)});message.textContent='Creator team saved.';form.reset();renderTeamBudget();await loadSavedTeams();if(savedSquad&&savedSquad.id){const names=chosen.map(inp=>inp.closest('label')?.querySelector('strong')?.textContent||'').filter(Boolean);openSquadGroupChat(savedSquad,names)}}catch(err){message.textContent='Could not save team: '+err.message}finally{button.disabled=false}});
-const seatLimits={FREE:1,STARTER:3,PRO:10,ENTERPRISE:50,PREMIUM_1499:3,PRO_3999:10,BRAND_STARTER:1,BRAND_GROWTH:3,BRAND_AGENCY:6};
-async function loadTeamSeats(){window.__ewRenderTeamInvites?.();const box=$('#teamSeatResults'),message=$('#teamSeatMessage'),form=$('#teamSeatForm'),limit=seatLimits[current]||1;message.textContent='';try{const [members,profile]=await Promise.all([api('/team-members'),api('/profile')]);const used=members.length+1,available=Math.max(0,limit-used);$('#seatUsage').textContent=used+' of '+limit+' seats used'+(available?' · '+available+' available':' · plan limit reached');box.innerHTML='<article class="card"><h3>Brand owner</h3><div class="muted">'+esc($('#brandLabel').textContent)+' · '+esc($('#accountEmailLabel').textContent||'Owner account')+'</div><div class="muted">'+esc(profile.contactDesignation||'Owner')+'</div><span class="tag">1 seat</span></article>'+(members.length?members.map(m=>'<article class="card"><div class="card-top"><div><h3>'+esc(m.fullName||'Teammate')+'</h3><div class="muted">'+esc(m.email||'No email')+'</div><div class="muted">'+esc(m.designation||'Designation not provided')+'</div></div><span class="tag">'+esc(m.role||'MEMBER')+'</span></div></article>').join(''):'<div class="empty">No teammate records yet.</div>');const canAdd=available>0;form.querySelectorAll('input,select').forEach(input=>input.disabled=!canAdd);$('#addTeamSeat').disabled=!canAdd;$('#addTeamSeat').textContent=canAdd?'Add teammate record':'No seats available';if(!canAdd)message.textContent='Your current plan has no available seats. The owner is counted as one seat.'}catch(e){box.innerHTML='<div class="empty">Could not load team seats: '+esc(e.message)+'</div>';$('#seatUsage').textContent='Seat usage unavailable'}}
+const seatLimits={FREE:1,STARTER:1,PRO:5,ENTERPRISE:10,PREMIUM_1499:5,PRO_3999:5,BRAND_STARTER:1,BRAND_GROWTH:5,BRAND_AGENCY:10};
+const TM_ROLE_DEFAULTS={
+  'Brand Admin':['POST CAMPAIGNS','SHORTLIST & HIRE CREATORS','APPROVE PROMO VIDEOS','REVIEW & LIKE VIDEOS','MANAGE LOGISTICS & SEEDING','MANAGE CONTRACTS','VIEW BILLING & GST INVOICES','MANAGE TEAM SEATS'],
+  'Campaign Manager':['POST CAMPAIGNS','SHORTLIST & HIRE CREATORS','MANAGE LOGISTICS & SEEDING','MANAGE CONTRACTS'],
+  'Creative & Video Reviewer':['APPROVE PROMO VIDEOS','REVIEW & LIKE VIDEOS'],
+  'Logistics & Seeding Coordinator':['MANAGE LOGISTICS & SEEDING'],
+  'Finance & Billing Manager':['VIEW BILLING & GST INVOICES','MANAGE CONTRACTS']
+};
+let tmEditingId=null;
+function applyTmRoleDefaults(roleName){const defs=TM_ROLE_DEFAULTS[roleName]||[];document.querySelectorAll('#tmPermissionsGrid input[name="perm"]').forEach(cb=>{cb.checked=defs.includes(cb.value)})}
+$('#tmRole')?.addEventListener('change',e=>applyTmRoleDefaults(e.target.value));
+$('#tmGenPassBtn')?.addEventListener('click',()=>{const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';let p='';for(let i=0;i<10;i++)p+=chars[Math.floor(Math.random()*chars.length)];if($('#tmPassword'))$('#tmPassword').value=p});
+function getStoredTeamMembers(){try{return JSON.parse(localStorage.getItem('ew_brand_team_'+brandId)||'[]')}catch{return[]}}
+function saveStoredTeamMembers(list){localStorage.setItem('ew_brand_team_'+brandId,JSON.stringify(list))}
+async function loadTeamSeats(){
+  window.__ewRenderTeamInvites?.();
+  applyTmRoleDefaults($('#tmRole')?.value||'Campaign Manager');
+  const cBox=$('#tmCampaignList');
+  if(cBox){
+    try{
+      const camps=await api('/campaigns').catch(()=>[]);
+      cBox.innerHTML=(camps&&camps.length)?camps.map(c=>'<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="tmCampaign" value="'+esc(c.title||('Campaign #'+c.id))+'"> '+esc(c.title||('Campaign #'+c.id))+'</label>').join(''):'<div class="muted">No active campaigns yet.</div>';
+    }catch{cBox.innerHTML='<div class="muted">No active campaigns yet.</div>'}
+  }
+  const roster=$('#tmRosterList');if(!roster)return;
+  const limit=seatLimits[current]||1;
+  const merged=getStoredTeamMembers();
+  const used=merged.length+1,available=Math.max(0,limit-used);
+  if($('#seatUsage'))$('#seatUsage').textContent=used+' of '+limit+' seats used'+(available?' · '+available+' available':' · plan limit reached');
+  roster.innerHTML=merged.length?merged.map(m=>{
+    const active=m.active!==false;
+    const pills=(m.permissions||[]).map(p=>'<span class="tag" style="background:#f3f4f6;color:#374151;border:1px solid #e5e7eb;font-size:11px">'+esc(p)+'</span>').join(' ');
+    const camps=(m.campaigns&&m.campaigns.length)?m.campaigns.join(', '):'All / Unassigned';
+    return '<article class="card" style="width:100%;'+(active?'':'opacity:0.68')+'"><div class="card-top"><div><h3 style="margin:0">'+esc(m.fullName)+'</h3><div class="muted" style="font-size:12.5px;margin-top:2px"><strong>Email:</strong> '+esc(m.email)+' · <strong>Password:</strong> <code>'+esc(m.password||'••••••')+'</code>'+(m.mobile?' · '+esc(m.mobile):'')+'</div></div><span class="badge">'+esc(m.role)+'</span></div><p class="sub" style="margin:8px 0 6px;font-size:12.5px"><strong>Assigned Campaigns:</strong> '+esc(camps)+'</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+(pills||'<span class="muted" style="font-size:12px">No permissions</span>')+'</div><div class="card-actions" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><button type="button" class="button secondary" style="padding:6px 10px;font-size:12px" data-tm-view="'+esc(m.id)+'">View Full Profile</button><button type="button" class="button secondary" style="padding:6px 10px;font-size:12px" data-tm-edit="'+esc(m.id)+'">Edit / Assign</button><button type="button" class="button secondary" style="padding:6px 10px;font-size:12px" data-tm-toggle="'+esc(m.id)+'">'+(active?'Disable':'Enable')+'</button><span class="badge" style="background:'+(active?'#dcfce7;color:#166534':'#fee2e2;color:#991b1b')+'">'+(active?'Active':'Disabled')+'</span><span class="badge" style="background:#eff6ff;color:#1d4ed8">Login Enabled</span><button type="button" class="button secondary" style="padding:6px 10px;font-size:12px;color:#b91c1c" data-tm-remove="'+esc(m.id)+'">Remove</button></div></article>';
+  }).join(''):'<div class="empty">No team members added yet. Use the form on the left to add your first member.</div>';
+  roster.querySelectorAll('[data-tm-view]').forEach(b=>b.onclick=()=>{
+    const m=merged.find(x=>String(x.id)===String(b.dataset.tmView));if(!m)return;
+    $('#tmModalName').textContent=m.fullName+' — Full Profile';
+    $('#tmModalBody').innerHTML='<p><strong>Official Email (Login ID):</strong> '+esc(m.email)+'</p><p><strong>Login Password:</strong> <code>'+esc(m.password||'••••••')+'</code></p><p><strong>Mobile:</strong> '+esc(m.mobile||'Not provided')+'</p><p><strong>Role:</strong> '+esc(m.role)+'</p><p><strong>Status:</strong> '+(m.active!==false?'Active (Login Enabled)':'Disabled')+'</p><p><strong>Assigned Campaigns:</strong> '+esc((m.campaigns&&m.campaigns.length)?m.campaigns.join(', '):'None')+'</p><p><strong>Permissions:</strong><br>'+((m.permissions||[]).map(p=>'<span class="tag" style="margin:2px;display:inline-block">'+esc(p)+'</span>').join('')||'None')+'</p><p class="muted" style="font-size:12px;margin-top:12px">Added: '+esc((m.createdAt||'').replace('T',' ').slice(0,16))+'</p>';
+    $('#tmProfileModal').hidden=false;
+  });
+  roster.querySelectorAll('[data-tm-edit]').forEach(b=>b.onclick=()=>{
+    const m=merged.find(x=>String(x.id)===String(b.dataset.tmEdit));if(!m)return;
+    tmEditingId=m.id;
+    $('#tmFullName').value=m.fullName||'';$('#tmEmail').value=m.email||'';$('#tmPassword').value=m.password||'';$('#tmMobile').value=m.mobile||'';$('#tmRole').value=m.role||'Campaign Manager';
+    document.querySelectorAll('#tmPermissionsGrid input[name="perm"]').forEach(cb=>{cb.checked=(m.permissions||[]).includes(cb.value)});
+    document.querySelectorAll('#tmCampaignList input[name="tmCampaign"]').forEach(cb=>{cb.checked=(m.campaigns||[]).includes(cb.value)});
+    $('#tmSubmitBtn').textContent='Save Member Changes';
+    $('#tmFormMsg').textContent='Editing '+m.fullName;
+  });
+  roster.querySelectorAll('[data-tm-toggle]').forEach(b=>b.onclick=()=>{
+    const list=getStoredTeamMembers();const idx=list.findIndex(x=>String(x.id)===String(b.dataset.tmToggle));
+    if(idx>=0){list[idx].active=(list[idx].active===false);saveStoredTeamMembers(list);loadTeamSeats()}
+  });
+  roster.querySelectorAll('[data-tm-remove]').forEach(b=>b.onclick=()=>{
+    if(!confirm('Remove this team member?'))return;
+    const list=getStoredTeamMembers().filter(x=>String(x.id)!==String(b.dataset.tmRemove));
+    saveStoredTeamMembers(list);loadTeamSeats();
+  });
+  if($('#tmClearAllBtn'))$('#tmClearAllBtn').onclick=()=>{
+    if(!confirm('Remove all team members?'))return;
+    saveStoredTeamMembers([]);loadTeamSeats();
+  };
+}
+$('#brandTeamMgmtForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const formEl=e.currentTarget;
+  const btn=$('#tmSubmitBtn'),msg=$('#tmFormMsg');
+  const fullName=$('#tmFullName').value.trim(),email=$('#tmEmail').value.trim(),password=$('#tmPassword').value.trim(),mobile=$('#tmMobile').value.trim(),role=$('#tmRole').value;
+  const permissions=[...document.querySelectorAll('#tmPermissionsGrid input[name="perm"]:checked')].map(c=>c.value);
+  const campaigns=[...document.querySelectorAll('#tmCampaignList input[name="tmCampaign"]:checked')].map(c=>c.value);
+  btn.disabled=true;msg.textContent='Saving team member…';
+  try{
+    const list=getStoredTeamMembers();
+    if(tmEditingId){
+      const idx=list.findIndex(x=>String(x.id)===String(tmEditingId));
+      if(idx>=0){list[idx]={...list[idx],fullName,email,mobile,role,permissions,campaigns,password:password||list[idx].password}}
+      tmEditingId=null;$('#tmSubmitBtn').textContent='Add Team Member';
+    }else{
+      const roleCode=role.toUpperCase().includes('ADMIN')?'ADMIN':(role.toUpperCase().includes('FINANCE')?'FINANCE_MANAGER':(role.toUpperCase().includes('REVIEW')?'CONTENT_REVIEWER':'CAMPAIGN_MANAGER'));
+      await api('/team-members',{method:'POST',body:JSON.stringify({fullName,email,designation:role,role:roleCode})}).catch(()=>{});
+      await fetch('/api/auth/brands/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fullName,email,password,phone:mobile,organizationName:($('#brandLabel')?.textContent||'Brand Workspace').trim(),address:($('#companyForm')?.elements?.permanentAddress?.value||'Brand Workspace').trim()})}).catch(()=>{});
+      list.push({id:'tm_'+Date.now(),fullName,email,password,mobile,role,permissions,campaigns,active:true,createdAt:new Date().toISOString()});
+    }
+    saveStoredTeamMembers(list);
+    formEl.reset();
+    applyTmRoleDefaults($('#tmRole').value);
+    msg.textContent='Team member saved. They can now log in with their Official Email and Password.';
+    await loadTeamSeats();
+  }catch(err){msg.textContent='Could not save team member: '+err.message}finally{btn.disabled=false}
+});
 $('#seatPlanLink').onclick=()=>setPage('subscription');
-$('#teamSeatForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,button=$('#addTeamSeat'),message=$('#teamSeatMessage'),data=Object.fromEntries(new FormData(form).entries());button.disabled=true;message.textContent='Adding teammate record...';try{await api('/team-members',{method:'POST',body:JSON.stringify(data)});form.reset();await loadTeamSeats();message.textContent='Teammate record added.'}catch(err){message.textContent='Could not add teammate: '+err.message;button.disabled=false}});async function loadReviews(){const box=$('#reviewResults');box.innerHTML='<div class="empty">Loading completed collaborations…</div>';try{const [items,submitted,talents]=await Promise.all([api('/requests'),api('/reviews'),api('/talents')]);const byId=new Map(talents.map(t=>[String(t.id),t]));const reviewed=new Set(submitted.map(r=>String(r.hireRequestId)));const completed=items.filter(r=>String(r.status).toUpperCase()==='COMPLETED');box.innerHTML=completed.length?completed.map(r=>{const t=byId.get(String(r.talentId));const name=t?t.fullName:'Creator #'+r.talentId;return '<article class="card"><div class="card-top"><div><h3>'+esc(name)+'</h3><div class="muted">Completed collaboration · Request #'+r.id+'</div></div><div class="rate">'+(reviewed.has(String(r.id))?'✓ Reviewed':'Ready to review')+'</div></div>'+(reviewed.has(String(r.id))?'<p class="sub">Your review has been submitted for this completed collaboration.</p>':'<form class="review-form" data-review="'+r.id+'"><label>Overall rating<select name="overallRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Content quality<select name="qualityRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Punctuality<select name="punctualityRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Communication<select name="communicationRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label class="full">Review<textarea name="reviewComment" maxlength="2000" placeholder="Share details about working with this creator"></textarea></label><label class="full" style="flex-direction:row;align-items:center"><input type="checkbox" name="wouldHireAgain"> I would work with this creator again</label><button class="button" type="submit">Submit review</button><span class="status" role="status"></span></form>')+'</article>'}).join(''):'<div class="empty">No completed collaborations to review yet. Once a project is marked complete, you can leave a rating here.</div>';box.querySelectorAll('form[data-review]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const btn=form.querySelector('button'),status=form.querySelector('[role="status"]'),data=Object.fromEntries(new FormData(form).entries());data.hireRequestId=Number(form.dataset.review);['overallRating','qualityRating','punctualityRating','communicationRating'].forEach(k=>data[k]=Number(data[k]));data.wouldHireAgain=form.elements.wouldHireAgain.checked;btn.disabled=true;status.textContent='Submitting…';try{await api('/reviews',{method:'POST',body:JSON.stringify(data)});status.textContent='Review submitted. Thank you for sharing your experience.';await loadReviews()}catch(err){status.textContent='Could not submit review: '+err.message;btn.disabled=false}}))}catch(e){box.innerHTML='<div class="empty">Could not load completed collaborations: '+esc(e.message)+'</div>'}}
+$('#teamSeatForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,button=$('#addTeamSeat'),message=$('#teamSeatMessage'),data=Object.fromEntries(new FormData(form).entries());button.disabled=true;message.textContent='Adding teammate record...';try{await api('/team-members',{method:'POST',body:JSON.stringify(data)});form.reset();await loadTeamSeats();message.textContent='Teammate record added.'}catch(err){message.textContent='Could not add teammate: '+err.message;button.disabled=false}});async function loadReviews(){const box=$('#reviewResults');box.innerHTML='<div class="empty">Loading completed collaborations…</div>';try{const [items,submitted,talents]=await Promise.all([api('/requests'),api('/reviews'),api('/talents')]);const byId=new Map(talents.map(t=>[String(t.id),t]));const reviewed=new Set(submitted.map(r=>String(r.hireRequestId)));const completed=items.filter(r=>String(r.status).toUpperCase()==='COMPLETED');box.innerHTML=completed.length?completed.map(r=>{const t=byId.get(String(r.talentId));const name=t?t.fullName:'Creator #'+r.talentId;return '<article class="card"><div class="card-top"><div><h3>'+esc(name)+'</h3><div class="muted">Completed collaboration · Request #'+r.id+'</div></div><div class="rate">'+(reviewed.has(String(r.id))?'✓ Reviewed':'Ready to review')+'</div></div>'+(reviewed.has(String(r.id))?'<p class="sub">Your review has been submitted for this completed collaboration.</p>':'<form class="review-form" data-review="'+r.id+'"><label>Overall rating<select name="overallRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Content quality<select name="qualityRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Punctuality<select name="punctualityRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label>Communication<select name="communicationRating" required><option value="">Choose 1–5</option><option value="5">5 — Excellent</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label><label class="full">Review<textarea name="reviewComment" maxlength="2000" placeholder="Share details about working with this creator"></textarea></label><label class="full" style="flex-direction:row;align-items:center"><input type="checkbox" name="wouldHireAgain"> I would work with this creator again</label><button class="button" type="submit">Submit review</button><span class="status" role="status"></span></form>')+'</article>'}).join(''):'<div class="empty">No completed collaborations to review yet. Once a project is marked complete, you can leave a rating here.</div>';box.querySelectorAll('form[data-review]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const btn=form.querySelector('button'),status=form.querySelector('[role="status"]'),data=Object.fromEntries(new FormData(form).entries());data.hireRequestId=Number(form.dataset.review);['overallRating','qualityRating','punctualityRating','communicationRating'].forEach(k=>data[k]=Number(data[k]));data.wouldHireAgain=form.elements.wouldHireAgain.checked;btn.disabled=true;status.textContent='Submitting…';try{await api('/reviews',{method:'POST',body:JSON.stringify(data)});try{const saved=JSON.parse(localStorage.getItem('ew_past_collabs_'+brandId)||'[]');const tid=String(data.talentId||data.hireRequestId);const existing=saved.find(x=>String(x.talentId)===tid);if(existing){existing.rating=data.overallRating;existing.campaigns=(existing.campaigns||1)+1}else{saved.push({talentId:tid,name:form.closest('.card')?.querySelector('h3')?.textContent||('Creator #'+tid),rating:data.overallRating,campaigns:1})}localStorage.setItem('ew_past_collabs_'+brandId,JSON.stringify(saved));loadPastCollaborators()}catch{}status.textContent='Review submitted. Thank you for sharing your experience.';await loadReviews()}catch(err){status.textContent='Could not submit review: '+err.message;btn.disabled=false}}))}catch(e){box.innerHTML='<div class="empty">Could not load completed collaborations: '+esc(e.message)+'</div>'}}
 // ==========================================
 // BRAND DIRECT HIRE WORKFLOW LOGIC
 // ==========================================
@@ -1625,12 +1341,9 @@ let currentDhOverview = null;
 let activeReviewSlotId = null;
 
 async function dhFetch(path, options = {}) {
-    const jwt = sessionStorage.getItem('ew_brand_jwt');
-    const hdrs = { 'Content-Type': 'application/json', ...(jwt ? { Authorization: 'Bearer ' + jwt } : {}), ...(options.headers || {}) };
     const res = await fetch(DH_API + path, {
-        credentials: 'same-origin',
-        ...options,
-        headers: hdrs
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options
     });
     if (!res.ok) {
         let msg = 'Request failed (' + res.status + ')';
@@ -2377,7 +2090,47 @@ $('#dhAddSlotForm').addEventListener('submit', async (e) => {
 });
 
 window.ewBrandPortal={getBrandId:()=>brandId,setPage:(p)=>setPage(p),getCurrentPlan:()=>current};
-async function initPortal(profile){brandId=Number(profile.brandId||1);current=profile.subscriptionTier||profile.planType||'FREE';rememberCycle(profile);profileComplete=!!profile.isProfileComplete;subscriptionSelected=!!profile.subscriptionSelected;featureFlags={FIND_CREATORS:true,WISHLISTED:true,TEAMS:false,PROJECT_POST:true,INFLUENCER_TEAM_BUILDER:false,MESSAGES:true,CREATOR_REVIEW:false,REQUEST_ALERTS:true};applyPlanEntitlements();applyIndustryTheme(profile.industryCategory);allTalents=[];activeChatId='';editingCampaignId=null;const bName=profile.brandName||'Your Brand';setBrandIdentityUI(bName,profile.logoUrl);$('#accountEmailLabel').textContent=profile.accountEmail||'';$('#workspaceSide').hidden=false;$('#workspaceMain').hidden=false;renderPlans();applyFeatureNavigation();try{const overview=await api('/overview');if(overview.subscriptionTier||overview.planType){current=overview.subscriptionTier||overview.planType;rememberCycle(overview);applyPlanEntitlements();renderPlans()}if(overview.isProfileComplete!=null)profileComplete=Boolean(overview.isProfileComplete);if(overview.subscriptionSelected!=null)subscriptionSelected=Boolean(overview.subscriptionSelected);if(overview.industryCategory)applyIndustryTheme(overview.industryCategory);featureFlags={...featureFlags,...overview.featureFlags};applyFeatureNavigation();refreshWorkspaceSummary(overview)}catch{refreshWorkspaceSummary()}if(!profileComplete&&!subscriptionSelected){history.replaceState({brandPage:'subscription'},'', '/brand/onboarding');setPage('subscription',false);$('#subscriptionMessage').textContent='Choose a subscription plan to continue company setup.'}else if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your company details to unlock your workspace.'}else{history.replaceState({brandPage:'overview'},'', '/brand/dashboard');setPage('overview',false)}}
+const TM_PAGE_PERM_MAP={
+  campaigns:'POST CAMPAIGNS','direct-hire':'POST CAMPAIGNS',
+  talents:'SHORTLIST & HIRE CREATORS',wishlist:'SHORTLIST & HIRE CREATORS',invitations:'SHORTLIST & HIRE CREATORS',requests:'SHORTLIST & HIRE CREATORS',
+  'promo-videos':'APPROVE PROMO VIDEOS',
+  reviews:'REVIEW & LIKE VIDEOS',
+  logistics:'MANAGE LOGISTICS & SEEDING',
+  contracts:'MANAGE CONTRACTS',
+  billing:'VIEW BILLING & GST INVOICES',subscription:'VIEW BILLING & GST INVOICES',
+  'team-seats':'MANAGE TEAM SEATS'
+};
+function getActiveTeamMember(profile){
+  const email=String(profile?.actorEmail||profile?.accountEmail||$('#accountEmailLabel')?.textContent||'').trim().toLowerCase();
+  if(!email)return null;
+  const list=getStoredTeamMembers();
+  return list.find(m=>String(m.email||'').trim().toLowerCase()===email&&m.active!==false)||null;
+}
+function applyTeamMemberReadOnlyMode(page){
+  const m=window.__ewActiveTeamMember;
+  if(!m)return;
+  const reqPerm=TM_PAGE_PERM_MAP[page];
+  if(!reqPerm)return;
+  const sec=document.getElementById('page-'+page);
+  if(!sec)return;
+  const hasPerm=(m.permissions||[]).includes(reqPerm);
+  let banner=sec.querySelector('.tm-readonly-banner');
+  if(!hasPerm){
+    if(!banner){
+      banner=document.createElement('div');
+      banner.className='tm-readonly-banner';
+      banner.style.cssText='margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13px;font-weight:600';
+      banner.textContent='🔒 View-Only Mode: Your role ('+m.role+') does not have "'+reqPerm+'" permission. You can view this section, but cannot add, edit, or remove items.';
+      sec.prepend(banner);
+    }
+    sec.querySelectorAll('button[type="submit"], input, select, textarea, [data-tm-remove], [data-tm-edit], [data-tm-toggle], [data-paid]').forEach(el=>{
+      el.disabled=true;
+    });
+  }else if(banner){
+    banner.remove();
+  }
+}
+async function initPortal(profile){brandId=Number(profile.brandId||1);current=profile.subscriptionTier||profile.planType||'FREE';rememberCycle(profile);window.__ewActiveTeamMember=getActiveTeamMember(profile);profileComplete=window.__ewActiveTeamMember?true:!!profile.isProfileComplete;subscriptionSelected=window.__ewActiveTeamMember?true:!!profile.subscriptionSelected;if(window.__ewActiveTeamMember&&$('#ovHeroRoleBadge'))$('#ovHeroRoleBadge').textContent='Role: '+String(window.__ewActiveTeamMember.role||'MEMBER').toUpperCase();featureFlags={FIND_CREATORS:true,WISHLISTED:true,TEAMS:false,PROJECT_POST:true,INFLUENCER_TEAM_BUILDER:false,MESSAGES:true,CREATOR_REVIEW:false,REQUEST_ALERTS:true};applyPlanEntitlements();applyIndustryTheme(profile.industryCategory);allTalents=[];activeChatId='';editingCampaignId=null;const bName=profile.brandName||'Your Brand';setBrandIdentityUI(bName,profile.logoUrl);$('#accountEmailLabel').textContent=profile.accountEmail||'';$('#workspaceSide').hidden=false;$('#workspaceMain').hidden=false;renderPlans();applyFeatureNavigation();try{const overview=await api('/overview');if(overview.subscriptionTier||overview.planType){current=overview.subscriptionTier||overview.planType;rememberCycle(overview);applyPlanEntitlements();renderPlans()}if(overview.isProfileComplete!=null)profileComplete=Boolean(overview.isProfileComplete);if(overview.subscriptionSelected!=null)subscriptionSelected=Boolean(overview.subscriptionSelected);if(overview.industryCategory)applyIndustryTheme(overview.industryCategory);featureFlags={...featureFlags,...overview.featureFlags};applyFeatureNavigation();refreshWorkspaceSummary(overview)}catch{refreshWorkspaceSummary()}if(!profileComplete&&!subscriptionSelected){history.replaceState({brandPage:'subscription'},'', '/brand/onboarding');setPage('subscription',false);$('#subscriptionMessage').textContent='Choose a subscription plan to continue company setup.'}else if(!profileComplete){history.replaceState({brandPage:'company'},'', '/brand/onboarding');setPage('company',false);setCompanyEditing(true);$('#companyMessage').textContent='Complete your company details to unlock your workspace.'}else{history.replaceState({brandPage:'overview'},'', '/brand/dashboard');setPage('overview',false)}}
 function doBrandSignOut(){sessionStorage.removeItem('ew_active_user');sessionStorage.removeItem('ew_session_BRAND');localStorage.removeItem('ew_active_user');fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).finally(()=>{window.location.href='/brands-login.html'})}
 $('#signOut')?.addEventListener('click',doBrandSignOut);
 $('#ovHeroSignOut')?.addEventListener('click',doBrandSignOut);
@@ -2403,7 +2156,7 @@ async function loadAnalytics(){
     const isAgency=['BRAND_AGENCY','ENTERPRISE'].includes(current);
     const campLimit=isAgency?'Unlimited':(isGrowth?'20 / mo':'5 / mo');
     const promoLimit=isAgency?'Unlimited':(isGrowth?'25':'5');
-    const seatLimit=isAgency?'10 users':(isGrowth?'3 users':'1 user');
+    const seatLimit=isAgency?'10 users':(isGrowth?'5 users':'1 user');
     const totalSpend=(invoices||[]).reduce((s,i)=>s+Number(i.totalAmount||i.subtotal||0),0);
     const avgRating=(reviews&&reviews.length)?(reviews.reduce((s,r)=>s+Number(r.rating||0),0)/reviews.length).toFixed(1):'N/A';
     qBox.innerHTML=[
@@ -2556,25 +2309,7 @@ async function loadContracts() {
   const st = encodeURIComponent($('#contractStatusFilter')?.value || 'ALL');
   tbody.innerHTML = '<tr><td colspan="6" style="padding:20px;text-align:center;color:#6b7280">Loading contracts...</td></tr>';
   try {
-    const [res, payOv] = await Promise.all([
-      api(`/contracts?status=${st}&q=${q}`),
-      bpApi('/api/v1/brand/payments/overview').catch(() => ({})),
-      loadBrandDisputes()
-    ]);
-    const payRows = Array.isArray(payOv?.payments) ? payOv.payments : [];
-    const paidByProId = new Map();
-    const paidByProName = new Map();
-    const openRecByProId = new Map();
-    payRows.forEach(pr => {
-      const pid = pr.professionalId ? String(pr.professionalId) : '';
-      const pname = String(pr.professionalName || '').trim().toLowerCase();
-      const pd = Number(pr.paidAmount || 0);
-      if (pid) paidByProId.set(pid, (paidByProId.get(pid) || 0) + pd);
-      if (pname) paidByProName.set(pname, (paidByProName.get(pname) || 0) + pd);
-      if (pid && String(pr.paymentStatus || '').toUpperCase() !== 'PAID' && Number(pr.pendingAmount || 0) > 0 && !openRecByProId.has(pid)) {
-        openRecByProId.set(pid, pr);
-      }
-    });
+    const [res] = await Promise.all([api(`/contracts?status=${st}&q=${q}`), loadBrandDisputes()]);
     const sum = res.summary || {};
     if ($('#ctMetricDrafts')) $('#ctMetricDrafts').textContent = String(sum.drafts ?? 0);
     if ($('#ctMetricPending')) $('#ctMetricPending').textContent = String(sum.pendingSignature ?? 0);
@@ -2612,21 +2347,6 @@ async function loadContracts() {
       } else if (c.status === 'ACTIVE' || c.status === 'PROFESSIONAL_SIGNED') {
         actions.push(`<button class="button secondary" type="button" style="padding:5px 9px;font-size:11.5px;border-color:#fecdd3;color:#be123c" data-ct-dispute="${c.id}">⚖ Raise Dispute</button>`);
       }
-      const pidKey = c.professionalUserId ? String(c.professionalUserId) : '';
-      const pnameKey = String(c.professionalName || '').trim().toLowerCase();
-      const ctTotal = Number(c.paymentAmount || 0);
-      const ctPaid = pidKey ? (paidByProId.get(pidKey) || 0) : (paidByProName.get(pnameKey) || 0);
-      const ctRemaining = ctTotal > 0 ? Math.max(0, ctTotal - ctPaid) : 0;
-      const openRec = pidKey ? openRecByProId.get(pidKey) : null;
-      if ((c.status === 'ACTIVE' || c.status === 'PROFESSIONAL_SIGNED' || c.status === 'COMPLETED') && !frozen) {
-        if (ctPaid > 0 && ctTotal > 0 && ctRemaining === 0) {
-          actions.push(`<span class="badge" style="background:#dcfce7;color:#166534;">✓ Fully Paid</span>`);
-        } else if (ctPaid > 0 && ctRemaining > 0) {
-          actions.push(`<button class="button" type="button" style="padding:5px 9px;font-size:11.5px" data-ct-pay="${c.id}" data-ct-rem="${ctRemaining}" data-ct-paid="${ctPaid}" data-ct-rec="${openRec ? openRec.id : ''}">💳 Pay Remaining (${money(ctRemaining)})</button>`);
-        } else {
-          actions.push(`<button class="button" type="button" style="padding:5px 9px;font-size:11.5px" data-ct-pay="${c.id}" data-ct-rem="${ctTotal}" data-ct-paid="0" data-ct-rec="">💳 Create Payment</button>`);
-        }
-      }
       if (c.status === 'ACTIVE' || c.status === 'PROFESSIONAL_SIGNED' || c.status === 'PENDING_SIGNATURE') {
         actions.push(`<button class="button secondary" type="button" style="padding:5px 9px;font-size:11.5px" ${frozen ? 'disabled title="Cancellation frozen while dispute is active"' : ''} data-ct-cancel="${c.id}">${frozen ? '🔒 Cancel Frozen' : 'Cancel'}</button>`);
       }
@@ -2636,7 +2356,7 @@ async function loadContracts() {
         <td style="padding:10px 8px"><span class="muted" style="font-size:11px;font-weight:700">${esc(c.contractCode || ('#' + c.id))}</span><br><strong>${esc(c.title)}</strong><div class="muted" style="font-size:11.5px">${esc((c.templateType || '').replace(/_/g, ' '))}</div></td>
         <td style="padding:10px 8px">${esc(c.professionalName)}<div class="muted" style="font-size:11.5px">${esc(c.professionalEmail || '')}</div></td>
         <td style="padding:10px 8px">${term}</td>
-        <td style="padding:10px 8px"><b>${money(c.paymentAmount)}</b>${ctPaid > 0 ? `<div style="font-size:11px;color:#0d7f44;font-weight:700;">Paid: ${money(ctPaid)}</div>` : ''}${ctPaid > 0 && ctRemaining > 0 ? `<div style="font-size:11px;color:#b45309;font-weight:700;">Remaining: ${money(ctRemaining)}</div>` : ''}</td>
+        <td style="padding:10px 8px"><b>${money(c.paymentAmount)}</b></td>
         <td style="padding:10px 8px">${contractStatusBadge(c)}</td>
         <td style="padding:10px 8px"><div style="display:flex;gap:6px;flex-wrap:wrap">${actions.join('')}</div></td>
       </tr>`;
@@ -2645,14 +2365,6 @@ async function loadContracts() {
     const byId = new Map(cachedBrandContracts.map(c => [String(c.id), c]));
     tbody.querySelectorAll('[data-ct-edit]').forEach(b => b.onclick = () => openContractModal(byId.get(b.dataset.ctEdit)));
     tbody.querySelectorAll('[data-ct-view]').forEach(b => b.onclick = () => openContractDetail(byId.get(b.dataset.ctView)));
-    tbody.querySelectorAll('[data-ct-pay]').forEach(b => b.onclick = () => {
-      const recId = b.dataset.ctRec;
-      if (recId) {
-        const rec = payRows.find(x => String(x.id) === String(recId));
-        if (rec) { openBrandPayModal(rec); return; }
-      }
-      openContractPaymentModal(byId.get(b.dataset.ctPay), Number(b.dataset.ctRem || 0), Number(b.dataset.ctPaid || 0));
-    });
     tbody.querySelectorAll('[data-ct-send]').forEach(b => b.onclick = async () => {
       b.disabled = true;
       try { await api(`/contracts/${b.dataset.ctSend}/send`, { method: 'POST' }); await loadContracts(); }
@@ -2694,186 +2406,6 @@ async function loadContracts() {
   } catch (e) {
     tbody.innerHTML = `<tr><td colspan="6" style="padding:20px;text-align:center;color:#be123c">${esc(e.message)}</td></tr>`;
   }
-}
-
-function openContractPaymentModal(c, remainingOverride, paidOverride) {
-  if (!c) return;
-  const contractTotal = Math.max(0, Number(c.paymentAmount || 0));
-  const defaultTotal = contractTotal > 0 ? contractTotal : 15000;
-  const alreadyPaid = Math.max(0, Number(paidOverride || 0));
-  const defaultPayNow = remainingOverride > 0 ? remainingOverride : defaultTotal;
-  const defaultTitle = `${c.contractCode || ('CON-' + c.id)} — ${c.title || 'Contract Payment'}`;
-
-  openBrandActionModal(
-    alreadyPaid > 0 ? `Pay Remaining — ${c.professionalName || 'Professional'}` : `Create Payment — ${c.professionalName || 'Professional'}`,
-    `${c.contractCode || ''} • ${c.title || 'Brand Contract'}`,
-    `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;">
-        <div><strong>Professional:</strong> ${esc(c.professionalName || 'Professional')}${c.professionalEmail ? ` (${esc(c.professionalEmail)})` : ''}</div>
-        <div style="margin-top:4px;"><strong>Contract Amount:</strong> <span style="color:#5b21b6;font-weight:800;">${money(contractTotal)}</span>${alreadyPaid > 0 ? ` • <strong style="color:#0d7f44;">Paid: ${money(alreadyPaid)}</strong> • <strong style="color:#b45309;">Remaining: ${money(defaultPayNow)}</strong>` : ''}</div>
-    </div>
-    <form id="ctPayForm" class="form-grid">
-        <label class="field full">Payment Title *
-            <input type="text" id="ctPayTitle" required value="${esc(defaultTitle)}">
-        </label>
-        <label class="field">Total Contract Fee (₹) *
-            <input type="number" id="ctPayTotal" min="1" step="0.01" required value="${defaultTotal}" ${contractTotal > 0 ? 'readonly style="background:#f1f5f9;"' : ''}>
-        </label>
-        <label class="field">Payment Type *
-            <select id="ctPayType" required>
-                <option value="FULL">${alreadyPaid > 0 ? `Pay Remaining Balance (${money(defaultPayNow)})` : 'Full Payment (100%)'}</option>
-                ${alreadyPaid === 0 ? '<option value="ADVANCE">Advance Payment (Upfront)</option>' : ''}
-                <option value="PARTIAL">Partial / Milestone Payment</option>
-            </select>
-        </label>
-        <label class="field">Amount to Pay Now (₹) *
-            <input type="number" id="ctPayNow" min="1" max="${defaultPayNow}" step="0.01" required value="${defaultPayNow}" readonly style="background:#f1f5f9;">
-        </label>
-        <label class="field">Payment Method *
-            <select id="ctPayMode" required>
-                <option value="RAZORPAY">Online via Razorpay</option>
-                <option value="UPI">Manual Record — UPI</option>
-                <option value="BANK_TRANSFER">Manual Record — Bank Transfer</option>
-                <option value="CASH">Manual Record — Cash</option>
-            </select>
-        </label>
-        <label class="field full">Notes / Reference
-            <input type="text" id="ctPayNotes" placeholder="Optional UTR, milestone, or settlement notes...">
-        </label>
-        <div id="ctPayErr" class="status" role="status" style="grid-column:1/-1;color:#b91c1c;"></div>
-        <div class="form-actions" style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-            <button type="button" class="button secondary" id="ctPayCancel">Cancel</button>
-            <button type="submit" class="button" id="ctPaySubmit">Create &amp; Pay →</button>
-        </div>
-    </form>`
-  );
-
-  const totalEl = $('#ctPayTotal');
-  const typeEl = $('#ctPayType');
-  const nowEl = $('#ctPayNow');
-  const errEl = $('#ctPayErr');
-
-  const syncAmount = () => {
-    const tot = Math.max(1, Number(totalEl?.value || defaultTotal));
-    const maxAllowed = alreadyPaid > 0 ? defaultPayNow : tot;
-    if (!nowEl) return;
-    nowEl.max = String(maxAllowed);
-    if (typeEl?.value === 'FULL') {
-      nowEl.value = String(maxAllowed);
-      nowEl.readOnly = true;
-      nowEl.style.background = '#f1f5f9';
-    } else {
-      nowEl.readOnly = false;
-      nowEl.style.background = '';
-      if (typeEl?.value === 'ADVANCE') nowEl.value = String(Math.min(maxAllowed, Math.max(1, Math.round(tot * 0.3))));
-      else nowEl.value = String(Math.min(maxAllowed, Math.max(1, Math.round(maxAllowed * 0.5))));
-    }
-  };
-  typeEl?.addEventListener('change', syncAmount);
-  totalEl?.addEventListener('change', syncAmount);
-  nowEl?.addEventListener('input', () => {
-    const maxAllowed = alreadyPaid > 0 ? defaultPayNow : Math.max(1, Number(totalEl?.value || defaultTotal));
-    const val = Number(nowEl.value || 0);
-    if (val > maxAllowed) {
-      nowEl.value = String(maxAllowed);
-      if (errEl) errEl.textContent = `Amount cannot exceed remaining balance (${money(maxAllowed)}).`;
-    } else if (errEl) {
-      errEl.textContent = '';
-    }
-  });
-  $('#ctPayCancel')?.addEventListener('click', () => { $('#brandActionModal').hidden = true; });
-
-  $('#ctPayForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (errEl) errEl.textContent = '';
-    const title = ($('#ctPayTitle')?.value || '').trim();
-    const totalAmt = Number(totalEl?.value || 0);
-    const payType = typeEl?.value || 'FULL';
-    const payNow = Number(nowEl?.value || 0);
-    const payMode = $('#ctPayMode')?.value || 'RAZORPAY';
-    const notes = ($('#ctPayNotes')?.value || '').trim();
-    const submitBtn = $('#ctPaySubmit');
-
-    const maxAllowed = alreadyPaid > 0 ? defaultPayNow : totalAmt;
-    if (!title || totalAmt <= 0 || payNow <= 0 || payNow > maxAllowed) {
-      if (errEl) errEl.textContent = `Enter a valid amount (cannot exceed remaining balance ${money(maxAllowed)}).`;
-      return;
-    }
-    if (contractTotal > 0 && totalAmt > contractTotal) {
-      if (errEl) errEl.textContent = `Total fee cannot exceed the contract amount (${money(contractTotal)}).`;
-      return;
-    }
-    if (contractTotal > 0 && payNow > defaultPayNow) {
-      if (errEl) errEl.textContent = `Payment amount (${money(payNow)}) exceeds the remaining contract balance (${money(defaultPayNow)}).`;
-      return;
-    }
-
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      const basePayload = {
-        receiverId: c.professionalUserId ? Number(c.professionalUserId) : null,
-        receiverEmail: c.professionalEmail || null,
-        title,
-        totalAmount: totalAmt,
-        advanceAmount: payType === 'ADVANCE' ? payNow : 0,
-        paymentDate: new Date().toISOString().slice(0, 10),
-        notes
-      };
-
-      if (payMode === 'RAZORPAY') {
-        if (!window.EWRazorpay) {
-          throw new Error('Razorpay Checkout utility is not loaded.');
-        }
-        const created = await bpApi('/api/v1/brand/payments', {
-          method: 'POST',
-          body: JSON.stringify({
-            ...basePayload,
-            paidAmount: 0,
-            paymentStatus: 'PENDING',
-            paymentMethod: 'RAZORPAY'
-          })
-        });
-        if (submitBtn) submitBtn.disabled = false;
-        const verifyRes = await window.EWRazorpay.checkout({
-          amount: payNow,
-          currency: 'INR',
-          receipt: 'brand_con_' + created.id,
-          description: `${payType === 'ADVANCE' ? 'Advance' : (payType === 'PARTIAL' ? 'Partial' : 'Full')} Contract Payment: ${title}`,
-          buttonEl: submitBtn,
-          metadata: { moduleType: 'BRAND_PRO_PAYMENT', paymentRecordId: Number(created.id), paymentType: payType }
-        });
-        await bpApi(`/api/v1/brand/payments/${created.id}`, {
-          method: 'PUT',
-          body: JSON.stringify({
-            incremental: true,
-            paidAmount: payNow,
-            paymentType: payType,
-            paymentMethod: 'RAZORPAY',
-            razorpayPaymentId: verifyRes?.paymentId || ''
-          })
-        });
-        $('#brandActionModal').hidden = true;
-        await Promise.all([loadContracts(), loadBrandProPayments()]);
-      } else {
-        const computedStatus = payNow >= totalAmt
-          ? 'PAID'
-          : (payType === 'ADVANCE' ? 'ADVANCE_PAID' : 'PARTIALLY_PAID');
-        await bpApi('/api/v1/brand/payments', {
-          method: 'POST',
-          body: JSON.stringify({
-            ...basePayload,
-            paidAmount: payNow,
-            paymentStatus: computedStatus,
-            paymentMethod: payMode
-          })
-        });
-        $('#brandActionModal').hidden = true;
-        await Promise.all([loadContracts(), loadBrandProPayments()]);
-      }
-    } catch (ex) {
-      if (submitBtn) submitBtn.disabled = false;
-      if (errEl) errEl.textContent = ex.message || 'Could not create payment.';
-    }
-  });
 }
 
 async function openContractModal(existing) {
@@ -3249,9 +2781,8 @@ $('#newShipmentForm')?.addEventListener('submit', async e => {
 if(!window._ewBrandRealtimeTimer){window._ewBrandRealtimeTimer=setInterval(()=>{if(document.hidden||!brandId)return;if(currentPage==='invitations'){loadMyInvitations().catch(()=>{})}refreshWorkspaceSummary().catch(()=>{})},4000)}
 window.__ewOnDisputeResolved=()=>{loadBrandDisputes().then(()=>{if(currentPage==='contracts')loadContracts();if(currentPage==='direct-hire')loadDirectHire();if(currentPage==='campaigns')loadCampaigns();refreshWorkspaceSummary()})};
 </script>
-<script src="/js/razorpay-checkout.js?v=3"></script>
+<script src="/js/razorpay-checkout.js?v=2"></script>
 <script src="/js/shared-platform-hub.js?v=25"></script>
   <script src="/js/brand-rbac.js?v=8"></script>
   <script src="/js/ai-chatbot.js"></script>
-  <script src="/js/ew-unified-rope-bg.js?v=2"></script>
 </body></html>

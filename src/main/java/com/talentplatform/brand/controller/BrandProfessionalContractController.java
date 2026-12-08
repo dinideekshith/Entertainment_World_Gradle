@@ -56,7 +56,7 @@ public class BrandProfessionalContractController {
 
     @GetMapping("/api/v1/brand/{brandId}/contracts")
     public Map<String, Object> listForBrand(
-            @PathVariable Long brandId,
+            @PathVariable("brandId") Long brandId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String q,
             HttpServletRequest request
@@ -67,7 +67,7 @@ public class BrandProfessionalContractController {
 
     @PostMapping("/api/v1/brand/{brandId}/contracts")
     public Map<String, Object> createForBrand(
-            @PathVariable Long brandId,
+            @PathVariable("brandId") Long brandId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -83,8 +83,8 @@ public class BrandProfessionalContractController {
 
     @PutMapping("/api/v1/brand/{brandId}/contracts/{contractId}")
     public Map<String, Object> updateForBrand(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -100,8 +100,8 @@ public class BrandProfessionalContractController {
 
     @PostMapping("/api/v1/brand/{brandId}/contracts/{contractId}/send")
     public Map<String, Object> sendToProfessional(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
             HttpServletRequest request
     ) {
         var member = accessService.requireAccess(request, brandId, WorkspaceRole.ADMIN, WorkspaceRole.EDITOR, WorkspaceRole.CAMPAIGN_MANAGER, WorkspaceRole.FINANCE_MANAGER);
@@ -114,8 +114,8 @@ public class BrandProfessionalContractController {
 
     @PostMapping("/api/v1/brand/{brandId}/contracts/{contractId}/countersign")
     public Map<String, Object> countersign(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -166,8 +166,8 @@ public class BrandProfessionalContractController {
 
     @PostMapping("/api/v1/brand/{brandId}/contracts/{contractId}/renew")
     public Map<String, Object> renewContract(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -183,8 +183,8 @@ public class BrandProfessionalContractController {
 
     @PostMapping("/api/v1/brand/{brandId}/contracts/{contractId}/cancel")
     public Map<String, Object> cancelContract(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
             HttpServletRequest request
     ) {
         var member = accessService.requireAccess(request, brandId, WorkspaceRole.ADMIN, WorkspaceRole.CAMPAIGN_MANAGER);
@@ -194,7 +194,7 @@ public class BrandProfessionalContractController {
 
     @PostMapping("/api/v1/brand/{brandId}/contracts/ai-draft-clause")
     public Map<String, String> aiDraftClause(
-            @PathVariable Long brandId,
+            @PathVariable("brandId") Long brandId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -207,8 +207,8 @@ public class BrandProfessionalContractController {
 
     @GetMapping("/api/v1/brand/{brandId}/contracts/{contractId}/pdf")
     public ResponseEntity<byte[]> downloadBrandPdf(
-            @PathVariable Long brandId,
-            @PathVariable Long contractId,
+            @PathVariable("brandId") Long brandId,
+            @PathVariable("contractId") Long contractId,
             HttpServletRequest request
     ) {
         accessService.requireAccess(request, brandId);
@@ -229,7 +229,7 @@ public class BrandProfessionalContractController {
 
     @PostMapping("/api/professional/brand-contracts/{contractId}/sign")
     public Map<String, Object> signForProfessional(
-            @PathVariable Long contractId,
+            @PathVariable("contractId") Long contractId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -241,7 +241,7 @@ public class BrandProfessionalContractController {
 
     @PostMapping("/api/professional/brand-contracts/{contractId}/request-changes")
     public Map<String, Object> requestChanges(
-            @PathVariable Long contractId,
+            @PathVariable("contractId") Long contractId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -252,7 +252,7 @@ public class BrandProfessionalContractController {
 
     @GetMapping("/api/professional/brand-contracts/{contractId}/pdf")
     public ResponseEntity<byte[]> downloadProfessionalPdf(
-            @PathVariable Long contractId,
+            @PathVariable("contractId") Long contractId,
             HttpServletRequest request
     ) {
         UserAccount user = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);

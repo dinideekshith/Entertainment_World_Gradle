@@ -38,18 +38,18 @@ public class ActorAuthController {
 
     @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AuthResponse> register(
-            @RequestParam String fullName,
-            @RequestParam String email,
-            @RequestParam String password,
-            @RequestParam String professionalCategory,
-            @RequestParam Integer actingStartAge,
+            @RequestParam("fullName") String fullName,
+            @RequestParam("email") String email,
+            @RequestParam("password") String password,
+            @RequestParam("professionalCategory") String professionalCategory,
+            @RequestParam("actingStartAge") Integer actingStartAge,
             @RequestParam(required = false, defaultValue = "") String dateOfBirth,
             @RequestParam(required = false, defaultValue = "") String experienceCategory,
             @RequestParam(required = false, defaultValue = "") String gender,
-            @RequestParam String phone,
-            @RequestParam String city,
+            @RequestParam("phone") String phone,
+            @RequestParam("city") String city,
             @RequestParam(required = false, defaultValue = "") String portfolioOrBio,
-            @RequestParam MultipartFile photoFile,
+            @RequestParam("photoFile") MultipartFile photoFile,
             @RequestParam(required = false) String referralCode
     ) {
         return roleAuthService.registerProfessional(
@@ -58,7 +58,7 @@ public class ActorAuthController {
     }
 
     @GetMapping("/photo/{fileName}")
-    public ResponseEntity<Resource> getPhoto(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> getPhoto(@PathVariable("fileName") String fileName) throws IOException {
         Path filePath = RoleAuthService.PHOTO_DIR.resolve(fileName).normalize();
         if (!filePath.startsWith(RoleAuthService.PHOTO_DIR) || !Files.exists(filePath)) {
             return ResponseEntity.notFound().build();

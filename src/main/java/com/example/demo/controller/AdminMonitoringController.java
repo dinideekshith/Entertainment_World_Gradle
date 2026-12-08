@@ -53,7 +53,7 @@ public class AdminMonitoringController {
 
     @PostMapping("/users/{id}/status")
     public Map<String, Object> updateUserStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -74,7 +74,7 @@ public class AdminMonitoringController {
 
     @PostMapping("/events/{id}/suspend")
     public Map<String, Object> suspendEvent(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {

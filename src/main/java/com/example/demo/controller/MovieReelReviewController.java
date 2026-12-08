@@ -48,8 +48,8 @@ public class MovieReelReviewController {
 
     @GetMapping("/api/movies/{companyId}/{movieId}/reviews")
     public Map<String, Object> listMovieReviews(
-            @PathVariable Long companyId,
-            @PathVariable String movieId,
+            @PathVariable("companyId") Long companyId,
+            @PathVariable("movieId") String movieId,
             HttpServletRequest request,
             HttpSession session
     ) {
@@ -60,8 +60,8 @@ public class MovieReelReviewController {
 
     @PostMapping("/api/movies/{companyId}/{movieId}/reviews")
     public ResponseEntity<Map<String, Object>> submitMovieReview(
-            @PathVariable Long companyId,
-            @PathVariable String movieId,
+            @PathVariable("companyId") Long companyId,
+            @PathVariable("movieId") String movieId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session

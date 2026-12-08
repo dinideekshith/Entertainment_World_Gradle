@@ -71,7 +71,7 @@ public class CastingMoviePromotionController {
 
     @PostMapping("/campaigns/{campaignId}/invite")
     public ResponseEntity<Map<String, Object>> inviteToCampaign(
-            @PathVariable Long campaignId,
+            @PathVariable("campaignId") Long campaignId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -98,7 +98,7 @@ public class CastingMoviePromotionController {
 
     @PostMapping("/requests/{id}/request-revision")
     public Map<String, Object> requestRevision(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request,
             HttpSession session
@@ -110,7 +110,7 @@ public class CastingMoviePromotionController {
 
     @PostMapping("/requests/{id}/approve-release")
     public Map<String, Object> approveAndRelease(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -121,7 +121,7 @@ public class CastingMoviePromotionController {
 
     @PostMapping("/requests/{id}/log-reach")
     public Map<String, Object> logReach(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session

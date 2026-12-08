@@ -264,6 +264,7 @@ public class BrandPortalController {
         profile.setGstin(incoming.getGstin());
         profile.setBillingCountry(incoming.getBillingCountry());
         profile.setBillingState(incoming.getBillingState());
+        profile.setBillingAddress(incoming.getBillingAddress());
         profile.setPermanentAddress(incoming.getPermanentAddress());
         profile.setProfileComplete(true);
         return brands.save(profile);
@@ -807,7 +808,7 @@ public class BrandPortalController {
     }
 
     @GetMapping("/{brandId}/blocked-talents")
-    public Map<Long, Map<String, Boolean>> getBlockedTalents(@PathVariable Long brandId, HttpServletRequest httpRequest) {
+    public Map<Long, Map<String, Boolean>> getBlockedTalents(@PathVariable("brandId") Long brandId, HttpServletRequest httpRequest) {
         BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
         UserAccount brandUser = resolveBrandUser(brandProfile);
         Map<Long, Map<String, Boolean>> out = new LinkedHashMap<>();
@@ -828,7 +829,7 @@ public class BrandPortalController {
     }
 
     @PostMapping("/{brandId}/talents/{talentId}/block")
-    public Map<String, Object> blockTalent(@PathVariable Long brandId, @PathVariable Long talentId, HttpServletRequest httpRequest) {
+    public Map<String, Object> blockTalent(@PathVariable("brandId") Long brandId, @PathVariable("talentId") Long talentId, HttpServletRequest httpRequest) {
         BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
         UserAccount brandUser = resolveBrandUser(brandProfile);
         UserAccount talentUser = resolveTalentUser(talentId);
@@ -846,7 +847,7 @@ public class BrandPortalController {
     }
 
     @PostMapping("/{brandId}/talents/{talentId}/unblock")
-    public Map<String, Object> unblockTalent(@PathVariable Long brandId, @PathVariable Long talentId, HttpServletRequest httpRequest) {
+    public Map<String, Object> unblockTalent(@PathVariable("brandId") Long brandId, @PathVariable("talentId") Long talentId, HttpServletRequest httpRequest) {
         BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
         UserAccount brandUser = resolveBrandUser(brandProfile);
         UserAccount talentUser = resolveTalentUser(talentId);

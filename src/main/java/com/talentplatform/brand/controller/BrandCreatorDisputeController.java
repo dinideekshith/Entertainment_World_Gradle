@@ -33,19 +33,19 @@ public class BrandCreatorDisputeController {
     // ==================== BRAND ENDPOINTS ====================
 
     @GetMapping("/api/v1/brand/{brandId}/disputes")
-    public List<Map<String, Object>> listForBrand(@PathVariable Long brandId, HttpServletRequest request) {
+    public List<Map<String, Object>> listForBrand(@PathVariable("brandId") Long brandId, HttpServletRequest request) {
         accessService.requireAccess(request, brandId);
         return disputeService.listForBrand(brandId);
     }
 
     @PostMapping(value = "/api/v1/brand/{brandId}/disputes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> submitForBrandMultipart(
-            @PathVariable Long brandId,
+            @PathVariable("brandId") Long brandId,
             @RequestParam(required = false) Long contractId,
             @RequestParam(required = false) Long campaignId,
             @RequestParam(required = false) Long directContractId,
-            @RequestParam String reason,
-            @RequestParam String description,
+            @RequestParam("reason") String reason,
+            @RequestParam("description") String description,
             @RequestParam(value = "files", required = false) MultipartFile[] files,
             HttpServletRequest request
     ) {
@@ -55,7 +55,7 @@ public class BrandCreatorDisputeController {
 
     @PostMapping(value = "/api/v1/brand/{brandId}/disputes", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> submitForBrandJson(
-            @PathVariable Long brandId,
+            @PathVariable("brandId") Long brandId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -85,8 +85,8 @@ public class BrandCreatorDisputeController {
             @RequestParam(required = false) Long contractId,
             @RequestParam(required = false) Long campaignId,
             @RequestParam(required = false) Long directContractId,
-            @RequestParam String reason,
-            @RequestParam String description,
+            @RequestParam("reason") String reason,
+            @RequestParam("description") String description,
             @RequestParam(value = "files", required = false) MultipartFile[] files,
             HttpServletRequest request
     ) {
@@ -123,14 +123,14 @@ public class BrandCreatorDisputeController {
     }
 
     @GetMapping("/api/platform/disputes/{disputeId}")
-    public Map<String, Object> getDisputeDetail(@PathVariable Long disputeId, HttpServletRequest request) {
+    public Map<String, Object> getDisputeDetail(@PathVariable("disputeId") Long disputeId, HttpServletRequest request) {
         UserAccount user = sessionAuthService.requireUser(request);
         return disputeService.getForViewer(disputeId, user);
     }
 
     @PostMapping("/api/platform/disputes/{disputeId}/messages")
     public Map<String, Object> postPlatformMediationMessage(
-            @PathVariable Long disputeId,
+            @PathVariable("disputeId") Long disputeId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -150,7 +150,7 @@ public class BrandCreatorDisputeController {
 
     @PostMapping("/api/admin/disputes/{disputeId}/under-review")
     public Map<String, Object> markUnderReview(
-            @PathVariable Long disputeId,
+            @PathVariable("disputeId") Long disputeId,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -160,7 +160,7 @@ public class BrandCreatorDisputeController {
 
     @PostMapping("/api/admin/disputes/{disputeId}/resolve")
     public Map<String, Object> resolveDispute(
-            @PathVariable Long disputeId,
+            @PathVariable("disputeId") Long disputeId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
