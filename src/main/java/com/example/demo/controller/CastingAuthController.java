@@ -30,13 +30,13 @@ public class CastingAuthController {
 
     @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AuthResponse> register(
-            @RequestParam String fullName,
-            @RequestParam String email,
-            @RequestParam String password,
-            @RequestParam String organizationName,
-            @RequestParam String documentType,
-            @RequestParam String documentNumber,
-            @RequestParam MultipartFile documentFile,
+            @RequestParam("fullName") String fullName,
+            @RequestParam("email") String email,
+            @RequestParam("password") String password,
+            @RequestParam("organizationName") String organizationName,
+            @RequestParam("documentType") String documentType,
+            @RequestParam("documentNumber") String documentNumber,
+            @RequestParam("documentFile") MultipartFile documentFile,
             @RequestParam(required = false) String referralCode
     ) {
         return roleAuthService.registerWithDocuments(

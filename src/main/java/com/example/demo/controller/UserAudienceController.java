@@ -285,7 +285,7 @@ public class UserAudienceController {
 
     @PostMapping("/bookings/{id}/cancel")
     @Transactional
-    public Map<String, Object> cancelBooking(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> cancelBooking(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount user = requireSubscribedUser(request);
         UserAudienceBooking booking = bookingRepo.findByIdAndUserAccount(id, user)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));
@@ -351,7 +351,7 @@ public class UserAudienceController {
 
     @PostMapping("/notifications/{id}/read")
     @Transactional
-    public Map<String, Object> markNotifRead(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> markNotifRead(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount user = requireSubscribedUser(request);
         notificationRepo.findById(id)
                 .filter(n -> Objects.equals(n.getRecipient().getId(), user.getId()))
@@ -374,8 +374,8 @@ public class UserAudienceController {
 
     @PostMapping("/views/casting-media/{companyId}/{movieId}")
     public Map<String, Object> recordCastingMediaView(
-            @PathVariable Long companyId,
-            @PathVariable String movieId,
+            @PathVariable("companyId") Long companyId,
+            @PathVariable("movieId") String movieId,
             HttpServletRequest request
     ) {
         UserAccount user = requireSubscribedUser(request);
@@ -387,7 +387,7 @@ public class UserAudienceController {
 
     @PostMapping("/views/brand-promo/{itemId}")
     public Map<String, Object> recordBrandPromoView(
-            @PathVariable String itemId,
+            @PathVariable("itemId") String itemId,
             HttpServletRequest request
     ) {
         UserAccount user = requireSubscribedUser(request);

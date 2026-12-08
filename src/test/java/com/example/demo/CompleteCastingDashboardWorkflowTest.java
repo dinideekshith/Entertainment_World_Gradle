@@ -1104,6 +1104,188 @@ class CompleteCastingDashboardWorkflowTest {
                 .andExpect(jsonPath("$[?(@.relatedRecordId==" + bookingId + ")].paymentMethod").value("RAZORPAY"));
     }
 
+    @Test
+    void managedContractUpdatedToSentAppearsInProfessionalMovieContracts() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        UserAccount castUser = new UserAccount("Contract Studio " + suffix, "cast-con-" + suffix + "@example.org", "Secret123!", UserRole.CASTING);
+        castUser.setOrganizationName("Starlight Films " + suffix);
+        castUser.setVerificationStatus(VerificationStatus.APPROVED);
+        castUser.setCity("Mumbai");
+        castUser = userAccountRepository.save(castUser);
+
+        CastingCompany studio = new CastingCompany();
+        studio.setRepresentativeName("Rhea Kapoor " + suffix);
+        studio.setOrganizationType("Production House");
+        studio.setCompanyName("Starlight Films " + suffix);
+        studio.setCompanyLogoPath("/uploads/logos/test.png");
+        studio.setCompanyDescription("Feature films");
+        studio.setCompanyEmail(castUser.getEmail());
+        studio.setContactNumber("+91 9820055443");
+        studio.setPasswordHash(passwordService.hash("Secret123!"));
+        studio.setCompanyAddress("Bandra West");
+        studio.setCity("Mumbai");
+        studio.setState("Maharashtra");
+        studio.setCountry("India");
+        studio.setAccountStatus("Approved");
+        studio.setVerifiedBadge(true);
+        studio.setSubscriptionActive(true);
+        studio.setSubscriptionExpiry(LocalDate.now().plusDays(45));
+        studio.setActivePassCode("PASS_3_SUBSCRIPTION");
+        studio.setActivePassName("Subscription Pass");
+        studio = castingCompanyRepository.save(studio);
+        MockHttpSession castSession = loginCompany(mockMvc, castUser.getEmail());
+
+        UserAccount actorUser = new UserAccount("Aarav Sen " + suffix, "actor-con-" + suffix + "@example.org", "Secret123!", UserRole.ACTOR);
+        actorUser.setProfessionalCategory("Actor");
+        actorUser.setCity("Mumbai");
+        actorUser.setPhone("+91 9988776655");
+        actorUser.setVerificationStatus(VerificationStatus.APPROVED);
+        actorUser = userAccountRepository.save(actorUser);
+        portalBridgeService.syncProfessionalProfiles(actorUser);
+        ArtistProfile artist = artistProfileRepository.findByEmailIgnoreCase(actorUser.getEmail()).orElseThrow();
+        MockHttpSession actorSession = loginJson(mockMvc, "/api/auth/actors/login", actorUser.getEmail());
+
+        MvcResult projRes = mockMvc.perform(multipart("/api/dashboard/projects")
+                        .session(castSession)
+                        .param("projectTitle", "Silver Horizon " + suffix)
+                        .param("projectType", "Movie")
+                        .param("productionHouseName", studio.getCompanyName())
+                        .param("castingCompanyName", studio.getCompanyName())
+                        .param("projectDetails", "Feature drama")
+                        .param("projectLanguage", "Hindi")
+                        .param("projectStage", "Pre-production")
+                        .param("targetCategory", "Actor"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = objectMapper.readTree(projRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 0. Professional blocks 2026-09-02 on calendar; Studio checks artist calendar before issuing agreement
+        mockMvc.perform(put("/api/professional/availability")
+                        .session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-09-02\",\"status\":\"BLOCKED\",\"note\":\"Prior ad shoot\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/dashboard/ops/artists/" + artist.getId() + "/availability")
+                        .session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availability[?(@.date=='2026-09-02')].status").value("BLOCKED"));
+
+        // 1. Studio creates a DRAFT contract in Artist Agreements with available calendar dates
+        MvcResult createRes = mockMvc.perform(multipart("/api/dashboard/ops/contracts")
+                        .session(castSession)
+                        .param("projectId", String.valueOf(projectId))
+                        .param("artistId", String.valueOf(artist.getId()))
+                        .param("contractTitle", "Lead Role Agreement " + suffix)
+                        .param("compensationAmount", "125000")
+                        .param("paymentTerms", "50% advance, 50% on wrap")
+                        .param("selectedShootingDates", "2026-09-01,2026-09-03")
+                        .param("shootingDates", "2026-09-01, 2026-09-03")
+                        .param("workingConditions", "10-hour call sheet, travel covered")
+                        .param("contractStatus", "DRAFT"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contractStatus").value("DRAFT"))
+                .andExpect(jsonPath("$.selectedShootingDates").value("2026-09-01,2026-09-03"))
+                .andExpect(jsonPath("$.shootingDates").value("2026-09-01, 2026-09-03"))
+                .andExpect(jsonPath("$.workingConditions").value("10-hour call sheet, travel covered"))
+                .andReturn();
+        long contractId = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 2. DRAFT contract must not appear in Professional's Movie Contracts yet
+        mockMvc.perform(get("/api/professional/casting/artist-contracts").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + contractId + ")]").isEmpty());
+
+        // 3. Studio updates Managed Contract status to SENT
+        mockMvc.perform(put("/api/dashboard/ops/contracts/" + contractId)
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contractStatus\":\"SENT\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contractStatus").value("SENT"));
+
+        // 4. Contract now appears in Professional's Movie Contracts and triggers notification
+        mockMvc.perform(get("/api/professional/casting/artist-contracts").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + contractId + ")].contractStatus").value("SENT"))
+                .andExpect(jsonPath("$[?(@.id==" + contractId + ")].contractTitle").value("Lead Role Agreement " + suffix))
+                .andExpect(jsonPath("$[?(@.id==" + contractId + ")].shootingDates").value("2026-09-01, 2026-09-03"))
+                .andExpect(jsonPath("$[?(@.id==" + contractId + ")].workingConditions").value("10-hour call sheet, travel covered"));
+
+        mockMvc.perform(get("/api/professional/casting/notifications").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.type=='CONTRACT_SENT' && @.referenceId==" + contractId + ")]").isNotEmpty());
+
+        // 5. Professional digitally signs the contract -> selected shooting dates auto-block on calendar
+        mockMvc.perform(post("/api/professional/casting/artist-contracts/" + contractId + "/sign")
+                        .session(actorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"signatureName\":\"" + actorUser.getFullName() + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contractStatus").value("SIGNED"))
+                .andExpect(jsonPath("$.blockedDates[0]").value("2026-09-01"))
+                .andExpect(jsonPath("$.blockedDates[1]").value("2026-09-03"));
+
+        mockMvc.perform(get("/api/dashboard/ops/artists/" + artist.getId() + "/availability")
+                        .session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availability[?(@.date=='2026-09-01')].status").value("BLOCKED"))
+                .andExpect(jsonPath("$.availability[?(@.date=='2026-09-03')].status").value("BLOCKED"));
+
+        // 6. Studio logs a pending actor fee and then marks it PAID -> reflects in Professional's payments, notifications & earnings
+        MvcResult expRes = mockMvc.perform(post("/api/dashboard/ops/expenses")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectId + ",\"artistId\":" + artist.getId() + ",\"category\":\"ARTIST_FEE\",\"title\":\"Lead Fee Advance " + suffix + "\",\"amountInr\":50000,\"paymentMethod\":\"UPI\",\"paymentStatus\":\"PENDING\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long expenseId = objectMapper.readTree(expRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(get("/api/professional/casting/payments").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + expenseId + ")].paymentStatus").value("PENDING"))
+                .andExpect(jsonPath("$[?(@.id==" + expenseId + ")].amountInr").value(50000));
+
+        mockMvc.perform(put("/api/dashboard/ops/expenses/" + expenseId)
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentStatus\":\"PAID\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+
+        mockMvc.perform(get("/api/professional/casting/payments").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + expenseId + ")].paymentStatus").value("PAID"));
+
+        mockMvc.perform(get("/api/professional/overview").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.castingPaidInr").value(50000))
+                .andExpect(jsonPath("$.earningsInr").value(50000));
+
+        mockMvc.perform(get("/api/professional/casting/notifications").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.type=='ACTOR_PAYMENT_PAID' && @.referenceId==" + expenseId + ")]").isNotEmpty());
+
+        // 7. Studio clicks View Portfolio -> returns artist portfolio payload and availabilityDates
+        mockMvc.perform(post("/api/dashboard/artists/" + artist.getId() + "/view-portfolio")
+                        .session(castSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.artist.id").value(artist.getId().intValue()))
+                .andExpect(jsonPath("$.artist.fullName").value(artist.getFullName()))
+                .andExpect(jsonPath("$.artist.availabilityDates").isArray());
+
+        // 8. Unified My Payments endpoint aggregates Movies, Events, and Brands payments
+        mockMvc.perform(get("/api/professional/payments").session(actorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.totalPaidInr").value(50000))
+                .andExpect(jsonPath("$.summary.bySource.MOVIES.paidInr").value(50000))
+                .andExpect(jsonPath("$.summary.bySource.EVENTS").exists())
+                .andExpect(jsonPath("$.summary.bySource.BRANDS").exists())
+                .andExpect(jsonPath("$.payments[?(@.source=='MOVIES')].paidAmount").value(50000));
+    }
+
     private MockHttpSession loginJson(MockMvc mockMvc, String url, String email) throws Exception {
         MvcResult res = mockMvc.perform(post(url)
                         .contentType(MediaType.APPLICATION_JSON)

@@ -6,7 +6,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface CastingCompanyRepository extends JpaRepository<CastingCompany, Long> {
-    Optional<CastingCompany> findByCompanyEmailIgnoreCase(String companyEmail);
+    Optional<CastingCompany> findFirstByCompanyEmailIgnoreCaseOrderByIdDesc(String companyEmail);
+
+    default Optional<CastingCompany> findByCompanyEmailIgnoreCase(String companyEmail) {
+        return findFirstByCompanyEmailIgnoreCaseOrderByIdDesc(companyEmail);
+    }
     boolean existsByCompanyEmailIgnoreCase(String companyEmail);
     List<CastingCompany> findAllByOrderByCreatedAtDesc();
     List<CastingCompany> findByAccountStatusOrderByCreatedAtDesc(String accountStatus);

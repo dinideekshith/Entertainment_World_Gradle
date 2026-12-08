@@ -71,7 +71,7 @@ public class CastingInvestmentController {
 
     @PostMapping("/requests/{id}/respond")
     public Map<String, Object> respondToIncomingRequest(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request,
             HttpSession session
@@ -88,7 +88,7 @@ public class CastingInvestmentController {
 
     @GetMapping("/deals/{dealId}/messages")
     public List<Map<String, Object>> dealMessages(
-            @PathVariable Long dealId,
+            @PathVariable("dealId") Long dealId,
             HttpServletRequest request,
             HttpSession session
     ) {
@@ -98,7 +98,7 @@ public class CastingInvestmentController {
 
     @PostMapping("/deals/{dealId}/messages")
     public Map<String, Object> postDealMessage(
-            @PathVariable Long dealId,
+            @PathVariable("dealId") Long dealId,
             @RequestBody Map<String, String> body,
             HttpServletRequest request,
             HttpSession session
@@ -109,7 +109,7 @@ public class CastingInvestmentController {
 
     @PostMapping("/deals/{dealId}/term-sheet")
     public Map<String, Object> sendTermSheet(
-            @PathVariable Long dealId,
+            @PathVariable("dealId") Long dealId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -120,8 +120,8 @@ public class CastingInvestmentController {
 
     @PostMapping("/deals/{dealId}/tranches/{trancheId}/submit-proof")
     public Map<String, Object> submitTrancheProof(
-            @PathVariable Long dealId,
-            @PathVariable String trancheId,
+            @PathVariable("dealId") Long dealId,
+            @PathVariable("trancheId") String trancheId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -138,7 +138,7 @@ public class CastingInvestmentController {
 
     @PostMapping("/deals/{dealId}/payouts")
     public ResponseEntity<Map<String, Object>> recordPayoutDistribution(
-            @PathVariable Long dealId,
+            @PathVariable("dealId") Long dealId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -173,7 +173,7 @@ public class CastingInvestmentController {
 
     @GetMapping("/projects/{projectId}/budget-breakdown")
     public Map<String, Object> projectBudgetBreakdown(
-            @PathVariable Long projectId,
+            @PathVariable("projectId") Long projectId,
             HttpServletRequest request,
             HttpSession session
     ) {

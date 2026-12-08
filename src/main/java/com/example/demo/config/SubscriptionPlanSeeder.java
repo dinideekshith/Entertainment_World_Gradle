@@ -135,14 +135,23 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
     private void seedBrandAdsPlans() {
         List<BrandAdsSeed> ads = List.of(
                 new BrandAdsSeed("BRAND_STARTER", "Brand Starter / Starter", 1999, 19990, 5, 1,
-                        "5 campaigns/mo (2 Ad/Shoot)|50 influencer searches/mo|30 Talent contact unlocks/mo|20 collaboration invites/mo|0% booking commission|Basic management & profile stats|5 promotional listings|1 team seat"),
+                        "5 campaigns/mo (2 Ad/Shoot)|50 influencer searches/mo|30 Talent contact unlocks/mo|20 collaboration invites/mo|0% booking commission|Basic management & profile stats|5 promotional listings"),
                 new BrandAdsSeed("BRAND_GROWTH", "Brand Growth / Pro", 4999, 49990, 20, 3,
-                        "20 campaigns/mo (10 Ad/Shoot)|500 influencer searches/mo|150 Talent contact unlocks/mo|200 collaboration invites/mo|0% booking commission|Advanced analytics & engagement insights|25 promotional listings|Audience insights|3 team seats"),
-                new BrandAdsSeed("BRAND_AGENCY", "Agency / Enterprise", 9999, 99990, Integer.MAX_VALUE, 10,
-                        "Unlimited campaigns|Unlimited* influencer searches|Unlimited Talent contact unlocks|1,000 collaboration invites/mo|0% booking commission|Full campaign analytics|Unlimited promotional listings|Audience insights & dedicated support|10 team seats")
+                        "20 campaigns/mo (10 Ad/Shoot)|500 influencer searches/mo|150 Talent contact unlocks/mo|200 collaboration invites/mo|0% booking commission|Advanced analytics & engagement insights|25 promotional listings|Audience insights"),
+                new BrandAdsSeed("BRAND_AGENCY", "Agency / Enterprise", 9999, 99990, Integer.MAX_VALUE, 6,
+                        "Unlimited campaigns|Unlimited* influencer searches|Unlimited Talent contact unlocks|1,000 collaboration invites/mo|0% booking commission|Full campaign analytics|Unlimited promotional listings|Audience insights & dedicated support")
         );
         for (BrandAdsSeed seed : ads) {
-            if (planRepository.findByDashboardRoleAndTier(UserRole.BRAND, seed.tier).isPresent()) continue;
+            var existingOpt = planRepository.findByDashboardRoleAndTier(UserRole.BRAND, seed.tier);
+            if (existingOpt.isPresent()) {
+                if ("BRAND_AGENCY".equals(seed.tier) || "BRAND_GROWTH".equals(seed.tier)) {
+                    SubscriptionPlan existing = existingOpt.get();
+                    existing.setTeamAccountsLimit(seed.teamLimit);
+                    existing.setFeaturesSummary(seed.features);
+                    planRepository.save(existing);
+                }
+                continue;
+            }
             SubscriptionPlan p = new SubscriptionPlan();
             p.setDashboardRole(UserRole.BRAND);
             p.setTier(seed.tier);

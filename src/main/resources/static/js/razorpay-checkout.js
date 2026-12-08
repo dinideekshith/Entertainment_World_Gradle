@@ -368,6 +368,9 @@
                             if (typeof options.onSuccess === 'function') {
                                 await options.onSuccess(verifyRes);
                             }
+                            if (typeof options.onVerified === 'function') {
+                                await options.onVerified(verifyRes);
+                            }
                             resolve(verifyRes);
                         } catch (verifyErr) {
                             notifyLoading(false);

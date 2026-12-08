@@ -81,7 +81,7 @@ public class VendorVenueController {
     }
 
     @GetMapping("/venues/{id}")
-    public Map<String, Object> getVenue(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> getVenue(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.getVendorVenue(vendor, id);
     }
@@ -93,20 +93,20 @@ public class VendorVenueController {
     }
 
     @PutMapping("/venues/{id}")
-    public Map<String, Object> updateVenue(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateVenue(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.updateVenue(vendor, id, body);
     }
 
     @PutMapping("/venues/{id}/customer-info")
-    public Map<String, Object> updateVenueCustomerInfo(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateVenueCustomerInfo(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.saveVenueCustomerInfo(vendor, id, body);
     }
 
     @PatchMapping("/venues/{id}/status")
     public Map<String, Object> toggleVenueStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Boolean> body,
             HttpServletRequest request
     ) {
@@ -116,7 +116,7 @@ public class VendorVenueController {
     }
 
     @DeleteMapping("/venues/{id}")
-    public ResponseEntity<Map<String, Boolean>> deleteVenue(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Boolean>> deleteVenue(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         venueService.deleteVenue(vendor, id);
         return ResponseEntity.ok(Map.of("deleted", true));
@@ -125,7 +125,7 @@ public class VendorVenueController {
     // ==================== PRICING ====================
 
     @PutMapping("/venues/{id}/pricing")
-    public Map<String, Object> updatePricing(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updatePricing(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.updateVenuePricing(vendor, id, body);
     }
@@ -133,17 +133,17 @@ public class VendorVenueController {
     // ==================== MEDIA & 360 TOUR ====================
 
     @GetMapping("/venues/{id}/media")
-    public List<Map<String, Object>> listMedia(@PathVariable Long id, HttpServletRequest request) {
+    public List<Map<String, Object>> listMedia(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.listVenueMedia(vendor, id);
     }
 
     @PostMapping(value = "/venues/{id}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> uploadMedia(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(defaultValue = "PHOTO") String mediaType,
             @RequestParam(required = false) String title,
-            @RequestParam MultipartFile file,
+            @RequestParam("file") MultipartFile file,
             HttpServletRequest request
     ) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
@@ -152,13 +152,13 @@ public class VendorVenueController {
     }
 
     @PatchMapping("/venues/{id}/media/{mediaId}/cover")
-    public Map<String, Object> setCover(@PathVariable Long id, @PathVariable Long mediaId, HttpServletRequest request) {
+    public Map<String, Object> setCover(@PathVariable("id") Long id, @PathVariable("mediaId") Long mediaId, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.setCoverMedia(vendor, id, mediaId);
     }
 
     @DeleteMapping("/venues/media/{mediaId}")
-    public ResponseEntity<Map<String, Boolean>> deleteMedia(@PathVariable Long mediaId, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Boolean>> deleteMedia(@PathVariable("mediaId") Long mediaId, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         venueService.deleteVenueMedia(vendor, mediaId);
         return ResponseEntity.ok(Map.of("deleted", true));
@@ -174,7 +174,7 @@ public class VendorVenueController {
 
     @GetMapping("/venues/{id}/availability")
     public List<Map<String, Object>> getAvailability(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(required = false) LocalDate start,
             @RequestParam(required = false) LocalDate end,
             HttpServletRequest request
@@ -185,7 +185,7 @@ public class VendorVenueController {
 
     @PutMapping("/venues/{id}/availability")
     public Map<String, Object> setAvailability(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -204,7 +204,7 @@ public class VendorVenueController {
 
     @PatchMapping("/enquiries/{id}")
     public Map<String, Object> updateEnquiryStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -227,14 +227,14 @@ public class VendorVenueController {
     }
 
     @PutMapping("/quotations/{id}")
-    public Map<String, Object> updateQuotation(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateQuotation(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.saveQuotation(vendor, id, body);
     }
 
     @PatchMapping("/quotations/{id}/status")
     public Map<String, Object> updateQuotationStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -243,7 +243,7 @@ public class VendorVenueController {
     }
 
     @GetMapping("/quotations/{id}/pdf")
-    public ResponseEntity<byte[]> downloadQuotationPdf(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<byte[]> downloadQuotationPdf(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         byte[] pdf = venueService.generateQuotationPdf(vendor, id);
         return ResponseEntity.ok()
@@ -268,12 +268,18 @@ public class VendorVenueController {
 
     @PatchMapping("/bookings/{id}")
     public Map<String, Object> updateBookingStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.updateBookingStatus(vendor, id, body.get("status"), body.get("note"));
+    }
+
+    @PostMapping("/bookings/{id}/invoice")
+    public Map<String, Object> prepareBookingInvoice(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        return venueService.getOrPrepareBookingInvoice(vendor, id);
     }
 
     // ==================== MULTIPLE LOCATIONS ====================
@@ -291,13 +297,13 @@ public class VendorVenueController {
     }
 
     @PutMapping("/locations/{id}")
-    public Map<String, Object> updateLocation(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateLocation(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.saveLocation(vendor, id, body);
     }
 
     @DeleteMapping("/locations/{id}")
-    public ResponseEntity<Map<String, Boolean>> deleteLocation(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Boolean>> deleteLocation(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         venueService.deleteLocation(vendor, id);
         return ResponseEntity.ok(Map.of("deleted", true));
@@ -318,19 +324,19 @@ public class VendorVenueController {
     }
 
     @PutMapping("/team/{id}")
-    public Map<String, Object> updateTeamMember(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateTeamMember(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.saveTeamMember(vendor, id, body);
     }
 
     @PatchMapping("/team/{id}/toggle")
-    public Map<String, Object> toggleTeamMember(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> toggleTeamMember(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return venueService.toggleTeamMember(vendor, id);
     }
 
     @DeleteMapping("/team/{id}")
-    public ResponseEntity<Map<String, Boolean>> deleteTeamMember(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Boolean>> deleteTeamMember(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         venueService.deleteTeamMember(vendor, id);
         return ResponseEntity.ok(Map.of("deleted", true));

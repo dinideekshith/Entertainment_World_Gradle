@@ -52,6 +52,18 @@ public class EventManagementService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private NetworkConnectionRepository networkConnectionRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CategoryVendorBookingRepository categoryVendorBookingRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PlatformContractRepository platformContractRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ProfessionalAvailabilityRepository professionalAvailabilityRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PlatformPaymentRecordRepository platformPaymentRecordRepository;
+
     public EventManagementService(
             OrganizerProfileRepository profileRepository,
             EventRepository eventRepository,
@@ -127,8 +139,12 @@ public class EventManagementService {
         long completed = events.stream().filter(e -> "COMPLETED".equals(e.getStatus())).count();
 
         List<EventProfessionalBooking> profBookings = profBookingRepository.findByOrganizerOrderByIdDesc(org);
-        long pendingProf = profBookings.stream().filter(b -> "PENDING".equals(b.getStatus()) || "COUNTEROFFER".equals(b.getStatus())).count();
-        long confirmedProf = profBookings.stream().filter(b -> "CONFIRMED".equals(b.getStatus()) || "COMPLETED".equals(b.getStatus())).count();
+        long pendingProf = profBookings.stream()
+                .filter(b -> "PENDING".equalsIgnoreCase(b.getStatus())
+                        || "COUNTEROFFER".equalsIgnoreCase(b.getStatus())
+                        || "ACCEPTED".equalsIgnoreCase(b.getStatus()))
+                .count();
+        long confirmedProf = profBookings.stream().filter(b -> "CONFIRMED".equalsIgnoreCase(b.getStatus()) || "COMPLETED".equalsIgnoreCase(b.getStatus())).count();
 
         List<VenueEnquiry> venueEnqs = venueEnquiryRepository.findByRequesterOrderByIdDesc(org);
         long pendingVenueEnq = venueEnqs.stream().filter(e -> "NEW".equals(e.getStatus()) || "UNDER_REVIEW".equals(e.getStatus()) || "QUOTATION_SENT".equals(e.getStatus())).count();
@@ -158,7 +174,9 @@ public class EventManagementService {
         res.put("planLimits", limits);
         res.put("upcomingEventsList", events.stream().filter(e -> !e.getEventDate().isBefore(today)).limit(5).map(this::toEventMap).toList());
         res.put("pendingRequests", profBookings.stream()
-                .filter(b -> "PENDING".equals(b.getStatus()) || "COUNTEROFFER".equals(b.getStatus()))
+                .filter(b -> "PENDING".equalsIgnoreCase(b.getStatus())
+                        || "COUNTEROFFER".equalsIgnoreCase(b.getStatus())
+                        || "ACCEPTED".equalsIgnoreCase(b.getStatus()))
                 .limit(5).map(this::toProfBookingMap).toList());
         res.put("upcomingSchedule", scheduleRepository.findByOrganizerOrderByScheduleDateAscStartTimeAsc(org).stream().limit(5).map(this::toScheduleMap).toList());
         res.put("recentPayments", payments.stream().limit(5).map(this::toPaymentMap).toList());
@@ -908,7 +926,89 @@ public class EventManagementService {
     }
 
     public List<Map<String, Object>> listProfBookings(UserAccount org) {
-        return profBookingRepository.findByOrganizerOrderByIdDesc(org).stream().map(this::toProfBookingMap).toList();
+        Map<String, EventPaymentRecord> paymentByRef = paymentRepository.findByOrganizerOrderByIdDesc(org).stream()
+                .filter(p -> p.getBookingReference() != null)
+                .collect(java.util.stream.Collectors.toMap(p -> p.getBookingReference().toUpperCase(), p -> p, (a, b) -> a));
+        Map<Long, PlatformContract> contractByBookingId = new LinkedHashMap<>();
+        if (platformContractRepository != null && org != null) {
+            platformContractRepository.findByPartyId(org.getId()).stream()
+                    .filter(c -> c.getRelatedRecordId() != null
+                            && c.getRelatedModule() != null
+                            && c.getRelatedModule().trim().toUpperCase(java.util.Locale.ROOT).startsWith("EVENT"))
+                    .forEach(c -> contractByBookingId.putIfAbsent(c.getRelatedRecordId(), c));
+        }
+        return profBookingRepository.findByOrganizerOrderByIdDesc(org).stream().map(b -> {
+            Map<String, Object> m = toProfBookingMap(b);
+            EventPaymentRecord pay = b.getBookingCode() != null ? paymentByRef.get(b.getBookingCode().toUpperCase()) : null;
+            if (pay != null) {
+                m.put("paymentStatus", pay.getPaymentStatus());
+                m.put("contractStatus", pay.getContractStatus());
+                m.put("paidAmount", pay.getPaidAmount());
+                m.put("remainingBalance", pay.getRemainingBalance());
+                m.put("paymentMode", pay.getPaymentMode());
+            }
+            PlatformContract ct = contractByBookingId.get(b.getId());
+            if (ct != null) {
+                String cStatus = ct.getContractStatus() != null ? ct.getContractStatus().trim().toUpperCase(java.util.Locale.ROOT) : "SENT";
+                boolean signed = "SIGNED".equals(cStatus) || "ACCEPTED".equals(cStatus) || "ACTIVE".equals(cStatus) || "COMPLETED".equals(cStatus);
+                m.put("platformContractId", ct.getId());
+                m.put("platformContractCode", ct.getContractNumber());
+                m.put("platformContractStatus", cStatus);
+                m.put("platformContractSigned", signed);
+                m.putIfAbsent("contractStatus", cStatus);
+            } else {
+                m.put("platformContractSigned", false);
+            }
+            return m;
+        }).toList();
+    }
+
+    public Map<String, Object> checkProfessionalAvailability(UserAccount org, Long professionalId, String dateStr) {
+        UserAccount prof = userAccountRepository.findById(professionalId)
+                .filter(u -> u.getRole() == UserRole.ACTOR || u.getRole() == UserRole.INFLUENCER)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Professional not found."));
+        LocalDate targetDate = parseDate(dateStr);
+        if (targetDate == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valid date (YYYY-MM-DD) is required.");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("professionalId", prof.getId());
+        out.put("professionalName", prof.getFullName());
+        out.put("date", targetDate.toString());
+
+        if (professionalAvailabilityRepository != null) {
+            var opt = professionalAvailabilityRepository.findByUserAndAvailableDate(prof, targetDate);
+            if (opt.isPresent()) {
+                ProfessionalAvailability pa = opt.get();
+                String st = pa.getStatus() != null ? pa.getStatus().trim().toUpperCase(java.util.Locale.ROOT) : "AVAILABLE";
+                if (!"AVAILABLE".equals(st)) {
+                    String notePart = pa.getNote() != null && !pa.getNote().isBlank() ? " (" + pa.getNote().trim() + ")" : "";
+                    out.put("available", false);
+                    out.put("status", st);
+                    out.put("reason", prof.getFullName() + " marked " + targetDate + " as " + st + notePart + ".");
+                    return out;
+                }
+            }
+        }
+
+        List<EventProfessionalBooking> bookings = profBookingRepository.findByProfessionalOrderByIdDesc(prof);
+        for (EventProfessionalBooking existing : bookings) {
+            if (existing.getEventDate() != null && existing.getEventDate().equals(targetDate)) {
+                String st = existing.getStatus() != null ? existing.getStatus().trim().toUpperCase(java.util.Locale.ROOT) : "";
+                if ("ACCEPTED".equals(st) || "CONFIRMED".equals(st)) {
+                    String evTitle = existing.getEvent() != null ? existing.getEvent().getEventName() : "another event";
+                    out.put("available", false);
+                    out.put("status", "BOOKED");
+                    out.put("reason", prof.getFullName() + " is already booked on " + targetDate + " for \"" + evTitle + "\".");
+                    return out;
+                }
+            }
+        }
+
+        out.put("available", true);
+        out.put("status", "AVAILABLE");
+        out.put("reason", prof.getFullName() + " is available on " + targetDate + ".");
+        return out;
     }
 
     @Transactional
@@ -925,14 +1025,22 @@ public class EventManagementService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An active booking request already exists for this professional and event.");
         }
 
+        LocalDate d = parseDate(body.get("eventDate"));
+        LocalDate effectiveDate = d != null ? d : ev.getEventDate();
+        if (effectiveDate != null) {
+            Map<String, Object> avail = checkProfessionalAvailability(org, prof.getId(), effectiveDate.toString());
+            if (!Boolean.TRUE.equals(avail.get("available"))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, String.valueOf(avail.getOrDefault("reason", "Professional is not available on " + effectiveDate + ".")));
+            }
+        }
+
         EventProfessionalBooking b = new EventProfessionalBooking();
         b.setBookingCode("PBK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         b.setOrganizer(org);
         b.setEvent(ev);
         b.setProfessional(prof);
         b.setRequiredCategory(strOrDefault(body.get("requiredCategory"), prof.getProfessionalCategory() != null ? prof.getProfessionalCategory() : "Professional"));
-        LocalDate d = parseDate(body.get("eventDate"));
-        b.setEventDate(d != null ? d : ev.getEventDate());
+        b.setEventDate(effectiveDate);
         b.setStartTime(strOrDefault(body.get("startTime"), ev.getStartTime()));
         b.setEndTime(strOrDefault(body.get("endTime"), ev.getEndTime()));
         b.setEventLocation(strOrDefault(body.get("eventLocation"), ev.getCity()));
@@ -1170,9 +1278,24 @@ public class EventManagementService {
     @Transactional
     public Map<String, Object> recordPayment(UserAccount org, Map<String, Object> body) {
         Long id = toLong(body.get("id"));
-        EventPaymentRecord rec = id != null
-                ? paymentRepository.findByIdAndOrganizer(id, org).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment record not found."))
-                : new EventPaymentRecord();
+        EventPaymentRecord rec = null;
+        if (id != null) {
+            rec = paymentRepository.findByIdAndOrganizer(id, org)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment record not found."));
+        } else {
+            String reqRef = trimOrNull(str(body.get("bookingReference")));
+            if (reqRef != null) {
+                rec = paymentRepository.findFirstByBookingReferenceIgnoreCaseOrderByIdDesc(reqRef)
+                        .filter(r -> r.getOrganizer() != null && Objects.equals(r.getOrganizer().getId(), org.getId()))
+                        .orElse(null);
+                if (rec != null) {
+                    id = rec.getId();
+                }
+            }
+            if (rec == null) {
+                rec = new EventPaymentRecord();
+            }
+        }
 
         Long eventId = toLong(body.get("eventId"));
         if (eventId != null) {
@@ -1187,24 +1310,146 @@ public class EventManagementService {
 
         BigDecimal bookingAmt = toDecimal(body.get("bookingAmount"), rec.getBookingAmount());
         BigDecimal advAmt = toDecimal(body.get("advanceAmount"), rec.getAdvanceAmount());
-        BigDecimal paidAmt = toDecimal(body.get("paidAmount"), rec.getPaidAmount());
+        BigDecimal incomingPaid = toDecimal(body.get("paidAmount"), rec.getPaidAmount());
+        boolean isRazorpay = Boolean.TRUE.equals(body.get("isRazorpay"))
+                || "RAZORPAY".equalsIgnoreCase(str(body.get("paymentMode")));
+        if (id != null && rec.getBookingAmount() != null && rec.getBookingAmount().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal existingPaid = rec.getPaidAmount() != null ? rec.getPaidAmount() : BigDecimal.ZERO;
+            BigDecimal existingRem = rec.getRemainingBalance() != null
+                    ? rec.getRemainingBalance()
+                    : rec.getBookingAmount().subtract(existingPaid).max(BigDecimal.ZERO);
+            if (existingRem.compareTo(BigDecimal.ZERO) <= 0 && incomingPaid.compareTo(BigDecimal.ZERO) > 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Payment is already completed for the full contracted/booking amount (₹" + rec.getBookingAmount() + ").");
+            }
+        }
+        BigDecimal paidAmt;
+        if (id != null && isRazorpay && rec.getPaidAmount() != null) {
+            paidAmt = rec.getPaidAmount().add(incomingPaid);
+            if (bookingAmt.compareTo(BigDecimal.ZERO) > 0 && paidAmt.compareTo(bookingAmt) > 0) {
+                BigDecimal remAllowed = bookingAmt.subtract(rec.getPaidAmount()).max(BigDecimal.ZERO);
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Payment amount (₹" + incomingPaid + ") exceeds the remaining contract/booking balance (₹" + remAllowed + ").");
+            }
+        } else {
+            paidAmt = incomingPaid;
+            if (bookingAmt.compareTo(BigDecimal.ZERO) > 0 && paidAmt.compareTo(bookingAmt) > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Payment amount (₹" + paidAmt + ") exceeds the contracted/booking amount (₹" + bookingAmt + ").");
+            }
+        }
         BigDecimal rem = bookingAmt.subtract(paidAmt).max(BigDecimal.ZERO);
 
         rec.setBookingAmount(bookingAmt);
         rec.setAdvanceAmount(advAmt);
         rec.setPaidAmount(paidAmt);
         rec.setRemainingBalance(rem);
-        String pStatus = rem.compareTo(BigDecimal.ZERO) == 0 && bookingAmt.compareTo(BigDecimal.ZERO) > 0
-                ? "PAID"
-                : (paidAmt.compareTo(BigDecimal.ZERO) > 0 ? "PARTIALLY_PAID" : "PENDING");
-        if (body.containsKey("paymentStatus")) pStatus = strOrDefault(body.get("paymentStatus"), pStatus).toUpperCase();
+        String reqPayType = strOrDefault(body.get("paymentType"), "").trim().toUpperCase(java.util.Locale.ROOT);
+        if ("ADVANCE".equals(reqPayType) && paidAmt.compareTo(BigDecimal.ZERO) > 0) {
+            if (advAmt.compareTo(BigDecimal.ZERO) == 0) {
+                rec.setAdvanceAmount(paidAmt);
+            }
+        }
+        String pStatus = "ADVANCE".equals(reqPayType) && paidAmt.compareTo(BigDecimal.ZERO) > 0
+                ? "ADVANCE_PAID"
+                : (rem.compareTo(BigDecimal.ZERO) == 0 && bookingAmt.compareTo(BigDecimal.ZERO) > 0
+                    ? "PAID"
+                    : (paidAmt.compareTo(BigDecimal.ZERO) > 0 ? "PARTIALLY_PAID" : "PENDING"));
+        if (body.containsKey("paymentStatus") && (!isRazorpay || (rem.compareTo(BigDecimal.ZERO) == 0 && !"ADVANCE".equals(reqPayType)))) {
+            pStatus = strOrDefault(body.get("paymentStatus"), pStatus).toUpperCase();
+        }
         rec.setPaymentStatus(pStatus);
-        rec.setContractStatus(strOrDefault(body.get("contractStatus"), "SIGNED"));
-        rec.setPaymentMode("MANUAL_RECORD");
-        rec.setNotes(trimOrNull(str(body.get("notes"))));
+        rec.setContractStatus(strOrDefault(body.get("contractStatus"), rec.getContractStatus() != null ? rec.getContractStatus() : "SIGNED"));
+        rec.setPaymentMode(strOrDefault(body.get("paymentMode"), rec.getPaymentMode() != null ? rec.getPaymentMode() : "MANUAL_RECORD").toUpperCase());
+        String notes = trimOrNull(str(body.get("notes")));
+        if (notes != null && notes.length() > 490) notes = notes.substring(0, 490);
+        if (notes != null) rec.setNotes(notes);
         if (rec.getCreatedAt() == null) rec.setCreatedAt(LocalDateTime.now());
         rec.setUpdatedAt(LocalDateTime.now());
-        return toPaymentMap(paymentRepository.save(rec));
+        EventPaymentRecord saved = paymentRepository.save(rec);
+
+        syncLinkedBookingsAfterPayment(org, saved);
+        return toPaymentMap(saved);
+    }
+
+    private void syncLinkedBookingsAfterPayment(UserAccount org, EventPaymentRecord saved) {
+        String ref = saved.getBookingReference();
+        if (ref == null || ref.isBlank()) return;
+        String status = saved.getPaymentStatus() != null ? saved.getPaymentStatus().toUpperCase() : "PAID";
+        try {
+            profBookingRepository.findByOrganizerOrderByIdDesc(org).stream()
+                    .filter(b -> ref.equalsIgnoreCase(b.getBookingCode()))
+                    .findFirst()
+                    .ifPresent(b -> {
+                        if (platformPaymentRecordRepository != null && b.getProfessional() != null) {
+                            List<PlatformPaymentRecord> existingList = platformPaymentRecordRepository
+                                    .findByRelatedModuleAndRelatedRecordIdOrderByIdDesc("EVENT_MANAGEMENT", b.getId());
+                            if (existingList.isEmpty()) {
+                                existingList = platformPaymentRecordRepository
+                                        .findByRelatedModuleAndRelatedRecordIdOrderByIdDesc("EVENT_BOOKING", b.getId());
+                            }
+                            PlatformPaymentRecord pr = existingList.isEmpty() ? new PlatformPaymentRecord() : existingList.get(0);
+                            if (pr.getTransactionReference() == null || pr.getTransactionReference().isBlank()) {
+                                pr.setTransactionReference("PAY-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+                            }
+                            if (pr.getRelatedModule() == null || pr.getRelatedModule().isBlank()) {
+                                pr.setRelatedModule("EVENT_MANAGEMENT");
+                            }
+                            pr.setRelatedRecordId(b.getId());
+                            pr.setPayer(org);
+                            pr.setReceiver(b.getProfessional());
+                            BigDecimal totalAmt = saved.getBookingAmount() != null ? saved.getBookingAmount() : BigDecimal.ZERO;
+                            BigDecimal advAmt = saved.getAdvanceAmount() != null ? saved.getAdvanceAmount() : BigDecimal.ZERO;
+                            BigDecimal paidAmt = saved.getPaidAmount() != null ? saved.getPaidAmount() : BigDecimal.ZERO;
+                            BigDecimal pendAmt = saved.getRemainingBalance() != null
+                                    ? saved.getRemainingBalance()
+                                    : totalAmt.subtract(paidAmt).max(BigDecimal.ZERO);
+                            pr.setTotalAmount(totalAmt);
+                            pr.setAdvanceAmount(advAmt);
+                            pr.setPaidAmount(paidAmt);
+                            pr.setPendingAmount(pendAmt);
+                            pr.setPaymentStatus(status);
+                            if (saved.getPaymentMode() != null && !saved.getPaymentMode().isBlank()) {
+                                pr.setPaymentMethod(saved.getPaymentMode());
+                            }
+                            pr.setPaymentDate(LocalDate.now());
+                            if (pr.getDescription() == null || pr.getDescription().isBlank()) {
+                                pr.setDescription("Event engagement fee for " + b.getBookingCode()
+                                        + (b.getEvent() != null ? " (" + b.getEvent().getEventName() + ")" : ""));
+                            }
+                            if (pr.getCreatedAt() == null) pr.setCreatedAt(LocalDateTime.now());
+                            pr.setUpdatedAt(LocalDateTime.now());
+                            platformPaymentRecordRepository.save(pr);
+                        }
+                        notificationRepository.save(new VendorNotification(
+                                b.getProfessional(),
+                                "Payment " + status + " (" + ref + ")",
+                                org.getFullName() + " settled ₹" + saved.getPaidAmount() + " via " + saved.getPaymentMode() + ".",
+                                "PAYMENT_" + status,
+                                saved.getId()
+                        ));
+                    });
+        } catch (Exception ignored) {}
+        try {
+            venueBookingRepository.findByRequesterOrderByIdDesc(org).stream()
+                    .filter(vb -> ref.equalsIgnoreCase(vb.getBookingCode()))
+                    .findFirst()
+                    .ifPresent(vb -> {
+                        vb.setPaymentStatus(status);
+                        venueBookingRepository.save(vb);
+                    });
+        } catch (Exception ignored) {}
+        if (categoryVendorBookingRepository != null) {
+            try {
+                categoryVendorBookingRepository.findByOrganizerOrderByIdDesc(org).stream()
+                        .filter(cb -> ref.equalsIgnoreCase(cb.getBookingCode()))
+                        .findFirst()
+                        .ifPresent(cb -> {
+                            cb.setPaymentStatus(status);
+                            categoryVendorBookingRepository.save(cb);
+                        });
+            } catch (Exception ignored) {}
+        }
     }
 
     public void createPaymentRecordIfMissing(UserAccount org, Event ev, String bookingRef, String payeeName, String payeeType, BigDecimal total, BigDecimal advance) {
@@ -1398,12 +1643,12 @@ public class EventManagementService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", b.getId());
         m.put("bookingCode", b.getBookingCode());
-        m.put("eventId", b.getEvent().getId());
-        m.put("eventName", b.getEvent().getEventName());
-        m.put("professionalId", b.getProfessional().getId());
-        m.put("professionalName", b.getProfessional().getFullName());
+        m.put("eventId", b.getEvent() != null ? b.getEvent().getId() : null);
+        m.put("eventName", b.getEvent() != null ? b.getEvent().getEventName() : "Event");
+        m.put("professionalId", b.getProfessional() != null ? b.getProfessional().getId() : null);
+        m.put("professionalName", b.getProfessional() != null ? b.getProfessional().getFullName() : "Professional");
         m.put("requiredCategory", b.getRequiredCategory());
-        m.put("eventDate", b.getEventDate().toString());
+        m.put("eventDate", b.getEventDate() != null ? b.getEventDate().toString() : "");
         m.put("startTime", b.getStartTime());
         m.put("endTime", b.getEndTime());
         m.put("eventLocation", b.getEventLocation());
@@ -1587,6 +1832,10 @@ public class EventManagementService {
         m.put("contractStatus", p.getContractStatus());
         m.put("paymentMode", p.getPaymentMode());
         m.put("notes", p.getNotes());
+        m.put("createdAt", p.getCreatedAt() != null ? p.getCreatedAt().toString() : null);
+        m.put("updatedAt", p.getUpdatedAt() != null ? p.getUpdatedAt().toString() : null);
+        LocalDateTime effectiveDt = p.getUpdatedAt() != null ? p.getUpdatedAt() : p.getCreatedAt();
+        m.put("paymentDateTime", effectiveDt != null ? effectiveDt.toString() : null);
         return m;
     }
 

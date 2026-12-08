@@ -144,6 +144,13 @@ public class PlatformPaymentService {
         if (body.get("paymentMethod") != null && !String.valueOf(body.get("paymentMethod")).isBlank()) {
             p.setPaymentMethod(String.valueOf(body.get("paymentMethod")).trim().toUpperCase());
         }
+        if (body.get("paymentDate") != null && !String.valueOf(body.get("paymentDate")).isBlank()) {
+            p.setPaymentDate(LocalDate.parse(String.valueOf(body.get("paymentDate")).trim()));
+        }
+        if (body.get("description") != null && !String.valueOf(body.get("description")).isBlank()) {
+            String desc = String.valueOf(body.get("description")).trim();
+            p.setDescription(desc.length() > 500 ? desc.substring(0, 500) : desc);
+        }
         String rzpPayId = body.get("razorpayPaymentId") != null ? String.valueOf(body.get("razorpayPaymentId")).trim() : "";
         if (!rzpPayId.isBlank()) {
             String baseDesc = p.getDescription() == null ? "Vendor payment" : p.getDescription().trim();
@@ -163,6 +170,18 @@ public class PlatformPaymentService {
                 "Payment " + p.getTransactionReference() + " is now " + nextStatus + " (Pending ₹" + p.getPendingAmount() + ").",
                 "PAYMENT_" + nextStatus, p.getId()));
         return toMap(saved);
+    }
+
+    @Transactional
+    public void deleteRecord(UserAccount actor, Long id) {
+        PlatformPaymentRecord p = paymentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment record not found."));
+        if (actor.getRole() != UserRole.ADMIN && !p.getPayer().getId().equals(actor.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the payer or an admin can delete this payment record.");
+        }
+        paymentRepository.delete(p);
+        auditLogService.record(actor, "PAYMENT_RECORD_DELETED", p.getRelatedModule(), id, p.getPaymentStatus(), "DELETED",
+                "Deleted payment record " + p.getTransactionReference());
     }
 
     private String deriveStatus(BigDecimal total, BigDecimal paid, String requested) {

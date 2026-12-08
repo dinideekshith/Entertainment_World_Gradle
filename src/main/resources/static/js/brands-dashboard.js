@@ -888,4 +888,28 @@
     } else {
         initPortal().catch(() => { window.location.href = '/brands-login.html'; });
     }
+
+    let _brandSyncBusy = false;
+    async function syncActiveBrandPage() {
+        if (document.hidden || !brandId || _brandSyncBusy) return;
+        const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '');
+        if (isEditing) return;
+        const activeNav = document.querySelector('.nav.active')?.dataset?.page || '';
+        if (!['campaigns', 'promotional-posts', 'requests', 'messages', 'billing'].includes(activeNav)) return;
+        _brandSyncBusy = true;
+        try {
+            if (activeNav === 'campaigns') await loadCampaigns();
+            else if (activeNav === 'promotional-posts') await loadPromotionalPosts();
+            else if (activeNav === 'requests') await loadRequestsAndNotifications();
+            else if (activeNav === 'messages') await loadMessageContacts();
+            else if (activeNav === 'billing') await loadInvoices();
+        } catch {
+            // ignore background sync errors
+        } finally {
+            _brandSyncBusy = false;
+        }
+    }
+    setInterval(syncActiveBrandPage, 15000);
+    window.addEventListener('focus', syncActiveBrandPage);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncActiveBrandPage(); });
 })();

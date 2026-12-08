@@ -10,7 +10,11 @@ public interface ProjectApplicationRepository extends JpaRepository<ProjectAppli
     List<ProjectApplication> findByProjectIdInOrderByAppliedAtDesc(List<Long> projectIds);
     List<ProjectApplication> findByArtistIdOrderByAppliedAtDesc(Long artistId);
     long countByProjectId(Long projectId);
-    Optional<ProjectApplication> findByProjectIdAndArtistId(Long projectId, Long artistId);
+    Optional<ProjectApplication> findFirstByProjectIdAndArtistIdOrderByIdDesc(Long projectId, Long artistId);
+
+    default Optional<ProjectApplication> findByProjectIdAndArtistId(Long projectId, Long artistId) {
+        return findFirstByProjectIdAndArtistIdOrderByIdDesc(projectId, artistId);
+    }
     Optional<ProjectApplication> findByActingRequirementIdAndArtistId(Long actingRequirementId, Long artistId);
     long countByActingRequirementId(Long actingRequirementId);
     void deleteByProjectId(Long projectId);

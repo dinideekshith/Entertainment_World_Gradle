@@ -34,7 +34,7 @@ public class PlatformContractController {
     }
 
     @GetMapping("/{id}")
-    public Map<String, Object> getOne(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> getOne(@PathVariable("id") Long id, HttpServletRequest request) {
         return contractService.getContract(sessionAuthService.requireUser(request), id);
     }
 
@@ -46,7 +46,7 @@ public class PlatformContractController {
 
     @PatchMapping("/{id}/status")
     public Map<String, Object> updateStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {

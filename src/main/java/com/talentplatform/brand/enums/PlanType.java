@@ -12,7 +12,7 @@ public enum PlanType {
     // Merged Brand plans (Monthly + Annual with 2 months free).
     BRAND_STARTER(1999, 19990, 5, 1, 5, 30, "Basic · Basic profile stats"),
     BRAND_GROWTH(4999, 49990, 20, 3, Integer.MAX_VALUE, 150, "Advanced · Engagement & reach insights"),
-    BRAND_AGENCY(9999, 99990, Integer.MAX_VALUE, 10, Integer.MAX_VALUE, Integer.MAX_VALUE, "Advanced · Full campaign analytics");
+    BRAND_AGENCY(9999, 99990, Integer.MAX_VALUE, 6, Integer.MAX_VALUE, Integer.MAX_VALUE, "Advanced · Full campaign analytics");
 
     private final int monthlyPriceInr;
     private final int annualPriceInr;
@@ -37,6 +37,13 @@ public enum PlanType {
     public int getAnnualPriceInr() { return annualPriceInr; }
     public int getActiveCampaignLimit() { return activeCampaignLimit; }
     public int getTeamSeatsLimit() { return teamSeatsLimit; }
+    public int getMaxTeamsLimit() {
+        return switch (this) {
+            case BRAND_AGENCY, ENTERPRISE, PRO, PRO_3999 -> 5;
+            case BRAND_GROWTH, STARTER, PREMIUM_1499 -> 2;
+            default -> 1;
+        };
+    }
     public int getAiMatchesPerCampaign() { return aiMatchesPerCampaign; }
     public int getContactUnlocksPerMonth() { return contactUnlocksPerMonth; }
     public String getMetricsLabel() { return metricsLabel; }

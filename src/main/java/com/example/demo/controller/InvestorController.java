@@ -59,7 +59,7 @@ public class InvestorController {
 
     @PostMapping("/requests/{id}/respond")
     public Map<String, Object> respondToRequest(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -82,14 +82,14 @@ public class InvestorController {
     }
 
     @GetMapping("/projects/{projectId}/pitch-deck")
-    public Map<String, Object> projectPitchDeck(@PathVariable Long projectId, HttpServletRequest request) {
+    public Map<String, Object> projectPitchDeck(@PathVariable("projectId") Long projectId, HttpServletRequest request) {
         UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
         return investorWorkspaceService.getProjectPitchAndFinancials(investor, projectId);
     }
 
     @PostMapping("/projects/{projectId}/sign-nda")
     public Map<String, Object> signProjectNda(
-            @PathVariable Long projectId,
+            @PathVariable("projectId") Long projectId,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -102,7 +102,7 @@ public class InvestorController {
 
     @PostMapping({"/marketplace/{projectId}/express-interest", "/marketplace/{projectId}/request"})
     public Map<String, Object> expressInterestOrCommit(
-            @PathVariable Long projectId,
+            @PathVariable("projectId") Long projectId,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -111,14 +111,14 @@ public class InvestorController {
     }
 
     @GetMapping("/deals/{dealId}/tranches")
-    public List<Map<String, Object>> getDealTranches(@PathVariable Long dealId, HttpServletRequest request) {
+    public List<Map<String, Object>> getDealTranches(@PathVariable("dealId") Long dealId, HttpServletRequest request) {
         UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
         return investorWorkspaceService.getDealTranches(investor, dealId);
     }
 
     @PatchMapping("/deals/{dealId}/tranches")
     public Map<String, Object> updateDealTranches(
-            @PathVariable Long dealId,
+            @PathVariable("dealId") Long dealId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -143,7 +143,7 @@ public class InvestorController {
 
     @DeleteMapping("/team/{memberId}")
     public List<Map<String, Object>> removeTeamMember(
-            @PathVariable String memberId,
+            @PathVariable("memberId") String memberId,
             HttpServletRequest request
     ) {
         UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
@@ -158,7 +158,7 @@ public class InvestorController {
 
     @PatchMapping("/deals/{dealId}/stage")
     public Map<String, Object> updateDealStage(
-            @PathVariable Long dealId,
+            @PathVariable("dealId") Long dealId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -167,14 +167,14 @@ public class InvestorController {
     }
 
     @GetMapping("/deals/{dealId}/messages")
-    public List<Map<String, Object>> dealMessages(@PathVariable Long dealId, HttpServletRequest request) {
+    public List<Map<String, Object>> dealMessages(@PathVariable("dealId") Long dealId, HttpServletRequest request) {
         UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
         return investorWorkspaceService.listDealMessagesForInvestor(investor, dealId);
     }
 
     @PostMapping("/deals/{dealId}/messages")
     public Map<String, Object> postDealMessage(
-            @PathVariable Long dealId,
+            @PathVariable("dealId") Long dealId,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -184,7 +184,7 @@ public class InvestorController {
 
     @PostMapping("/deals/{dealId}/sign-term-sheet")
     public Map<String, Object> signTermSheet(
-            @PathVariable Long dealId,
+            @PathVariable("dealId") Long dealId,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -199,7 +199,7 @@ public class InvestorController {
     }
 
     @PostMapping("/notifications/{id}/read")
-    public ResponseEntity<Map<String, Boolean>> markNotifRead(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Boolean>> markNotifRead(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount investor = sessionAuthService.requireUser(request, UserRole.INVESTOR);
         vendorNotificationRepo.findById(id)
                 .filter(n -> Objects.equals(n.getRecipient().getId(), investor.getId()))

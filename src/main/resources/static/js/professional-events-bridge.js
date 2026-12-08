@@ -69,6 +69,14 @@
                 <h3 style="margin:0 0 0.5rem;">4. Confirmed Event Assignments, Schedules &amp; Contracts</h3>
                 <div id="pro-ev-assignments-list"></div>
             </div>
+
+            <div style="margin-top:1.25rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
+                    <h3 style="margin:0;">5. Event Fees &amp; Payments</h3>
+                    <span id="pro-ev-payments-summary" style="font-size:0.85rem;color:#64748b;font-weight:600;">Paid: ₹0 • Pending: ₹0</span>
+                </div>
+                <div id="pro-ev-payments-list"></div>
+            </div>
         `;
         document.getElementById('pro-ev-refresh-btn').addEventListener('click', loadAll);
         document.getElementById('pro-ev-search-btn').addEventListener('click', loadOpportunities);
@@ -298,6 +306,47 @@
         container.innerHTML = html;
     }
 
+    async function loadEventPayments() {
+        const container = document.getElementById('pro-ev-payments-list');
+        const sumEl = document.getElementById('pro-ev-payments-summary');
+        if (!container) return;
+        const rows = await api('/api/professional/events/payments').catch(() => []);
+        const list = Array.isArray(rows) ? rows : [];
+        const paidTotal = list.reduce((s, p) => s + Number(p.paidAmount || 0), 0);
+        const pendingTotal = list.reduce((s, p) => s + Number(p.pendingAmount || 0), 0);
+        if (sumEl) {
+            sumEl.textContent = `Paid: ₹${paidTotal.toLocaleString('en-IN')} • Pending: ₹${pendingTotal.toLocaleString('en-IN')}`;
+        }
+        if (!list.length) {
+            container.innerHTML = '<p style="color:#64748b;">No event fee payments logged by organizers yet.</p>';
+            return;
+        }
+        container.innerHTML = list.map((p) => {
+            const st = String(p.paymentStatus || 'PENDING').toUpperCase();
+            const isPaid = st === 'PAID' || st === 'REIMBURSED';
+            const rawDt = String(p.paymentDateTime || p.paymentDate || '').trim();
+            let dtLabel = rawDt;
+            if (rawDt) {
+                const d = /^\d{4}-\d{2}-\d{2}$/.test(rawDt) ? new Date(`${rawDt}T00:00:00`) : new Date(rawDt);
+                if (!Number.isNaN(d.getTime())) {
+                    const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+                    dtLabel = /T\d{2}:\d{2}/.test(rawDt)
+                        ? `${datePart}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`
+                        : datePart;
+                }
+            }
+            return `
+            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:0.75rem;margin-bottom:0.55rem;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;background:#fff;">
+                <div>
+                    <strong>${esc(p.title || 'Event Fee')}</strong>
+                    <div style="font-size:0.84rem;color:#475569;margin-top:2px;">${esc(p.organizerName || 'Event Organizer')} • ${esc(p.eventName || 'Event')}${dtLabel ? ` • ${esc(dtLabel)}` : ''}</div>
+                    <div style="font-size:0.84rem;color:#334155;margin-top:2px;">Amount: <strong>₹${Number(p.amountInr || p.totalAmount || 0).toLocaleString('en-IN')}</strong> (Paid: ₹${Number(p.paidAmount || 0).toLocaleString('en-IN')}) via ${esc(p.paymentMethod || 'UPI')}${p.notes ? ` · ${esc(p.notes)}` : ''}</div>
+                </div>
+                <span class="ew-badge ${isPaid ? 'accepted' : 'shortlisted'}">${esc(st)}</span>
+            </div>`;
+        }).join('');
+    }
+
     async function loadAll() {
         try {
             renderPanelShell();
@@ -306,7 +355,8 @@
                 loadOpportunities(),
                 loadInvitations(),
                 loadApplications(),
-                loadAssignmentsAndContracts()
+                loadAssignmentsAndContracts(),
+                loadEventPayments()
             ]);
         } catch (err) {
             console.warn('Phase 6 professional events bridge error:', err.message);

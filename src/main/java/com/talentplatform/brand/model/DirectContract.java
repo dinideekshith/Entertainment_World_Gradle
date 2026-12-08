@@ -49,6 +49,7 @@ public class DirectContract {
     private LocalDateTime generatedAt = LocalDateTime.now();
     private LocalDateTime acceptedAt;
     private LocalDateTime lockedAt;
+    private boolean disputeFrozen = false;
 
     public DirectContract() {}
 
@@ -82,4 +83,6 @@ public class DirectContract {
     public void setAcceptedAt(LocalDateTime acceptedAt) { this.acceptedAt = acceptedAt; }
     public LocalDateTime getLockedAt() { return lockedAt; }
     public void setLockedAt(LocalDateTime lockedAt) { this.lockedAt = lockedAt; }
+    public boolean isDisputeFrozen() { return disputeFrozen; }
+    public void setDisputeFrozen(boolean disputeFrozen) { this.disputeFrozen = disputeFrozen; }
 }

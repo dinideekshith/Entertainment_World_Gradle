@@ -52,24 +52,24 @@ public class VendorPortalController {
     }
 
     @PostMapping(value = "/profile/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ProfileDto uploadLogo(@RequestParam MultipartFile logoFile, HttpServletRequest request) {
+    public ProfileDto uploadLogo(@RequestParam("logoFile") MultipartFile logoFile, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return vendorPortalService.uploadLogo(vendor, logoFile);
     }
 
     @GetMapping("/logo/{fileName}")
-    public ResponseEntity<Resource> getLogo(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> getLogo(@PathVariable("fileName") String fileName) throws IOException {
         return serveImage(VendorPortalService.LOGO_DIR, fileName);
     }
 
     @PostMapping(value = "/profile/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ProfileDto uploadCoverImage(@RequestParam MultipartFile coverFile, HttpServletRequest request) {
+    public ProfileDto uploadCoverImage(@RequestParam("coverFile") MultipartFile coverFile, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return vendorPortalService.uploadCoverImage(vendor, coverFile);
     }
 
     @GetMapping("/cover/{fileName}")
-    public ResponseEntity<Resource> getCoverImage(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> getCoverImage(@PathVariable("fileName") String fileName) throws IOException {
         return serveImage(VendorPortalService.COVER_DIR, fileName);
     }
 
@@ -81,13 +81,13 @@ public class VendorPortalController {
 
     @PostMapping(value = "/services", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ServiceDto createService(
-            @RequestParam String serviceName,
-            @RequestParam String category,
+            @RequestParam("serviceName") String serviceName,
+            @RequestParam("category") String category,
             @RequestParam(required = false) String description,
             @RequestParam BigDecimal pricePerDay,
             @RequestParam(required = false) BigDecimal pricePerEvent,
-            @RequestParam Integer availableQuantity,
-            @RequestParam String location,
+            @RequestParam("availableQuantity") Integer availableQuantity,
+            @RequestParam("location") String location,
             @RequestParam(required = false) MultipartFile imageFile,
             HttpServletRequest request
     ) {
@@ -98,14 +98,14 @@ public class VendorPortalController {
 
     @PutMapping(value = "/services/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ServiceDto updateService(
-            @PathVariable Long id,
-            @RequestParam String serviceName,
-            @RequestParam String category,
+            @PathVariable("id") Long id,
+            @RequestParam("serviceName") String serviceName,
+            @RequestParam("category") String category,
             @RequestParam(required = false) String description,
             @RequestParam BigDecimal pricePerDay,
             @RequestParam(required = false) BigDecimal pricePerEvent,
-            @RequestParam Integer availableQuantity,
-            @RequestParam String location,
+            @RequestParam("availableQuantity") Integer availableQuantity,
+            @RequestParam("location") String location,
             @RequestParam(required = false) MultipartFile imageFile,
             HttpServletRequest request
     ) {
@@ -115,14 +115,14 @@ public class VendorPortalController {
     }
 
     @PatchMapping("/services/{id}/toggle")
-    public ServiceDto toggleService(@PathVariable Long id, HttpServletRequest request) {
+    public ServiceDto toggleService(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return vendorPortalService.toggleServiceActive(vendor, id);
     }
 
     @PutMapping("/services/{id}/availability")
     public ServiceDto updateAvailability(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody AvailabilityUpdateRequest body,
             HttpServletRequest request
     ) {
@@ -131,14 +131,14 @@ public class VendorPortalController {
     }
 
     @DeleteMapping("/services/{id}")
-    public ResponseEntity<Map<String, Boolean>> deleteService(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Boolean>> deleteService(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         vendorPortalService.deleteService(vendor, id);
         return ResponseEntity.ok(Map.of("deleted", true));
     }
 
     @GetMapping("/services/image/{fileName}")
-    public ResponseEntity<Resource> getServiceImage(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> getServiceImage(@PathVariable("fileName") String fileName) throws IOException {
         return serveImage(VendorPortalService.SERVICE_IMG_DIR, fileName);
     }
 
@@ -149,20 +149,20 @@ public class VendorPortalController {
     }
 
     @GetMapping("/bookings/{id}")
-    public BookingDto getBooking(@PathVariable Long id, HttpServletRequest request) {
+    public BookingDto getBooking(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return vendorPortalService.getVendorBooking(vendor, id);
     }
 
     @PostMapping("/bookings/{id}/accept")
-    public BookingDto acceptBooking(@PathVariable Long id, HttpServletRequest request) {
+    public BookingDto acceptBooking(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return vendorPortalService.acceptBooking(vendor, id);
     }
 
     @PostMapping("/bookings/{id}/reject")
     public BookingDto rejectBooking(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -173,7 +173,7 @@ public class VendorPortalController {
 
     @PutMapping("/bookings/{id}/status")
     public BookingDto updateBookingStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody BookingStatusUpdateRequest body,
             HttpServletRequest request
     ) {
@@ -188,14 +188,14 @@ public class VendorPortalController {
     }
 
     @PostMapping("/bookings/{bookingId}/invoice")
-    public InvoiceDto generateInvoice(@PathVariable Long bookingId, HttpServletRequest request) {
+    public InvoiceDto generateInvoice(@PathVariable("bookingId") Long bookingId, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return vendorPortalService.generateInvoice(vendor, bookingId);
     }
 
     @PostMapping("/invoices/{invoiceId}/payments")
     public InvoiceDto recordPayment(
-            @PathVariable Long invoiceId,
+            @PathVariable("invoiceId") Long invoiceId,
             @RequestBody PaymentRecordRequest body,
             HttpServletRequest request
     ) {
@@ -204,7 +204,7 @@ public class VendorPortalController {
     }
 
     @GetMapping("/invoices/{invoiceId}/pdf")
-    public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable Long invoiceId, HttpServletRequest request) {
+    public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable("invoiceId") Long invoiceId, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         byte[] pdf = vendorPortalService.generateInvoicePdfForVendor(vendor, invoiceId);
         return ResponseEntity.ok()
@@ -220,7 +220,7 @@ public class VendorPortalController {
     }
 
     @PostMapping("/notifications/{id}/read")
-    public ResponseEntity<Map<String, Boolean>> markRead(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Boolean>> markRead(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         vendorPortalService.markNotificationRead(vendor, id);
         return ResponseEntity.ok(Map.of("read", true));

@@ -11,7 +11,7 @@ window.EW_OPS = (() => {
   function opBadge(val) {
     const v = String(val || '').toLowerCase();
     if (['selected', 'completed', 'signed', 'confirmed', 'offer_accepted', 'reimbursed', 'verified', 'accepted', 'committed', 'paid'].includes(v)) return 'badge-approved';
-    if (['scheduled', 'rescheduled', 'reschedule_requested', 'audition_completed', 'shortlisted', 'offer_sent', 'sent', 'draft', 'in_progress', 'paused', 'more_info_requested', 'due_diligence', 'term_sheet', 'pending'].includes(v)) return 'badge-pending';
+    if (['scheduled', 'rescheduled', 'reschedule_requested', 'audition_completed', 'shortlisted', 'offer_sent', 'sent', 'draft', 'in_progress', 'paused', 'more_info_requested', 'due_diligence', 'term_sheet', 'pending', 'advance_paid', 'partially_paid'].includes(v)) return 'badge-pending';
     if (['cancelled', 'terminated', 'closed', 'declined', 'rejected', 'offer_declined'].includes(v)) return 'badge-rejected';
     return EW.badgeClass(val);
   }
@@ -43,7 +43,7 @@ window.EW_OPS = (() => {
   let selState = { projectId: '', professionalType: 'ALL', compareIds: [] };
   let msgState = { channel: 'ALL', artistId: '' };
   let teamState = { members: [], projects: [] };
-  let finState = { subTab: 'CONTRACTS' };
+  let finState = { subTab: 'CONTRACTS', contracts: [] };
 
   // ==================== 5. AUDITION MANAGEMENT ====================
   async function renderAuditions() {
@@ -83,7 +83,7 @@ window.EW_OPS = (() => {
             ${(data.projects || []).map(p => `<option value="${p.id}" ${String(audState.projectId) === String(p.id) ? 'selected' : ''}>${EW.esc(p.projectTitle)}</option>`).join('')}
           </select>
           <select class="form-select" style="width:185px;" onchange="EW_OPS.filterAuditions('status', this.value)">
-            ${['ALL', 'SCHEDULED', 'RESCHEDULE_REQUESTED', 'RESCHEDULED', 'COMPLETED', 'CANCELLED'].map(s => `<option value="${s}" ${audState.status === s ? 'selected' : ''}>Status: ${s}</option>`).join('')}
+            ${['ALL', 'SCHEDULED', 'CONFIRMED', 'ACCEPTED', 'RESCHEDULE_REQUESTED', 'RESCHEDULED', 'COMPLETED', 'DECLINED', 'CANCELLED'].map(s => `<option value="${s}" ${audState.status === s ? 'selected' : ''}>Status: ${s}</option>`).join('')}
           </select>
           <select class="form-select" style="width:150px;" onchange="EW_OPS.filterAuditions('mode', this.value)">
             ${['ALL', 'Online', 'Offline'].map(m => `<option value="${m}" ${audState.mode === m ? 'selected' : ''}>Mode: ${m}</option>`).join('')}
@@ -271,7 +271,7 @@ window.EW_OPS = (() => {
         <div>
           <label class="form-label">Status</label>
           <select name="status" class="form-select">
-            ${['SCHEDULED', 'RESCHEDULE_REQUESTED', 'RESCHEDULED', 'COMPLETED', 'CANCELLED'].map(s => `<option ${a.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+            ${['SCHEDULED', 'CONFIRMED', 'ACCEPTED', 'RESCHEDULE_REQUESTED', 'RESCHEDULED', 'COMPLETED', 'DECLINED', 'CANCELLED'].map(s => `<option ${a.status === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </div>
         <div>
@@ -579,8 +579,31 @@ window.EW_OPS = (() => {
     } catch (err) { EW.toast(err.message, 'error'); }
   }
 
-  function openSendOfferModal(item) {
+  async function openSendOfferModal(item) {
     if (!item || !item.applicationId) return EW.toast('Application ID missing for role offer.', 'error');
+    let ctx = { availability: [], projectShootingStartDate: '', projectShootingEndDate: '' };
+    try {
+      ctx = await EW.api(`/api/dashboard/ops/offers/context/${item.applicationId}`);
+    } catch (_) {}
+
+    const defStart = item.shootingStartDate || ctx.projectShootingStartDate || '';
+    const defEnd = item.shootingEndDate || ctx.projectShootingEndDate || defStart;
+    const availMap = new Map((ctx.availability || []).map((a) => [a.date, a]));
+    const selectedSet = new Set();
+    if (defStart) {
+      const endLim = defEnd && defEnd >= defStart ? defEnd : defStart;
+      let cur = new Date(`${defStart}T00:00:00`);
+      const endD = new Date(`${endLim}T00:00:00`);
+      let guard = 0;
+      while (cur <= endD && guard < 90) {
+        const iso = cur.toISOString().slice(0, 10);
+        const av = availMap.get(iso);
+        if (!av || av.status === 'AVAILABLE') selectedSet.add(iso);
+        cur.setDate(cur.getDate() + 1);
+        guard++;
+      }
+    }
+
     document.getElementById('am-title').textContent = `Send Formal Role Offer — ${item.artistName || 'Actor'}`;
     document.getElementById('am-body').innerHTML = `
       <form id="ops-send-offer-form" style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -599,8 +622,41 @@ window.EW_OPS = (() => {
           </select>
         </div>
         <div>
-          <label class="form-label">Shooting Dates</label>
-          <input name="shootingDates" class="form-control" placeholder="e.g. 2026-06-01 to 2026-06-25">
+          <label class="form-label">Contract Payment Terms</label>
+          <input name="paymentTerms" class="form-control" value="50% advance, 50% on wrap">
+        </div>
+        <div style="grid-column:span 2; padding:12px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <div>
+              <strong style="font-size:0.9rem;">Select Shooting Dates Calendar *</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted);">Click dates on the calendar or pick a range. Accepted dates automatically block the artist's calendar.</div>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" id="ops-cal-prev" class="btn btn-outline-dark btn-sm">◀</button>
+              <strong id="ops-cal-month" style="min-width:125px; text-align:center; font-size:0.84rem;"></strong>
+              <button type="button" id="ops-cal-next" class="btn btn-outline-dark btn-sm">▶</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:8px; font-size:0.74rem;">
+            <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:3px;background:#be123c;display:inline-block;"></span>Selected Shoot</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:3px;background:#dcfce7;border:1px solid #86efac;display:inline-block;"></span>Artist Available</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:3px;background:#fee2e2;border:1px solid #fca5a5;display:inline-block;"></span>Already Blocked</span>
+          </div>
+          <div id="ops-offer-cal-grid" style="display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; margin-bottom:10px;"></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end;">
+            <div>
+              <label class="form-label" style="font-size:0.74rem;">Quick Range Start</label>
+              <input type="date" id="ops-offer-shoot-start" name="shootingStartDate" class="form-control" value="${EW.esc(defStart)}">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.74rem;">Quick Range End</label>
+              <input type="date" id="ops-offer-shoot-end" name="shootingEndDate" class="form-control" value="${EW.esc(defEnd)}">
+            </div>
+            <button type="button" id="ops-apply-range-btn" class="btn btn-outline-dark btn-sm">Apply Range</button>
+          </div>
+          <input type="hidden" id="ops-offer-selected-dates" name="selectedShootingDates">
+          <div id="ops-offer-selected-summary" style="margin-top:8px; font-size:0.78rem; color:#0f172a; font-weight:600;"></div>
+          <input id="ops-offer-shoot-summary" name="shootingDates" type="hidden">
         </div>
         <div style="grid-column:span 2;">
           <label class="form-label">Role Details &amp; Schedule Expectations</label>
@@ -614,24 +670,127 @@ window.EW_OPS = (() => {
           <label class="form-label">Offer Message to Actor</label>
           <input name="offerMessage" class="form-control" value="We are delighted to offer you this role! Accept the offer and sign the agreement to confirm.">
         </div>
-        <div>
-          <label class="form-label">Contract Payment Terms</label>
-          <input name="paymentTerms" class="form-control" value="50% advance, 50% on wrap">
-        </div>
-        <div style="display:flex; align-items:flex-end; padding-bottom:8px;">
+        <div style="grid-column:span 2; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
           <label style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:0.84rem;">
             <input type="checkbox" name="createContract" checked> Auto-attach Signable Agreement
           </label>
-        </div>
-        <div style="grid-column:span 2; display:flex; justify-content:flex-end; gap:10px;">
-          <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeArtistModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Send Role Offer &amp; Agreement →</button>
+          <div style="display:flex; gap:10px;">
+            <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeArtistModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Send Role Offer &amp; Agreement →</button>
+          </div>
         </div>
       </form>`;
     document.getElementById('artist-modal').classList.add('open');
 
+    let calMonthOffset = 0;
+    if (defStart) {
+      const now = new Date();
+      const sd = new Date(`${defStart}T00:00:00`);
+      if (!Number.isNaN(sd.getTime())) {
+        calMonthOffset = (sd.getFullYear() - now.getFullYear()) * 12 + (sd.getMonth() - now.getMonth());
+      }
+    }
+
+    const startInput = document.getElementById('ops-offer-shoot-start');
+    const endInput = document.getElementById('ops-offer-shoot-end');
+    const selectedHidden = document.getElementById('ops-offer-selected-dates');
+    const summaryInput = document.getElementById('ops-offer-shoot-summary');
+    const summaryLabel = document.getElementById('ops-offer-selected-summary');
+
+    function syncSelectedDisplay() {
+      const sorted = Array.from(selectedSet).sort();
+      if (selectedHidden) selectedHidden.value = sorted.join(',');
+      if (sorted.length) {
+        if (startInput) startInput.value = sorted[0];
+        if (endInput) endInput.value = sorted[sorted.length - 1];
+        const txt = sorted.length <= 4 ? sorted.join(', ') : `${sorted[0]} to ${sorted[sorted.length - 1]} (${sorted.length} dates)`;
+        if (summaryInput) summaryInput.value = txt;
+        if (summaryLabel) summaryLabel.textContent = `Selected (${sorted.length} day${sorted.length === 1 ? '' : 's'}): ${txt}`;
+      } else {
+        if (summaryInput) summaryInput.value = '';
+        if (summaryLabel) summaryLabel.textContent = 'No shooting dates selected yet — click dates on the calendar above.';
+      }
+    }
+
+    function renderOfferCalendar() {
+      const base = new Date();
+      base.setDate(1);
+      base.setMonth(base.getMonth() + calMonthOffset);
+      const y = base.getFullYear();
+      const m = base.getMonth();
+      const monthEl = document.getElementById('ops-cal-month');
+      if (monthEl) monthEl.textContent = base.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+
+      const grid = document.getElementById('ops-offer-cal-grid');
+      if (!grid) return;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      let html = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+        .map((w) => `<div style="text-align:center;font-size:0.7rem;font-weight:700;color:#64748b;padding:2px 0;">${w}</div>`).join('');
+      for (let i = 0; i < firstDay; i++) html += '<div></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const av = availMap.get(iso);
+        const isBlocked = av && av.status !== 'AVAILABLE';
+        const isAvail = av && av.status === 'AVAILABLE';
+        const isSel = selectedSet.has(iso);
+        const isPast = iso < todayIso;
+        let bg = '#ffffff';
+        let color = '#0f172a';
+        let border = '#cbd5e1';
+        let cursor = 'pointer';
+        if (isBlocked) { bg = '#fee2e2'; color = '#991b1b'; border = '#fca5a5'; cursor = 'not-allowed'; }
+        else if (isSel) { bg = '#be123c'; color = '#ffffff'; border = '#9f1239'; }
+        else if (isAvail) { bg = '#dcfce7'; color = '#166534'; border = '#86efac'; }
+        else if (isPast) { bg = '#f1f5f9'; color = '#94a3b8'; border = '#e2e8f0'; cursor = 'not-allowed'; }
+        const tip = isBlocked ? `Blocked: ${av.note || 'Busy'}` : (isAvail ? 'Artist marked Available' : 'Click to select');
+        html += `<button type="button" class="ops-cal-day" data-iso="${iso}" ${isBlocked || isPast ? 'disabled' : ''} title="${EW.esc(tip)}" style="padding:6px 2px;border-radius:7px;border:1px solid ${border};background:${bg};color:${color};font-size:0.78rem;font-weight:700;cursor:${cursor};">${d}</button>`;
+      }
+      grid.innerHTML = html;
+      grid.querySelectorAll('.ops-cal-day:not([disabled])').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const iso = btn.dataset.iso;
+          if (selectedSet.has(iso)) selectedSet.delete(iso);
+          else selectedSet.add(iso);
+          syncSelectedDisplay();
+          renderOfferCalendar();
+        });
+      });
+    }
+
+    document.getElementById('ops-cal-prev')?.addEventListener('click', () => { calMonthOffset -= 1; renderOfferCalendar(); });
+    document.getElementById('ops-cal-next')?.addEventListener('click', () => { calMonthOffset += 1; renderOfferCalendar(); });
+    document.getElementById('ops-apply-range-btn')?.addEventListener('click', () => {
+      const s = startInput?.value || '';
+      const e = endInput?.value || s;
+      if (!s) return EW.toast('Pick a start date first', 'error');
+      const endLim = e >= s ? e : s;
+      let cur = new Date(`${s}T00:00:00`);
+      const endD = new Date(`${endLim}T00:00:00`);
+      let guard = 0;
+      let skipped = 0;
+      while (cur <= endD && guard < 90) {
+        const iso = cur.toISOString().slice(0, 10);
+        const av = availMap.get(iso);
+        if (av && av.status !== 'AVAILABLE') skipped += 1;
+        else selectedSet.add(iso);
+        cur.setDate(cur.getDate() + 1);
+        guard++;
+      }
+      if (skipped > 0) EW.toast(`Skipped ${skipped} already-blocked artist date(s).`);
+      syncSelectedDisplay();
+      renderOfferCalendar();
+    });
+
+    syncSelectedDisplay();
+    renderOfferCalendar();
+
     document.getElementById('ops-send-offer-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
+      if (!selectedSet.size && !(startInput?.value)) {
+        return EW.toast('Please select at least one shooting date on the calendar.', 'error');
+      }
       try {
         const fd = new FormData(ev.target);
         const payload = Object.fromEntries(fd.entries());
@@ -643,7 +802,7 @@ window.EW_OPS = (() => {
           body: JSON.stringify(payload)
         });
         closeArtistModal();
-        EW.toast('Role offer & agreement sent to actor!');
+        EW.toast('Role offer & shooting dates sent to artist!');
         if (window.refreshDashboardOverview) await window.refreshDashboardOverview();
         if (document.querySelector('[data-nav="selection"].active')) renderSelectionPipeline();
       } catch (err) { EW.toast(err.message, 'error'); }
@@ -1217,6 +1376,7 @@ window.EW_OPS = (() => {
         EW.api('/api/dashboard/ops/offers')
       ]);
       const contracts = conData.contracts || [];
+      finState.contracts = contracts;
       const expenses = expData.expenses || [];
       const offers = offerData.offers || [];
       const sum = expData.summary || {};
@@ -1257,7 +1417,7 @@ window.EW_OPS = (() => {
                 </div>
                 <div>
                   <label class="form-label">Artist *</label>
-                  <select name="artistId" class="form-select" required>
+                  <select name="artistId" id="ops-contract-artist-select" class="form-select" required>
                     ${(conData.artists || []).map(a => `<option value="${a.id}">${EW.esc(a.fullName)} (${EW.esc(a.category)})</option>`).join('')}
                   </select>
                 </div>
@@ -1277,9 +1437,38 @@ window.EW_OPS = (() => {
                   <label class="form-label">Payment Terms</label>
                   <input name="paymentTerms" class="form-control" value="50% advance, 50% on wrap">
                 </div>
-                <div>
-                  <label class="form-label">Shooting Dates</label>
-                  <input name="shootingDates" class="form-control" placeholder="e.g. 2026-06-01 to 2026-06-25">
+                <div style="padding:12px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                    <div>
+                      <label class="form-label" style="margin:0;">Shooting Dates (Artist Calendar) *</label>
+                      <div style="font-size:0.72rem; color:var(--text-muted);">Check blocked vs available dates. Signing by the professional auto-blocks selected dates.</div>
+                    </div>
+                    <div style="display:flex; gap:4px; align-items:center;">
+                      <button type="button" id="ops-con-cal-prev" class="btn btn-outline-dark btn-sm" style="padding:2px 8px;">◀</button>
+                      <strong id="ops-con-cal-month" style="min-width:110px; text-align:center; font-size:0.78rem;"></strong>
+                      <button type="button" id="ops-con-cal-next" class="btn btn-outline-dark btn-sm" style="padding:2px 8px;">▶</button>
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px; font-size:0.7rem;">
+                    <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:9px;height:9px;border-radius:2px;background:#be123c;display:inline-block;"></span>Selected</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:9px;height:9px;border-radius:2px;background:#dcfce7;border:1px solid #86efac;display:inline-block;"></span>Available</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:9px;height:9px;border-radius:2px;background:#fee2e2;border:1px solid #fca5a5;display:inline-block;"></span>Blocked</span>
+                  </div>
+                  <div id="ops-con-cal-grid" style="display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; margin-bottom:8px;"></div>
+                  <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px; align-items:end;">
+                    <div>
+                      <label class="form-label" style="font-size:0.7rem; margin-bottom:2px;">From</label>
+                      <input type="date" id="ops-con-start" class="form-control" style="padding:5px 7px; font-size:0.78rem;">
+                    </div>
+                    <div>
+                      <label class="form-label" style="font-size:0.7rem; margin-bottom:2px;">To</label>
+                      <input type="date" id="ops-con-end" class="form-control" style="padding:5px 7px; font-size:0.78rem;">
+                    </div>
+                    <button type="button" id="ops-con-apply-range" class="btn btn-outline-dark btn-sm" style="padding:6px 10px; font-size:0.74rem;">Apply</button>
+                  </div>
+                  <input type="hidden" id="ops-con-selected-dates" name="selectedShootingDates">
+                  <input id="ops-con-shooting-summary" name="shootingDates" type="hidden">
+                  <div id="ops-con-selected-label" style="margin-top:6px; font-size:0.74rem; color:#0f172a; font-weight:600;">No shooting dates selected yet — click dates on the calendar above.</div>
                 </div>
                 <div>
                   <label class="form-label">Working Conditions</label>
@@ -1306,7 +1495,9 @@ window.EW_OPS = (() => {
                   <div style="font-size:0.78rem; color:var(--text-body); margin-bottom:4px;">Terms: ${EW.esc(c.paymentTerms)}${c.shootingDates ? ` · Dates: ${EW.esc(c.shootingDates)}` : ''}</div>
                   ${c.workingConditions ? `<div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">Conditions: ${EW.esc(c.workingConditions)}</div>` : ''}
                   ${c.actorSignatureName ? `<div style="font-size:0.76rem; color:#0D7F44; font-weight:700; margin-bottom:6px;">✍ Signed by ${EW.esc(c.actorSignatureName)} (${EW.esc(String(c.actorSignedAt || '').replace('T', ' ').slice(0, 16))})</div>` : ''}
+                  ${c.actorSignatureData ? `<div style="margin-bottom:8px;"><img src="${EW.esc(c.actorSignatureData)}" alt="Artist digital signature" style="max-height:48px; border:1px solid #e2e8f0; border-radius:6px; background:#fff; padding:4px;"></div>` : ''}
                   <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline-dark btn-sm" onclick="EW_OPS.downloadContractPdf(${c.id})">⬇ Download PDF</button>
                     ${c.documentPath ? `<a href="${EW.esc(c.documentPath)}" target="_blank" class="btn btn-outline-dark btn-sm">Document ↗</a>` : ''}
                     <select class="form-select" style="width:140px; padding:4px 8px; font-size:0.78rem;" onchange="EW_OPS.updateContractStatus(${c.id}, this.value)">
                       ${['DRAFT', 'SENT', 'SIGNED', 'ACTIVE', 'COMPLETED', 'TERMINATED'].map(st => `<option ${c.contractStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
@@ -1363,24 +1554,30 @@ window.EW_OPS = (() => {
                     </select>
                   </div>
                   <div>
-                    <label class="form-label">Status</label>
-                    <select name="paymentStatus" class="form-select">
-                      <option value="PAY_NOW">Pay Now via Razorpay</option>
-                      <option value="PENDING">PENDING</option>
-                      <option value="PAID">PAID</option>
-                      <option value="REIMBURSED">REIMBURSED</option>
+                    <label class="form-label">Artist (Optional)</label>
+                    <select name="artistId" class="form-select">
+                      <option value="">General / Non-Artist</option>
+                      ${(expData.artists || []).map(a => `<option value="${a.id}">${EW.esc(a.fullName)} (${EW.esc(a.category)})</option>`).join('')}
                     </select>
                   </div>
                 </div>
-                <div>
-                  <label class="form-label">Payment Method</label>
-                  <select name="paymentMethod" class="form-select">
-                    <option value="RAZORPAY">Razorpay Online</option>
-                    <option value="UPI">UPI</option>
-                    <option value="NEFT">NEFT / IMPS</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                    <option value="Card">Card</option>
-                  </select>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <div>
+                    <label class="form-label">Status</label>
+                    <select name="paymentStatus" class="form-select">
+                      <option value="PENDING">PENDING</option>
+                      <option value="ADVANCE_PAID">ADVANCE PAID</option>
+                      <option value="PARTIALLY_PAID">PARTIALLY PAID</option>
+                      <option value="PAID">PAID (Full)</option>
+                      <option value="REIMBURSED">REIMBURSED</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label">Payment Method</label>
+                    <select name="paymentMethod" class="form-select">
+                      <option value="RAZORPAY">Razorpay Online</option><option>UPI</option><option>NEFT</option><option>Bank Transfer</option><option>Card</option>
+                    </select>
+                  </div>
                 </div>
                 <button type="submit" class="btn btn-primary">Pay via Razorpay →</button>
               </form>
@@ -1412,8 +1609,118 @@ window.EW_OPS = (() => {
 
       const conForm = document.getElementById('ops-contract-form');
       if (conForm) {
+        let conCalMonthOffset = 0;
+        let conAvailMap = new Map();
+        const conSelectedSet = new Set();
+        const conArtistSel = document.getElementById('ops-contract-artist-select');
+        const conStartIn = document.getElementById('ops-con-start');
+        const conEndIn = document.getElementById('ops-con-end');
+        const conHiddenSel = document.getElementById('ops-con-selected-dates');
+        const conHiddenSummary = document.getElementById('ops-con-shooting-summary');
+        const conSummaryLabel = document.getElementById('ops-con-selected-label');
+
+        const syncConSelected = () => {
+          const sorted = Array.from(conSelectedSet).sort();
+          if (conHiddenSel) conHiddenSel.value = sorted.join(',');
+          if (sorted.length) {
+            if (conStartIn) conStartIn.value = sorted[0];
+            if (conEndIn) conEndIn.value = sorted[sorted.length - 1];
+            const txt = sorted.length <= 4 ? sorted.join(', ') : `${sorted[0]} to ${sorted[sorted.length - 1]} (${sorted.length} dates)`;
+            if (conHiddenSummary) conHiddenSummary.value = txt;
+            if (conSummaryLabel) conSummaryLabel.textContent = `Selected (${sorted.length} day${sorted.length === 1 ? '' : 's'}): ${txt}`;
+          } else {
+            if (conHiddenSummary) conHiddenSummary.value = '';
+            if (conSummaryLabel) conSummaryLabel.textContent = 'No shooting dates selected yet — click dates on the calendar above.';
+          }
+        };
+
+        const renderConCalendar = () => {
+          const base = new Date();
+          base.setDate(1);
+          base.setMonth(base.getMonth() + conCalMonthOffset);
+          const y = base.getFullYear();
+          const m = base.getMonth();
+          const monthEl = document.getElementById('ops-con-cal-month');
+          if (monthEl) monthEl.textContent = base.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+          const grid = document.getElementById('ops-con-cal-grid');
+          if (!grid) return;
+          const todayIso = new Date().toISOString().slice(0, 10);
+          const firstDay = new Date(y, m, 1).getDay();
+          const daysInMonth = new Date(y, m + 1, 0).getDate();
+          let html = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+            .map((w) => `<div style="text-align:center;font-size:0.66rem;font-weight:700;color:#64748b;padding:2px 0;">${w}</div>`).join('');
+          for (let i = 0; i < firstDay; i++) html += '<div></div>';
+          for (let d = 1; d <= daysInMonth; d++) {
+            const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const av = conAvailMap.get(iso);
+            const isBlocked = av && av.status !== 'AVAILABLE';
+            const isAvail = av && av.status === 'AVAILABLE';
+            const isSel = conSelectedSet.has(iso);
+            const isPast = iso < todayIso;
+            let bg = '#ffffff', color = '#0f172a', border = '#cbd5e1', cursor = 'pointer';
+            if (isBlocked) { bg = '#fee2e2'; color = '#991b1b'; border = '#fca5a5'; cursor = 'not-allowed'; }
+            else if (isSel) { bg = '#be123c'; color = '#ffffff'; border = '#9f1239'; }
+            else if (isAvail) { bg = '#dcfce7'; color = '#166534'; border = '#86efac'; }
+            else if (isPast) { bg = '#f1f5f9'; color = '#94a3b8'; border = '#e2e8f0'; cursor = 'not-allowed'; }
+            const tip = isBlocked ? `Blocked: ${av.note || 'Busy'}` : (isAvail ? 'Artist marked Available' : 'Click to select');
+            html += `<button type="button" class="ops-con-cal-day" data-iso="${iso}" ${isBlocked || isPast ? 'disabled' : ''} title="${EW.esc(tip)}" style="padding:5px 2px;border-radius:6px;border:1px solid ${border};background:${bg};color:${color};font-size:0.74rem;font-weight:700;cursor:${cursor};">${d}</button>`;
+          }
+          grid.innerHTML = html;
+          grid.querySelectorAll('.ops-con-cal-day:not([disabled])').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const iso = btn.dataset.iso;
+              if (conSelectedSet.has(iso)) conSelectedSet.delete(iso);
+              else conSelectedSet.add(iso);
+              syncConSelected();
+              renderConCalendar();
+            });
+          });
+        };
+
+        const loadArtistCalForContract = async (artistId) => {
+          conSelectedSet.clear();
+          conAvailMap = new Map();
+          if (artistId) {
+            try {
+              const res = await EW.api(`/api/dashboard/ops/artists/${artistId}/availability`);
+              conAvailMap = new Map((res.availability || []).map((a) => [a.date, a]));
+            } catch (_) {}
+          }
+          syncConSelected();
+          renderConCalendar();
+        };
+
+        conArtistSel?.addEventListener('change', () => loadArtistCalForContract(conArtistSel.value));
+        document.getElementById('ops-con-cal-prev')?.addEventListener('click', () => { conCalMonthOffset -= 1; renderConCalendar(); });
+        document.getElementById('ops-con-cal-next')?.addEventListener('click', () => { conCalMonthOffset += 1; renderConCalendar(); });
+        document.getElementById('ops-con-apply-range')?.addEventListener('click', () => {
+          const s = conStartIn?.value || '';
+          const e = conEndIn?.value || s;
+          if (!s) return EW.toast('Pick a start date first', 'error');
+          const endLim = e >= s ? e : s;
+          let cur = new Date(`${s}T00:00:00`);
+          const endD = new Date(`${endLim}T00:00:00`);
+          let guard = 0, skipped = 0;
+          while (cur <= endD && guard < 90) {
+            const iso = cur.toISOString().slice(0, 10);
+            const av = conAvailMap.get(iso);
+            if (av && av.status !== 'AVAILABLE') skipped += 1;
+            else conSelectedSet.add(iso);
+            cur.setDate(cur.getDate() + 1);
+            guard++;
+          }
+          if (skipped > 0) EW.toast(`Skipped ${skipped} already-blocked artist date(s).`);
+          syncConSelected();
+          renderConCalendar();
+        });
+
+        loadArtistCalForContract(conArtistSel?.value);
+
         conForm.addEventListener('submit', async (ev) => {
           ev.preventDefault();
+          if (!conSelectedSet.size) {
+            return EW.toast('Please select at least one available shooting date on the artist calendar.', 'error');
+          }
           try {
             const fd = new FormData(ev.target);
             await EW.api('/api/dashboard/ops/contracts', { method: 'POST', body: fd });
@@ -1442,6 +1749,34 @@ window.EW_OPS = (() => {
     }
   }
 
+  function downloadContractPdf(id) {
+    const c = (finState.contracts || []).find((x) => String(x.id) === String(id));
+    if (!c) return EW.toast('Contract details not found.', 'error');
+    const payload = {
+      source: 'MOVIE',
+      sourceLabel: '🎬 Movie / Casting Agreement',
+      id: c.id,
+      title: c.contractTitle || 'Artist Agreement',
+      subtitle: `${c.artistName || 'Artist'} — ${c.projectTitle || 'Casting Project'}`,
+      companyName: c.companyName || 'Casting Production',
+      projectTitle: c.projectTitle || 'Casting Project',
+      roleName: c.roleName || 'Artist',
+      paymentTerms: c.paymentTerms || 'Standard terms',
+      shootingDates: c.shootingDates || (c.startDate ? `${c.startDate}${c.endDate ? ' to ' + c.endDate : ''}` : 'TBD'),
+      amount: c.compensationAmount,
+      conditions: c.workingConditions || c.notes || '',
+      signedBy: c.actorSignatureName || '',
+      signedData: c.actorSignatureData || '',
+      actorSignedAt: c.actorSignedAt || '',
+      status: c.contractStatus || 'SENT'
+    };
+    if (window.EWInvoicePdf?.downloadSignedContract) {
+      window.EWInvoicePdf.downloadSignedContract(payload);
+    } else {
+      window.print();
+    }
+  }
+
   function setFinTab(tab) { finState.subTab = tab; renderContractsAndExpenses(); }
   async function updateContractStatus(id, contractStatus) {
     try {
@@ -1450,7 +1785,7 @@ window.EW_OPS = (() => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contractStatus })
       });
-      EW.toast(`Contract marked ${contractStatus}`);
+      EW.toast(contractStatus === 'SENT' ? 'Contract sent to professional!' : `Contract marked ${contractStatus}`);
       if (window.refreshDashboardOverview) await window.refreshDashboardOverview();
       renderContractsAndExpenses();
     } catch (err) { EW.toast(err.message, 'error'); }
@@ -1509,38 +1844,7 @@ window.EW_OPS = (() => {
     sync();
   }
 
-  async function submitExpenseWithOptionalRazorpay(payload, { closeModal = false } = {}) {
-    const amountNum = Number(payload.amountInr || 0);
-    if (!Number.isFinite(amountNum) || amountNum < 1) {
-      EW.toast('Please enter a payment amount of at least ₹1.', 'error');
-      return false;
-    }
-    const isRazorpay = String(payload.paymentMethod || '').toUpperCase() === 'RAZORPAY';
-    const launchRazorpayNow = isRazorpay && String(payload.paymentStatus || '').toUpperCase() !== 'PENDING';
-    if (isRazorpay) {
-      // Never mark an online Razorpay payment PAID before Razorpay signature verification
-      payload.paymentStatus = 'PENDING';
-    }
-    const created = await EW.api('/api/dashboard/ops/expenses', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (closeModal && typeof closeArtistModal === 'function') {
-      closeArtistModal();
-    }
-    if (launchRazorpayNow && created && created.id) {
-      await payExpenseRazorpay(created.id, amountNum, payload.title, null);
-    } else {
-      EW.toast(isRazorpay
-        ? 'Pending payment saved — click Pay Now in the ledger to pay via Razorpay.'
-        : 'Actor payment entry recorded!');
-      if (window.refreshDashboardOverview) await window.refreshDashboardOverview();
-    }
-    return true;
-  }
-
-  async function payExpenseRazorpay(id, amountInr, title, buttonEl) {
+  async function payExpenseRazorpay(id, amountInr, title, buttonEl, targetStatus = 'PAID') {
     try {
       const amt = Number(amountInr || 0);
       if (!Number.isFinite(amt) || amt < 1) {
@@ -1561,7 +1865,8 @@ window.EW_OPS = (() => {
         buttonEl: safeButtonEl,
         metadata: {
           moduleType: 'CASTING_EXPENSE',
-          expenseId: id
+          expenseId: id,
+          targetStatus: targetStatus || 'PAID'
         }
       });
       EW.toast('Expense paid & verified via Razorpay!');
@@ -1712,7 +2017,9 @@ window.EW_OPS = (() => {
             </div>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:1px solid var(--border-light);">
-              <button type="button" class="btn btn-primary btn-sm" onclick="EW_OPS.openActorPaymentModal(${JSON.stringify({artistId: a.artistId, fullName: a.fullName, projectId: a.projectId, projectTitle: a.projectTitle, pendingInr: a.pendingInr}).replace(/"/g, '&quot;')})">💳 Log / Pay Actor Fee</button>
+              ${Number(a.pendingInr || 0) === 0 && Number(a.paidInr || 0) > 0
+                ? `<span class="badge badge-approved">✓ Fully Paid</span>`
+                : `<button type="button" class="btn btn-primary btn-sm" onclick="EW_OPS.openActorPaymentModal(${JSON.stringify({artistId: a.artistId, fullName: a.fullName, projectId: a.projectId, projectTitle: a.projectTitle, contractedInr: a.contractedInr, paidInr: a.paidInr, pendingInr: a.pendingInr}).replace(/"/g, '&quot;')})">${Number(a.paidInr || 0) > 0 && Number(a.pendingInr || 0) > 0 ? `💳 Pay Remaining (${EW.formatInr(a.pendingInr)})` : '💳 Log / Pay Actor Fee'}</button>`}
               ${a.applicationId && a.pipelineStage !== 'SELECTED' && a.pipelineStage !== 'CONFIRMED' ? `<button type="button" class="btn btn-dark btn-sm" onclick="EW_OPS.updatePipelineStatus(${a.applicationId}, 'SELECTED', false).then(() => EW_OPS.renderMyCastActorsHub())">✓ Select Candidate</button>` : ''}
               ${a.applicationId && a.pipelineStage !== 'CONFIRMED' ? `<button type="button" class="btn btn-outline-dark btn-sm" onclick="EW_OPS.openSendOfferModal({applicationId:${a.applicationId}, artistName:'${EW.esc(a.fullName)}', projectTitle:'${EW.esc(a.projectTitle)}', assignedRole:'${EW.esc(a.roleName)}'})">🎁 ${a.offerId ? 'Update Role Offer' : 'Send Role Offer'}</button>` : ''}
               <button type="button" data-ew-connect-artist="${a.artistId}" class="btn btn-outline-dark btn-sm" onclick="window.EWWorkflowChat?.mutualConnect({ artistId: ${a.artistId} }, this)">🤝 Mutual Connect</button>
@@ -1739,8 +2046,21 @@ window.EW_OPS = (() => {
 
   function openActorPaymentModal(actor) {
     const defaultAmt = Number(actor.pendingInr || 25000) > 0 ? Number(actor.pendingInr) : 25000;
-    document.getElementById('am-title').textContent = `Pay / Log Actor Fee — ${actor.fullName}`;
+    const paidSoFar = Number(actor.paidInr || 0);
+    const contracted = Number(actor.contractedInr || 0);
+    const remaining = Number(actor.pendingInr || 0);
+    const summaryBanner = (contracted > 0 || paidSoFar > 0)
+      ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:0.8rem;">
+          <div><span style="color:var(--text-muted);">Contract</span><br><strong class="mono">${EW.formatInr(contracted)}</strong></div>
+          <div><span style="color:#065f46;">Paid</span><br><strong class="mono" style="color:#0d7f44;">${EW.formatInr(paidSoFar)}</strong></div>
+          <div><span style="color:#92400e;">Remaining</span><br><strong class="mono" style="color:#b45309;">${EW.formatInr(remaining)}</strong></div>
+        </div>`
+      : '';
+    document.getElementById('am-title').textContent = paidSoFar > 0 && remaining > 0
+      ? `Pay Remaining (${EW.formatInr(remaining)}) — ${actor.fullName}`
+      : `Pay / Log Actor Fee — ${actor.fullName}`;
     document.getElementById('am-body').innerHTML = `
+      ${summaryBanner}
       <form id="ops-actor-pay-form" style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
         <div style="grid-column:span 2;">
           <label class="form-label">Payment Description *</label>
@@ -1748,7 +2068,7 @@ window.EW_OPS = (() => {
         </div>
         <div>
           <label class="form-label">Amount (₹) *</label>
-          <input type="number" name="amountInr" class="form-control" min="1" step="0.01" required value="${defaultAmt}">
+          <input type="number" name="amountInr" id="ops-actor-amt-input" class="form-control" min="1" ${contracted > 0 ? `max="${remaining}"` : ''} step="0.01" required value="${defaultAmt}" ${contracted > 0 ? 'readonly style="background:#f1f5f9;"' : ''}>
         </div>
         <div>
           <label class="form-label">Category</label>
@@ -1770,8 +2090,10 @@ window.EW_OPS = (() => {
         <div>
           <label class="form-label">Payment Status</label>
           <select name="paymentStatus" class="form-select">
-            <option value="PAY_NOW">Pay Now via Razorpay Checkout</option>
-            <option value="PENDING">Pending (Pay via Razorpay later)</option>
+            <option value="PAID">PAID (Full Payment)</option>
+            <option value="ADVANCE_PAID">ADVANCE PAID (Upfront Advance)</option>
+            <option value="PARTIALLY_PAID">PARTIALLY PAID (Milestone)</option>
+            <option value="PENDING">Pending (Pay via Razorpay next)</option>
           </select>
         </div>
         <div style="grid-column:span 2;">
@@ -1785,17 +2107,56 @@ window.EW_OPS = (() => {
       </form>`;
     document.getElementById('artist-modal').classList.add('open');
 
-    const actorPayForm = document.getElementById('ops-actor-pay-form');
-    bindExpenseRazorpaySync(actorPayForm, 'Save Actor Payment →', false);
-    actorPayForm.addEventListener('submit', async (ev) => {
+    const actorAmtEl = document.getElementById('ops-actor-amt-input');
+    const actorStEl = document.querySelector('#ops-actor-pay-form select[name="paymentStatus"]');
+    const syncActorAmt = () => {
+      if (!actorAmtEl || !actorStEl || contracted <= 0) return;
+      if (actorStEl.value === 'PAID') {
+        actorAmtEl.value = String(remaining);
+        actorAmtEl.readOnly = true;
+        actorAmtEl.style.background = '#f1f5f9';
+      } else {
+        actorAmtEl.readOnly = false;
+        actorAmtEl.style.background = '';
+        if (Number(actorAmtEl.value || 0) > remaining) actorAmtEl.value = String(remaining);
+      }
+    };
+    actorStEl?.addEventListener('change', syncActorAmt);
+    actorAmtEl?.addEventListener('input', () => {
+      if (contracted > 0 && Number(actorAmtEl.value || 0) > remaining) {
+        actorAmtEl.value = String(remaining);
+        EW.toast(`Amount cannot exceed remaining balance (${EW.formatInr(remaining)}).`, 'error');
+      }
+    });
+
+    document.getElementById('ops-actor-pay-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {
         const fd = new FormData(ev.target);
         const payload = Object.fromEntries(fd.entries());
         payload.artistId = actor.artistId;
         if (actor.projectId) payload.projectId = actor.projectId;
-        const ok = await submitExpenseWithOptionalRazorpay(payload, { closeModal: true });
-        if (!ok) return;
+        if (contracted > 0 && Number(payload.amountInr || 0) > remaining) {
+          EW.toast(`Amount (₹${Number(payload.amountInr || 0).toLocaleString('en-IN')}) exceeds the remaining contract balance (${EW.formatInr(remaining)}).`, 'error');
+          return;
+        }
+        const desiredStatus = String(payload.paymentStatus || 'PAID').toUpperCase();
+        const useRazorpay = String(payload.paymentMethod || '').toUpperCase() === 'RAZORPAY';
+        if (useRazorpay) {
+          payload.paymentStatus = 'PENDING';
+        }
+        const created = await EW.api('/api/dashboard/ops/expenses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        closeArtistModal();
+        if (useRazorpay && created && created.id) {
+          await payExpenseRazorpay(created.id, Number(payload.amountInr || 0), payload.title, document.body, desiredStatus === 'PENDING' ? 'PAID' : desiredStatus);
+        } else {
+          EW.toast('Actor payment entry recorded!');
+        }
+        if (window.refreshDashboardOverview) await window.refreshDashboardOverview();
         renderMyCastActorsHub();
       } catch (err) { EW.toast(err.message, 'error'); }
     });
@@ -1831,6 +2192,7 @@ window.EW_OPS = (() => {
     toggleTeamActive,
     deleteTeamMember,
     renderContractsAndExpenses,
+    downloadContractPdf,
     setFinTab,
     updateContractStatus,
     deleteContract,

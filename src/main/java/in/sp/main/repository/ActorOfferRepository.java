@@ -9,7 +9,11 @@ import java.util.Optional;
 public interface ActorOfferRepository extends JpaRepository<ActorOffer, Long> {
     List<ActorOffer> findByCompanyIdOrderByIdDesc(Long companyId);
     List<ActorOffer> findByArtistIdOrderByIdDesc(Long artistId);
-    Optional<ActorOffer> findByApplicationId(Long applicationId);
+    Optional<ActorOffer> findFirstByApplicationIdOrderByIdDesc(Long applicationId);
+
+    default Optional<ActorOffer> findByApplicationId(Long applicationId) {
+        return findFirstByApplicationIdOrderByIdDesc(applicationId);
+    }
     Optional<ActorOffer> findByIdAndCompanyId(Long id, Long companyId);
     Optional<ActorOffer> findByIdAndArtistId(Long id, Long artistId);
 }

@@ -3922,9 +3922,33 @@
 
   // Init
   switchSection('dashboard');
-  setInterval(() => {
-    if (document.visibilityState === 'visible') {
-      refreshOverview().catch(() => {});
+  let _ewSyncBusy = false;
+  async function syncActiveCastingView() {
+    if (document.visibilityState !== 'visible' || _ewSyncBusy) return;
+    _ewSyncBusy = true;
+    try {
+      await refreshOverview();
+      const modalOpen = document.querySelector('#artist-modal.open, #ew-modal.open, .modal.open');
+      const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '');
+      if (modalOpen || isEditing) return;
+      const sec = state.activeSection;
+      if (sec === 'auditions') await EW_OPS.renderAuditions();
+      else if (sec === 'applications') await renderApplications();
+      else if (sec === 'selection') await EW_OPS.renderSelectionPipeline();
+      else if (sec === 'contracts') await EW_OPS.renderContractsAndExpenses();
+      else if (sec === 'movie-promotions' && window.EW_MOVIE_PROMOS?.render) await window.EW_MOVIE_PROMOS.render();
+      else if (sec === 'event-coordination' && window.EW_CASTING_MODULES?.renderEventCoordination) await window.EW_CASTING_MODULES.renderEventCoordination();
+      else if (sec === 'vendor-coordination' && window.EW_CASTING_MODULES?.renderVendorCoordination) await window.EW_CASTING_MODULES.renderVendorCoordination();
+      else if (sec === 'notifications' && window.EW_CASTING_MODULES?.renderNotificationsCenter) await window.EW_CASTING_MODULES.renderNotificationsCenter();
+    } catch (_) {
+      // ignore background sync errors
+    } finally {
+      _ewSyncBusy = false;
     }
-  }, 25000);
+  }
+  setInterval(syncActiveCastingView, 15000);
+  window.addEventListener('focus', syncActiveCastingView);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncActiveCastingView();
+  });
 })();

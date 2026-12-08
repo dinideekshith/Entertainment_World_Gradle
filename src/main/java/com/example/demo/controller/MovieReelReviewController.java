@@ -1,7 +1,9 @@
 package com.example.demo.controller;
 
+import com.example.demo.model.MediaPromoView;
 import com.example.demo.model.MovieReelReview;
 import com.example.demo.model.UserAccount;
+import com.example.demo.repository.MediaPromoViewRepository;
 import com.example.demo.repository.MovieReelReviewRepository;
 import com.example.demo.service.SessionAuthService;
 import in.sp.main.entity.CastingCompany;
@@ -22,6 +24,7 @@ import java.util.*;
 public class MovieReelReviewController {
 
     private final MovieReelReviewRepository reviewRepo;
+    private final MediaPromoViewRepository mediaPromoViewRepo;
     private final CastingCompanyRepository companyRepo;
     private final SessionAuthService sessionAuthService;
     private final SessionAuthHelper authHelper;
@@ -29,12 +32,14 @@ public class MovieReelReviewController {
 
     public MovieReelReviewController(
             MovieReelReviewRepository reviewRepo,
+            MediaPromoViewRepository mediaPromoViewRepo,
             CastingCompanyRepository companyRepo,
             SessionAuthService sessionAuthService,
             SessionAuthHelper authHelper,
             NotificationService notificationService
     ) {
         this.reviewRepo = reviewRepo;
+        this.mediaPromoViewRepo = mediaPromoViewRepo;
         this.companyRepo = companyRepo;
         this.sessionAuthService = sessionAuthService;
         this.authHelper = authHelper;
@@ -43,8 +48,8 @@ public class MovieReelReviewController {
 
     @GetMapping("/api/movies/{companyId}/{movieId}/reviews")
     public Map<String, Object> listMovieReviews(
-            @PathVariable Long companyId,
-            @PathVariable String movieId,
+            @PathVariable("companyId") Long companyId,
+            @PathVariable("movieId") String movieId,
             HttpServletRequest request,
             HttpSession session
     ) {
@@ -55,8 +60,8 @@ public class MovieReelReviewController {
 
     @PostMapping("/api/movies/{companyId}/{movieId}/reviews")
     public ResponseEntity<Map<String, Object>> submitMovieReview(
-            @PathVariable Long companyId,
-            @PathVariable String movieId,
+            @PathVariable("companyId") Long companyId,
+            @PathVariable("movieId") String movieId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -110,6 +115,31 @@ public class MovieReelReviewController {
         Map<String, Object> byMovie = new LinkedHashMap<>();
         grouped.forEach((mId, list) -> byMovie.put(mId, buildSummary(list)));
         return Map.of("byMovieId", byMovie, "totalReviews", all.size());
+    }
+
+    @GetMapping("/api/dashboard/movies-reels/views")
+    public Map<String, Object> listCompanyMovieViews(HttpSession session) {
+        CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        List<MediaPromoView> rows = mediaPromoViewRepo.findByTargetTypeAndOwnerId("CASTING_VIDEO", company.getId());
+        Map<String, List<MediaPromoView>> byItem = new LinkedHashMap<>();
+        for (MediaPromoView v : rows) {
+            if (v.getItemId() != null) {
+                byItem.computeIfAbsent(v.getItemId(), k -> new ArrayList<>()).add(v);
+            }
+        }
+        Map<String, Object> byMovieId = new LinkedHashMap<>();
+        byItem.forEach((itemId, list) -> {
+            long uniqueViewers = list.stream()
+                    .map(MediaPromoView::getViewerUserId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .count();
+            byMovieId.put(itemId, Map.of(
+                    "views", list.size(),
+                    "uniqueViewers", uniqueViewers
+            ));
+        });
+        return Map.of("byMovieId", byMovieId, "totalViews", rows.size());
     }
 
     public static Map<String, Object> computeRatingStats(List<MovieReelReview> list) {

@@ -2,6 +2,7 @@ package in.sp.main.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -49,6 +50,13 @@ public class ActorOffer {
     @Column(length = 220)
     private String shootingDates;
 
+    private LocalDate shootingStartDate;
+
+    private LocalDate shootingEndDate;
+
+    @Column(columnDefinition = "TEXT")
+    private String selectedShootingDates;
+
     @Column(columnDefinition = "TEXT")
     private String workingConditions;
 
@@ -89,6 +97,12 @@ public class ActorOffer {
     public void setRemunerationBasis(String remunerationBasis) { this.remunerationBasis = remunerationBasis; }
     public String getShootingDates() { return shootingDates; }
     public void setShootingDates(String shootingDates) { this.shootingDates = shootingDates; }
+    public LocalDate getShootingStartDate() { return shootingStartDate; }
+    public void setShootingStartDate(LocalDate shootingStartDate) { this.shootingStartDate = shootingStartDate; }
+    public LocalDate getShootingEndDate() { return shootingEndDate; }
+    public void setShootingEndDate(LocalDate shootingEndDate) { this.shootingEndDate = shootingEndDate; }
+    public String getSelectedShootingDates() { return selectedShootingDates; }
+    public void setSelectedShootingDates(String selectedShootingDates) { this.selectedShootingDates = selectedShootingDates; }
     public String getWorkingConditions() { return workingConditions; }
     public void setWorkingConditions(String workingConditions) { this.workingConditions = workingConditions; }
     public String getOfferMessage() { return offerMessage; }

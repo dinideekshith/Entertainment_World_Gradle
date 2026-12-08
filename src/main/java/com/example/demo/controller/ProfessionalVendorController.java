@@ -49,7 +49,7 @@ public class ProfessionalVendorController {
 
     @PostMapping("/{vendorId}/enquiry")
     public ResponseEntity<Map<String, Object>> sendEnquiry(
-            @PathVariable Long vendorId,
+            @PathVariable("vendorId") Long vendorId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -74,7 +74,7 @@ public class ProfessionalVendorController {
 
     @PostMapping("/quotations/{id}/respond")
     public Map<String, Object> respondQuotation(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
