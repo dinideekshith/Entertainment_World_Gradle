@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Casting Company Dashboard — Entertainment World</title>
+  <title>Casting Company Dashboard ï¿½ Entertainment World</title>
   <link rel="stylesheet" href="/css/ew-theme.css">
   <style>
     .dash-shell {
@@ -427,7 +427,7 @@
       display: none;
       position: absolute;
       right: 0;
-      top: 46px;
+      top: 52px;
       width: 340px;
       background: #FFFFFF;
       color: var(--text-dark);
@@ -435,8 +435,8 @@
       border-radius: 16px;
       box-shadow: var(--shadow-lg);
       padding: 14px;
-      z-index: 150;
-      max-height: 380px;
+      z-index: 250;
+      max-height: min(400px, calc(100vh - 110px));
       overflow-y: auto;
     }
     .notif-panel.open { display: block; }
@@ -456,6 +456,9 @@
       transition: width 0.35s ease;
     }
 
+    .ew-navbar .ew-nav-links { gap: 14px; flex-wrap: nowrap; white-space: nowrap; }
+    .ew-navbar .ew-nav-links a { white-space: nowrap; font-size: 0.86rem; padding: 4px 6px; }
+    .ew-navbar .ew-nav-actions { flex-shrink: 0; white-space: nowrap; }
     @media (max-width: 1240px) {
       .kpi-grid { grid-template-columns: repeat(3, 1fr) !important; }
     }
@@ -472,7 +475,7 @@
       .artists-grid { grid-template-columns: 1fr; }
     }
   </style>
-    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
+    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=6">
 </head>
 <body>
   <header class="ew-navbar">
@@ -500,7 +503,7 @@
 
       <div class="ew-nav-actions">
         <div class="notif-wrap">
-          <button type="button" onclick="toggleNotifications()" class="btn btn-outline-light btn-sm" title="Notifications">
+          <button type="button" onclick="toggleNotifications(event)" class="btn btn-outline-light btn-sm" title="Notifications">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             <span id="notif-badge" class="badge badge-showcase" style="padding:1px 6px;">0</span>
           </button>
@@ -690,7 +693,7 @@
     <div class="modal-box" style="max-width:780px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h3 id="am-title">Details</h3>
-        <button type="button" onclick="closeArtistModal()" class="btn btn-outline-dark btn-sm">?</button>
+        <button type="button" onclick="closeArtistModal()" aria-label="Close" title="Close" class="btn btn-outline-dark btn-sm">&times;</button>
       </div>
       <div id="am-body"></div>
     </div>
@@ -701,7 +704,7 @@
     <div class="modal-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h3>Edit Recruiter Profile</h3>
-        <button type="button" onclick="closeModal('edit-profile-modal')" class="btn btn-outline-dark btn-sm">?</button>
+        <button type="button" onclick="closeModal('edit-profile-modal')" aria-label="Close" title="Close" class="btn btn-outline-dark btn-sm">&times;</button>
       </div>
       <form id="edit-profile-form">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
@@ -742,7 +745,7 @@
     <div class="modal-box" style="max-width:440px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h3>Tag Selected Artists to Folder</h3>
-        <button type="button" onclick="closeModal('tag-folder-modal')" class="btn btn-outline-dark btn-sm">?</button>
+        <button type="button" onclick="closeModal('tag-folder-modal')" aria-label="Close" title="Close" class="btn btn-outline-dark btn-sm">&times;</button>
       </div>
       <select id="tag-folder-select" class="form-select" style="margin-bottom:16px;"></select>
       <button type="button" onclick="confirmTagArtists()" class="btn btn-primary" style="width:100%;">Save to Folder</button>
@@ -754,7 +757,7 @@
     <div class="modal-box" style="max-width:460px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <h3>Share Casting Project</h3>
-        <button type="button" onclick="closeModal('share-modal')" class="btn btn-outline-dark btn-sm">?</button>
+        <button type="button" onclick="closeModal('share-modal')" aria-label="Close" title="Close" class="btn btn-outline-dark btn-sm">&times;</button>
       </div>
       <p id="share-proj-name" style="font-weight:700; margin-bottom:12px;"></p>
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
@@ -770,12 +773,13 @@
   </div>
 
   <script src="/js/ew-core.js"></script>
-  <script src="/js/razorpay-checkout.js?v=2"></script>
-  <script src="/js/ew-dashboard-ops.js?v=6"></script>
-  <script src="/js/ew-casting-modules.js?v=14"></script>
+  <script src="/js/razorpay-checkout.js?v=3"></script>
+  <script src="/js/ew-availability-calendar.js?v=4"></script>
+  <script src="/js/ew-dashboard-ops.js?v=10"></script>
+  <script src="/js/ew-casting-modules.js?v=19"></script>
   <script src="/js/ew-movie-promotions.js?v=3"></script>
-  <script src="/js/ew-dashboard.js?v=27"></script>
-  <script src="/js/shared-platform-hub.js?v=24"></script>
+  <script src="/js/ew-dashboard.js?v=44"></script>
+  <script src="/js/shared-platform-hub.js?v=25"></script>
   <script src="/js/ai-chatbot.js"></script>
     <script src="/js/ew-unified-rope-bg.js?v=2"></script>
 </body>

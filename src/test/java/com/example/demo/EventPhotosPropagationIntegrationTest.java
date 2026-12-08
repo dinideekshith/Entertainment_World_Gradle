@@ -475,11 +475,24 @@ class EventPhotosPropagationIntegrationTest {
                 .andReturn();
         long customReqId = objectMapper.readTree(customReqRes.getResponse().getContentAsString()).get("id").asLong();
 
-        // Accept and cancel within 12 hours -> succeeds
+        // Direct accept without quote & advance payment is blocked; send quote then pay advance to auto-accept, then cancel within 12 hours
         mockMvc.perform(post("/api/organizer/casting-requests/" + customReqId + "/respond")
                         .session(orgSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"action\":\"ACCEPTED\",\"responseNote\":\"Accepted\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/organizer/casting-requests/" + customReqId + "/quote")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quotedAmount\":40000,\"taxAmount\":0,\"advanceAmount\":10000,\"notes\":\"Advance before accept\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("QUOTED"));
+
+        mockMvc.perform(post("/api/dashboard/event-coordination/requests/" + customReqId + "/pay-advance")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"advancePaidAmount\":10000,\"paymentMethod\":\"RAZORPAY\",\"razorpayPaymentId\":\"pay_custom_adv_1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"))
                 .andExpect(jsonPath("$.canCancel").value(true));
@@ -624,14 +637,21 @@ class EventPhotosPropagationIntegrationTest {
                 .andReturn();
         long reqAId = objectMapper.readTree(reqARes.getResponse().getContentAsString()).get("id").asLong();
 
-        mockMvc.perform(post("/api/organizer/casting-requests/" + reqAId + "/respond")
+        mockMvc.perform(post("/api/organizer/casting-requests/" + reqAId + "/quote")
                         .session(orgSession)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"action\":\"ACCEPTED\"}"))
+                        .content("{\"quotedAmount\":100000,\"taxAmount\":0,\"advanceAmount\":25000,\"notes\":\"Slot A advance\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("QUOTED"));
+
+        mockMvc.perform(post("/api/dashboard/event-coordination/requests/" + reqAId + "/pay-advance")
+                        .session(castASession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"advancePaidAmount\":25000,\"paymentMethod\":\"RAZORPAY\",\"razorpayPaymentId\":\"pay_slot_a_1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
 
-        // Hosted events shows active booked slot
+        // Hosted events shows active booked slot and availability calendar endpoint returns BOOKED dates
         mockMvc.perform(get("/api/dashboard/event-coordination/hosted-events")
                         .param("companyUserId", String.valueOf(org.getId()))
                         .session(castBSession))
@@ -639,6 +659,14 @@ class EventPhotosPropagationIntegrationTest {
                 .andExpect(jsonPath("$[?(@.eventId==" + hostedEventId + ")].hasActiveBookings", hasItem(true)))
                 .andExpect(jsonPath("$[?(@.eventId==" + hostedEventId + ")].bookedSlots[0].startDate", hasItem(slotStart.toString())))
                 .andExpect(jsonPath("$[?(@.eventId==" + hostedEventId + ")].bookedSlots[0].endDate", hasItem(slotEnd.toString())));
+
+        mockMvc.perform(get("/api/dashboard/event-coordination/hosted-events/" + hostedEventId + "/availability")
+                        .param("start", slotStart.minusDays(2).toString())
+                        .param("end", slotEnd.plusDays(2).toString())
+                        .session(castBSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.date=='" + slotStart + "')].status", hasItem("BOOKED")))
+                .andExpect(jsonPath("$[?(@.date=='" + slotEnd + "')].status", hasItem("BOOKED")));
 
         // 2. Studio B cannot book overlapping dates (13th to 14th) while Studio A's booking is ACCEPTED
         LocalDate midStart = LocalDate.now().plusDays(13);
@@ -669,12 +697,20 @@ class EventPhotosPropagationIntegrationTest {
                 .andReturn();
         long reqBId = objectMapper.readTree(reqBRes.getResponse().getContentAsString()).get("id").asLong();
 
-        mockMvc.perform(post("/api/organizer/casting-requests/" + reqBId + "/respond")
+        mockMvc.perform(post("/api/organizer/casting-requests/" + reqBId + "/quote")
                         .session(orgSession)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"action\":\"ACCEPTED\"}"))
+                        .content("{\"quotedAmount\":80000,\"taxAmount\":0,\"advanceAmount\":20000,\"notes\":\"Slot B advance\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+                .andExpect(jsonPath("$.status").value("QUOTED"));
+
+        mockMvc.perform(post("/api/dashboard/event-coordination/requests/" + reqBId + "/pay-advance")
+                        .session(castBSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"advancePaidAmount\":80000,\"paymentMethod\":\"RAZORPAY\",\"razorpayPaymentId\":\"pay_slot_b_1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
 
         // 5. If owner does NOT press Completed and end date expires -> auto-completes to COMPLETED
         ProductionCoordinationRequest expiredReq = coordRequestRepository.findById(reqBId).orElseThrow();
@@ -694,5 +730,70 @@ class EventPhotosPropagationIntegrationTest {
                         .session(castASession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.eventId==" + hostedEventId + ")].hasActiveBookings", hasItem(false)));
+
+        // 6. Multi-range selection (two separate ranges: +20..+21 and +30..+31) keeps gap (+25..+26) open
+        LocalDate r1Start = LocalDate.now().plusDays(20);
+        LocalDate r1End = LocalDate.now().plusDays(21);
+        LocalDate r2Start = LocalDate.now().plusDays(30);
+        LocalDate r2End = LocalDate.now().plusDays(31);
+        LocalDate gapStart = LocalDate.now().plusDays(25);
+        LocalDate gapEnd = LocalDate.now().plusDays(26);
+
+        MvcResult multiRes = mockMvc.perform(post("/api/dashboard/event-coordination/requests")
+                        .session(castASession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectAId + ",\"eventManagerUserId\":" + org.getId()
+                                + ",\"eventId\":" + hostedEventId
+                                + ",\"requestType\":\"Shooting Arrangement\",\"locationType\":\"EVENT_OWN_LOCATION\""
+                                + ",\"dateRanges\":[{\"startDate\":\"" + r1Start + "\",\"endDate\":\"" + r1End + "\"},{\"startDate\":\"" + r2Start + "\",\"endDate\":\"" + r2End + "\"}]"
+                                + ",\"venueRequirements\":\"Two separate shoot blocks\",\"requireHostedEvent\":true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dateRanges", hasSize(2)))
+                .andReturn();
+        long multiReqId = objectMapper.readTree(multiRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/organizer/casting-requests/" + multiReqId + "/quote")
+                        .session(orgSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quotedAmount\":50000,\"taxAmount\":0,\"advanceAmount\":15000,\"notes\":\"Multi-range quote\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/dashboard/event-coordination/requests/" + multiReqId + "/pay-advance")
+                        .session(castASession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"advancePaidAmount\":15000,\"paymentMethod\":\"RAZORPAY\",\"razorpayPaymentId\":\"pay_multi_1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        mockMvc.perform(get("/api/dashboard/event-coordination/hosted-events/" + hostedEventId + "/availability")
+                        .param("start", r1Start.minusDays(1).toString())
+                        .param("end", r2End.plusDays(1).toString())
+                        .session(castBSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.date=='" + r1Start + "')].status", hasItem("BOOKED")))
+                .andExpect(jsonPath("$[?(@.date=='" + r2End + "')].status", hasItem("BOOKED")))
+                .andExpect(jsonPath("$[?(@.date=='" + gapStart + "')]", empty()));
+
+        // Overlapping range 1 -> 409 Conflict
+        mockMvc.perform(post("/api/dashboard/event-coordination/requests")
+                        .session(castBSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectBId + ",\"eventManagerUserId\":" + org.getId()
+                                + ",\"eventId\":" + hostedEventId
+                                + ",\"requestType\":\"Shooting Arrangement\",\"locationType\":\"EVENT_OWN_LOCATION\""
+                                + ",\"shootingStartDate\":\"" + r1End + "\",\"shootingEndDate\":\"" + r1End.plusDays(1) + "\""
+                                + ",\"venueRequirements\":\"Overlaps R1\",\"requireHostedEvent\":true}"))
+                .andExpect(status().isConflict());
+
+        // Booking the open gap (+25..+26) -> 201 Created
+        mockMvc.perform(post("/api/dashboard/event-coordination/requests")
+                        .session(castBSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectId\":" + projectBId + ",\"eventManagerUserId\":" + org.getId()
+                                + ",\"eventId\":" + hostedEventId
+                                + ",\"requestType\":\"Shooting Arrangement\",\"locationType\":\"EVENT_OWN_LOCATION\""
+                                + ",\"shootingStartDate\":\"" + gapStart + "\",\"shootingEndDate\":\"" + gapEnd + "\""
+                                + ",\"venueRequirements\":\"Open gap slot\",\"requireHostedEvent\":true}"))
+                .andExpect(status().isCreated());
     }
 }

@@ -54,7 +54,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        requireCastingCompany(request, session);
+        requireCastingCompanyWithPerm(request, session, "EVENT_MODULE");
         return coordService.searchEventManagers(q, city);
     }
 
@@ -67,8 +67,20 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        requireCastingCompany(request, session);
+        requireCastingCompanyWithPerm(request, session, "EVENT_MODULE");
         return coordService.listHostedEvents(q, city, eventType, companyUserId);
+    }
+
+    @GetMapping("/event-coordination/hosted-events/{eventId}/availability")
+    public List<Map<String, Object>> getHostedEventAvailability(
+            @PathVariable Long eventId,
+            @RequestParam(required = false) java.time.LocalDate start,
+            @RequestParam(required = false) java.time.LocalDate end,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompanyWithPerm(request, session, "EVENT_MODULE");
+        return coordService.getHostedEventAvailability(eventId, start, end);
     }
 
     @GetMapping("/event-coordination/requests")
@@ -78,7 +90,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.listCompanyEventRequests(requireCastingCompany(request, session), projectId, status);
+        return coordService.listCompanyEventRequests(requireCastingCompanyWithPerm(request, session, "EVENT_MODULE"), projectId, status);
     }
 
     @PostMapping("/event-coordination/requests")
@@ -88,7 +100,7 @@ public class CastingCoordinationController {
             HttpSession session
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(coordService.createEventCoordinationRequest(requireCastingCompany(request, session), body));
+                .body(coordService.createEventCoordinationRequest(requireCastingCompanyWithPerm(request, session, "EVENT_MODULE"), body));
     }
 
     @PatchMapping("/event-coordination/requests/{id}/status")
@@ -98,7 +110,17 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.updateEventRequestStatusAsCompany(requireCastingCompany(request, session), id, body);
+        return coordService.updateEventRequestStatusAsCompany(requireCastingCompanyWithPerm(request, session, "EVENT_MODULE"), id, body);
+    }
+
+    @PostMapping("/event-coordination/requests/{id}/pay-advance")
+    public Map<String, Object> payEventCoordinationAdvance(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        return coordService.payEventRequestAdvanceAsCompany(requireCastingCompanyWithPerm(request, session, "EVENT_MODULE"), id, body);
     }
 
     @PostMapping(value = "/event-coordination/requests/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -108,7 +130,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.uploadCoordinationDocument(requireCastingCompany(request, session), null, id, file);
+        return coordService.uploadCoordinationDocument(requireCastingCompanyWithPerm(request, session, "EVENT_MODULE"), null, id, file);
     }
 
     @GetMapping("/event-coordination/requests/{id}/messages")
@@ -117,7 +139,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.listCoordinationMessages(requireCastingCompany(request, session), null, id);
+        return coordService.listCoordinationMessages(requireCastingCompanyWithPerm(request, session, "EVENT_MODULE"), null, id);
     }
 
     @PostMapping("/event-coordination/requests/{id}/messages")
@@ -127,7 +149,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.postCoordinationMessage(requireCastingCompany(request, session), null, id, body);
+        return coordService.postCoordinationMessage(requireCastingCompanyWithPerm(request, session, "EVENT_MODULE"), null, id, body);
     }
 
     // ==================== VENDOR COORDINATION ====================
@@ -141,8 +163,20 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        requireCastingCompany(request, session);
+        requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE");
         return coordService.searchVendors(category, city, maxPrice, q);
+    }
+
+    @GetMapping("/vendor-coordination/vendors/{vendorId}/availability")
+    public List<Map<String, Object>> getServiceVendorAvailability(
+            @PathVariable Long vendorId,
+            @RequestParam(required = false) java.time.LocalDate start,
+            @RequestParam(required = false) java.time.LocalDate end,
+            HttpServletRequest request,
+            HttpSession session
+    ) {
+        requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE");
+        return coordService.getServiceVendorAvailability(vendorId, start, end);
     }
 
     @GetMapping("/vendor-coordination/services")
@@ -155,7 +189,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        requireCastingCompany(request, session);
+        requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE");
         return coordService.listVendorServices(category, city, maxPrice, companyUserId, q);
     }
 
@@ -167,17 +201,17 @@ public class CastingCoordinationController {
             HttpSession session
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(coordService.sendVendorEnquiry(requireCastingCompany(request, session), vendorId, body));
+                .body(coordService.sendVendorEnquiry(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"), vendorId, body));
     }
 
     @GetMapping("/vendor-coordination/bookings")
     public List<Map<String, Object>> listVendorBookings(HttpServletRequest request, HttpSession session) {
-        return coordService.listVendorBookings(requireCastingCompany(request, session));
+        return coordService.listVendorBookings(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"));
     }
 
     @GetMapping("/vendor-coordination/quotations")
     public List<Map<String, Object>> listVendorQuotations(HttpServletRequest request, HttpSession session) {
-        return coordService.listVendorQuotations(requireCastingCompany(request, session));
+        return coordService.listVendorQuotations(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"));
     }
 
     @PostMapping("/vendor-coordination/quotations/{id}/respond")
@@ -187,12 +221,12 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.respondVendorQuotation(requireCastingCompany(request, session), id, body);
+        return coordService.respondVendorQuotation(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"), id, body);
     }
 
     @GetMapping("/vendor-coordination/payments")
     public List<Map<String, Object>> listVendorPayments(HttpServletRequest request, HttpSession session) {
-        return coordService.listVendorPayments(requireCastingCompany(request, session));
+        return coordService.listVendorPayments(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"));
     }
 
     @PostMapping("/vendor-coordination/payments/{id}/pay")
@@ -202,7 +236,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.recordVendorPayment(requireCastingCompany(request, session), id, body);
+        return coordService.recordVendorPayment(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"), id, body);
     }
 
     // ==================== VENUE VENDOR COORDINATION ====================
@@ -217,7 +251,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        requireCastingCompany(request, session);
+        requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE");
         return coordService.searchVenues(city, venueType, guests, maxBudget, query);
     }
 
@@ -229,17 +263,17 @@ public class CastingCoordinationController {
             HttpSession session
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(coordService.sendVenueEnquiry(requireCastingCompany(request, session), venueId, body));
+                .body(coordService.sendVenueEnquiry(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"), venueId, body));
     }
 
     @GetMapping("/vendor-coordination/venues/enquiries")
     public List<Map<String, Object>> listVenueEnquiries(HttpServletRequest request, HttpSession session) {
-        return coordService.listVenueEnquiries(requireCastingCompany(request, session));
+        return coordService.listVenueEnquiries(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"));
     }
 
     @GetMapping("/vendor-coordination/venues/quotations")
     public List<Map<String, Object>> listVenueQuotations(HttpServletRequest request, HttpSession session) {
-        return coordService.listVenueQuotations(requireCastingCompany(request, session));
+        return coordService.listVenueQuotations(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"));
     }
 
     @PostMapping("/vendor-coordination/venues/quotations/{id}/respond")
@@ -257,12 +291,12 @@ public class CastingCoordinationController {
         String paymentMethod = body.get("paymentMethod") == null ? null : String.valueOf(body.get("paymentMethod"));
         String note = body.get("note") == null ? null : String.valueOf(body.get("note"));
         return coordService.respondVenueQuotation(
-                requireCastingCompany(request, session), id, action, counter, note, advancePaid, paymentMethod);
+                requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"), id, action, counter, note, advancePaid, paymentMethod);
     }
 
     @GetMapping("/vendor-coordination/venues/bookings")
     public List<Map<String, Object>> listVenueBookings(HttpServletRequest request, HttpSession session) {
-        return coordService.listVenueBookings(requireCastingCompany(request, session));
+        return coordService.listVenueBookings(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"));
     }
 
     @PostMapping("/vendor-coordination/venues/bookings/{id}/confirm")
@@ -271,7 +305,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        return coordService.confirmVenueBooking(requireCastingCompany(request, session), id);
+        return coordService.confirmVenueBooking(requireCastingCompanyWithPerm(request, session, "VENDOR_MODULE"), id);
     }
 
     // ==================== PARTNER COMPANY PROFILES, WORKS & RATINGS ====================
@@ -283,7 +317,7 @@ public class CastingCoordinationController {
             HttpServletRequest request,
             HttpSession session
     ) {
-        requireCastingCompany(request, session);
+        requireCastingCompanyWithPerm(request, session, "EVENT_MODULE", "VENDOR_MODULE");
         return coordService.getPartnerProfileAndWorks(partnerUserId, partnerType);
     }
 
@@ -295,7 +329,7 @@ public class CastingCoordinationController {
             HttpSession session
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(coordService.submitPartnerWorkReview(requireCastingCompany(request, session), partnerUserId, body));
+                .body(coordService.submitPartnerWorkReview(requireCastingCompanyWithPerm(request, session, "EVENT_MODULE", "VENDOR_MODULE"), partnerUserId, body));
     }
 
     // ==================== CENTRALIZED COMMUNICATION CENTER ====================
@@ -356,9 +390,9 @@ public class CastingCoordinationController {
         return bridgeService.resolveOrCreateCastingCompany(castingUser);
     }
 
-    private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
+    private CastingCompany requireCastingCompanyWithPerm(HttpServletRequest request, HttpSession session, String... anyPermissions) {
         CastingCompany c = requireCastingMemberOrCompany(request, session);
-        authHelper.requireCompanyOwner(session);
+        authHelper.requireTeamPermission(session, anyPermissions);
         return c;
     }
 }

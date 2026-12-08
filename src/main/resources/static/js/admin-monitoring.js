@@ -441,6 +441,7 @@
             const view = btn.dataset.view || btn.dataset.gotoView;
             if (view === 'overview') loadLiveOverview();
             if (view === 'fundraising-requests') loadFundraisingSubdashboard(currentFrStatus);
+            if (view === 'fundraising-compliance') loadComplianceQueueSubdashboard();
             if (view === 'users') loadLiveUsers();
             if (view === 'complaints') loadLiveSupportTickets();
             if (view === 'events-monitor') loadEventsMonitor();
@@ -455,7 +456,120 @@
 
     document.getElementById('adm-u-filter-btn')?.addEventListener('click', loadLiveUsers);
     document.getElementById('adm-audit-btn')?.addEventListener('click', loadAuditLogs);
+    document.getElementById('adm-comp-refresh-btn')?.addEventListener('click', loadComplianceQueueSubdashboard);
+
+    async function loadComplianceQueueSubdashboard() {
+        const box = document.getElementById('adm-compliance-box');
+        const badge = document.getElementById('admin-compliance-badge');
+        try {
+            const data = await api('/api/admin/compliance/queue');
+            const kycs = data.investorKycQueue || [];
+            const pitches = data.castingPitchProfiles || [];
+            const pendingTotal = Number(data.pendingInvestorKycCount || 0) + Number(data.pendingPitchProfilesCount || 0);
+            if (badge) badge.textContent = pendingTotal;
+            if (!box) return;
+
+            box.innerHTML = `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px;">
+                    <div class="ew-panel" style="padding:12px;"><small>Pending Investor KYC</small><div style="font-size:1.3rem;font-weight:700;color:#b45309;">${Number(data.pendingInvestorKycCount || 0)}</div></div>
+                    <div class="ew-panel" style="padding:12px;"><small>Pending Pitch Profiles</small><div style="font-size:1.3rem;font-weight:700;color:#b45309;">${Number(data.pendingPitchProfilesCount || 0)}</div></div>
+                    <div class="ew-panel" style="padding:12px;"><small>Total Investor KYCs</small><div style="font-size:1.3rem;font-weight:700;">${kycs.length}</div></div>
+                    <div class="ew-panel" style="padding:12px;"><small>Section 42 Profiles</small><div style="font-size:1.3rem;font-weight:700;">${pitches.length}</div></div>
+                </div>
+                <div class="ew-panel" style="margin-bottom:18px;">
+                    <h3 style="margin-bottom:10px;">1. Investor KYC &amp; Bank Account Moderation (${kycs.length})</h3>
+                    <div class="ew-table-wrap">
+                        <table class="ew-table">
+                            <thead><tr><th>Investor &amp; Firm</th><th>Type &amp; PAN / CIN</th><th>Registered Bank Account</th><th>KYC Status</th><th>Actions</th></tr></thead>
+                            <tbody>
+                                ${kycs.length ? kycs.map((k) => `
+                                    <tr>
+                                        <td><strong>${esc(k.investorName)}</strong>${k.firmName ? `<br><small>${esc(k.firmName)}</small>` : ''}<br><small>${esc(k.email)}</small></td>
+                                        <td><span class="badge badge-neutral">${esc(k.investorType || 'INDIVIDUAL')}</span><br><strong>PAN/CIN:</strong> ${esc(k.panOrCin || 'Not submitted')}</td>
+                                        <td>${k.registeredBankAccountLast4 ? `<strong>${esc(k.registeredBankName || 'Bank')}</strong> · A/C ****${esc(k.registeredBankAccountLast4)}<br><small>IFSC: ${esc(k.registeredBankIfsc || '—')}</small>` : '<span style="color:#64748b;">No bank registered</span>'}</td>
+                                        <td><strong>${esc(k.kycStatus)}</strong>${k.kycRemarks ? `<br><small>${esc(k.kycRemarks)}</small>` : ''}</td>
+                                        <td>
+                                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                                ${k.kycStatus !== 'APPROVED' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm adm-kyc-approve" data-id="${k.investorProfileId}">Approve KYC</button>` : ''}
+                                                ${k.kycStatus !== 'REJECTED' ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm adm-kyc-reject" data-id="${k.investorProfileId}">Reject</button>` : ''}
+                                            </div>
+                                        </td>
+                                    </tr>`).join('') : '<tr><td colspan="5">No investor KYC submissions yet.</td></tr>'}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="ew-panel">
+                    <h3 style="margin-bottom:10px;">2. Casting Company Section 42 Pitch Profile Moderation (${pitches.length})</h3>
+                    <div class="ew-table-wrap">
+                        <table class="ew-table">
+                            <thead><tr><th>Studio</th><th>FY &amp; Section 42 Offerees</th><th>Compliance Documents</th><th>Status</th><th>Actions</th></tr></thead>
+                            <tbody>
+                                ${pitches.length ? pitches.map((p) => `
+                                    <tr>
+                                        <td><strong>${esc(p.companyName)}</strong><br><small>${esc(p.companyEmail)}</small></td>
+                                        <td><strong>FY ${esc(p.financialYear)}</strong><br><small>${p.currentOffereesCount} / ${p.maxOffereesAllowed} Offerees Used</small></td>
+                                        <td style="font-size:0.82rem;">
+                                            ${p.incorporationCertificateUrl ? `<div><a href="${esc(p.incorporationCertificateUrl)}" target="_blank" rel="noopener noreferrer">Incorporation Cert ↗</a></div>` : '<div>Incorporation Cert: —</div>'}
+                                            ${p.registeredValuerReportUrl ? `<div><a href="${esc(p.registeredValuerReportUrl)}" target="_blank" rel="noopener noreferrer">Valuer Report ↗</a></div>` : '<div>Valuer Report: —</div>'}
+                                            ${p.boardResolutionUrl ? `<div><a href="${esc(p.boardResolutionUrl)}" target="_blank" rel="noopener noreferrer">Board Resolution ↗</a></div>` : '<div>Board Resolution: —</div>'}
+                                        </td>
+                                        <td><strong>${esc(p.adminApprovalStatus)}</strong>${p.adminRemarks ? `<br><small>${esc(p.adminRemarks)}</small>` : ''}</td>
+                                        <td>
+                                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                                ${p.adminApprovalStatus !== 'APPROVED' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm adm-pitch-approve" data-id="${p.id}">Approve Profile</button>` : ''}
+                                                ${p.adminApprovalStatus !== 'REJECTED' ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm adm-pitch-reject" data-id="${p.id}">Reject</button>` : ''}
+                                            </div>
+                                        </td>
+                                    </tr>`).join('') : '<tr><td colspan="5">No Casting Company Pitch Profiles submitted yet.</td></tr>'}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            box.querySelectorAll('.adm-kyc-approve').forEach((btn) => btn.addEventListener('click', async () => {
+                const remarks = prompt('KYC approval remarks:', 'PAN/CIN & Bank details verified');
+                if (remarks === null) return;
+                await api(`/api/admin/compliance/investor-kyc/${btn.dataset.id}/approve`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remarks })
+                });
+                showToast('Investor KYC approved!');
+                await loadComplianceQueueSubdashboard();
+            }));
+            box.querySelectorAll('.adm-kyc-reject').forEach((btn) => btn.addEventListener('click', async () => {
+                const remarks = prompt('Reason for rejecting Investor KYC:', 'PAN / Bank mismatch');
+                if (remarks === null) return;
+                await api(`/api/admin/compliance/investor-kyc/${btn.dataset.id}/reject`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remarks })
+                });
+                showToast('Investor KYC rejected.');
+                await loadComplianceQueueSubdashboard();
+            }));
+            box.querySelectorAll('.adm-pitch-approve').forEach((btn) => btn.addEventListener('click', async () => {
+                const remarks = prompt('Pitch profile approval remarks:', 'Section 42 documents verified');
+                if (remarks === null) return;
+                await api(`/api/admin/compliance/pitch-profiles/${btn.dataset.id}/approve`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remarks })
+                });
+                showToast('Casting Pitch Profile approved!');
+                await loadComplianceQueueSubdashboard();
+            }));
+            box.querySelectorAll('.adm-pitch-reject').forEach((btn) => btn.addEventListener('click', async () => {
+                const remarks = prompt('Reason for rejecting Pitch Profile:', 'Missing Registered Valuer Report');
+                if (remarks === null) return;
+                await api(`/api/admin/compliance/pitch-profiles/${btn.dataset.id}/reject`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remarks })
+                });
+                showToast('Casting Pitch Profile rejected.');
+                await loadComplianceQueueSubdashboard();
+            }));
+        } catch (err) {
+            if (box) box.innerHTML = `<div class="ew-panel"><p class="ew-app-meta">${esc(err.message)}</p></div>`;
+        }
+    }
 
     loadLiveOverview();
     loadFundraisingSubdashboard('ALL');
+    loadComplianceQueueSubdashboard();
 })();

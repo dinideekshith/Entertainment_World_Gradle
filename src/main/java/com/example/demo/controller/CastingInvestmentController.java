@@ -184,7 +184,7 @@ public class CastingInvestmentController {
     private CastingCompany requireCastingCompany(HttpServletRequest request, HttpSession session) {
         if (session != null && SessionAuthHelper.ROLE_COMPANY.equals(session.getAttribute(SessionAuthHelper.SESSION_ROLE))) {
             CastingCompany c = authHelper.requirePaidDashboardCompany(session);
-            authHelper.requireCompanyOwner(session);
+            authHelper.requireTeamPermission(session, "INVESTOR_MODULE");
             return c;
         }
         UserAccount castingUser = sessionAuthService.requireUser(request, UserRole.CASTING);

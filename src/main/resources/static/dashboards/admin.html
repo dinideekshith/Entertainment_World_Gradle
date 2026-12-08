@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Super Admin Panel — Entertainment World</title>
+    <title>Super Admin Panel Â— Entertainment World</title>
     <link rel="stylesheet" href="/css/professional-dashboard.css?v=8">
-    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
+    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=6">
 </head>
 <body data-role="ADMIN" data-login="/admin-login.html">
     <!-- Top Header -->
@@ -32,8 +32,9 @@
         </div>
 
         <nav class="ew-topbar-nav" aria-label="Admin quick navigation">
-            <button type="button" class="ew-topbar-link" data-goto-view="overview">Verifications</button>
+            <button type="button" class="ew-topbar-link active" data-goto-view="overview">Verifications</button>
             <button type="button" class="ew-topbar-link" data-goto-view="fundraising-requests">Funding Requests</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="fundraising-compliance">Compliance &amp; KYC</button>
             <button type="button" class="ew-topbar-link" data-goto-view="users">Users</button>
             <button type="button" class="ew-topbar-link" data-goto-view="plans">Revenue</button>
             <button type="button" class="ew-topbar-link" data-goto-view="subscriptions">Subscriptions</button>
@@ -77,9 +78,9 @@
                 <div class="ew-pass-banner">
                     <span class="ew-pass-pill">
                         <span class="ew-plan-dot"></span>
-                        <span>Super Admin Governance • Active</span>
+                        <span>Super Admin Governance Â• Active</span>
                     </span>
-                    <span class="ew-pass-meta">Core Platform Control • Entertainment World</span>
+                    <span class="ew-pass-meta">Core Platform Control Â• Entertainment World</span>
                 </div>
 
                 <div class="ew-hero-card">
@@ -178,7 +179,7 @@
 
                 <div class="ew-section" style="margin-top: 20px;">
                     <div class="ew-section-head">
-                        <h2 class="ew-section-title">All Login Portals — Plans &amp; Revenue</h2>
+                        <h2 class="ew-section-title">All Login Portals Â— Plans &amp; Revenue</h2>
                         <span class="ew-app-meta">5 Active Portals</span>
                     </div>
                     <div id="admin-portal-revenue-grid" class="ew-plans-grid"></div>
@@ -366,6 +367,17 @@
                 <div id="adm-fundraising-box"></div>
             </section>
 
+            <section class="ew-view" data-view-panel="fundraising-compliance">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Fundraising Compliance &amp; KYC</h1>
+                        <p class="ew-page-subtitle">Verify Investor PAN/CIN &amp; Bank Accounts and approve Casting Company Section 42 Pitch Profiles</p>
+                    </div>
+                    <button type="button" id="adm-comp-refresh-btn" class="ew-btn ew-btn-primary ew-btn-sm">Refresh Queue</button>
+                </div>
+                <div id="adm-compliance-box"></div>
+            </section>
+
             <section class="ew-view" data-view-panel="casting-monitor">
                 <div class="ew-panel"><h2 class="ew-section-title">Casting Productions Monitoring</h2><div id="adm-casting-box"></div></div>
             </section>
@@ -462,6 +474,10 @@
                     <span>Fundraising Requests</span>
                     <span id="admin-fundraising-badge" class="ew-nav-badge">0</span>
                 </button>
+                <button type="button" class="ew-nav-item" data-view="fundraising-compliance">
+                    <span>Compliance &amp; KYC</span>
+                    <span id="admin-compliance-badge" class="ew-nav-badge">0</span>
+                </button>
                 <button type="button" class="ew-nav-item" data-view="events-monitor"><span>Events Monitor</span></button>
                 <button type="button" class="ew-nav-item" data-view="casting-monitor"><span>Casting Monitor</span></button>
                 <button type="button" class="ew-nav-item" data-view="brands-monitor"><span>Brands Monitor</span></button>
@@ -553,8 +569,8 @@
 
     <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
-    <script src="/js/admin-dashboard.js?v=2"></script>
-    <script src="/js/admin-monitoring.js?v=2"></script>
+    <script src="/js/admin-dashboard.js?v=3"></script>
+    <script src="/js/admin-monitoring.js?v=3"></script>
     <script src="/js/shared-platform-hub.js?v=24"></script>
   <script src="/js/ai-chatbot.js"></script>
     <script src="/js/ew-unified-rope-bg.js?v=2"></script>

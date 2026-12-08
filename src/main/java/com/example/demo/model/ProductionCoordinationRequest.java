@@ -3,6 +3,7 @@ package com.example.demo.model;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -51,6 +52,9 @@ public class ProductionCoordinationRequest {
     private LocalDate shootingStartDate;
     private LocalDate shootingEndDate;
 
+    @Column(columnDefinition = "TEXT")
+    private String dateRangesJson;
+
     @Column(length = 40)
     private String locationType; // EVENT_OWN_LOCATION, OUR_LAND
 
@@ -69,10 +73,49 @@ public class ProductionCoordinationRequest {
     private String sharedDocumentsJson;
 
     @Column(nullable = false, length = 30)
-    private String status = "PENDING"; // PENDING, ACCEPTED, IN_PROGRESS, REJECTED, COMPLETED
+    private String status = "PENDING"; // PENDING, QUOTED, ACCEPTED, IN_PROGRESS, REJECTED, COMPLETED, CANCELLED
 
     @Column(length = 1000)
     private String managerResponseNote;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal quotedAmount;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal taxAmount;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal grandTotal;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal advanceAmount;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal paidAmount = BigDecimal.ZERO;
+
+    @Column(length = 30)
+    private String quoteStatus = "NONE"; // NONE, SENT, ACCEPTED, ON_HOLD, DECLINED
+
+    @Column(length = 30)
+    private String paymentStatus = "PENDING"; // PENDING, PARTIALLY_PAID, PAID
+
+    @Column(length = 40)
+    private String paymentMethod;
+
+    @Column(length = 120)
+    private String razorpayOrderId;
+
+    @Column(length = 120)
+    private String razorpayPaymentId;
+
+    @Column(length = 1000)
+    private String quoteNotes;
+
+    private LocalDate quoteValidUntil;
+
+    private LocalDateTime quoteSentAt;
+
+    private LocalDateTime advancePaidAt;
 
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -121,6 +164,9 @@ public class ProductionCoordinationRequest {
     public LocalDate getShootingEndDate() { return shootingEndDate; }
     public void setShootingEndDate(LocalDate shootingEndDate) { this.shootingEndDate = shootingEndDate; }
 
+    public String getDateRangesJson() { return dateRangesJson; }
+    public void setDateRangesJson(String dateRangesJson) { this.dateRangesJson = dateRangesJson; }
+
     public String getLocationType() { return locationType; }
     public void setLocationType(String locationType) { this.locationType = locationType; }
 
@@ -144,6 +190,48 @@ public class ProductionCoordinationRequest {
 
     public String getManagerResponseNote() { return managerResponseNote; }
     public void setManagerResponseNote(String managerResponseNote) { this.managerResponseNote = managerResponseNote; }
+
+    public BigDecimal getQuotedAmount() { return quotedAmount; }
+    public void setQuotedAmount(BigDecimal quotedAmount) { this.quotedAmount = quotedAmount; }
+
+    public BigDecimal getTaxAmount() { return taxAmount; }
+    public void setTaxAmount(BigDecimal taxAmount) { this.taxAmount = taxAmount; }
+
+    public BigDecimal getGrandTotal() { return grandTotal; }
+    public void setGrandTotal(BigDecimal grandTotal) { this.grandTotal = grandTotal; }
+
+    public BigDecimal getAdvanceAmount() { return advanceAmount; }
+    public void setAdvanceAmount(BigDecimal advanceAmount) { this.advanceAmount = advanceAmount; }
+
+    public BigDecimal getPaidAmount() { return paidAmount; }
+    public void setPaidAmount(BigDecimal paidAmount) { this.paidAmount = paidAmount; }
+
+    public String getQuoteStatus() { return quoteStatus; }
+    public void setQuoteStatus(String quoteStatus) { this.quoteStatus = quoteStatus; }
+
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+
+    public String getRazorpayOrderId() { return razorpayOrderId; }
+    public void setRazorpayOrderId(String razorpayOrderId) { this.razorpayOrderId = razorpayOrderId; }
+
+    public String getRazorpayPaymentId() { return razorpayPaymentId; }
+    public void setRazorpayPaymentId(String razorpayPaymentId) { this.razorpayPaymentId = razorpayPaymentId; }
+
+    public String getQuoteNotes() { return quoteNotes; }
+    public void setQuoteNotes(String quoteNotes) { this.quoteNotes = quoteNotes; }
+
+    public LocalDate getQuoteValidUntil() { return quoteValidUntil; }
+    public void setQuoteValidUntil(LocalDate quoteValidUntil) { this.quoteValidUntil = quoteValidUntil; }
+
+    public LocalDateTime getQuoteSentAt() { return quoteSentAt; }
+    public void setQuoteSentAt(LocalDateTime quoteSentAt) { this.quoteSentAt = quoteSentAt; }
+
+    public LocalDateTime getAdvancePaidAt() { return advancePaidAt; }
+    public void setAdvancePaidAt(LocalDateTime advancePaidAt) { this.advancePaidAt = advancePaidAt; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

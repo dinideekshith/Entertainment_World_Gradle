@@ -79,6 +79,9 @@ class RazorpayIntegrationTest {
     private EventRepository eventRepository;
 
     @Autowired
+    private in.sp.main.repository.ProductionExpenseRepository productionExpenseRepository;
+
+    @Autowired
     private PasswordService passwordService;
 
     @MockitoBean
@@ -282,6 +285,39 @@ class RazorpayIntegrationTest {
 
         CastingProject fundedProj = castingProjectRepository.findById(proj.getId()).orElseThrow();
         assertEquals(0, fundedProj.getAmountRaised().compareTo(new BigDecimal("25000")));
+
+        // 6b. Casting Company actor/production expense payment via Razorpay (CASTING_EXPENSE)
+        MvcResult expCreate = mockMvc.perform(post("/api/dashboard/ops/expenses")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Artist Fee - Sam\",\"category\":\"ARTIST_FEE\",\"amountInr\":25000,\"paymentMethod\":\"RAZORPAY\",\"paymentStatus\":\"PENDING\",\"projectId\":" + proj.getId() + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentStatus").value("PENDING"))
+                .andReturn();
+        Long expenseId = objectMapper.readTree(expCreate.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult expOrder = mockMvc.perform(post("/api/payments/create-order")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":1,\"currency\":\"INR\",\"receipt\":\"cast_exp_" + expenseId + "\",\"metadata\":{\"moduleType\":\"CASTING_EXPENSE\",\"expenseId\":" + expenseId + "}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value(2500000L))
+                .andExpect(jsonPath("$.referenceId").doesNotExist())
+                .andReturn();
+        String expOrderId = objectMapper.readTree(expOrder.getResponse().getContentAsString()).get("orderId").asText();
+        String expPayId = "pay_exp_" + suffix;
+        mockMvc.perform(post("/api/payments/verify")
+                        .session(castSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razorpay_order_id\":\"" + expOrderId + "\",\"razorpay_payment_id\":\"" + expPayId
+                                + "\",\"razorpay_signature\":\"" + hmacHex(expOrderId + "|" + expPayId, TEST_SECRET) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.fulfillmentResult.paymentStatus").value("PAID"));
+
+        in.sp.main.entity.ProductionExpense paidExp = productionExpenseRepository.findById(expenseId).orElseThrow();
+        assertEquals("PAID", paidExp.getPaymentStatus());
+        assertEquals("RAZORPAY", paidExp.getPaymentMethod());
 
         // 7. Audience paid Event Pass requires Razorpay verification (402 if bypassed) & confirms via /verify
         UserAccount org = new UserAccount("Org Host " + suffix, "org-rzp-" + suffix + "@example.org", "Secret123!", UserRole.EVENT_MANAGEMENT);

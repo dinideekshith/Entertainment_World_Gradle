@@ -343,11 +343,13 @@ class InvestorSubscriptionAndPromotionIntegrationTest {
                         .content("{\"projectId\":" + draftProj.getId()
                                 + ",\"totalProjectBudget\":100000000,\"alreadyRaisedAmount\":10000,\"requiredInvestmentAmount\":50000000,"
                                 + "\"investmentPurpose\":\"land\",\"fundingDeadline\":\"2026-12-11\",\"expectedReturns\":\"15%\","
-                                + "\"pitchDeckUrl\":\"https://example.org/unflagged-deck.pdf\",\"investmentProposal\":\"15%equity\"}"))
+                                + "\"pitchDeckUrl\":\"https://example.org/unflagged-deck.pdf\",\"investmentProposal\":\"15%equity\","
+                                + "\"targetInvestorUserId\":" + investor.getId() + "}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.castingCompanyName").value(studio.getCompanyName()))
                 .andExpect(jsonPath("$.pitchDeckUrl").value("https://example.org/unflagged-deck.pdf"))
+                .andExpect(jsonPath("$.targetInvestorUserId").value(investor.getId()))
                 .andExpect(jsonPath("$.requestCode").isNotEmpty())
                 .andReturn();
         Long newFrId = objectMapper.readTree(frSubmitRes.getResponse().getContentAsString()).get("id").asLong();
@@ -382,12 +384,16 @@ class InvestorSubscriptionAndPromotionIntegrationTest {
                                 + ",\"pitchMessage\":\"Trying to pitch before admin approval\"}"))
                 .andExpect(status().isConflict());
 
-        // Approve the fundraising request as Admin, then verify direct pitch succeeds
+        // Approve the fundraising request as Admin -> project is published AND target investor automatically receives pitch
         mockMvc.perform(post("/api/admin/fundraising-requests/" + newFrId + "/approve").session(admSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"remarks\":\"Approved for investor outreach\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
+
+        mockMvc.perform(get("/api/investor/requests").session(invSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.projectId==" + draftProj.getId() + ")].pitchMessage").value("15%equity"));
 
         mockMvc.perform(post("/api/dashboard/investments/requests").session(castSession)
                         .contentType(MediaType.APPLICATION_JSON)

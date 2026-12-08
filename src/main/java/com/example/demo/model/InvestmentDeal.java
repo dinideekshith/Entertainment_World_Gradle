@@ -82,6 +82,33 @@ public class InvestmentDeal {
     @Column(length = 2000)
     private String notes;
 
+    @Column(name = "pas4_offer_letter_url", length = 500)
+    private String pas4OfferLetterUrl;
+
+    @Column(name = "allotment_deadline_date")
+    private java.time.LocalDate allotmentDeadlineDate;
+
+    @Column(name = "pas3_filing_url", length = 500)
+    private String pas3FilingUrl;
+
+    @Column(name = "share_certificate_url", length = 500)
+    private String shareCertificateUrl;
+
+    @Column(name = "proposed_meeting_date", length = 32)
+    private String proposedMeetingDate;
+
+    @Column(name = "proposed_meeting_time", length = 32)
+    private String proposedMeetingTime;
+
+    @Column(name = "proposed_meeting_link", length = 500)
+    private String proposedMeetingLink;
+
+    @Column(name = "proposed_meeting_status", length = 32)
+    private String proposedMeetingStatus;
+
+    @Column(name = "withdrawal_reason", length = 500)
+    private String withdrawalReason;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -134,6 +161,24 @@ public class InvestmentDeal {
     public void setTermSheetSignedAt(LocalDateTime termSheetSignedAt) { this.termSheetSignedAt = termSheetSignedAt; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
+    public String getPas4OfferLetterUrl() { return pas4OfferLetterUrl; }
+    public void setPas4OfferLetterUrl(String pas4OfferLetterUrl) { this.pas4OfferLetterUrl = pas4OfferLetterUrl; }
+    public java.time.LocalDate getAllotmentDeadlineDate() { return allotmentDeadlineDate; }
+    public void setAllotmentDeadlineDate(java.time.LocalDate allotmentDeadlineDate) { this.allotmentDeadlineDate = allotmentDeadlineDate; }
+    public String getPas3FilingUrl() { return pas3FilingUrl; }
+    public void setPas3FilingUrl(String pas3FilingUrl) { this.pas3FilingUrl = pas3FilingUrl; }
+    public String getShareCertificateUrl() { return shareCertificateUrl; }
+    public void setShareCertificateUrl(String shareCertificateUrl) { this.shareCertificateUrl = shareCertificateUrl; }
+    public String getProposedMeetingDate() { return proposedMeetingDate; }
+    public void setProposedMeetingDate(String proposedMeetingDate) { this.proposedMeetingDate = proposedMeetingDate; }
+    public String getProposedMeetingTime() { return proposedMeetingTime; }
+    public void setProposedMeetingTime(String proposedMeetingTime) { this.proposedMeetingTime = proposedMeetingTime; }
+    public String getProposedMeetingLink() { return proposedMeetingLink; }
+    public void setProposedMeetingLink(String proposedMeetingLink) { this.proposedMeetingLink = proposedMeetingLink; }
+    public String getProposedMeetingStatus() { return proposedMeetingStatus; }
+    public void setProposedMeetingStatus(String proposedMeetingStatus) { this.proposedMeetingStatus = proposedMeetingStatus; }
+    public String getWithdrawalReason() { return withdrawalReason; }
+    public void setWithdrawalReason(String withdrawalReason) { this.withdrawalReason = withdrawalReason; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

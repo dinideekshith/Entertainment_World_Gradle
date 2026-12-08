@@ -53,6 +53,9 @@ public class FundraisingRequest {
     @Column(length = 30)
     private String investmentVisibility = "PUBLIC";
 
+    @Column(name = "target_investor_user_id")
+    private Long targetInvestorUserId;
+
     @Column(nullable = false, length = 30)
     private String status = "PENDING_APPROVAL"; // PENDING_APPROVAL, APPROVED, REJECTED
 
@@ -103,6 +106,9 @@ public class FundraisingRequest {
 
     public String getInvestmentVisibility() { return investmentVisibility; }
     public void setInvestmentVisibility(String investmentVisibility) { this.investmentVisibility = investmentVisibility; }
+
+    public Long getTargetInvestorUserId() { return targetInvestorUserId; }
+    public void setTargetInvestorUserId(Long targetInvestorUserId) { this.targetInvestorUserId = targetInvestorUserId; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

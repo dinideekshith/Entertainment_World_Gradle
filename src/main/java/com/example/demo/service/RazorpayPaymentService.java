@@ -145,6 +145,9 @@ public class RazorpayPaymentService {
         if (referenceId == null) {
             referenceId = parseLong(metadata.get("targetId"));
         }
+        if (referenceId == null) {
+            referenceId = parseLong(metadata.get("expenseId"));
+        }
 
         String currency = nonBlank(str(body.get("currency")), "INR").trim().toUpperCase(Locale.ROOT);
         BigDecimal requestedAmount = parseDecimal(body.get("amount"));
@@ -545,6 +548,19 @@ public class RazorpayPaymentService {
                 }
                 yield requestedAmount;
             }
+            case "CASTING_EXPENSE" -> {
+                CastingCompany company = resolveCastingCompany(payer);
+                Long expenseId = parseLong(metadata.get("expenseId"));
+                if (expenseId == null) expenseId = parseLong(metadata.get("targetId"));
+                if (company != null && expenseId != null) {
+                    ProductionExpense ex = productionExpenseRepository.findByIdAndCompanyId(expenseId, company.getId())
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found."));
+                    if (ex.getAmountInr() != null && ex.getAmountInr().compareTo(BigDecimal.ZERO) > 0) {
+                        yield ex.getAmountInr().setScale(2, RoundingMode.HALF_UP);
+                    }
+                }
+                yield requestedAmount;
+            }
             default -> requestedAmount;
         };
     }
@@ -743,6 +759,7 @@ public class RazorpayPaymentService {
                     Map<String, Object> stageBody = new LinkedHashMap<>();
                     stageBody.put("dealStage", "COMMITTED");
                     stageBody.put("committedAmount", tx.getAmountInr());
+                    stageBody.put("incrementCommitment", Boolean.TRUE);
                     String baseNotes = str(metadata.get("notes"));
                     stageBody.put("notes", (baseNotes.isBlank() ? "" : baseNotes + " | ") + "Razorpay Paid: " + tx.getRazorpayPaymentId());
                     yield investorWorkspaceService.updateDealStage(payer.user(), dealId, stageBody);
@@ -752,6 +769,7 @@ public class RazorpayPaymentService {
                     commitBody.put("commitFunds", true);
                     commitBody.put("dealStage", "COMMITTED");
                     commitBody.put("committedAmount", tx.getAmountInr());
+                    commitBody.put("incrementCommitment", Boolean.TRUE);
                     commitBody.put("agreedTerms", str(metadata.get("agreedTerms")));
                     String baseNotes = str(metadata.get("notes"));
                     commitBody.put("notes", (baseNotes.isBlank() ? "" : baseNotes + " | ") + "Razorpay Paid: " + tx.getRazorpayPaymentId());

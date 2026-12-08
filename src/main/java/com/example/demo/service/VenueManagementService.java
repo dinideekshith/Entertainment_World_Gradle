@@ -2,6 +2,8 @@ package com.example.demo.service;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import com.example.demo.util.DateRangeHelper;
+import com.example.demo.util.DateRangeHelper.DateRange;
 import com.example.demo.util.SimplePdfGenerator;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -399,13 +401,40 @@ public class VenueManagementService {
 
     // ==================== AVAILABILITY CALENDAR ====================
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> getVenueAvailability(Long venueId, LocalDate start, LocalDate end) {
         Venue venue = venueRepository.findById(venueId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venue not found."));
         LocalDate from = start != null ? start : LocalDate.now().withDayOfMonth(1);
-        LocalDate to = end != null ? end : from.plusMonths(2);
-        return availabilityRepository.findByVenueAndAvailabilityDateBetweenOrderByAvailabilityDateAsc(venue, from, to).stream()
-                .map(this::toAvailabilityMap)
+        LocalDate to = end != null ? end : from.plusMonths(3);
+        Map<LocalDate, Map<String, Object>> byDate = new LinkedHashMap<>();
+        for (VenueAvailability a : availabilityRepository.findByVenueAndAvailabilityDateBetweenOrderByAvailabilityDateAsc(venue, from, to)) {
+            byDate.put(a.getAvailabilityDate(), toAvailabilityMap(a));
+        }
+        for (VenueBooking b : bookingRepository.findByVenueOrderByIdDesc(venue)) {
+            String st = b.getStatus() == null ? "" : b.getStatus().toUpperCase(Locale.ROOT);
+            if (!"CONFIRMED".equals(st) && !"IN_PROGRESS".equals(st)) continue;
+            for (DateRange dr : DateRangeHelper.parseJson(b.getDateRangesJson(), b.getEventDate(), b.getEventEndDate())) {
+                LocalDate cur = dr.startDate().isBefore(from) ? from : dr.startDate();
+                LocalDate limit = dr.effectiveEnd().isAfter(to) ? to : dr.effectiveEnd();
+                while (!cur.isAfter(limit)) {
+                    Map<String, Object> existing = byDate.get(cur);
+                    if (existing == null || !"BOOKED".equalsIgnoreCase(String.valueOf(existing.get("status")))) {
+                        Map<String, Object> entry = new LinkedHashMap<>();
+                        entry.put("venueId", venue.getId());
+                        entry.put("date", cur.toString());
+                        entry.put("status", "BOOKED");
+                        entry.put("note", "Booked (" + b.getBookingCode() + ")");
+                        entry.put("bookingId", b.getId());
+                        byDate.put(cur, entry);
+                    }
+                    cur = cur.plusDays(1);
+                }
+            }
+        }
+        return byDate.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue)
                 .toList();
     }
 
@@ -448,14 +477,26 @@ public class VenueManagementService {
         String customerName = str(body.get("customerName"));
         String customerEmail = str(body.get("customerEmail"));
         LocalDate eventDate = parseDate(body.get("eventDate"));
+        LocalDate eventEndDate = parseDate(body.get("eventEndDate"));
+        List<DateRange> ranges;
+        try {
+            ranges = DateRangeHelper.parseFromBody(body.get("dateRanges"), eventDate, eventEndDate);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
+        if (eventDate == null && !ranges.isEmpty()) {
+            eventDate = DateRangeHelper.minStart(ranges, null);
+        }
         if (!isNotBlank(customerName) && requester != null) customerName = requester.getFullName();
         if (!isNotBlank(customerEmail) && requester != null) customerEmail = requester.getEmail();
 
         if (!isNotBlank(customerName) || !isNotBlank(customerEmail) || eventDate == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Customer name, email, and event date are required.");
         }
-        if (eventDate.isBefore(LocalDate.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event date cannot be in the past.");
+        for (DateRange dr : ranges) {
+            if (dr.startDate().isBefore(LocalDate.now())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event date (" + dr.startDate() + ") cannot be in the past.");
+            }
         }
 
         VenueEnquiry enq = new VenueEnquiry();
@@ -470,8 +511,9 @@ public class VenueManagementService {
         enq.setCustomerEmail(customerEmail.trim());
         enq.setCustomerMobile(trimOrNull(str(body.get("customerMobile"))));
         enq.setEventType(strOrDefault(body.get("eventType"), "Event"));
-        enq.setEventDate(eventDate);
-        enq.setEventEndDate(parseDate(body.get("eventEndDate")));
+        enq.setEventDate(DateRangeHelper.minStart(ranges, eventDate));
+        enq.setEventEndDate(!ranges.isEmpty() ? DateRangeHelper.maxEnd(ranges, eventEndDate) : eventEndDate);
+        enq.setDateRangesJson(DateRangeHelper.toJson(ranges));
         enq.setEventTime(trimOrNull(str(body.get("eventTime"))));
         enq.setMeetingScheduledAt(parseDateTime(body.get("meetingScheduledAt")));
         enq.setMeetingLinkOrPlace(trimOrNull(str(body.get("meetingLinkOrPlace"))));
@@ -1212,24 +1254,31 @@ public class VenueManagementService {
     }
 
     private void syncAvailabilityWithBooking(VenueBooking b) {
-        VenueAvailability avail = availabilityRepository.findByVenueAndAvailabilityDate(b.getVenue(), b.getEventDate())
-                .orElseGet(VenueAvailability::new);
-        avail.setVenue(b.getVenue());
-        avail.setAvailabilityDate(b.getEventDate());
-        avail.setBookingId(b.getId());
-        avail.setUpdatedAt(LocalDateTime.now());
-        if ("CONFIRMED".equals(b.getStatus())) {
-            avail.setStatus("BOOKED");
-            avail.setNote("Confirmed: " + b.getBookingCode() + " (" + b.getCustomerName() + ")");
-        } else if ("PENDING".equals(b.getStatus())) {
-            avail.setStatus("PENDING");
-            avail.setNote("Pending: " + b.getBookingCode());
-        } else {
-            avail.setStatus("AVAILABLE");
-            avail.setBookingId(null);
-            avail.setNote("Released from " + b.getBookingCode());
+        for (DateRange dr : DateRangeHelper.parseJson(b.getDateRangesJson(), b.getEventDate(), b.getEventEndDate())) {
+            LocalDate cur = dr.startDate();
+            LocalDate end = dr.effectiveEnd();
+            while (!cur.isAfter(end)) {
+                VenueAvailability avail = availabilityRepository.findByVenueAndAvailabilityDate(b.getVenue(), cur)
+                        .orElseGet(VenueAvailability::new);
+                avail.setVenue(b.getVenue());
+                avail.setAvailabilityDate(cur);
+                avail.setBookingId(b.getId());
+                avail.setUpdatedAt(LocalDateTime.now());
+                if ("CONFIRMED".equals(b.getStatus())) {
+                    avail.setStatus("BOOKED");
+                    avail.setNote("Confirmed: " + b.getBookingCode() + " (" + b.getCustomerName() + ")");
+                } else if ("PENDING".equals(b.getStatus())) {
+                    avail.setStatus("PENDING");
+                    avail.setNote("Pending: " + b.getBookingCode());
+                } else {
+                    avail.setStatus("AVAILABLE");
+                    avail.setBookingId(null);
+                    avail.setNote("Released from " + b.getBookingCode());
+                }
+                availabilityRepository.save(avail);
+                cur = cur.plusDays(1);
+            }
         }
-        availabilityRepository.save(avail);
     }
 
     private VenueBooking createPendingBookingFromEnquiry(VenueEnquiry enq) {
@@ -1246,6 +1295,8 @@ public class VenueManagementService {
         b.setCustomerMobile(enq.getCustomerMobile());
         b.setEventType(enq.getEventType());
         b.setEventDate(enq.getEventDate());
+        b.setEventEndDate(enq.getEventEndDate());
+        b.setDateRangesJson(enq.getDateRangesJson());
         b.setGuestCount(enq.getGuestCount());
         b.setTotalAmount(enq.getBudget() != null ? enq.getBudget() : enq.getVenue().getPricePerDay());
         b.setStatus("PENDING");
@@ -1268,6 +1319,8 @@ public class VenueManagementService {
             b.setEventId(q.getEnquiry().getEventId());
             b.setEventName(q.getEnquiry().getEventName());
             b.setEventTime(q.getEnquiry().getEventTime());
+            b.setEventEndDate(q.getEnquiry().getEventEndDate());
+            b.setDateRangesJson(q.getEnquiry().getDateRangesJson());
         }
         b.setCustomerName(q.getCustomerName());
         b.setCustomerEmail(q.getCustomerEmail());
@@ -1576,6 +1629,9 @@ public class VenueManagementService {
         m.put("eventType", e.getEventType());
         m.put("eventDate", e.getEventDate().toString());
         m.put("eventEndDate", e.getEventEndDate() != null ? e.getEventEndDate().toString() : null);
+        List<DateRange> enqRanges = DateRangeHelper.parseJson(e.getDateRangesJson(), e.getEventDate(), e.getEventEndDate());
+        m.put("dateRanges", DateRangeHelper.toMapList(enqRanges));
+        m.put("dateRangesSummary", DateRangeHelper.formatSummary(enqRanges));
         m.put("eventTime", e.getEventTime());
         m.put("meetingScheduledAt", e.getMeetingScheduledAt() != null ? e.getMeetingScheduledAt().toString() : null);
         m.put("meetingLinkOrPlace", e.getMeetingLinkOrPlace());
@@ -1639,6 +1695,10 @@ public class VenueManagementService {
         m.put("eventName", b.getEventName());
         m.put("eventTime", b.getEventTime());
         m.put("eventDate", b.getEventDate().toString());
+        m.put("eventEndDate", b.getEventEndDate() != null ? b.getEventEndDate().toString() : null);
+        List<DateRange> bkRanges = DateRangeHelper.parseJson(b.getDateRangesJson(), b.getEventDate(), b.getEventEndDate());
+        m.put("dateRanges", DateRangeHelper.toMapList(bkRanges));
+        m.put("dateRangesSummary", DateRangeHelper.formatSummary(bkRanges));
         m.put("guestCount", b.getGuestCount());
         m.put("totalAmount", b.getTotalAmount());
         m.put("advancePaid", b.getAdvancePaid());

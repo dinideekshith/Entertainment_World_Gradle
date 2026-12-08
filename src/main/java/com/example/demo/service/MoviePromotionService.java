@@ -107,13 +107,13 @@ public class MoviePromotionService {
             merged.add(toInfluencerCardMap(u, t));
         }
 
-        // 2. TalentProfile creators (e.g. Lifestyle/Fashion/Movie Creators or synced Influencer/Actor profiles)
+        // 2. Linked TalentProfile creators (skip unlinked legacy demo seeds without accountEmail)
         for (TalentProfile t : talentRepo.findAll()) {
             String email = normalizeEmail(t.getAccountEmail());
-            if (!email.isBlank() && seenEmails.contains(email)) continue;
-            UserAccount u = email.isBlank() ? null : userByEmail.get(email);
+            if (email.isBlank() || seenEmails.contains(email)) continue;
+            UserAccount u = userByEmail.get(email);
             if (u != null && u.isSuspended()) continue;
-            if (!email.isBlank()) seenEmails.add(email);
+            seenEmails.add(email);
             merged.add(toInfluencerCardMap(u, t));
         }
 

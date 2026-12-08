@@ -2,6 +2,8 @@ package com.example.demo.service;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import com.example.demo.util.DateRangeHelper;
+import com.example.demo.util.DateRangeHelper.DateRange;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
 import in.sp.main.repository.CastingCompanyRepository;
@@ -305,6 +307,35 @@ public class CastingCoordinationService {
     }
 
     @Transactional
+    public List<Map<String, Object>> getHostedEventAvailability(Long eventId, LocalDate start, LocalDate end) {
+        autoCompleteExpiredCoordinationRequests();
+        Event ev = eventRepo.findById(eventId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hosted event not found."));
+        LocalDate from = start != null ? start : LocalDate.now().withDayOfMonth(1);
+        LocalDate to = end != null ? end : from.plusMonths(3);
+        Map<LocalDate, Map<String, Object>> byDate = new LinkedHashMap<>();
+        List<ProductionCoordinationRequest> active = coordRepo.findByHostedEventIdAndStatusIn(ev.getId(), ACTIVE_BOOKED_STATUSES);
+        for (ProductionCoordinationRequest r : active) {
+            for (DateRange dr : extractRequestRanges(r)) {
+                LocalDate cur = dr.startDate().isBefore(from) ? from : dr.startDate();
+                LocalDate limit = dr.effectiveEnd().isAfter(to) ? to : dr.effectiveEnd();
+                while (!cur.isAfter(limit)) {
+                    byDate.put(cur, Map.of(
+                            "date", cur.toString(),
+                            "status", "BOOKED",
+                            "note", "Booked (" + r.getRequestCode() + ")"
+                    ));
+                    cur = cur.plusDays(1);
+                }
+            }
+        }
+        return byDate.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue)
+                .toList();
+    }
+
+    @Transactional
     public Map<String, Object> createEventCoordinationRequest(CastingCompany company, Map<String, Object> body) {
         autoCompleteExpiredCoordinationRequests();
         Long projectId = parseLong(body.get("projectId"));
@@ -393,15 +424,28 @@ public class CastingCoordinationService {
         req.setMeetingLinkOrPlace(str(body.get("meetingLinkOrPlace")));
 
         String startStr = str(body.get("shootingStartDate"));
-        req.setShootingStartDate(!startStr.isBlank() ? LocalDate.parse(startStr)
-                : (hostedEvent != null && hostedEvent.getEventDate() != null ? hostedEvent.getEventDate() : project.getShootingStartDate()));
+        LocalDate fallbackStart = !startStr.isBlank() ? LocalDate.parse(startStr)
+                : (hostedEvent != null && hostedEvent.getEventDate() != null ? hostedEvent.getEventDate() : project.getShootingStartDate());
         String endStr = str(body.get("shootingEndDate"));
-        req.setShootingEndDate(!endStr.isBlank() ? LocalDate.parse(endStr) : project.getShootingEndDate());
-        if (req.getShootingStartDate() != null && req.getShootingEndDate() != null
-                && req.getShootingEndDate().isBefore(req.getShootingStartDate())) {
+        LocalDate fallbackEnd = !endStr.isBlank() ? LocalDate.parse(endStr) : project.getShootingEndDate();
+        if (fallbackStart != null && fallbackEnd != null && fallbackEnd.isBefore(fallbackStart)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shooting End Date cannot be before Shooting Start Date.");
         }
-        ensureHostedEventSlotAvailable(hostedEvent, resolveEffectiveStartDate(req), resolveEffectiveEndDate(req), null);
+        List<DateRange> requestedRanges;
+        try {
+            requestedRanges = DateRangeHelper.parseFromBody(body.get("dateRanges"), fallbackStart, fallbackEnd);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
+        if (!requestedRanges.isEmpty()) {
+            req.setDateRangesJson(DateRangeHelper.toJson(requestedRanges));
+            req.setShootingStartDate(DateRangeHelper.minStart(requestedRanges, fallbackStart));
+            req.setShootingEndDate(DateRangeHelper.maxEnd(requestedRanges, fallbackEnd));
+        } else {
+            req.setShootingStartDate(fallbackStart);
+            req.setShootingEndDate(fallbackEnd);
+        }
+        ensureHostedEventSlotAvailable(hostedEvent, extractRequestRanges(req), null);
         String meetStr = str(body.get("meetingScheduledAt"));
         if (!meetStr.isBlank()) {
             req.setMeetingScheduledAt(LocalDateTime.parse(meetStr));
@@ -456,13 +500,29 @@ public class CastingCoordinationService {
         ProductionCoordinationRequest req = coordRepo.findByIdAndCompanyId(requestId, company.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coordination request not found."));
         String nextStatus = str(body.get("status")).toUpperCase(Locale.ROOT);
-        if (notBlank(nextStatus) && Set.of("PENDING", "ACCEPTED", "IN_PROGRESS", "REJECTED", "COMPLETED", "CANCELLED").contains(nextStatus)) {
+        if (notBlank(nextStatus) && Set.of("PENDING", "QUOTED", "ACCEPTED", "IN_PROGRESS", "REJECTED", "COMPLETED", "CANCELLED").contains(nextStatus)) {
+            if ("ACCEPTED".equals(nextStatus) && !hasPaidRequiredAdvance(req)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Advance payment is required before accepting this coordination request.");
+            }
             if (ACTIVE_BOOKED_STATUSES.contains(nextStatus)) {
-                ensureHostedEventSlotAvailable(req.getHostedEvent(), resolveEffectiveStartDate(req), resolveEffectiveEndDate(req), req.getId());
+                ensureHostedEventSlotAvailable(req.getHostedEvent(), extractRequestRanges(req), req.getId());
                 if ("ACCEPTED".equals(nextStatus) && req.getAcceptedAt() == null) {
                     req.setAcceptedAt(LocalDateTime.now());
                 }
             } else if ("COMPLETED".equals(nextStatus) && !"COMPLETED".equalsIgnoreCase(req.getStatus())) {
+                String curStatus = req.getStatus() == null ? "PENDING" : req.getStatus().toUpperCase(Locale.ROOT);
+                if (!Set.of("ACCEPTED", "IN_PROGRESS").contains(curStatus)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Coordination request must be accepted before marking it completed.");
+                }
+                BigDecimal total = req.getGrandTotal() != null ? req.getGrandTotal() : BigDecimal.ZERO;
+                BigDecimal paid = req.getPaidAmount() != null ? req.getPaidAmount() : BigDecimal.ZERO;
+                if (total.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(total) < 0) {
+                    BigDecimal remaining = total.subtract(paid);
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Full balance payment (₹" + remaining.toPlainString() + " remaining) is required before marking this request as COMPLETED.");
+                }
                 req.setCompletedAt(LocalDateTime.now());
                 req.setAutoCompleted(Boolean.FALSE);
             }
@@ -510,12 +570,16 @@ public class CastingCoordinationService {
             case "CANCEL", "CANCELLED" -> "CANCELLED";
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported action: " + action);
         };
+        if ("ACCEPTED".equals(nextStatus) && !hasPaidRequiredAdvance(req)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "You cannot accept directly without sending a quote and receiving advance payment. Use 'Send Quote' first; once the Casting Company pays the advance, the request will be accepted automatically.");
+        }
         if ("COMPLETED".equals(nextStatus) && "COMPLETED".equalsIgnoreCase(req.getStatus())) {
             return toCoordMap(req);
         }
         if ("CANCELLED".equals(nextStatus)) {
             String curStatus = req.getStatus() == null ? "" : req.getStatus().toUpperCase(Locale.ROOT);
-            if (!Set.of("PENDING", "ACCEPTED", "IN_PROGRESS").contains(curStatus)) {
+            if (!Set.of("PENDING", "QUOTED", "ACCEPTED", "IN_PROGRESS").contains(curStatus)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel request with status " + req.getStatus() + ".");
             }
             LocalDateTime windowStart = resolveCancelWindowStart(req);
@@ -525,17 +589,20 @@ public class CastingCoordinationService {
             }
         }
         if (ACTIVE_BOOKED_STATUSES.contains(nextStatus)) {
-            ensureHostedEventSlotAvailable(req.getHostedEvent(), resolveEffectiveStartDate(req), resolveEffectiveEndDate(req), req.getId());
+            ensureHostedEventSlotAvailable(req.getHostedEvent(), extractRequestRanges(req), req.getId());
         }
         if ("ACCEPTED".equals(nextStatus) && req.getAcceptedAt() == null) {
             req.setAcceptedAt(LocalDateTime.now());
         }
         if ("COMPLETED".equals(nextStatus)) {
-            if (!Set.of("PENDING", "ACCEPTED", "IN_PROGRESS").contains(req.getStatus() == null ? "" : req.getStatus().toUpperCase(Locale.ROOT))) {
+            if (!Set.of("PENDING", "QUOTED", "ACCEPTED", "IN_PROGRESS").contains(req.getStatus() == null ? "" : req.getStatus().toUpperCase(Locale.ROOT))) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot mark request with status " + req.getStatus() + " as COMPLETED.");
             }
             req.setCompletedAt(LocalDateTime.now());
             req.setAutoCompleted(Boolean.FALSE);
+        }
+        if ("REJECTED".equals(nextStatus) && notBlank(req.getQuoteStatus()) && !"NONE".equalsIgnoreCase(req.getQuoteStatus())) {
+            req.setQuoteStatus("DECLINED");
         }
         req.setStatus(nextStatus);
         if (body.containsKey("note") || body.containsKey("managerResponseNote") || body.containsKey("responseNote")) {
@@ -555,6 +622,197 @@ public class CastingCoordinationService {
                 "Event Coordination " + nextStatus,
                 notifMsg);
         return toCoordMap(saved);
+    }
+
+    @Transactional
+    public Map<String, Object> sendEventQuoteAsOrganizer(UserAccount organizer, Long requestId, Map<String, Object> body) {
+        autoCompleteExpiredCoordinationRequests();
+        ProductionCoordinationRequest req = coordRepo.findByIdAndEventManagerId(requestId, organizer.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coordination request not found."));
+        String curStatus = req.getStatus() == null ? "PENDING" : req.getStatus().toUpperCase(Locale.ROOT);
+        if (!Set.of("PENDING", "QUOTED", "ON_HOLD").contains(curStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cannot send quote for request with status " + req.getStatus() + ".");
+        }
+
+        BigDecimal baseAmount = parseDecimal(body.get("quotedAmount"),
+                parseDecimal(body.get("unitPrice"), parseDecimal(body.get("amount"), null)));
+        if (baseAmount == null || baseAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quoted amount must be greater than zero.");
+        }
+        BigDecimal tax = parseDecimal(body.get("taxAmount"), BigDecimal.ZERO).max(BigDecimal.ZERO);
+        BigDecimal grandTotal = baseAmount.add(tax);
+        BigDecimal advance = parseDecimal(body.get("advanceAmount"), null);
+        if (advance == null || advance.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Advance payment amount must be greater than zero.");
+        }
+        if (advance.compareTo(grandTotal) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Advance payment (₹" + advance + ") cannot exceed Grand Total (₹" + grandTotal + ").");
+        }
+
+        ensureHostedEventSlotAvailable(req.getHostedEvent(), extractRequestRanges(req), req.getId());
+
+        String validStr = str(body.get("validUntil"));
+        LocalDate validUntil = notBlank(validStr) ? LocalDate.parse(validStr) : LocalDate.now().plusDays(7);
+        String quoteNotes = nonBlank(str(body.get("notes")),
+                nonBlank(str(body.get("quoteNotes")), str(body.get("responseNote"))));
+
+        if (body.containsKey("location") && notBlank(str(body.get("location")))) {
+            String loc = str(body.get("location"));
+            req.setLocation(loc.length() > 180 ? loc.substring(0, 180) : loc);
+        }
+        String meetStr = str(body.get("meetingScheduledAt"));
+        if (!meetStr.isBlank()) {
+            req.setMeetingScheduledAt(LocalDateTime.parse(meetStr));
+        }
+        if (body.containsKey("meetingLinkOrPlace") && notBlank(str(body.get("meetingLinkOrPlace")))) {
+            req.setMeetingLinkOrPlace(str(body.get("meetingLinkOrPlace")));
+        }
+
+        req.setQuotedAmount(baseAmount);
+        req.setTaxAmount(tax);
+        req.setGrandTotal(grandTotal);
+        req.setAdvanceAmount(advance);
+        if (req.getPaidAmount() == null) {
+            req.setPaidAmount(BigDecimal.ZERO);
+        }
+        req.setQuoteStatus("SENT");
+        req.setPaymentStatus("PENDING");
+        req.setQuoteNotes(quoteNotes);
+        if (notBlank(quoteNotes)) {
+            req.setManagerResponseNote(quoteNotes);
+        }
+        req.setQuoteValidUntil(validUntil);
+        req.setQuoteSentAt(LocalDateTime.now());
+        req.setStatus("QUOTED");
+        req.setUpdatedAt(LocalDateTime.now());
+        ProductionCoordinationRequest saved = coordRepo.save(req);
+
+        String orgLabel = nonBlank(organizer.getOrganizationName(), organizer.getFullName());
+        companyNotificationService.notifyCompany(saved.getCompany().getId(), saved.getCompany().getCompanyEmail(),
+                "Event Quotation Received: " + saved.getRequestCode(),
+                orgLabel + " sent a quotation of ₹" + grandTotal.toPlainString()
+                        + " (Advance Required: ₹" + advance.toPlainString() + ") for '"
+                        + saved.getTitle() + "'. Pay the advance to accept and confirm booking.");
+        return toCoordMap(saved);
+    }
+
+    @Transactional
+    public Map<String, Object> payEventRequestAdvanceAsCompany(CastingCompany company, Long requestId, Map<String, Object> body) {
+        autoCompleteExpiredCoordinationRequests();
+        ProductionCoordinationRequest req = coordRepo.findByIdAndCompanyId(requestId, company.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coordination request not found."));
+        String curStatus = req.getStatus() == null ? "PENDING" : req.getStatus().toUpperCase(Locale.ROOT);
+        if (Set.of("REJECTED", "CANCELLED").contains(curStatus)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot pay for coordination request with status " + req.getStatus() + ".");
+        }
+        if (req.getQuoteSentAt() == null || req.getGrandTotal() == null || req.getGrandTotal().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Event Manager has not sent a quotation yet.");
+        }
+
+        BigDecimal payNow = parseDecimal(body.get("advancePaidAmount"),
+                parseDecimal(body.get("paidAmount"), parseDecimal(body.get("amount"), BigDecimal.ZERO)));
+        if (payNow == null || payNow.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment amount must be greater than zero.");
+        }
+
+        BigDecimal alreadyPaid = req.getPaidAmount() != null ? req.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal cumulativePaid = alreadyPaid.add(payNow);
+        if (cumulativePaid.compareTo(req.getGrandTotal()) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Total paid amount cannot exceed Grand Total (₹" + req.getGrandTotal() + ").");
+        }
+
+        BigDecimal requiredAdvance = req.getAdvanceAmount() != null ? req.getAdvanceAmount() : BigDecimal.ZERO;
+        boolean newlyAccepted = !"ACCEPTED".equals(curStatus) && !"IN_PROGRESS".equals(curStatus) && !"COMPLETED".equals(curStatus);
+        if (newlyAccepted) {
+            if (cumulativePaid.compareTo(requiredAdvance) < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Minimum advance payment of ₹" + requiredAdvance + " is required to accept this request.");
+            }
+            ensureHostedEventSlotAvailable(req.getHostedEvent(), extractRequestRanges(req), req.getId());
+            req.setStatus("ACCEPTED");
+            req.setQuoteStatus("ACCEPTED");
+            if (req.getAcceptedAt() == null) {
+                req.setAcceptedAt(LocalDateTime.now());
+            }
+            if (req.getAdvancePaidAt() == null) {
+                req.setAdvancePaidAt(LocalDateTime.now());
+            }
+        }
+
+        String paymentMethod = nonBlank(str(body.get("paymentMethod")), "RAZORPAY").toUpperCase(Locale.ROOT);
+        String rzpPaymentId = str(body.get("razorpayPaymentId"));
+        String rzpOrderId = str(body.get("razorpayOrderId"));
+        String note = str(body.get("note"));
+
+        String payStatus = cumulativePaid.compareTo(req.getGrandTotal()) >= 0
+                ? "PAID"
+                : "PARTIALLY_PAID";
+
+        req.setPaidAmount(cumulativePaid);
+        req.setPaymentStatus(payStatus);
+        req.setPaymentMethod(paymentMethod);
+        if (notBlank(rzpPaymentId)) req.setRazorpayPaymentId(rzpPaymentId);
+        if (notBlank(rzpOrderId)) req.setRazorpayOrderId(rzpOrderId);
+        req.setUpdatedAt(LocalDateTime.now());
+        ProductionCoordinationRequest saved = coordRepo.save(req);
+
+        UserAccount castingUser = resolveCastingUserAccount(company);
+        List<Map<String, Object>> existingPayRecs = platformPaymentService.listForUser(castingUser, "EVENT_COORDINATION", saved.getId());
+        String desc = "Event coordination " + saved.getRequestCode()
+                + (notBlank(rzpPaymentId) ? " [Razorpay: " + rzpPaymentId + "]" : "")
+                + (notBlank(note) ? " — " + note : "");
+        if (existingPayRecs.isEmpty()) {
+            Map<String, Object> payBody = new LinkedHashMap<>();
+            payBody.put("relatedModule", "EVENT_COORDINATION");
+            payBody.put("relatedRecordId", saved.getId());
+            payBody.put("payerId", castingUser.getId());
+            payBody.put("receiverId", saved.getEventManager().getId());
+            payBody.put("totalAmount", saved.getGrandTotal());
+            payBody.put("advanceAmount", requiredAdvance);
+            payBody.put("paidAmount", cumulativePaid);
+            payBody.put("paymentMethod", paymentMethod);
+            payBody.put("paymentStatus", payStatus);
+            payBody.put("description", desc.length() > 500 ? desc.substring(0, 500) : desc);
+            platformPaymentService.createRecord(castingUser, payBody);
+        } else {
+            Long recId = parseLong(existingPayRecs.get(0).get("id"));
+            if (recId != null) {
+                Map<String, Object> updBody = new LinkedHashMap<>();
+                updBody.put("paidAmount", cumulativePaid);
+                updBody.put("paymentMethod", paymentMethod);
+                updBody.put("paymentStatus", payStatus);
+                updBody.put("description", desc.length() > 500 ? desc.substring(0, 500) : desc);
+                platformPaymentService.updatePaymentStatus(castingUser, recId, updBody);
+            }
+        }
+
+        vendorNotificationRepo.save(new VendorNotification(
+                saved.getEventManager(),
+                newlyAccepted ? "Advance Paid & Request Accepted: " + saved.getRequestCode() : "Balance Payment Received: " + saved.getRequestCode(),
+                company.getCompanyName() + " paid ₹" + payNow.toPlainString() + " via " + paymentMethod
+                        + " (Total Paid: ₹" + cumulativePaid.toPlainString() + " / ₹" + saved.getGrandTotal().toPlainString() + ")."
+                        + (newlyAccepted ? " Request is now ACCEPTED." : ""),
+                "CASTING_COORDINATION_PAYMENT",
+                saved.getId()
+        ));
+        companyNotificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
+                newlyAccepted ? "Advance Paid & Event Request Accepted: " + saved.getRequestCode() : "Event Payment Recorded: " + saved.getRequestCode(),
+                "Paid ₹" + payNow.toPlainString() + " to " + nonBlank(saved.getEventManager().getOrganizationName(), saved.getEventManager().getFullName())
+                        + " for " + saved.getRequestCode() + ". Status: " + saved.getStatus() + ".");
+
+        return toCoordMap(saved);
+    }
+
+    private boolean hasPaidRequiredAdvance(ProductionCoordinationRequest req) {
+        if (req == null || req.getQuoteSentAt() == null) return false;
+        BigDecimal paid = req.getPaidAmount() != null ? req.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal adv = req.getAdvanceAmount() != null ? req.getAdvanceAmount() : BigDecimal.ZERO;
+        return paid.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(adv) >= 0;
     }
 
     @Transactional
@@ -716,6 +974,11 @@ public class CastingCoordinationService {
             }
         }
         return out;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getServiceVendorAvailability(Long vendorUserId, LocalDate start, LocalDate end) {
+        return categoryVendorService.getVendorAvailabilityForPublic(vendorUserId, start, end);
     }
 
     @Transactional
@@ -1300,18 +1563,24 @@ public class CastingCoordinationService {
         return !e1.isBefore(s2) && !e2.isBefore(s1);
     }
 
-    private void ensureHostedEventSlotAvailable(Event hostedEvent, LocalDate start, LocalDate end, Long excludeRequestId) {
-        if (hostedEvent == null || start == null) return;
-        LocalDate effEnd = end != null ? end : start;
+    private List<DateRange> extractRequestRanges(ProductionCoordinationRequest r) {
+        return DateRangeHelper.parseJson(r.getDateRangesJson(), resolveEffectiveStartDate(r), resolveEffectiveEndDate(r));
+    }
+
+    private void ensureHostedEventSlotAvailable(Event hostedEvent, List<DateRange> requestedRanges, Long excludeRequestId) {
+        if (hostedEvent == null || requestedRanges == null || requestedRanges.isEmpty()) return;
         List<ProductionCoordinationRequest> active = coordRepo.findByHostedEventIdAndStatusIn(hostedEvent.getId(), ACTIVE_BOOKED_STATUSES);
         for (ProductionCoordinationRequest other : active) {
             if (excludeRequestId != null && excludeRequestId.equals(other.getId())) continue;
-            LocalDate oStart = resolveEffectiveStartDate(other);
-            LocalDate oEnd = resolveEffectiveEndDate(other);
-            if (datesOverlap(start, effEnd, oStart, oEnd)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "This venue/event slot is already booked from " + oStart + " to " + oEnd
-                                + " (" + other.getRequestCode() + "). Choose different dates or wait until the active booking is marked Completed.");
+            List<DateRange> otherRanges = extractRequestRanges(other);
+            for (DateRange reqDr : requestedRanges) {
+                for (DateRange oDr : otherRanges) {
+                    if (DateRangeHelper.rangesOverlap(reqDr, oDr)) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                "This venue/event slot is already booked from " + oDr.startDate() + " to " + oDr.effectiveEnd()
+                                        + " (" + other.getRequestCode() + "). Choose different dates or wait until the active booking is marked Completed.");
+                    }
+                }
             }
         }
     }
@@ -1322,16 +1591,15 @@ public class CastingCoordinationService {
         Map<Long, List<Map<String, Object>>> map = new HashMap<>();
         for (ProductionCoordinationRequest r : active) {
             if (r.getHostedEvent() == null) continue;
-            LocalDate s = resolveEffectiveStartDate(r);
-            LocalDate e = resolveEffectiveEndDate(r);
-            if (s == null || e == null) continue;
-            Map<String, Object> slot = new LinkedHashMap<>();
-            slot.put("id", r.getId());
-            slot.put("requestCode", r.getRequestCode());
-            slot.put("startDate", s.toString());
-            slot.put("endDate", e.toString());
-            slot.put("status", r.getStatus());
-            map.computeIfAbsent(r.getHostedEvent().getId(), k -> new ArrayList<>()).add(slot);
+            for (DateRange dr : extractRequestRanges(r)) {
+                Map<String, Object> slot = new LinkedHashMap<>();
+                slot.put("id", r.getId());
+                slot.put("requestCode", r.getRequestCode());
+                slot.put("startDate", dr.startDate().toString());
+                slot.put("endDate", dr.effectiveEnd().toString());
+                slot.put("status", r.getStatus());
+                map.computeIfAbsent(r.getHostedEvent().getId(), k -> new ArrayList<>()).add(slot);
+            }
         }
         return map;
     }
@@ -1365,6 +1633,9 @@ public class CastingCoordinationService {
         out.put("requirements", nonBlank(r.getRequirements(), ""));
         out.put("shootingStartDate", r.getShootingStartDate() != null ? r.getShootingStartDate().toString() : "");
         out.put("shootingEndDate", r.getShootingEndDate() != null ? r.getShootingEndDate().toString() : "");
+        List<DateRange> coordRanges = extractRequestRanges(r);
+        out.put("dateRanges", DateRangeHelper.toMapList(coordRanges));
+        out.put("shootingDatesSummary", DateRangeHelper.formatSummary(coordRanges));
         LocalDate effEnd = resolveEffectiveEndDate(r);
         out.put("effectiveEndDate", effEnd != null ? effEnd.toString() : "");
         out.put("locationType", nonBlank(r.getLocationType(), ""));
@@ -1375,6 +1646,27 @@ public class CastingCoordinationService {
         out.put("sharedDocuments", mediaJsonHelper.parsePhotos(r.getSharedDocumentsJson()));
         out.put("status", r.getStatus());
         out.put("managerResponseNote", nonBlank(r.getManagerResponseNote(), ""));
+        BigDecimal qAmt = r.getQuotedAmount() != null ? r.getQuotedAmount() : BigDecimal.ZERO;
+        BigDecimal tAmt = r.getTaxAmount() != null ? r.getTaxAmount() : BigDecimal.ZERO;
+        BigDecimal gTotal = r.getGrandTotal() != null ? r.getGrandTotal() : qAmt.add(tAmt);
+        BigDecimal advAmt = r.getAdvanceAmount() != null ? r.getAdvanceAmount() : BigDecimal.ZERO;
+        BigDecimal paidAmt = r.getPaidAmount() != null ? r.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal balAmt = gTotal.subtract(paidAmt).max(BigDecimal.ZERO);
+        out.put("quotedAmount", qAmt);
+        out.put("taxAmount", tAmt);
+        out.put("grandTotal", gTotal);
+        out.put("advanceAmount", advAmt);
+        out.put("paidAmount", paidAmt);
+        out.put("balanceAmount", balAmt);
+        out.put("quoteStatus", nonBlank(r.getQuoteStatus(), "NONE"));
+        out.put("paymentStatus", nonBlank(r.getPaymentStatus(), "PENDING"));
+        out.put("paymentMethod", nonBlank(r.getPaymentMethod(), ""));
+        out.put("razorpayOrderId", nonBlank(r.getRazorpayOrderId(), ""));
+        out.put("razorpayPaymentId", nonBlank(r.getRazorpayPaymentId(), ""));
+        out.put("quoteNotes", nonBlank(r.getQuoteNotes(), ""));
+        out.put("quoteValidUntil", r.getQuoteValidUntil() != null ? r.getQuoteValidUntil().toString() : "");
+        out.put("quoteSentAt", r.getQuoteSentAt() != null ? r.getQuoteSentAt().toString() : "");
+        out.put("advancePaidAt", r.getAdvancePaidAt() != null ? r.getAdvancePaidAt().toString() : "");
         out.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : "");
         out.put("acceptedAt", r.getAcceptedAt() != null ? r.getAcceptedAt().toString() : "");
         out.put("completedAt", r.getCompletedAt() != null ? r.getCompletedAt().toString() : "");
@@ -1383,7 +1675,7 @@ public class CastingCoordinationService {
         LocalDateTime windowStart = resolveCancelWindowStart(r);
         LocalDateTime cancelDeadline = windowStart != null ? windowStart.plusHours(CANCEL_WINDOW_HOURS) : null;
         String st = r.getStatus() == null ? "" : r.getStatus().toUpperCase(Locale.ROOT);
-        boolean canCancel = Set.of("PENDING", "ACCEPTED", "IN_PROGRESS").contains(st)
+        boolean canCancel = Set.of("PENDING", "QUOTED", "ACCEPTED", "IN_PROGRESS").contains(st)
                 && (cancelDeadline == null || !LocalDateTime.now().isAfter(cancelDeadline));
         out.put("cancelDeadline", cancelDeadline != null ? cancelDeadline.toString() : "");
         out.put("canCancel", canCancel);
@@ -1409,5 +1701,14 @@ public class CastingCoordinationService {
     private static Long parseLong(Object o) {
         try { return o == null || String.valueOf(o).isBlank() ? null : Long.valueOf(String.valueOf(o).trim()); }
         catch (NumberFormatException ex) { return null; }
+    }
+    private static BigDecimal parseDecimal(Object o, BigDecimal fb) {
+        try {
+            if (o == null) return fb;
+            String s = String.valueOf(o).trim();
+            return s.isBlank() ? fb : new BigDecimal(s);
+        } catch (NumberFormatException ex) {
+            return fb;
+        }
     }
 }
