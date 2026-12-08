@@ -44,17 +44,17 @@ public class CategoryVendorController {
     }
 
     @GetMapping("/logo/{fileName}")
-    public ResponseEntity<Resource> getLogo(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> getLogo(@PathVariable("fileName") String fileName) throws IOException {
         return serveFile(CategoryVendorService.CAT_LOGO_DIR, fileName);
     }
 
     @GetMapping("/media/{fileName}")
-    public ResponseEntity<Resource> getServiceMedia(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> getServiceMedia(@PathVariable("fileName") String fileName) throws IOException {
         return serveFile(CategoryVendorService.CAT_SERVICE_MEDIA_DIR, fileName);
     }
 
     @GetMapping("/documents/file/{fileName}")
-    public ResponseEntity<Resource> getDoc(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> getDoc(@PathVariable("fileName") String fileName) throws IOException {
         return serveFile(CategoryVendorService.CAT_DOC_DIR, fileName);
     }
 
@@ -83,7 +83,7 @@ public class CategoryVendorController {
     }
 
     @PostMapping(value = "/profile/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public Map<String, Object> uploadMedia(@RequestParam(defaultValue = "LOGO") String kind, @RequestParam MultipartFile file, HttpServletRequest request) {
+    public Map<String, Object> uploadMedia(@RequestParam(defaultValue = "LOGO") String kind, @RequestParam("file") MultipartFile file, HttpServletRequest request) {
         return categoryVendorService.uploadProfileImage(sessionAuthService.requireUser(request, UserRole.VENDOR), kind, file);
     }
 
@@ -103,18 +103,18 @@ public class CategoryVendorController {
     }
 
     @PutMapping("/services/{id}")
-    public Map<String, Object> updateService(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateService(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         return categoryVendorService.saveService(sessionAuthService.requireUser(request, UserRole.VENDOR), id, body);
     }
 
     @PutMapping("/services/{id}/customer-info")
-    public Map<String, Object> updateServiceCustomerInfo(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateServiceCustomerInfo(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         return categoryVendorService.saveServiceCustomerInfo(sessionAuthService.requireUser(request, UserRole.VENDOR), id, body);
     }
 
     @PostMapping(value = "/services/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadServicePhotos(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
             @RequestParam(value = "file", required = false) MultipartFile singleFile,
             HttpServletRequest request
@@ -127,13 +127,13 @@ public class CategoryVendorController {
     }
 
     @DeleteMapping("/services/{id}/photos/{fileName}")
-    public Map<String, Object> deleteServicePhoto(@PathVariable Long id, @PathVariable String fileName, HttpServletRequest request) {
+    public Map<String, Object> deleteServicePhoto(@PathVariable("id") Long id, @PathVariable("fileName") String fileName, HttpServletRequest request) {
         return categoryVendorService.deleteServicePhoto(sessionAuthService.requireUser(request, UserRole.VENDOR), id, fileName);
     }
 
     @PostMapping(value = "/services/{id}/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadServiceVideos(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
             @RequestParam(value = "file", required = false) MultipartFile singleFile,
             @RequestParam(value = "videoUrl", required = false) String videoUrl,
@@ -147,17 +147,17 @@ public class CategoryVendorController {
     }
 
     @DeleteMapping("/services/{id}/videos")
-    public Map<String, Object> deleteServiceVideo(@PathVariable Long id, @RequestParam("target") String target, HttpServletRequest request) {
+    public Map<String, Object> deleteServiceVideo(@PathVariable("id") Long id, @RequestParam("target") String target, HttpServletRequest request) {
         return categoryVendorService.deleteServiceVideo(sessionAuthService.requireUser(request, UserRole.VENDOR), id, target);
     }
 
     @PatchMapping("/services/{id}/toggle")
-    public Map<String, Object> toggleService(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> toggleService(@PathVariable("id") Long id, HttpServletRequest request) {
         return categoryVendorService.toggleService(sessionAuthService.requireUser(request, UserRole.VENDOR), id);
     }
 
     @DeleteMapping("/services/{id}")
-    public Map<String, Boolean> deleteService(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteService(@PathVariable("id") Long id, HttpServletRequest request) {
         categoryVendorService.deleteService(sessionAuthService.requireUser(request, UserRole.VENDOR), id);
         return Map.of("deleted", true);
     }
@@ -173,7 +173,7 @@ public class CategoryVendorController {
     }
 
     @PatchMapping("/bookings/{id}")
-    public Map<String, Object> updateBooking(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateBooking(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         return categoryVendorService.updateBookingStatus(sessionAuthService.requireUser(request, UserRole.VENDOR), id, body);
     }
 
@@ -188,7 +188,7 @@ public class CategoryVendorController {
     }
 
     @GetMapping("/quotations/{id}/pdf")
-    public ResponseEntity<byte[]> quotationPdf(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<byte[]> quotationPdf(@PathVariable("id") Long id, HttpServletRequest request) {
         byte[] pdf = categoryVendorService.generateQuotationPdf(sessionAuthService.requireUser(request, UserRole.VENDOR), id);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"quotation-" + id + ".pdf\"").body(pdf);
@@ -205,7 +205,7 @@ public class CategoryVendorController {
     }
 
     @PutMapping("/projects/{id}")
-    public Map<String, Object> updateProject(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateProject(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         return categoryVendorService.saveProject(sessionAuthService.requireUser(request, UserRole.VENDOR), id, body);
     }
 
@@ -220,7 +220,7 @@ public class CategoryVendorController {
     }
 
     @GetMapping("/invoices/{id}/pdf")
-    public ResponseEntity<byte[]> invoicePdf(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<byte[]> invoicePdf(@PathVariable("id") Long id, HttpServletRequest request) {
         byte[] pdf = categoryVendorService.generateInvoicePdf(sessionAuthService.requireUser(request, UserRole.VENDOR), id);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"invoice-" + id + ".pdf\"").body(pdf);
@@ -233,15 +233,15 @@ public class CategoryVendorController {
 
     @PostMapping(value = "/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> uploadDocument(
-            @RequestParam String title, @RequestParam String docType,
-            @RequestParam(required = false) String expiryDate, @RequestParam MultipartFile file, HttpServletRequest request
+            @RequestParam("title") String title, @RequestParam("docType") String docType,
+            @RequestParam(required = false) String expiryDate, @RequestParam("file") MultipartFile file, HttpServletRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryVendorService.uploadDocument(
                 sessionAuthService.requireUser(request, UserRole.VENDOR), title, docType, expiryDate, file));
     }
 
     @DeleteMapping("/documents/{id}")
-    public Map<String, Boolean> deleteDocument(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteDocument(@PathVariable("id") Long id, HttpServletRequest request) {
         categoryVendorService.deleteDocument(sessionAuthService.requireUser(request, UserRole.VENDOR), id);
         return Map.of("deleted", true);
     }
@@ -257,7 +257,7 @@ public class CategoryVendorController {
     }
 
     @DeleteMapping("/team/{id}")
-    public Map<String, Boolean> deleteTeam(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteTeam(@PathVariable("id") Long id, HttpServletRequest request) {
         categoryVendorService.deleteTeamMember(sessionAuthService.requireUser(request, UserRole.VENDOR), id);
         return Map.of("deleted", true);
     }
@@ -289,7 +289,7 @@ public class CategoryVendorController {
     }
 
     @PostMapping("/notifications/{id}/read")
-    public Map<String, Boolean> markNotificationRead(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> markNotificationRead(@PathVariable("id") Long id, HttpServletRequest request) {
         categoryVendorService.markVendorNotificationRead(sessionAuthService.requireUser(request, UserRole.VENDOR), id);
         return Map.of("read", true);
     }
@@ -300,12 +300,12 @@ public class CategoryVendorController {
     }
 
     @GetMapping("/bookings/{bookingId}/messages")
-    public List<Map<String, Object>> bookingMessages(@PathVariable Long bookingId, HttpServletRequest request) {
+    public List<Map<String, Object>> bookingMessages(@PathVariable("bookingId") Long bookingId, HttpServletRequest request) {
         return categoryVendorService.listBookingMessages(sessionAuthService.requireUser(request, UserRole.VENDOR), bookingId);
     }
 
     @PostMapping("/bookings/{bookingId}/messages")
-    public ResponseEntity<Map<String, Object>> sendBookingMessage(@PathVariable Long bookingId, @RequestBody Map<String, String> body, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> sendBookingMessage(@PathVariable("bookingId") Long bookingId, @RequestBody Map<String, String> body, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 categoryVendorService.sendBookingMessage(sessionAuthService.requireUser(request, UserRole.VENDOR), bookingId, body.get("message")));
     }

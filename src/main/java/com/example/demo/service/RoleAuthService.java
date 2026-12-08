@@ -848,6 +848,9 @@ public class RoleAuthService {
         return value.length() <= maxLen ? value : value.substring(0, maxLen);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private in.sp.main.service.PasswordService passwordService;
+
     public ResponseEntity<AuthResponse> login(UserRole role, LoginRequest request) {
         String email = trimOrEmpty(request.email()).toLowerCase();
         String password = request.password() == null ? "" : request.password();
@@ -857,7 +860,8 @@ public class RoleAuthService {
         }
 
         Optional<UserAccount> found = userAccountRepository.findByEmailAndRole(email, role)
-                .filter(user -> user.getPassword().equals(password));
+                .filter(user -> password.equals(user.getPassword())
+                        || (passwordService != null && passwordService.matches(password, user.getPassword())));
 
         if (found.isEmpty()) {
             if (role == UserRole.CASTING && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {

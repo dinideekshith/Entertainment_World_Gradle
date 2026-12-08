@@ -1221,7 +1221,8 @@
                             description: `Venue Booking ${b.bookingCode} (${inv.invoiceNumber})`,
                             buttonEl: rzpBtn,
                             metadata: {
-                                moduleType: 'VENDOR_INVOICE',
+                                moduleType: 'VENUE_BOOKING_PAYMENT',
+                                venueBookingId: b.id,
                                 invoiceId: inv.id,
                                 bookingId: b.id
                             }

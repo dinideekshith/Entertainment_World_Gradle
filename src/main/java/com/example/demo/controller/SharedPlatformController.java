@@ -51,7 +51,7 @@ public class SharedPlatformController {
     }
 
     @PostMapping("/notifications/{id}/read")
-    public Map<String, Object> markNotificationRead(HttpServletRequest request, @PathVariable Long id) {
+    public Map<String, Object> markNotificationRead(HttpServletRequest request, @PathVariable("id") Long id) {
         UserAccount user = sessionAuthService.requireUser(request);
         return sharedService.markNotificationRead(user, id);
     }
@@ -86,7 +86,7 @@ public class SharedPlatformController {
     }
 
     @GetMapping("/messages/with/{partnerId}")
-    public List<Map<String, Object>> getConversation(HttpServletRequest request, @PathVariable Long partnerId) {
+    public List<Map<String, Object>> getConversation(HttpServletRequest request, @PathVariable("partnerId") Long partnerId) {
         UserAccount user = sessionAuthService.requireUser(request);
         return sharedService.getConversationWith(user, partnerId);
     }
@@ -94,7 +94,7 @@ public class SharedPlatformController {
     @PostMapping("/messages/with/{partnerId}")
     public Map<String, Object> sendMessage(
             HttpServletRequest request,
-            @PathVariable Long partnerId,
+            @PathVariable("partnerId") Long partnerId,
             @RequestBody Map<String, Object> body) {
         UserAccount user = sessionAuthService.requireUser(request);
         return sharedService.sendMessageTo(user, partnerId, body);
@@ -103,7 +103,7 @@ public class SharedPlatformController {
     @PostMapping(value = "/messages/with/{partnerId}/attachment", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> sendAttachment(
             HttpServletRequest request,
-            @PathVariable Long partnerId,
+            @PathVariable("partnerId") Long partnerId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "messageText", required = false, defaultValue = "") String messageText) {
         UserAccount user = sessionAuthService.requireUser(request);
@@ -111,7 +111,7 @@ public class SharedPlatformController {
     }
 
     @GetMapping("/messages/attachment/{messageId}")
-    public ResponseEntity<Resource> getAttachment(HttpServletRequest request, @PathVariable Long messageId) {
+    public ResponseEntity<Resource> getAttachment(HttpServletRequest request, @PathVariable("messageId") Long messageId) {
         UserAccount user = sessionAuthService.requireUser(request);
         return sharedService.loadChatAttachment(user, messageId);
     }
@@ -121,8 +121,8 @@ public class SharedPlatformController {
     @GetMapping("/reviews")
     public Map<String, Object> listReviews(
             HttpServletRequest request,
-            @RequestParam String targetType,
-            @RequestParam Long targetId) {
+            @RequestParam("targetType") String targetType,
+            @RequestParam("targetId") Long targetId) {
         sessionAuthService.requireUser(request);
         return sharedService.listReviews(targetType, targetId);
     }
@@ -157,7 +157,7 @@ public class SharedPlatformController {
     }
 
     @GetMapping("/support/tickets/{id}")
-    public Map<String, Object> getTicket(HttpServletRequest request, @PathVariable Long id) {
+    public Map<String, Object> getTicket(HttpServletRequest request, @PathVariable("id") Long id) {
         UserAccount user = sessionAuthService.requireUser(request);
         return sharedService.getSupportTicket(user, id);
     }
@@ -165,7 +165,7 @@ public class SharedPlatformController {
     @PostMapping("/support/tickets/{id}/reply")
     public Map<String, Object> replyToTicket(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount user = sessionAuthService.requireUser(request);
         return sharedService.replyToTicket(user, id, body);
@@ -174,7 +174,7 @@ public class SharedPlatformController {
     @PatchMapping("/support/tickets/{id}/status")
     public Map<String, Object> updateTicketStatus(
             HttpServletRequest request,
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body) {
         UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
         return sharedService.updateTicketStatus(admin, id, body);

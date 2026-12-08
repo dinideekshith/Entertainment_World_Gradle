@@ -42,7 +42,7 @@ public class MarketplaceBookingController {
     }
 
     @GetMapping("/vendor-services/{id}")
-    public ServiceDto getService(@PathVariable Long id, HttpServletRequest request) {
+    public ServiceDto getService(@PathVariable("id") Long id, HttpServletRequest request) {
         sessionAuthService.requireUser(request,
                 UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND, UserRole.ACTOR, UserRole.ADMIN, UserRole.VENDOR);
         return vendorPortalService.getPublicService(id);
@@ -63,14 +63,14 @@ public class MarketplaceBookingController {
     }
 
     @GetMapping("/vendor-bookings/{id}")
-    public BookingDto getMyBooking(@PathVariable Long id, HttpServletRequest request) {
+    public BookingDto getMyBooking(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount requester = sessionAuthService.requireUser(request,
                 UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND);
         return vendorPortalService.getRequesterBooking(requester, id);
     }
 
     @GetMapping("/vendor-bookings/{id}/invoice/pdf")
-    public ResponseEntity<byte[]> downloadMyInvoicePdf(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<byte[]> downloadMyInvoicePdf(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount requester = sessionAuthService.requireUser(request,
                 UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND);
         byte[] pdf = vendorPortalService.generateInvoicePdfForRequester(requester, id);
@@ -88,7 +88,7 @@ public class MarketplaceBookingController {
     }
 
     @PostMapping("/module-notifications/{id}/read")
-    public ResponseEntity<Map<String, Boolean>> markModuleNotificationRead(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Boolean>> markModuleNotificationRead(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount user = sessionAuthService.requireUser(request,
                 UserRole.EVENT_MANAGEMENT, UserRole.CASTING, UserRole.BRAND, UserRole.ACTOR, UserRole.INFLUENCER, UserRole.VENDOR);
         vendorPortalService.markNotificationRead(user, id);

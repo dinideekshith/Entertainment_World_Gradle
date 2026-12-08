@@ -51,7 +51,7 @@ public class BrandDirectHireController {
             @PathVariable("brandId") Long brandId,
             @RequestBody CreateMultiSlotCampaignRequest request,
             HttpServletRequest httpRequest) {
-        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
+        var membership = accessService.requireModulePermission(httpRequest, brandId, "CAMPAIGN_POST", "edit");
         Campaign created = directHireService.createMultiSlotCampaign(brandId, request);
         auditService.record(brandId, membership.user(), membership.role(), "BRIEF_CREATED", "CAMPAIGN", created.getId(),
                 "Created multi-slot campaign '" + created.getTitle() + "'.");
@@ -60,8 +60,8 @@ public class BrandDirectHireController {
 
     @GetMapping("/brands/{brandId}/campaigns")
     public ResponseEntity<List<Campaign>> listBrandCampaigns(@PathVariable("brandId") Long brandId, HttpServletRequest httpRequest) {
-        accessService.requireAccess(httpRequest, brandId);
-        return ResponseEntity.ok(campaignRepository.findByBrandId(brandId));
+        var membership = accessService.requireAccess(httpRequest, brandId);
+        return ResponseEntity.ok(accessService.filterCampaignsForMember(membership, campaignRepository.findByBrandId(brandId)));
     }
 
     @GetMapping("/campaigns/{campaignId}/overview")

@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface EventPaymentRecordRepository extends JpaRepository<EventPaymentRecord, Long> {
     List<EventPaymentRecord> findByOrganizerOrderByIdDesc(UserAccount organizer);
     Optional<EventPaymentRecord> findByIdAndOrganizer(Long id, UserAccount organizer);
+    Optional<EventPaymentRecord> findFirstByBookingReferenceIgnoreCaseOrderByIdDesc(String bookingReference);
 }

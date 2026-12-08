@@ -54,12 +54,12 @@ public class CastingPortalIntegrationController {
     }
 
     @PutMapping("/api/casting/portal/projects/{id}")
-    public Map<String, Object> updateCastingProject(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateCastingProject(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         return bridgeService.saveProject(sessionAuthService.requireUser(request, UserRole.CASTING), id, body);
     }
 
     @PatchMapping("/api/casting/portal/projects/{id}/status")
-    public Map<String, Object> updateCastingProjectStatus(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+    public Map<String, Object> updateCastingProjectStatus(@PathVariable("id") Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
         return bridgeService.updateProjectStatus(sessionAuthService.requireUser(request, UserRole.CASTING), id, body.get("status"));
     }
 
@@ -81,7 +81,7 @@ public class CastingPortalIntegrationController {
     }
 
     @PatchMapping("/api/casting/portal/applications/{id}/status")
-    public Map<String, Object> updateApplicationStatus(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+    public Map<String, Object> updateApplicationStatus(@PathVariable("id") Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
         return bridgeService.updateApplicationStatus(sessionAuthService.requireUser(request, UserRole.CASTING), id, body.get("status"), body.get("reason"));
     }
 
@@ -97,7 +97,7 @@ public class CastingPortalIntegrationController {
     }
 
     @PatchMapping("/api/casting/portal/auditions/{id}")
-    public Map<String, Object> updateAudition(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateAudition(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         return bridgeService.updateAudition(sessionAuthService.requireUser(request, UserRole.CASTING), id, body);
     }
 
@@ -118,7 +118,7 @@ public class CastingPortalIntegrationController {
     }
 
     @PostMapping("/api/casting/portal/notifications/{id}/read")
-    public Map<String, Boolean> markCastingNotifRead(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> markCastingNotifRead(@PathVariable("id") Long id, HttpServletRequest request) {
         bridgeService.markNotificationRead(sessionAuthService.requireUser(request, UserRole.CASTING), id);
         return Map.of("read", true);
     }
@@ -139,7 +139,7 @@ public class CastingPortalIntegrationController {
 
     @PostMapping("/api/casting/portal/vendors/{vendorId}/enquiry")
     public ResponseEntity<Map<String, Object>> sendVendorEnquiryFromCasting(
-            @PathVariable Long vendorId,
+            @PathVariable("vendorId") Long vendorId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -160,7 +160,7 @@ public class CastingPortalIntegrationController {
 
     @PostMapping("/api/casting/portal/vendors/quotations/{id}/respond")
     public Map<String, Object> respondCastingVendorQuotation(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -206,7 +206,7 @@ public class CastingPortalIntegrationController {
     }
 
     @PostMapping("/api/professional/casting/auditions/{id}/respond")
-    public Map<String, Object> respondToAudition(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+    public Map<String, Object> respondToAudition(@PathVariable("id") Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
         return bridgeService.respondToAudition(sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER), id, body.get("action"), body.get("reason"));
     }
 
@@ -221,7 +221,7 @@ public class CastingPortalIntegrationController {
     }
 
     @PostMapping("/api/professional/casting/notifications/{id}/read")
-    public Map<String, Boolean> markProfessionalNotifRead(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> markProfessionalNotifRead(@PathVariable("id") Long id, HttpServletRequest request) {
         bridgeService.markNotificationRead(sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER), id);
         return Map.of("read", true);
     }

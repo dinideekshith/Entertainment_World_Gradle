@@ -93,7 +93,7 @@ public class CastingCoordinationController {
 
     @PatchMapping("/event-coordination/requests/{id}/status")
     public Map<String, Object> updateEventRequestStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -103,7 +103,7 @@ public class CastingCoordinationController {
 
     @PostMapping(value = "/event-coordination/requests/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadEventCoordinationDoc(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam("file") MultipartFile file,
             HttpServletRequest request,
             HttpSession session
@@ -113,7 +113,7 @@ public class CastingCoordinationController {
 
     @GetMapping("/event-coordination/requests/{id}/messages")
     public List<Map<String, Object>> listEventMessages(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             HttpServletRequest request,
             HttpSession session
     ) {
@@ -122,7 +122,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/event-coordination/requests/{id}/messages")
     public Map<String, Object> postEventMessage(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request,
             HttpSession session
@@ -161,7 +161,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/vendor-coordination/enquiries/{vendorId}")
     public ResponseEntity<Map<String, Object>> sendVendorEnquiry(
-            @PathVariable Long vendorId,
+            @PathVariable("vendorId") Long vendorId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -182,7 +182,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/vendor-coordination/quotations/{id}/respond")
     public Map<String, Object> respondVendorQuotation(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -197,7 +197,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/vendor-coordination/payments/{id}/pay")
     public Map<String, Object> recordVendorPayment(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -223,7 +223,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/vendor-coordination/venues/{venueId}/enquiries")
     public ResponseEntity<Map<String, Object>> sendVenueEnquiry(
-            @PathVariable Long venueId,
+            @PathVariable("venueId") Long venueId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -244,7 +244,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/vendor-coordination/venues/quotations/{id}/respond")
     public Map<String, Object> respondVenueQuotation(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -267,7 +267,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/vendor-coordination/venues/bookings/{id}/confirm")
     public Map<String, Object> confirmVenueBooking(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             HttpServletRequest request,
             HttpSession session
     ) {
@@ -278,7 +278,7 @@ public class CastingCoordinationController {
 
     @GetMapping("/partners/{partnerUserId}/works")
     public Map<String, Object> getPartnerWorks(
-            @PathVariable Long partnerUserId,
+            @PathVariable("partnerUserId") Long partnerUserId,
             @RequestParam(required = false) String partnerType,
             HttpServletRequest request,
             HttpSession session
@@ -289,7 +289,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/partners/{partnerUserId}/works/reviews")
     public ResponseEntity<Map<String, Object>> submitPartnerReview(
-            @PathVariable Long partnerUserId,
+            @PathVariable("partnerUserId") Long partnerUserId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session
@@ -317,7 +317,7 @@ public class CastingCoordinationController {
 
     @GetMapping("/comms/threads/{partnerId}")
     public List<Map<String, Object>> getCommsThread(
-            @PathVariable Long partnerId,
+            @PathVariable("partnerId") Long partnerId,
             HttpServletRequest request,
             HttpSession session
     ) {
@@ -326,7 +326,7 @@ public class CastingCoordinationController {
 
     @PostMapping("/comms/threads/{partnerId}")
     public Map<String, Object> sendCommsMessage(
-            @PathVariable Long partnerId,
+            @PathVariable("partnerId") Long partnerId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request,
             HttpSession session

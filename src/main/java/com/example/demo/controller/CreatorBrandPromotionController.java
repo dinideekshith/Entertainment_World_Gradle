@@ -33,7 +33,7 @@ public class CreatorBrandPromotionController {
 
     @PostMapping("/{id}/respond")
     public Map<String, Object> respond(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -43,7 +43,7 @@ public class CreatorBrandPromotionController {
 
     @PostMapping("/{id}/submit-deliverable")
     public Map<String, Object> submitDeliverable(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {

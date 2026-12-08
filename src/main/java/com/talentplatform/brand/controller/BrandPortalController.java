@@ -66,6 +66,10 @@ public class BrandPortalController {
     @Autowired(required = false)
     private com.example.demo.repository.NetworkConnectionRepository networkConnectionRepo;
 
+    @Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.talentplatform.brand.service.ProductSeedingShipmentService shipmentService;
+
     public BrandPortalController(BrandProfileRepository brands, TalentProfileRepository talents,
             CampaignRepository campaigns, WishlistItemRepository wishlists, HireRequestRepository requests,
             TeamMemberRepository members, InfluencerTeamSquadRepository squads, TalentReviewRepository reviews,
@@ -98,6 +102,12 @@ public class BrandPortalController {
         this.auditService = auditService;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private in.sp.main.service.PasswordService passwordService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.talentplatform.brand.service.WorkspaceJwtService workspaceJwtService;
+
     @PostMapping("/auth/sign-in")
     public Map<String, Object> signIn(@RequestBody Map<String, String> credentials, HttpServletRequest httpRequest) {
         String email = credentials.getOrDefault("email", "").trim().toLowerCase(Locale.ROOT);
@@ -107,7 +117,8 @@ public class BrandPortalController {
         }
 
         UserAccount user = userAccountRepository.findByEmailAndRole(email, UserRole.BRAND)
-                .filter(u -> u.getPassword().equals(password))
+                .filter(u -> password.equals(u.getPassword())
+                        || (passwordService != null && passwordService.matches(password, u.getPassword())))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials for Brand Promotions."));
         if (user.isSuspended()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your account is currently suspended by Admin.");
@@ -119,14 +130,53 @@ public class BrandPortalController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your brand verification request was rejected by Admin.");
         }
 
-        portalBridgeService.establishUnifiedSession(httpRequest, user, password);
+        String requestedRole = credentials.getOrDefault("role", credentials.getOrDefault("workspaceRole", "")).trim();
+        String requestedName = credentials.getOrDefault("teamName", credentials.getOrDefault("fullName", "")).trim();
+
         BrandProfile profile = accessService.findWorkspaceForUser(user).orElseGet(() -> {
             BrandProfile created = portalBridgeService.ensureBrandProfileForUser(user);
             accessService.ensureOwnerAdminSeat(created, user);
             return created;
         });
         var membership = accessService.requireAccessForUser(user, profile.getId());
-        Map<String, Object> summary = toBrandSessionSummary(profile, membership.role(), user, accessService.countAdminSeats(profile.getId()));
+        WorkspaceRole effectiveRole = membership.role();
+        if (!requestedRole.isBlank()) {
+            WorkspaceRole reqRole = WorkspaceRole.fromString(requestedRole);
+            String allowedRaw = membership.member() != null ? membership.member().getAllowedRoles() : null;
+            boolean roleAllowed = reqRole == membership.role();
+            if (!roleAllowed && allowedRaw != null && !allowedRaw.isBlank()) {
+                for (String token : allowedRaw.split(",")) {
+                    if (reqRole.name().equalsIgnoreCase(token.trim())) {
+                        roleAllowed = true;
+                        break;
+                    }
+                }
+            }
+            if (!roleAllowed) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Role mismatch: " + reqRole.name() + " is not enabled for this team account.");
+            }
+            effectiveRole = reqRole;
+        }
+        if (!requestedName.isBlank() && user.getFullName() != null && !user.getFullName().isBlank()
+                && !requestedName.equalsIgnoreCase(user.getFullName().trim())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Team / member name does not match this workspace account.");
+        }
+
+        portalBridgeService.establishUnifiedSession(httpRequest, user, password);
+        var effectiveMembership = new WorkspaceAccessService.WorkspaceMembership(
+                user,
+                membership.brand(),
+                effectiveRole,
+                membership.member()
+        );
+        Map<String, Object> summary = toBrandSessionSummary(profile, effectiveMembership, user, accessService.countAdminSeats(profile.getId()));
+        if (workspaceJwtService != null) {
+            String jwt = workspaceJwtService.issueToken(user.getId(), user.getEmail(), profile.getId(), effectiveRole.name());
+            summary.put("token", jwt);
+            summary.put("accessToken", jwt);
+        }
         PortalBridgeService.populateReferralFields(user, userAccountRepository, summary);
         return summary;
     }
@@ -140,7 +190,12 @@ public class BrandPortalController {
             return created;
         });
         var membership = accessService.requireAccessForUser(user, profile.getId());
-        Map<String, Object> summary = toBrandSessionSummary(profile, membership.role(), user, accessService.countAdminSeats(profile.getId()));
+        Map<String, Object> summary = toBrandSessionSummary(profile, membership, user, accessService.countAdminSeats(profile.getId()));
+        if (workspaceJwtService != null) {
+            String jwt = workspaceJwtService.issueToken(user.getId(), user.getEmail(), profile.getId(), membership.role().name());
+            summary.put("token", jwt);
+            summary.put("accessToken", jwt);
+        }
         PortalBridgeService.populateReferralFields(user, userAccountRepository, summary);
         return summary;
     }
@@ -209,6 +264,7 @@ public class BrandPortalController {
         profile.setGstin(incoming.getGstin());
         profile.setBillingCountry(incoming.getBillingCountry());
         profile.setBillingState(incoming.getBillingState());
+        profile.setBillingAddress(incoming.getBillingAddress());
         profile.setPermanentAddress(incoming.getPermanentAddress());
         profile.setProfileComplete(true);
         return brands.save(profile);
@@ -360,13 +416,13 @@ public class BrandPortalController {
 
     @GetMapping("/{brandId}/campaigns")
     public List<Campaign> campaigns(@PathVariable("brandId") Long brandId, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
-        return campaigns.findByBrandId(brandId);
+        var membership = accessService.requireAccess(httpRequest, brandId);
+        return accessService.filterCampaignsForMember(membership, campaigns.findByBrandId(brandId));
     }
 
     @PostMapping("/{brandId}/campaigns")
     public Campaign createCampaign(@PathVariable("brandId") Long brandId, @RequestBody Campaign campaign, HttpServletRequest httpRequest) {
-        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.CAMPAIGN_MANAGER, WorkspaceRole.ADMIN);
+        var membership = accessService.requireModulePermission(httpRequest, brandId, "CAMPAIGN_POST", "edit");
         campaign.setBrandId(brandId);
         campaign.setStatus("DRAFT");
         Campaign saved = campaigns.save(campaign);
@@ -377,7 +433,7 @@ public class BrandPortalController {
 
     @PutMapping("/{brandId}/campaigns/{campaignId}")
     public Campaign updateCampaign(@PathVariable("brandId") Long brandId, @PathVariable("campaignId") Long campaignId, @RequestBody Campaign incoming, HttpServletRequest httpRequest) {
-        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.CAMPAIGN_MANAGER, WorkspaceRole.ADMIN);
+        var membership = accessService.requireModulePermission(httpRequest, brandId, "CAMPAIGN_POST", "edit");
         Campaign campaign = campaigns.findById(campaignId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project post not found."));
         if (!Objects.equals(campaign.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -401,6 +457,23 @@ public class BrandPortalController {
         campaign.setProductShippingRequired(incoming.isProductShippingRequired());
         campaign.setBrief(incoming.getBrief());
         return campaigns.save(campaign);
+    }
+
+    @PostMapping("/{brandId}/campaigns/{campaignId}/cancel")
+    public Campaign cancelCampaign(@PathVariable("brandId") Long brandId, @PathVariable("campaignId") Long campaignId, HttpServletRequest httpRequest) {
+        var membership = accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN, WorkspaceRole.CAMPAIGN_MANAGER);
+        Campaign campaign = campaigns.findById(campaignId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found."));
+        if (!Objects.equals(campaign.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (campaign.isDisputeFrozen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Campaign cancellation is frozen until the active dispute is resolved.");
+        }
+        campaign.setStatus("CANCELLED");
+        Campaign saved = campaigns.save(campaign);
+        auditService.record(brandId, membership.user(), membership.role(), "CAMPAIGN_CANCELLED", "CAMPAIGN", saved.getId(),
+                "Cancelled campaign '" + saved.getTitle() + "'.");
+        return saved;
     }
 
     @GetMapping("/{brandId}/wishlist")
@@ -448,9 +521,19 @@ public class BrandPortalController {
         request.setBrandId(brandId);
         request.setStatus(HireRequestStatus.PENDING_RESPONSE);
         if ((request.getCampaignTitle() == null || request.getCampaignTitle().isBlank()) && request.getCampaignId() != null) {
-            campaigns.findById(request.getCampaignId()).ifPresent(c -> request.setCampaignTitle(c.getTitle()));
+            campaigns.findById(request.getCampaignId()).ifPresent(c -> {
+                request.setCampaignTitle(c.getTitle());
+                if (c.isProductShippingRequired()) request.setRequiresPhysicalShipment(true);
+            });
+        } else if (request.getCampaignId() != null) {
+            campaigns.findById(request.getCampaignId()).ifPresent(c -> {
+                if (c.isProductShippingRequired()) request.setRequiresPhysicalShipment(true);
+            });
         }
         HireRequest saved = requests.save(request);
+        if (saved.isRequiresPhysicalShipment() && shipmentService != null) {
+            shipmentService.ensureForInvitation(saved, brand, talent);
+        }
 
         if (talent.getAccountEmail() != null && !talent.getAccountEmail().isBlank()) {
             userAccountRepository.findByEmailAndRole(talent.getAccountEmail().trim().toLowerCase(Locale.ROOT), UserRole.ACTOR)
@@ -477,6 +560,14 @@ public class BrandPortalController {
         accessService.requireAccess(httpRequest, brandId, WorkspaceRole.EDITOR, WorkspaceRole.ADMIN);
         HireRequest request = requests.findById(requestId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!Objects.equals(request.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (request.getCampaignId() != null) {
+            Campaign linkedCampaign = campaigns.findById(request.getCampaignId()).orElse(null);
+            if (linkedCampaign != null && linkedCampaign.isDisputeFrozen()
+                    && ("decline".equalsIgnoreCase(action) || "complete".equalsIgnoreCase(action) || "approve".equalsIgnoreCase(action))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Campaign cancellation and payout actions are frozen while a dispute is active.");
+            }
+        }
         HireRequestStatus status = switch (action.toLowerCase(Locale.ROOT)) {
             case "accept" -> HireRequestStatus.ACCEPTED;
             case "decline" -> HireRequestStatus.DECLINED;
@@ -499,6 +590,9 @@ public class BrandPortalController {
                     saved.getId()
             ));
         }
+        if (shipmentService != null && (status == HireRequestStatus.ACCEPTED || status == HireRequestStatus.HIRED_IN_ESCROW)) {
+            shipmentService.unlockForAcceptedInvitation(saved);
+        }
         return saved;
     }
 
@@ -516,8 +610,17 @@ public class BrandPortalController {
 
     @GetMapping("/{brandId}/team-members")
     public List<TeamMember> teamMembers(@PathVariable("brandId") Long brandId, HttpServletRequest httpRequest) {
-        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
-        return members.findByBrandIdOrderByCreatedAtAscIdAsc(brandId);
+        var membership = accessService.requireAccess(httpRequest, brandId);
+        List<TeamMember> all = members.findByBrandIdOrderByCreatedAtAscIdAsc(brandId);
+        if (membership.role() == WorkspaceRole.ADMIN) {
+            return all;
+        }
+        Long uid = membership.user().getId();
+        String email = membership.user().getEmail();
+        return all.stream()
+                .filter(m -> Objects.equals(m.getUserId(), uid)
+                        || (email != null && email.equalsIgnoreCase(m.getEmail())))
+                .toList();
     }
 
     @PostMapping("/{brandId}/team-members")
@@ -705,7 +808,7 @@ public class BrandPortalController {
     }
 
     @GetMapping("/{brandId}/blocked-talents")
-    public Map<Long, Map<String, Boolean>> getBlockedTalents(@PathVariable Long brandId, HttpServletRequest httpRequest) {
+    public Map<Long, Map<String, Boolean>> getBlockedTalents(@PathVariable("brandId") Long brandId, HttpServletRequest httpRequest) {
         BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
         UserAccount brandUser = resolveBrandUser(brandProfile);
         Map<Long, Map<String, Boolean>> out = new LinkedHashMap<>();
@@ -726,7 +829,7 @@ public class BrandPortalController {
     }
 
     @PostMapping("/{brandId}/talents/{talentId}/block")
-    public Map<String, Object> blockTalent(@PathVariable Long brandId, @PathVariable Long talentId, HttpServletRequest httpRequest) {
+    public Map<String, Object> blockTalent(@PathVariable("brandId") Long brandId, @PathVariable("talentId") Long talentId, HttpServletRequest httpRequest) {
         BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
         UserAccount brandUser = resolveBrandUser(brandProfile);
         UserAccount talentUser = resolveTalentUser(talentId);
@@ -744,7 +847,7 @@ public class BrandPortalController {
     }
 
     @PostMapping("/{brandId}/talents/{talentId}/unblock")
-    public Map<String, Object> unblockTalent(@PathVariable Long brandId, @PathVariable Long talentId, HttpServletRequest httpRequest) {
+    public Map<String, Object> unblockTalent(@PathVariable("brandId") Long brandId, @PathVariable("talentId") Long talentId, HttpServletRequest httpRequest) {
         BrandProfile brandProfile = requireOwnedBrand(brandId, httpRequest);
         UserAccount brandUser = resolveBrandUser(brandProfile);
         UserAccount talentUser = resolveTalentUser(talentId);
@@ -800,7 +903,7 @@ public class BrandPortalController {
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest httpRequest
     ) {
-        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
+        accessService.requireModulePermission(httpRequest, brandId, "BILLING_GST", "edit");
         PaymentInvoice invoice = invoices.findById(invoiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
         if (!Objects.equals(invoice.getBrandId(), brandId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -821,13 +924,13 @@ public class BrandPortalController {
 
     @GetMapping("/{brandId}/invoices")
     public List<PaymentInvoice> invoices(@PathVariable("brandId") Long brandId, HttpServletRequest httpRequest) {
-        requireOwnedBrand(brandId, httpRequest);
+        accessService.requireModulePermission(httpRequest, brandId, "BILLING_GST", "view");
         return invoices.findByBrandIdOrderByCreatedAtDesc(brandId);
     }
 
     @PostMapping("/{brandId}/invoices")
     public PaymentInvoice createInvoice(@PathVariable("brandId") Long brandId, @RequestBody Map<String, BigDecimal> body, HttpServletRequest httpRequest) {
-        accessService.requireAccess(httpRequest, brandId, WorkspaceRole.ADMIN);
+        accessService.requireModulePermission(httpRequest, brandId, "BILLING_GST", "edit");
         BigDecimal subtotal = Optional.ofNullable(body.get("subtotal")).orElse(BigDecimal.ZERO);
         if (subtotal.signum() < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Subtotal cannot be negative.");
         PaymentInvoice invoice = new PaymentInvoice();
@@ -865,13 +968,16 @@ public class BrandPortalController {
 
     @GetMapping("/{brandId}/overview")
     public Map<String, Object> overview(@PathVariable("brandId") Long brandId, HttpServletRequest httpRequest) {
-        BrandProfile profile = requireOwnedBrand(brandId, httpRequest);
+        var membership = accessService.requireAccess(httpRequest, brandId);
+        BrandProfile profile = membership.brand();
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("activeCampaigns", campaigns.countByBrandIdAndStatus(brandId, "ACTIVE"));
         map.put("campaignLimit", profile.getActiveCampaignLimit());
         map.put("pendingRequests", requests.countByBrandIdAndStatus(brandId, HireRequestStatus.PENDING_RESPONSE));
         map.put("wishlistedTalent", wishlists.findByBrandId(brandId).size());
-        map.put("walletBalanceInr", 0);
+        if (accessService.hasModulePermission(membership, "BILLING_GST", "view")) {
+            map.put("walletBalanceInr", 0);
+        }
         PlanType effective = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
         map.put("planType", effective.name());
         map.put("subscriptionTier", profile.getSubscriptionTier() != null ? profile.getSubscriptionTier().name() : effective.name());
@@ -908,11 +1014,12 @@ public class BrandPortalController {
     }
 
     private static Map<String, Object> toBrandSessionSummary(BrandProfile profile,
-                                                             WorkspaceRole workspaceRole,
+                                                             WorkspaceAccessService.WorkspaceMembership membership,
                                                              UserAccount user,
                                                              long adminSeatsUsed) {
         PlanType plan = profile.getPlanType() != null ? profile.getPlanType() : PlanType.FREE;
-        WorkspaceRole role = workspaceRole != null ? workspaceRole : WorkspaceRole.VIEWER;
+        WorkspaceRole role = membership != null && membership.role() != null ? membership.role() : WorkspaceRole.VIEWER;
+        TeamMember tm = membership != null ? membership.member() : null;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("brandId", profile.getId());
         m.put("brandName", profile.getBrandName());
@@ -921,6 +1028,10 @@ public class BrandPortalController {
         m.put("actorEmail", user != null ? user.getEmail() : profile.getAccountEmail());
         m.put("actorName", user != null ? user.getFullName() : profile.getBrandName());
         m.put("workspaceRole", role.name());
+        m.put("permissions", WorkspaceAccessService.resolveEffectivePermissions(tm, role));
+        m.put("campaignScope", tm != null && tm.getCampaignScope() != null ? tm.getCampaignScope() : "ALL");
+        m.put("assignedCampaignIds", tm != null && tm.getAssignedCampaignIds() != null ? tm.getAssignedCampaignIds() : "");
+        m.put("accessExpiresAt", tm != null ? tm.getAccessExpiresAt() : null);
         m.put("adminSeatsUsed", adminSeatsUsed);
         m.put("maxAdminSeats", WorkspaceAccessService.MAX_ADMIN_SEATS);
         m.put("planType", plan.name());

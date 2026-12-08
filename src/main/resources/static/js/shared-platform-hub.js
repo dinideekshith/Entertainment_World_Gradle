@@ -29,20 +29,13 @@
     let hasLoadedInitialTab = false;
 
     function mountLauncherAndDrawer() {
-        if (document.getElementById('ew-shared-hub-btn')) return;
-
-        const btn = document.createElement('button');
-        btn.id = 'ew-shared-hub-btn';
-        btn.type = 'button';
-        btn.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9990;background:#0f172a;color:#fff;border:none;border-radius:999px;padding:11px 18px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 8px 24px rgba(15,23,42,.28);display:flex;align-items:center;gap:8px;';
-        btn.innerHTML = 'Platform Hub <span id="ew-hub-badge" style="background:#e11d48;color:#fff;border-radius:999px;padding:2px 7px;font-size:11px;display:none;">0</span>';
-        document.body.appendChild(btn);
+        if (document.getElementById('ew-shared-hub-drawer')) return;
 
         const drawer = document.createElement('div');
         drawer.id = 'ew-shared-hub-drawer';
         drawer.hidden = true;
         drawer.dataset.hubState = 'CLOSED';
-        drawer.style.cssText = 'position:fixed;bottom:72px;right:20px;z-index:9991;width:min(460px,calc(100vw - 24px));max-height:78vh;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 44px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
+        drawer.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9991;width:min(460px,calc(100vw - 24px));max-height:78vh;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 44px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
         drawer.innerHTML = `
             <div style="padding:12px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;">
                 <div>
@@ -56,6 +49,7 @@
             </div>
             <div style="display:flex;gap:4px;padding:8px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;">
                 <button type="button" class="ew-hub-tab" data-tab="notifications" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Notifications</button>
+                <button type="button" class="ew-hub-tab" data-tab="disputes" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">⚖ Disputes &amp; Mediation <span id="ew-hub-disputes-badge" style="display:none;background:#e11d48;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;margin-left:3px;">0</span></button>
                 <button type="button" class="ew-hub-tab" data-tab="support" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Support</button>
                 <button type="button" class="ew-hub-tab" data-tab="referral" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Referral</button>
             </div>
@@ -81,14 +75,6 @@
             }
         }
 
-        btn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            if (hubState === 'OPEN') {
-                await setHubState('MINIMIZED');
-            } else {
-                await setHubState('OPEN');
-            }
-        });
         document.getElementById('ew-hub-minimize').addEventListener('click', (e) => {
             e.stopPropagation();
             setHubState('MINIMIZED');
@@ -111,7 +97,8 @@
                 if (tab) activeTab = tab;
                 hasLoadedInitialTab = true;
                 await setHubState('OPEN');
-            }
+            },
+            refreshBadge: refreshBadge
         };
     }
 
@@ -162,6 +149,7 @@
             }
             await mountProfileReferralCards();
             await refreshWorkflowChatWidget();
+            refreshDisputeBadge().catch(() => {});
         } catch (_) {
             // Not logged in on this page (e.g., login screen)
         }
@@ -176,8 +164,15 @@
         });
         try {
             if (activeTab === 'notifications') await renderNotifications(body);
+            else if (activeTab === 'disputes') await renderDisputes(body);
             else if (activeTab === 'support') await renderSupport(body);
             else if (activeTab === 'referral') await renderReferral(body);
+            const drawer = document.getElementById('ew-shared-hub-drawer');
+            if (drawer) {
+                drawer.style.width = activeTab === 'disputes'
+                    ? 'min(640px,calc(100vw - 24px))'
+                    : 'min(460px,calc(100vw - 24px))';
+            }
         } catch (err) {
             body.innerHTML = `<p style="color:#b91c1c;">Sign in to access shared platform features. (${esc(err.message)})</p>`;
         }
@@ -1058,6 +1053,7 @@
         const unreadCnt = Number(data.unreadCount || 0);
         const pickIcon = (title = '') => {
             const t = title.toLowerCase();
+            if (t.includes('dispute') || t.includes('mediation') || t.includes('case ')) return '⚖️';
             if (t.includes('payment') || t.includes('txn')) return '💳';
             if (t.includes('quotation') || t.includes('quote')) return '📄';
             if (t.includes('enquiry') || t.includes('booking')) return '📅';
@@ -1989,6 +1985,437 @@
             } catch (err) { showHubMsg(err.message, true); }
         });
     }
+
+    let selectedDisputeId = null;
+    let disputeStatusFilter = 'ALL';
+
+    async function refreshDisputeBadge() {
+        try {
+            const list = await api('/api/platform/disputes');
+            const activeCount = Array.isArray(list)
+                ? list.filter(d => d.status === 'OPEN' || d.status === 'UNDER_REVIEW').length
+                : 0;
+            const b = document.getElementById('ew-hub-disputes-badge');
+            if (b) {
+                b.textContent = String(activeCount);
+                b.style.display = activeCount > 0 ? 'inline-block' : 'none';
+            }
+        } catch (_) {}
+    }
+
+    function disputeStatusBadgeHtml(status) {
+        const s = String(status || 'OPEN').toUpperCase();
+        const map = {
+            OPEN: ['#fee2e2', '#b91c1c', 'OPEN'],
+            UNDER_REVIEW: ['#fef3c7', '#b45309', 'UNDER REVIEW'],
+            RESOLVED: ['#dcfce7', '#15803d', 'RESOLVED']
+        };
+        const [bg, fg, label] = map[s] || ['#f1f5f9', '#334155', s];
+        return `<span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;background:${bg};color:${fg};">${esc(label)}</span>`;
+    }
+
+    async function renderDisputes(body) {
+        const isAdmin = me && me.role === 'ADMIN';
+        const url = isAdmin
+            ? `/api/admin/disputes?status=${encodeURIComponent(disputeStatusFilter)}`
+            : '/api/platform/disputes';
+        const disputes = await api(url);
+        const activeCount = disputes.filter(d => d.status === 'OPEN' || d.status === 'UNDER_REVIEW').length;
+        const b = document.getElementById('ew-hub-disputes-badge');
+        if (b) {
+            b.textContent = String(activeCount);
+            b.style.display = activeCount > 0 ? 'inline-block' : 'none';
+        }
+
+        if (selectedDisputeId) {
+            let detail = disputes.find(d => String(d.id) === String(selectedDisputeId));
+            if (!detail) {
+                try { detail = await api(`/api/platform/disputes/${selectedDisputeId}`); } catch (_) {}
+            }
+            if (detail) {
+                renderDisputeDetailView(body, detail, isAdmin);
+                return;
+            }
+            selectedDisputeId = null;
+        }
+
+        const filterBar = isAdmin ? `
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+                ${['ALL', 'OPEN', 'UNDER_REVIEW', 'RESOLVED'].map(st => `
+                    <button type="button" class="ew-dsp-filter" data-st="${st}" style="padding:4px 10px;border-radius:999px;border:1px solid #cbd5e1;background:${disputeStatusFilter === st ? '#0f172a' : '#fff'};color:${disputeStatusFilter === st ? '#fff' : '#0f172a'};font-size:11.5px;font-weight:700;cursor:pointer;">${st.replace('_', ' ')}</button>
+                `).join('')}
+            </div>` : '';
+
+        body.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                <div>
+                    <strong style="font-size:14px;">⚖ Disputes &amp; Mediation Center</strong>
+                    <div style="font-size:11.5px;color:#64748b;">${isAdmin ? 'Inspect immutable Case Files, mediate with Brand &amp; Creator, and execute resolutions.' : 'Track raised disputes, inspect locked Case Files, and reply to Admin mediation.'}</div>
+                </div>
+                <button type="button" id="ew-dsp-refresh" style="padding:5px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Refresh</button>
+            </div>
+            ${filterBar}
+            ${disputes.length ? disputes.map(d => `
+                <div class="ew-dsp-card" data-id="${d.id}" style="border:1px solid ${d.frozen ? '#fecdd3' : '#e2e8f0'};border-left:4px solid ${d.frozen ? '#e11d48' : '#16a34a'};border-radius:12px;padding:11px 12px;margin-bottom:9px;background:#fff;cursor:pointer;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                        <div>
+                            <strong style="font-size:13px;">${esc(d.caseCode)} · ${esc(d.contextTitle || 'Contract / Campaign Dispute')}</strong>
+                            <div style="font-size:11.5px;color:#475569;margin-top:2px;">${esc(d.brandName || 'Brand')} ↔ ${esc(d.professionalName || 'Creator')} · Reason: <b>${esc(d.reason)}</b></div>
+                            <div style="font-size:11px;color:#64748b;margin-top:2px;">Raised by ${esc(d.raisedByName)} (${esc(d.raisedByRole)}) · ${esc(String(d.createdAt || '').replace('T', ' ').slice(0, 16))}</div>
+                        </div>
+                        <div style="text-align:right;flex-shrink:0;">
+                            ${disputeStatusBadgeHtml(d.status)}
+                            <div style="font-size:10.5px;font-weight:700;margin-top:4px;color:${d.frozen ? '#be123c' : '#15803d'};">${d.frozen ? '🔒 Payouts & Cancel Frozen' : '✓ Unfrozen'}</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('') : '<p style="color:#64748b;text-align:center;padding:22px 0;">No dispute cases found.</p>'}
+        `;
+
+        body.querySelector('#ew-dsp-refresh')?.addEventListener('click', () => renderDisputes(body));
+        body.querySelectorAll('.ew-dsp-filter').forEach(btn => {
+            btn.addEventListener('click', () => {
+                disputeStatusFilter = btn.dataset.st;
+                renderDisputes(body);
+            });
+        });
+        body.querySelectorAll('.ew-dsp-card').forEach(card => {
+            card.addEventListener('click', () => {
+                selectedDisputeId = card.dataset.id;
+                renderDisputes(body);
+            });
+        });
+    }
+
+    function renderDisputeDetailView(body, d, isAdmin) {
+        const cf = d.immutableCaseFile || {};
+        const terms = cf.signedContractTerms || {};
+        const logs = Array.isArray(cf.messageThreadLogs) ? cf.messageThreadLogs : [];
+        const drafts = Array.isArray(cf.uploadedVideoDrafts) ? cf.uploadedVideoDrafts : [];
+        const evidence = Array.isArray(cf.evidenceFiles) ? cf.evidenceFiles : [];
+        const ts = cf.timestamps || {};
+        const msgs = Array.isArray(d.mediationMessages) ? d.mediationMessages : [];
+        const isResolved = d.status === 'RESOLVED';
+
+        const stepBadge = (label, active, done) => `
+            <span style="padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:${done ? '#dcfce7' : (active ? '#0f172a' : '#f1f5f9')};color:${done ? '#15803d' : (active ? '#fff' : '#64748b')};">${esc(label)}</span>`;
+
+        body.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                <button type="button" id="ew-dsp-back" style="padding:5px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:12px;font-weight:700;cursor:pointer;">&larr; All Cases</button>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    ${stepBadge('1. Open', d.status === 'OPEN', d.status !== 'OPEN')}
+                    <span style="color:#94a3b8;">&rarr;</span>
+                    ${stepBadge('2. Under Review', d.status === 'UNDER_REVIEW', d.status === 'RESOLVED')}
+                    <span style="color:#94a3b8;">&rarr;</span>
+                    ${stepBadge('3. Resolved', d.status === 'RESOLVED', d.status === 'RESOLVED')}
+                </div>
+            </div>
+
+            <div style="border:1px solid ${d.frozen ? '#fecdd3' : '#bbf7d0'};border-radius:12px;padding:12px;background:${d.frozen ? '#fff1f2' : '#f0fdf4'};margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                    <div>
+                        <strong style="font-size:14.5px;color:#0f172a;">${esc(d.caseCode)} · ${esc(d.contextTitle || 'Dispute Case')}</strong>
+                        <div style="font-size:12px;color:#334155;margin-top:2px;">Brand: <b>${esc(d.brandName)}</b> &harr; Creator: <b>${esc(d.professionalName || 'Professional')}</b></div>
+                        <div style="font-size:12px;color:#334155;margin-top:2px;">Reason: <b>${esc(d.reason)}</b> · Raised by ${esc(d.raisedByName)} (${esc(d.raisedByRole)})</div>
+                    </div>
+                    ${disputeStatusBadgeHtml(d.status)}
+                </div>
+                <p style="margin:8px 0 0;font-size:12.5px;color:#1e293b;background:rgba(255,255,255,0.75);padding:8px;border-radius:8px;">${esc(d.description)}</p>
+                <div style="margin-top:8px;font-size:11.5px;font-weight:700;color:${d.frozen ? '#be123c' : '#15803d'};">
+                    ${d.frozen
+                        ? '🔒 Active payout releases and contract cancellation actions are FROZEN until Admin resolution.'
+                        : `✓ Resolved (${esc(String(d.resolutionOutcome || '').replace(/_/g, ' '))}) by ${esc(d.resolvedBy || 'Admin')}: ${esc(d.resolutionNotes || '')}`}
+                </div>
+            </div>
+
+            <div style="border:1px solid #e2e8f0;border-radius:12px;padding:11px;margin-bottom:12px;background:#f8fafc;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                    <strong style="font-size:12.5px;">🔐 Immutable Case File Snapshot</strong>
+                    <span style="font-size:10.5px;color:#475569;font-family:monospace;">Locked ${esc(String(cf.snapshotCreatedAt || '').replace('T', ' ').slice(0, 16))}</span>
+                </div>
+                ${cf.integrityHash ? `<div style="font-size:10px;color:#64748b;font-family:monospace;word-break:break-all;margin-bottom:8px;">SHA-256: ${esc(cf.integrityHash)}</div>` : ''}
+
+                <details open style="margin-bottom:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
+                    <summary style="font-size:12px;font-weight:700;cursor:pointer;">1. Signed Contract / Campaign Terms</summary>
+                    <div style="font-size:11.5px;color:#334155;margin-top:6px;line-height:1.45;">
+                        ${terms.contractCode ? `<div><b>Contract:</b> ${esc(terms.contractCode)} (${esc(terms.statusAtDispute || '')}) · <b>Amount:</b> ₹${esc(terms.paymentAmount || 0)}</div>` : ''}
+                        ${terms.campaignTitle ? `<div><b>Campaign:</b> ${esc(terms.campaignTitle)} (${esc(terms.campaignStatus || '')})</div>` : ''}
+                        ${terms.startDate || terms.endDate ? `<div><b>Term:</b> ${esc(terms.startDate || 'TBD')} &rarr; ${esc(terms.endDate || 'TBD')}</div>` : ''}
+                        ${terms.scopeOfWork ? `<div style="margin-top:4px;"><b>Scope:</b> ${esc(terms.scopeOfWork)}</div>` : ''}
+                        ${terms.deliverables ? `<div style="margin-top:4px;"><b>Deliverables:</b> ${esc(terms.deliverables)}</div>` : ''}
+                        ${terms.legalTerms ? `<div style="margin-top:4px;white-space:pre-line;"><b>Legal Terms:</b> ${esc(terms.legalTerms)}</div>` : ''}
+                        ${terms.professionalSignedAt ? `<div style="margin-top:4px;"><b>Creator Signed:</b> ${esc(String(terms.professionalSignedAt).replace('T', ' ').slice(0, 16))}</div>` : ''}
+                        ${terms.brandCountersignedAt ? `<div><b>Brand Countersigned:</b> ${esc(String(terms.brandCountersignedAt).replace('T', ' ').slice(0, 16))}</div>` : ''}
+                    </div>
+                </details>
+
+                <details style="margin-bottom:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
+                    <summary style="font-size:12px;font-weight:700;cursor:pointer;">2. Locked Message Thread Logs (${logs.length})</summary>
+                    <div style="max-height:150px;overflow-y:auto;margin-top:6px;font-size:11.5px;">
+                        ${logs.length ? logs.map(l => `
+                            <div style="padding:4px 0;border-bottom:1px solid #f1f5f9;">
+                                <b>${esc(l.senderName || l.senderType || 'User')}</b> <span style="color:#64748b;font-size:10.5px;">(${esc(l.source)} · ${esc(String(l.sentAt || '').replace('T', ' ').slice(0, 16))})</span>
+                                <div>${esc(l.message || '')}</div>
+                                ${l.attachmentUrl ? `<a href="${esc(l.attachmentUrl)}" target="_blank" style="color:#be123c;font-size:11px;">View Attachment ↗</a>` : ''}
+                            </div>
+                        `).join('') : '<div style="color:#64748b;">No prior chat messages logged.</div>'}
+                    </div>
+                </details>
+
+                <details style="margin-bottom:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
+                    <summary style="font-size:12px;font-weight:700;cursor:pointer;">3. Uploaded Video Drafts &amp; Deliverables (${drafts.length})</summary>
+                    <div style="max-height:150px;overflow-y:auto;margin-top:6px;font-size:11.5px;">
+                        ${drafts.length ? drafts.map(dr => `
+                            <div style="padding:5px 0;border-bottom:1px solid #f1f5f9;">
+                                <b>${esc(dr.title)}</b> [${esc(dr.status)}]
+                                ${dr.draftMediaUrl ? `<div><a href="${esc(dr.draftMediaUrl)}" target="_blank" style="color:#be123c;">🎬 Open Draft Media ↗</a></div>` : '<div style="color:#64748b;">No draft media uploaded.</div>'}
+                                ${dr.creatorNotes ? `<div><i>Notes: ${esc(dr.creatorNotes)}</i></div>` : ''}
+                            </div>
+                        `).join('') : '<div style="color:#64748b;">No uploaded drafts recorded.</div>'}
+                    </div>
+                </details>
+
+                <details style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
+                    <summary style="font-size:12px;font-weight:700;cursor:pointer;">4. Supporting Evidence (${evidence.length}) &amp; Timestamps</summary>
+                    <div style="margin-top:6px;font-size:11.5px;">
+                        ${evidence.length ? evidence.map(ev => `
+                            <div style="margin-bottom:4px;"><a href="${esc(ev.url)}" target="_blank" style="color:#be123c;font-weight:600;">📎 ${esc(ev.fileName || ev.url)} ↗</a></div>
+                        `).join('') : '<div style="color:#64748b;">No supporting files attached.</div>'}
+                        <div style="margin-top:6px;color:#475569;font-size:11px;">
+                            ${Object.entries(ts).filter(([, v]) => v).map(([k, v]) => `<div><b>${esc(k)}:</b> ${esc(String(v).replace('T', ' ').slice(0, 19))}</div>`).join('')}
+                        </div>
+                    </div>
+                </details>
+            </div>
+
+            <div style="border:1px solid #e2e8f0;border-radius:12px;padding:11px;margin-bottom:12px;background:#fff;">
+                <strong style="font-size:12.5px;">💬 Mediation Communication Thread</strong>
+                <div style="max-height:170px;overflow-y:auto;margin:8px 0;display:flex;flex-direction:column;gap:6px;">
+                    ${msgs.map(m => {
+                        const bg = m.senderRole === 'ADMIN' ? '#eef2ff' : (m.senderRole === 'SYSTEM' ? '#f1f5f9' : (m.senderRole === 'BRAND' ? '#fff1f2' : '#ecfdf5'));
+                        return `<div style="padding:7px 9px;border-radius:8px;background:${bg};font-size:12px;">
+                            <div style="display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:#475569;">
+                                <strong>${esc(m.senderName)} (${esc(m.senderRole)})${m.targetAudience && m.targetAudience !== 'ALL' && m.targetAudience !== 'BOTH' ? ' → ' + esc(m.targetAudience) : ''}</strong>
+                                <span>${esc(String(m.timestamp || '').replace('T', ' ').slice(0, 16))}</span>
+                            </div>
+                            <div style="margin-top:2px;">${esc(m.message)}</div>
+                        </div>`;
+                    }).join('')}
+                </div>
+                <form id="ew-dsp-msg-form" style="display:grid;gap:6px;">
+                    ${isAdmin ? `
+                        <select id="ew-dsp-msg-audience" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+                            <option value="BOTH">Send to Both Parties (Brand &amp; Creator)</option>
+                            <option value="BRAND">Notify Brand Only</option>
+                            <option value="CREATOR">Notify Creator Only</option>
+                        </select>` : ''}
+                    <div style="display:flex;gap:6px;">
+                        <input id="ew-dsp-msg-input" required placeholder="Write a mediation message to parties..." style="flex:1;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+                        <button type="submit" style="padding:7px 12px;border:none;border-radius:8px;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Send</button>
+                    </div>
+                </form>
+            </div>
+
+            ${isAdmin && !isResolved ? `
+                <div style="border:1px solid #cbd5e1;border-radius:12px;padding:12px;background:#faf7f2;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                        <strong style="font-size:13px;">⚖ Admin Mediation &amp; Final Resolution</strong>
+                        ${d.status === 'OPEN' ? `<button type="button" id="ew-dsp-review-btn" style="padding:5px 11px;border:none;border-radius:8px;background:#d97706;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Mark Under Review</button>` : ''}
+                    </div>
+                    <form id="ew-dsp-resolve-form" style="display:grid;gap:8px;">
+                        <select id="ew-dsp-outcome" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;font-weight:600;background:#fff;">
+                            <option value="RELEASE_FULL_PAYOUT">Release Full Payout to Creator</option>
+                            <option value="REFUND_BRAND">Refund Brand</option>
+                            <option value="SPLIT_SETTLEMENT">Split Settlement</option>
+                            <option value="GRANT_DEADLINE_EXTENSION">Grant Deadline Extension</option>
+                        </select>
+                        <div id="ew-dsp-split-wrap" style="display:none;grid-template-columns:1fr 1fr;gap:8px;">
+                            <label style="font-size:11.5px;">Creator % <input id="ew-dsp-creator-pct" type="number" min="0" max="100" value="50" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></label>
+                            <label style="font-size:11.5px;">Brand Refund % <input id="ew-dsp-brand-pct" type="number" min="0" max="100" value="50" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></label>
+                        </div>
+                        <div id="ew-dsp-ext-wrap" style="display:none;">
+                            <label style="font-size:11.5px;">Extended Deadline Date <input id="ew-dsp-ext-date" type="date" value="${new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)}" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></label>
+                        </div>
+                        <textarea id="ew-dsp-res-notes" rows="2" required placeholder="Enter official mediation decision notes..." style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;"></textarea>
+                        <button type="submit" style="padding:8px 14px;border:none;border-radius:8px;background:#be123c;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">Execute Final Resolution &amp; Unfreeze</button>
+                    </form>
+                </div>` : ''}
+        `;
+
+        body.querySelector('#ew-dsp-back')?.addEventListener('click', () => {
+            selectedDisputeId = null;
+            renderDisputes(body);
+        });
+        body.querySelector('#ew-dsp-msg-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = body.querySelector('#ew-dsp-msg-input')?.value?.trim();
+            if (!message) return;
+            const targetAudience = body.querySelector('#ew-dsp-msg-audience')?.value || 'BOTH';
+            try {
+                await api(`/api/platform/disputes/${d.id}/messages`, {
+                    method: 'POST',
+                    body: JSON.stringify({ message, targetAudience })
+                });
+                showHubMsg('Mediation message sent.');
+                await refreshBadge();
+                await renderDisputes(body);
+            } catch (err) { showHubMsg(err.message, true); }
+        });
+        body.querySelector('#ew-dsp-review-btn')?.addEventListener('click', async () => {
+            try {
+                await api(`/api/admin/disputes/${d.id}/under-review`, { method: 'POST', body: JSON.stringify({}) });
+                showHubMsg('Case moved to Under Review.');
+                await refreshBadge();
+                await renderDisputes(body);
+            } catch (err) { showHubMsg(err.message, true); }
+        });
+        const outcomeSel = body.querySelector('#ew-dsp-outcome');
+        const splitWrap = body.querySelector('#ew-dsp-split-wrap');
+        const extWrap = body.querySelector('#ew-dsp-ext-wrap');
+        const cPctEl = body.querySelector('#ew-dsp-creator-pct');
+        const bPctEl = body.querySelector('#ew-dsp-brand-pct');
+        cPctEl?.addEventListener('input', () => {
+            const v = Math.max(0, Math.min(100, Number(cPctEl.value || 0)));
+            if (bPctEl) bPctEl.value = String(100 - v);
+        });
+        bPctEl?.addEventListener('input', () => {
+            const v = Math.max(0, Math.min(100, Number(bPctEl.value || 0)));
+            if (cPctEl) cPctEl.value = String(100 - v);
+        });
+        outcomeSel?.addEventListener('change', () => {
+            if (splitWrap) splitWrap.style.display = outcomeSel.value === 'SPLIT_SETTLEMENT' ? 'grid' : 'none';
+            if (extWrap) extWrap.style.display = outcomeSel.value === 'GRANT_DEADLINE_EXTENSION' ? 'block' : 'none';
+        });
+        body.querySelector('#ew-dsp-resolve-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await api(`/api/admin/disputes/${d.id}/resolve`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        resolutionOutcome: outcomeSel.value,
+                        resolutionNotes: body.querySelector('#ew-dsp-res-notes')?.value?.trim() || '',
+                        creatorPct: Number(cPctEl?.value || 50),
+                        brandPct: Number(bPctEl?.value || 50),
+                        extendedEndDate: body.querySelector('#ew-dsp-ext-date')?.value || ''
+                    })
+                });
+                showHubMsg('Dispute resolved & contract/campaign unfrozen!');
+                await refreshBadge();
+                await renderDisputes(body);
+                if (typeof window.__ewOnDisputeResolved === 'function') window.__ewOnDisputeResolved();
+            } catch (err) { showHubMsg(err.message, true); }
+        });
+    }
+
+    function openRaiseDisputeModal(opts = {}) {
+        document.getElementById('ew-raise-dispute-modal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'ew-raise-dispute-modal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.innerHTML = `
+            <div style="background:#fff;color:#0f172a;border-radius:18px;width:min(540px,100%);max-height:90vh;overflow-y:auto;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,0.32);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+                    <div>
+                        <span style="font-size:11px;font-weight:800;letter-spacing:.12em;color:#be123c;text-transform:uppercase;">Dispute Resolution &amp; Mediation</span>
+                        <h2 style="margin:2px 0 0;font-size:20px;">Raise Dispute</h2>
+                    </div>
+                    <button type="button" id="ew-rd-close" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer;">&times;</button>
+                </div>
+                <div style="padding:10px 12px;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;font-size:12px;color:#9f1239;margin-bottom:14px;">
+                    <strong>Subject:</strong> ${esc(opts.title || 'Active Contract / Campaign')}<br>
+                    <strong>Automatic Case File &amp; Freeze:</strong> Submitting a dispute immediately freezes active payout releases &amp; cancellations and locks an immutable snapshot of contract terms, message logs, video drafts, and timestamps.
+                </div>
+                <form id="ew-rd-form" style="display:grid;gap:12px;">
+                    <label style="display:grid;gap:5px;font-size:13px;font-weight:700;">
+                        Dispute Reason *
+                        <select id="ew-rd-reason" required style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;background:#fff;">
+                            <option value="">Select reason...</option>
+                            <option value="Missed Deadline">Missed Deadline</option>
+                            <option value="Unresponsive Party">Unresponsive Party</option>
+                            <option value="Deliverable Quality / Brief Mismatch">Deliverable Quality / Brief Mismatch</option>
+                            <option value="Payment Hold Issue">Payment Hold Issue</option>
+                        </select>
+                    </label>
+                    <label style="display:grid;gap:5px;font-size:13px;font-weight:700;">
+                        Detailed Description *
+                        <textarea id="ew-rd-desc" rows="4" required placeholder="Explain the issue clearly with dates, missed deliverables, or payment details..." style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;resize:vertical;"></textarea>
+                    </label>
+                    <label style="display:grid;gap:5px;font-size:13px;font-weight:700;">
+                        Supporting Screenshots / Files (Optional)
+                        <input id="ew-rd-files" type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx" style="font-size:12.5px;">
+                    </label>
+                    <div id="ew-rd-status" style="display:none;font-size:12.5px;font-weight:600;padding:8px 10px;border-radius:8px;"></div>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                        <button type="button" id="ew-rd-cancel" style="padding:9px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:9px;font-weight:700;cursor:pointer;">Cancel</button>
+                        <button type="submit" id="ew-rd-submit" style="padding:9px 16px;border:none;background:#be123c;color:#fff;border-radius:9px;font-weight:700;cursor:pointer;">Submit Dispute &amp; Freeze</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        const close = () => modal.remove();
+        modal.querySelector('#ew-rd-close').onclick = close;
+        modal.querySelector('#ew-rd-cancel').onclick = close;
+        modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+
+        modal.querySelector('#ew-rd-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const submitBtn = modal.querySelector('#ew-rd-submit');
+            const stEl = modal.querySelector('#ew-rd-status');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Locking Case File...';
+            stEl.style.display = 'none';
+
+            try {
+                const fd = new FormData();
+                if (opts.contractId) fd.append('contractId', String(opts.contractId));
+                if (opts.campaignId) fd.append('campaignId', String(opts.campaignId));
+                if (opts.directContractId) fd.append('directContractId', String(opts.directContractId));
+                fd.append('reason', modal.querySelector('#ew-rd-reason').value);
+                fd.append('description', modal.querySelector('#ew-rd-desc').value.trim());
+                const fileList = modal.querySelector('#ew-rd-files')?.files || [];
+                for (let i = 0; i < fileList.length; i++) {
+                    fd.append('files', fileList[i]);
+                }
+
+                const endpoint = opts.role === 'BRAND'
+                    ? `/api/v1/brand/${opts.brandId}/disputes`
+                    : '/api/professional/disputes';
+                const res = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', body: fd });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || data.error || `Failed (${res.status})`);
+
+                close();
+                await refreshBadge();
+                if (typeof opts.onSuccess === 'function') await opts.onSuccess(data);
+                if (window.EWDisputeCenter?.openCaseModal && data?.id) {
+                    await window.EWDisputeCenter.openCaseModal(data.id);
+                    showHubMsg(`Dispute ${data.caseCode} submitted! Immutable Case File locked.`);
+                }
+            } catch (err) {
+                stEl.style.display = 'block';
+                stEl.style.background = '#fee2e2';
+                stEl.style.color = '#991b1b';
+                stEl.textContent = err.message;
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Dispute & Freeze';
+            }
+        });
+    }
+
+    window.EWDisputeCenter = {
+        openRaiseModal: openRaiseDisputeModal,
+        openCaseModal: async (disputeId) => {
+            selectedDisputeId = disputeId ? String(disputeId) : null;
+            if (window.EWPlatformHub) await window.EWPlatformHub.openTab('disputes');
+        },
+        openDisputesTab: async () => {
+            selectedDisputeId = null;
+            if (window.EWPlatformHub) await window.EWPlatformHub.openTab('disputes');
+        }
+    };
 
     document.addEventListener('DOMContentLoaded', () => {
         mountLauncherAndDrawer();

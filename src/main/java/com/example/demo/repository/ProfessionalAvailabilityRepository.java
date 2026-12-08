@@ -10,5 +10,9 @@ import java.util.Optional;
 
 public interface ProfessionalAvailabilityRepository extends JpaRepository<ProfessionalAvailability, Long> {
     List<ProfessionalAvailability> findByUserOrderByAvailableDateAsc(UserAccount user);
-    Optional<ProfessionalAvailability> findByUserAndAvailableDate(UserAccount user, LocalDate availableDate);
+    Optional<ProfessionalAvailability> findFirstByUserAndAvailableDateOrderByIdDesc(UserAccount user, LocalDate availableDate);
+
+    default Optional<ProfessionalAvailability> findByUserAndAvailableDate(UserAccount user, LocalDate availableDate) {
+        return findFirstByUserAndAvailableDateOrderByIdDesc(user, availableDate);
+    }
 }

@@ -50,7 +50,7 @@ public class MultiCategoryVendorController {
 
     @PutMapping("/categories/{id}")
     public Map<String, Object> updateCategory(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
@@ -58,7 +58,7 @@ public class MultiCategoryVendorController {
     }
 
     @PatchMapping("/categories/{id}/toggle")
-    public Map<String, Object> toggleCategory(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> toggleCategory(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return multiService.toggleCategory(vendor, id);
     }
@@ -81,7 +81,7 @@ public class MultiCategoryVendorController {
 
     @PutMapping("/listings/{id}")
     public Map<String, Object> updateListing(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
@@ -89,14 +89,14 @@ public class MultiCategoryVendorController {
     }
 
     @DeleteMapping("/listings/{id}")
-    public Map<String, Object> deleteListing(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> deleteListing(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return multiService.deleteListing(vendor, id);
     }
 
     @PostMapping(value = "/listings/{id}/photos", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadListingPhotos(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "files", required = false) List<org.springframework.web.multipart.MultipartFile> files,
             @RequestParam(value = "file", required = false) org.springframework.web.multipart.MultipartFile singleFile,
             HttpServletRequest request) {
@@ -125,7 +125,7 @@ public class MultiCategoryVendorController {
 
     @PutMapping("/inventory/{id}")
     public Map<String, Object> updateInventory(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
@@ -133,7 +133,7 @@ public class MultiCategoryVendorController {
     }
 
     @DeleteMapping("/inventory/{id}")
-    public Map<String, Object> deleteInventory(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> deleteInventory(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
         return multiService.deleteInventory(vendor, id);
     }
@@ -151,8 +151,8 @@ public class MultiCategoryVendorController {
 
     @PatchMapping("/bookings/{source}/{id}/status")
     public Map<String, Object> updateBookingStatus(
-            @PathVariable String source,
-            @PathVariable Long id,
+            @PathVariable("source") String source,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request) {
         UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);

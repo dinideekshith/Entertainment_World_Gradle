@@ -58,7 +58,7 @@ public class ContactEnquiryController {
     }
 
     @PostMapping("/api/admin/contact-enquiries/{id}/resolve")
-    public ContactEnquiry resolveEnquiry(@PathVariable Long id,
+    public ContactEnquiry resolveEnquiry(@PathVariable("id") Long id,
                                          @RequestBody(required = false) Map<String, String> body,
                                          HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.ADMIN);

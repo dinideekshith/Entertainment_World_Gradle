@@ -290,7 +290,7 @@ public class UserPortalController {
     }
 
     @PostMapping("/bookings/{dbId}/cancel")
-    public Map<String, Object> cancelBooking(@PathVariable Long dbId, HttpServletRequest request) {
+    public Map<String, Object> cancelBooking(@PathVariable("dbId") Long dbId, HttpServletRequest request) {
         UserAccount user = sessionAuthService.requireUser(request, UserRole.USER);
         UserEventBooking booking = userEventBookingRepository.findById(dbId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));

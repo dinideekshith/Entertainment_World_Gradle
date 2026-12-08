@@ -81,14 +81,14 @@ public class AdminVerificationController {
     }
 
     @PostMapping("/{id}/approve")
-    public ResponseEntity<Map<String, String>> approve(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Map<String, String>> approve(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
         return updateStatus(id, VerificationStatus.APPROVED, "Account approved. User can now log in.", null, admin);
     }
 
     @PostMapping("/{id}/reject")
     public ResponseEntity<Map<String, String>> reject(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request) {
         UserAccount admin = sessionAuthService.requireUser(request, UserRole.ADMIN);
@@ -97,7 +97,7 @@ public class AdminVerificationController {
     }
 
     @GetMapping("/{id}/document")
-    public ResponseEntity<Resource> viewDocument(@PathVariable Long id, HttpServletRequest request) throws IOException {
+    public ResponseEntity<Resource> viewDocument(@PathVariable("id") Long id, HttpServletRequest request) throws IOException {
         sessionAuthService.requireUser(request, UserRole.ADMIN);
         UserAccount user = userAccountRepository.findById(id).orElse(null);
         if (user == null || user.getDocumentFileName() == null) {

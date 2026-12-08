@@ -11,9 +11,11 @@ import in.sp.main.controller.SubscriptionController;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.ProductionExpense;
 import in.sp.main.entity.SubscriptionPass;
+import in.sp.main.repository.ArtistProfileRepository;
 import in.sp.main.repository.CastingCompanyRepository;
 import in.sp.main.repository.ProductionExpenseRepository;
 import in.sp.main.repository.SubscriptionPassRepository;
+import in.sp.main.service.NotificationService;
 import in.sp.main.service.SessionAuthHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -61,13 +63,19 @@ public class RazorpayPaymentService {
     private final InvestorWorkspaceService investorWorkspaceService;
     private final EventManagementService eventManagementService;
     private final VendorPortalService vendorPortalService;
+    private final VenueManagementService venueManagementService;
     private final CategoryVendorInvoiceRepository categoryInvoiceRepository;
     private final ProductionExpenseRepository productionExpenseRepository;
+    private final ArtistProfileRepository artistProfileRepository;
+    private final NotificationService notificationService;
     private final BrandProfileRepository brandProfileRepository;
     private final PaymentInvoiceRepository brandInvoiceRepository;
     private final MoviePromotionService moviePromotionService;
     private final BrandPromotionService brandPromotionService;
     private final UserAccountRepository userAccountRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.demo.repository.EventPaymentRecordRepository eventPaymentRecordRepository;
 
     public RazorpayPaymentService(
             Environment environment,
@@ -87,8 +95,11 @@ public class RazorpayPaymentService {
             InvestorWorkspaceService investorWorkspaceService,
             EventManagementService eventManagementService,
             VendorPortalService vendorPortalService,
+            VenueManagementService venueManagementService,
             CategoryVendorInvoiceRepository categoryInvoiceRepository,
             ProductionExpenseRepository productionExpenseRepository,
+            ArtistProfileRepository artistProfileRepository,
+            NotificationService notificationService,
             BrandProfileRepository brandProfileRepository,
             PaymentInvoiceRepository brandInvoiceRepository,
             MoviePromotionService moviePromotionService,
@@ -112,8 +123,11 @@ public class RazorpayPaymentService {
         this.investorWorkspaceService = investorWorkspaceService;
         this.eventManagementService = eventManagementService;
         this.vendorPortalService = vendorPortalService;
+        this.venueManagementService = venueManagementService;
         this.categoryInvoiceRepository = categoryInvoiceRepository;
         this.productionExpenseRepository = productionExpenseRepository;
+        this.artistProfileRepository = artistProfileRepository;
+        this.notificationService = notificationService;
         this.brandProfileRepository = brandProfileRepository;
         this.brandInvoiceRepository = brandInvoiceRepository;
         this.moviePromotionService = moviePromotionService;
@@ -545,6 +559,91 @@ public class RazorpayPaymentService {
                 }
                 yield requestedAmount;
             }
+            case "BRAND_PRO_PAYMENT", "EVENT_PRO_PAYMENT" -> {
+                Long recId = parseLong(metadata.get("paymentRecordId"));
+                if (recId != null) {
+                    PlatformPaymentRecord pr = platformPaymentRepository.findById(recId).orElse(null);
+                    if (pr != null) {
+                        BigDecimal total = pr.getTotalAmount() != null ? pr.getTotalAmount() : BigDecimal.ZERO;
+                        BigDecimal paid = pr.getPaidAmount() != null ? pr.getPaidAmount() : BigDecimal.ZERO;
+                        BigDecimal rem = pr.getPendingAmount() != null ? pr.getPendingAmount() : total.subtract(paid).max(BigDecimal.ZERO);
+                        if (rem.compareTo(BigDecimal.ZERO) <= 0) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "This payment record is already settled in full.");
+                        }
+                        if (requestedAmount != null && requestedAmount.compareTo(BigDecimal.ZERO) > 0) {
+                            if (requestedAmount.compareTo(rem) > 0) {
+                                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                        "Payment amount (₹" + requestedAmount + ") exceeds the remaining contract balance (₹" + rem + ").");
+                            }
+                            yield requestedAmount.setScale(2, RoundingMode.HALF_UP);
+                        }
+                        yield rem.setScale(2, RoundingMode.HALF_UP);
+                    }
+                }
+                yield requestedAmount;
+            }
+            case "ORGANIZER_PAYMENT" -> {
+                Long recId = parseLong(metadata.get("paymentRecordId"));
+                if (recId != null && eventPaymentRecordRepository != null) {
+                    com.example.demo.model.EventPaymentRecord rec = eventPaymentRecordRepository.findById(recId).orElse(null);
+                    if (rec != null) {
+                        BigDecimal total = rec.getBookingAmount() != null ? rec.getBookingAmount() : BigDecimal.ZERO;
+                        BigDecimal paid = rec.getPaidAmount() != null ? rec.getPaidAmount() : BigDecimal.ZERO;
+                        BigDecimal rem = rec.getRemainingBalance() != null ? rec.getRemainingBalance() : total.subtract(paid).max(BigDecimal.ZERO);
+                        if (rem.compareTo(BigDecimal.ZERO) <= 0) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "This payment record is already settled in full.");
+                        }
+                        if (requestedAmount != null && requestedAmount.compareTo(BigDecimal.ZERO) > 0) {
+                            if (requestedAmount.compareTo(rem) > 0) {
+                                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                        "Payment amount (₹" + requestedAmount + ") exceeds the remaining contract balance (₹" + rem + ").");
+                            }
+                            yield requestedAmount.setScale(2, RoundingMode.HALF_UP);
+                        }
+                        yield rem.setScale(2, RoundingMode.HALF_UP);
+                    }
+                }
+                yield requestedAmount;
+            }
+            case "CASTING_EXPENSE" -> {
+                Long expId = parseLong(metadata.get("expenseId"));
+                if (expId != null) {
+                    ProductionExpense ex = productionExpenseRepository.findById(expId).orElse(null);
+                    if (ex != null) {
+                        String st = ex.getPaymentStatus() == null ? "" : ex.getPaymentStatus().trim().toUpperCase(Locale.ROOT);
+                        if ("PAID".equals(st) || "REIMBURSED".equals(st)) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "This expense/payment is already settled in full.");
+                        }
+                        if (ex.getAmountInr() != null && ex.getAmountInr().compareTo(BigDecimal.ZERO) > 0) {
+                            yield ex.getAmountInr().setScale(2, RoundingMode.HALF_UP);
+                        }
+                    }
+                }
+                yield requestedAmount;
+            }
+            case "CATEGORY_VENDOR_INVOICE" -> {
+                Long invoiceId = parseLong(metadata.get("invoiceId"));
+                if (invoiceId != null) {
+                    CategoryVendorInvoice inv = categoryInvoiceRepository.findById(invoiceId).orElse(null);
+                    if (inv != null) {
+                        BigDecimal total = inv.getTotalAmount() != null ? inv.getTotalAmount() : BigDecimal.ZERO;
+                        BigDecimal paid = inv.getPaidAmount() != null ? inv.getPaidAmount() : BigDecimal.ZERO;
+                        BigDecimal rem = total.subtract(paid).max(BigDecimal.ZERO);
+                        if (rem.compareTo(BigDecimal.ZERO) <= 0) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "This vendor invoice is already settled in full.");
+                        }
+                        if (requestedAmount != null && requestedAmount.compareTo(BigDecimal.ZERO) > 0) {
+                            if (requestedAmount.compareTo(rem) > 0) {
+                                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                        "Payment amount (₹" + requestedAmount + ") exceeds the remaining invoice balance (₹" + rem + ").");
+                            }
+                            yield requestedAmount.setScale(2, RoundingMode.HALF_UP);
+                        }
+                        yield rem.setScale(2, RoundingMode.HALF_UP);
+                    }
+                }
+                yield requestedAmount;
+            }
             default -> requestedAmount;
         };
     }
@@ -769,6 +868,11 @@ public class RazorpayPaymentService {
                 if (recId != null) body.put("id", recId);
                 body.put("paidAmount", tx.getAmountInr());
                 body.put("paymentStatus", "PAID");
+                body.put("paymentMode", "RAZORPAY");
+                body.put("isRazorpay", true);
+                if (metadata.get("paymentType") != null) {
+                    body.put("paymentType", String.valueOf(metadata.get("paymentType")));
+                }
                 body.put("notes", "Verified via Razorpay: " + tx.getRazorpayPaymentId());
                 yield eventManagementService.recordPayment(payer.user(), body);
             }
@@ -829,9 +933,29 @@ public class RazorpayPaymentService {
                         payer.user(), dealId, trancheId, tx.getRazorpayOrderId(), tx.getRazorpayPaymentId(), tx.getAmountInr()
                 );
             }
+            case "VENUE_BOOKING_PAYMENT" -> {
+                if (payer.user() == null) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vendor session required.");
+                }
+                Long venueBookingId = parseLong(metadata.get("venueBookingId"));
+                if (venueBookingId == null) venueBookingId = parseLong(metadata.get("bookingId"));
+                if (venueBookingId == null) venueBookingId = tx.getReferenceId();
+                if (venueBookingId == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "venueBookingId is required.");
+                }
+                yield venueManagementService.recordVenueBookingRazorpayPayment(
+                        payer.user(), venueBookingId, tx.getAmountInr(), tx.getRazorpayPaymentId()
+                );
+            }
             case "VENDOR_INVOICE" -> {
                 if (payer.user() == null) {
                     throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vendor session required.");
+                }
+                Long venueBookingId = parseLong(metadata.get("venueBookingId"));
+                if (venueBookingId != null) {
+                    yield venueManagementService.recordVenueBookingRazorpayPayment(
+                            payer.user(), venueBookingId, tx.getAmountInr(), tx.getRazorpayPaymentId()
+                    );
                 }
                 Long invoiceId = parseLong(metadata.get("invoiceId"));
                 if (invoiceId == null) invoiceId = tx.getReferenceId();
@@ -876,11 +1000,24 @@ public class RazorpayPaymentService {
                 if (company != null && expenseId != null) {
                     ProductionExpense ex = productionExpenseRepository.findByIdAndCompanyId(expenseId, company.getId())
                             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found."));
-                    ex.setPaymentStatus("PAID");
+                    String targetStatus = str(metadata.get("targetStatus")).toUpperCase(Locale.ROOT);
+                    if (!"ADVANCE_PAID".equals(targetStatus) && !"PARTIALLY_PAID".equals(targetStatus)) {
+                        targetStatus = "PAID";
+                    }
+                    ex.setPaymentStatus(targetStatus);
                     ex.setPaymentMethod("RAZORPAY");
                     String prev = ex.getNotes() == null ? "" : ex.getNotes() + " | ";
                     ex.setNotes(prev + "Razorpay Paid ID: " + tx.getRazorpayPaymentId());
                     ProductionExpense saved = productionExpenseRepository.save(ex);
+                    if (saved.getArtistId() != null) {
+                        artistProfileRepository.findById(saved.getArtistId()).ifPresent(artist ->
+                                notificationService.notifyActor(artist,
+                                        "Actor Fee Paid via Razorpay: " + saved.getTitle(),
+                                        company.getCompanyName() + " paid INR " + saved.getAmountInr()
+                                                + " via Razorpay (Ref: " + tx.getRazorpayPaymentId() + ").",
+                                        "ACTOR_PAYMENT_PAID",
+                                        saved.getId()));
+                    }
                     yield Map.of("expenseId", saved.getId(), "paymentStatus", saved.getPaymentStatus());
                 }
                 yield Map.of("razorpayPaymentId", tx.getRazorpayPaymentId());

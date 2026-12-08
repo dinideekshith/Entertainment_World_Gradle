@@ -368,6 +368,20 @@ public class BrandCampaignController {
         return brandCampaignService.listBrandPayments(brand);
     }
 
+    @GetMapping("/api/v1/brand/payments/overview")
+    public Map<String, Object> listPaymentsOverview(HttpServletRequest request) {
+        UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
+        return brandCampaignService.listBrandPaymentsOverview(brand);
+    }
+
+    @PostMapping("/api/v1/brand/payments")
+    public Map<String, Object> createBrandPayment(
+            HttpServletRequest request,
+            @RequestBody Map<String, Object> body) {
+        UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
+        return brandCampaignService.createBrandPayment(brand, body);
+    }
+
     @PostMapping("/api/v1/brand/campaigns/{id}/payments")
     public Map<String, Object> createPayment(
             HttpServletRequest request,
@@ -384,6 +398,23 @@ public class BrandCampaignController {
             @RequestBody Map<String, Object> body) {
         UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
         return brandCampaignService.updateCampaignPaymentStatus(brand, id, body);
+    }
+
+    @PutMapping("/api/v1/brand/payments/{id}")
+    public Map<String, Object> updateBrandPayment(
+            HttpServletRequest request,
+            @PathVariable("id") Long id,
+            @RequestBody Map<String, Object> body) {
+        UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
+        return brandCampaignService.updateCampaignPaymentStatus(brand, id, body);
+    }
+
+    @DeleteMapping("/api/v1/brand/payments/{id}")
+    public Map<String, Object> deleteBrandPayment(
+            HttpServletRequest request,
+            @PathVariable("id") Long id) {
+        UserAccount brand = sessionAuthService.requireUser(request, UserRole.BRAND);
+        return brandCampaignService.deleteBrandPayment(brand, id);
     }
 
     @GetMapping("/api/v1/brand/reports/summary")

@@ -86,7 +86,7 @@ public class EventOrganizerController {
     @PostMapping(value = "/organizer/profile/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadMedia(
             @RequestParam(defaultValue = "LOGO") String kind,
-            @RequestParam MultipartFile file,
+            @RequestParam("file") MultipartFile file,
             HttpServletRequest request
     ) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
@@ -94,7 +94,7 @@ public class EventOrganizerController {
     }
 
     @GetMapping("/organizer/media/{fileName}")
-    public ResponseEntity<Resource> serveMedia(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> serveMedia(@PathVariable("fileName") String fileName) throws IOException {
         Path file = EventManagementService.ORG_MEDIA_DIR.resolve(fileName).normalize();
         if (!file.startsWith(EventManagementService.ORG_MEDIA_DIR) || !Files.exists(file)) {
             return ResponseEntity.notFound().build();
@@ -121,7 +121,7 @@ public class EventOrganizerController {
 
     @PostMapping(value = "/organizer/posts/{id}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadPostMedia(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam("file") MultipartFile file,
             HttpServletRequest request
     ) {
@@ -130,19 +130,19 @@ public class EventOrganizerController {
     }
 
     @PostMapping("/organizer/posts/{id}/like")
-    public Map<String, Object> likePost(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> likePost(@PathVariable("id") Long id, HttpServletRequest request) {
         sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.likePost(id);
     }
 
     @PostMapping("/organizer/posts/{id}/comment")
-    public Map<String, Object> commentPost(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+    public Map<String, Object> commentPost(@PathVariable("id") Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.commentPost(org, id, body.get("comment"));
     }
 
     @DeleteMapping("/organizer/posts/{id}")
-    public Map<String, Boolean> deletePost(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deletePost(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         eventService.deletePost(org, id);
         return Map.of("deleted", true);
@@ -157,7 +157,7 @@ public class EventOrganizerController {
     }
 
     @GetMapping("/events/{id}")
-    public Map<String, Object> eventDetails(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> eventDetails(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         Map<String, Object> det = new java.util.LinkedHashMap<>(eventService.getEventFullDetails(org, id));
         det.put("serviceVendorBookings", categoryVendorService.listServiceBookingsByEvent(id));
@@ -171,14 +171,14 @@ public class EventOrganizerController {
     }
 
     @PutMapping("/events/{id}")
-    public Map<String, Object> updateEvent(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateEvent(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.saveEvent(org, id, body);
     }
 
     @PutMapping("/events/{id}/customer-info")
     public Map<String, Object> updateEventCustomerInfo(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -188,7 +188,7 @@ public class EventOrganizerController {
 
     @PostMapping(value = "/events/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadEventPhotos(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
             @RequestParam(value = "file", required = false) MultipartFile singleFile,
             HttpServletRequest request
@@ -202,8 +202,8 @@ public class EventOrganizerController {
 
     @DeleteMapping("/events/{id}/photos/{fileName}")
     public Map<String, Object> deleteEventPhoto(
-            @PathVariable Long id,
-            @PathVariable String fileName,
+            @PathVariable("id") Long id,
+            @PathVariable("fileName") String fileName,
             HttpServletRequest request
     ) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
@@ -212,7 +212,7 @@ public class EventOrganizerController {
 
     @PostMapping(value = "/events/{id}/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadEventVideos(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
             @RequestParam(value = "file", required = false) MultipartFile singleFile,
             @RequestParam(value = "videoUrl", required = false) String videoUrl,
@@ -227,7 +227,7 @@ public class EventOrganizerController {
 
     @DeleteMapping("/events/{id}/videos")
     public Map<String, Object> deleteEventVideo(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam("target") String target,
             HttpServletRequest request
     ) {
@@ -236,19 +236,19 @@ public class EventOrganizerController {
     }
 
     @PatchMapping("/events/{id}/status")
-    public Map<String, Object> updateEventStatus(@PathVariable Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
+    public Map<String, Object> updateEventStatus(@PathVariable("id") Long id, @RequestBody Map<String, String> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.updateEventStatus(org, id, body.get("status"));
     }
 
     @PostMapping("/events/{id}/passes/publish")
-    public Map<String, Object> publishEventPasses(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> publishEventPasses(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.publishEventPasses(org, id, body);
     }
 
     @DeleteMapping("/events/{id}")
-    public Map<String, Boolean> deleteEvent(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteEvent(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         eventService.deleteDraftEvent(org, id);
         return Map.of("deleted", true);
@@ -267,6 +267,16 @@ public class EventOrganizerController {
         return eventService.searchProfessionals(category, city, query);
     }
 
+    @GetMapping("/organizer/professionals/{id}/availability")
+    public Map<String, Object> checkProfessionalAvailability(
+            @PathVariable Long id,
+            @RequestParam String date,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return eventService.checkProfessionalAvailability(org, id, date);
+    }
+
     @GetMapping("/organizer/shortlist")
     public List<Map<String, Object>> listShortlist(@RequestParam(required = false) Long eventId, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
@@ -280,7 +290,7 @@ public class EventOrganizerController {
     }
 
     @DeleteMapping("/organizer/shortlist/{id}")
-    public Map<String, Boolean> removeShortlist(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> removeShortlist(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         eventService.removeShortlist(org, id);
         return Map.of("deleted", true);
@@ -299,13 +309,13 @@ public class EventOrganizerController {
     }
 
     @PatchMapping("/organizer/bookings/{id}")
-    public Map<String, Object> updateProfBooking(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> updateProfBooking(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.updateProfBookingStatus(org, id, body);
     }
 
     @PostMapping("/organizer/bookings/{id}/mutual-connect")
-    public Map<String, Object> mutualConnectProfBooking(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> mutualConnectProfBooking(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.mutualConnectForProfBooking(org, id);
     }
@@ -332,7 +342,7 @@ public class EventOrganizerController {
 
     @PostMapping("/organizer/venues/{venueId}/enquiries")
     public ResponseEntity<Map<String, Object>> sendVenueEnquiry(
-            @PathVariable Long venueId,
+            @PathVariable("venueId") Long venueId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -354,7 +364,7 @@ public class EventOrganizerController {
 
     @PostMapping("/organizer/venues/quotations/{id}/respond")
     public Map<String, Object> respondToQuotation(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -373,7 +383,7 @@ public class EventOrganizerController {
     }
 
     @PostMapping("/organizer/venues/bookings/{id}/confirm")
-    public Map<String, Object> confirmVenueBooking(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> confirmVenueBooking(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return venueService.confirmVenueBookingByOrganizer(org, id);
     }
@@ -394,7 +404,7 @@ public class EventOrganizerController {
 
     @PostMapping("/organizer/service-vendors/{vendorId}/enquiries")
     public ResponseEntity<Map<String, Object>> sendServiceVendorEnquiry(
-            @PathVariable Long vendorId,
+            @PathVariable("vendorId") Long vendorId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -409,7 +419,7 @@ public class EventOrganizerController {
     }
 
     @GetMapping("/organizer/events/{eventId}/vendor-summary")
-    public Map<String, Object> eventVendorSummary(@PathVariable Long eventId, HttpServletRequest request) {
+    public Map<String, Object> eventVendorSummary(@PathVariable("eventId") Long eventId, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return categoryVendorService.getEventVendorSummary(org, eventId);
     }
@@ -422,7 +432,7 @@ public class EventOrganizerController {
 
     @PostMapping("/organizer/service-vendors/quotations/{id}/respond")
     public Map<String, Object> respondServiceQuotation(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -431,14 +441,14 @@ public class EventOrganizerController {
     }
 
     @GetMapping("/organizer/service-vendors/bookings/{bookingId}/messages")
-    public List<Map<String, Object>> serviceBookingMessages(@PathVariable Long bookingId, HttpServletRequest request) {
+    public List<Map<String, Object>> serviceBookingMessages(@PathVariable("bookingId") Long bookingId, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return categoryVendorService.listBookingMessages(org, bookingId);
     }
 
     @PostMapping("/organizer/service-vendors/bookings/{bookingId}/messages")
     public ResponseEntity<Map<String, Object>> sendServiceBookingMessage(
-            @PathVariable Long bookingId,
+            @PathVariable("bookingId") Long bookingId,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -448,7 +458,7 @@ public class EventOrganizerController {
 
     @PostMapping("/organizer/service-vendors/bookings/{bookingId}/review")
     public ResponseEntity<Map<String, Object>> reviewServiceBooking(
-            @PathVariable Long bookingId,
+            @PathVariable("bookingId") Long bookingId,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -465,57 +475,57 @@ public class EventOrganizerController {
     }
 
     @GetMapping("/organizer/team/{eventId}")
-    public List<Map<String, Object>> listEventTeam(@PathVariable Long eventId, HttpServletRequest request) {
+    public List<Map<String, Object>> listEventTeam(@PathVariable("eventId") Long eventId, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.listEventTeam(org, eventId);
     }
 
     @PostMapping("/organizer/team/{eventId}")
-    public ResponseEntity<Map<String, Object>> addEventTeam(@PathVariable Long eventId, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> addEventTeam(@PathVariable("eventId") Long eventId, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return ResponseEntity.status(HttpStatus.CREATED).body(eventService.addEventTeamMember(org, eventId, body));
     }
 
     @DeleteMapping("/organizer/team/member/{id}")
-    public Map<String, Boolean> removeEventTeam(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> removeEventTeam(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         eventService.removeEventTeamMember(org, id);
         return Map.of("deleted", true);
     }
 
     @GetMapping("/organizer/budget/{eventId}")
-    public Map<String, Object> getBudget(@PathVariable Long eventId, HttpServletRequest request) {
+    public Map<String, Object> getBudget(@PathVariable("eventId") Long eventId, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.getBudgetPlanner(org, eventId);
     }
 
     @PostMapping("/organizer/budget/{eventId}")
-    public ResponseEntity<Map<String, Object>> addExpense(@PathVariable Long eventId, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> addExpense(@PathVariable("eventId") Long eventId, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return ResponseEntity.status(HttpStatus.CREATED).body(eventService.saveExpense(org, eventId, null, body));
     }
 
     @DeleteMapping("/organizer/budget/expense/{id}")
-    public Map<String, Boolean> deleteExpense(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteExpense(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         eventService.deleteExpense(org, id);
         return Map.of("deleted", true);
     }
 
     @GetMapping("/organizer/schedule/{eventId}")
-    public List<Map<String, Object>> getSchedule(@PathVariable Long eventId, HttpServletRequest request) {
+    public List<Map<String, Object>> getSchedule(@PathVariable("eventId") Long eventId, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return eventService.listSchedule(org, eventId);
     }
 
     @PostMapping("/organizer/schedule/{eventId}")
-    public ResponseEntity<Map<String, Object>> addSchedule(@PathVariable Long eventId, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> addSchedule(@PathVariable("eventId") Long eventId, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return ResponseEntity.status(HttpStatus.CREATED).body(eventService.saveScheduleItem(org, eventId, null, body));
     }
 
     @DeleteMapping("/organizer/schedule/item/{id}")
-    public Map<String, Boolean> deleteSchedule(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteSchedule(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         eventService.deleteScheduleItem(org, id);
         return Map.of("deleted", true);
@@ -574,7 +584,7 @@ public class EventOrganizerController {
     }
 
     @DeleteMapping("/organizer/team-accounts/{id}")
-    public Map<String, Boolean> deleteTeamAccount(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteTeamAccount(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         eventService.deleteTeamAccount(org, id);
         return Map.of("deleted", true);
@@ -587,7 +597,7 @@ public class EventOrganizerController {
     }
 
     @PostMapping("/organizer/notifications/{id}/read")
-    public Map<String, Boolean> markNotifRead(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> markNotifRead(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         vendorPortalService.markNotificationRead(org, id);
         return Map.of("read", true);
@@ -603,7 +613,7 @@ public class EventOrganizerController {
 
     @PostMapping("/organizer/casting-requests/{id}/respond")
     public Map<String, Object> respondCastingRequest(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -613,7 +623,7 @@ public class EventOrganizerController {
 
     @PostMapping("/organizer/casting-requests/{id}/cancel")
     public Map<String, Object> cancelCastingRequest(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -626,7 +636,7 @@ public class EventOrganizerController {
 
     @PostMapping("/organizer/casting-requests/{id}/complete")
     public Map<String, Object> completeCastingRequest(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request
     ) {
@@ -638,20 +648,20 @@ public class EventOrganizerController {
     }
 
     @DeleteMapping("/organizer/casting-requests/{id}")
-    public Map<String, Object> deleteCastingRequest(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Object> deleteCastingRequest(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return castingCoordinationService.deleteEventRequestAsOrganizer(org, id);
     }
 
     @GetMapping("/organizer/casting-requests/{id}/messages")
-    public List<Map<String, Object>> listCastingRequestMessages(@PathVariable Long id, HttpServletRequest request) {
+    public List<Map<String, Object>> listCastingRequestMessages(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return castingCoordinationService.listCoordinationMessages(null, org, id);
     }
 
     @PostMapping("/organizer/casting-requests/{id}/messages")
     public Map<String, Object> postCastingRequestMessage(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -661,7 +671,7 @@ public class EventOrganizerController {
 
     @PostMapping(value = "/organizer/casting-requests/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadCastingRequestDoc(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam("file") MultipartFile file,
             HttpServletRequest request
     ) {
@@ -699,7 +709,7 @@ public class EventOrganizerController {
 
     @PatchMapping("/organizer/client-enquiries/{id}")
     public Map<String, Object> updateClientEnquiryStatus(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {

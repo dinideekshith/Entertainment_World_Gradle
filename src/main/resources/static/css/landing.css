@@ -923,12 +923,17 @@ a { color: inherit; text-decoration: none; }
 
 @media (max-width: 600px) {
     .ew-topbar { display: none; }
-    .ew-hero-slider { height: 500px; }
+    .ew-container { padding-left: 16px; padding-right: 16px; }
+    .ew-hero-slider { height: auto; min-height: 440px; }
     .ew-slide-content { padding-left: 20px; padding-right: 20px; }
     .ew-slider-arrow { display: none; }
     .ew-cat-grid, .ew-stakeholder-list, .ew-footer-grid, .ew-portal-grid { grid-template-columns: 1fr; }
     .ew-testi-wrap { grid-template-columns: 1fr; }
     .ew-testi-nav { display: none; }
+}
+
+@media (max-width: 480px) {
+    .ew-stats-grid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

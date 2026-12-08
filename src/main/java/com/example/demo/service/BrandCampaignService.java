@@ -592,6 +592,15 @@ public class BrandCampaignService {
     public Map<String, Object> createCampaignPayment(UserAccount brand, Long campaignId, Map<String, Object> body) {
         BrandCampaign camp = campaignRepository.findByIdAndBrand(campaignId, brand)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found."));
+        Long receiverId = toLong(body.get("receiverId"));
+        if (receiverId == null) {
+            String receiverEmail = trimOrNull(str(body.get("receiverEmail")));
+            if (receiverEmail != null) {
+                receiverId = userAccountRepository.findFirstByEmailIgnoreCase(receiverEmail)
+                        .map(UserAccount::getId)
+                        .orElse(null);
+            }
+        }
         Map<String, Object> payload = new LinkedHashMap<>(body);
         payload.put("relatedModule", MODULE);
         payload.put("relatedRecordId", camp.getId());
@@ -601,6 +610,12 @@ public class BrandCampaignService {
         if (!payload.containsKey("paidAmount") || payload.get("paidAmount") == null) {
             payload.put("paidAmount", BigDecimal.ZERO);
         }
+        if (receiverId != null) {
+            payload.put("receiverId", receiverId);
+            BigDecimal totalAmount = toDecimal(payload.get("totalAmount"), toDecimal(payload.get("amountInr"), BigDecimal.ZERO));
+            BigDecimal paidAmount = toDecimal(payload.get("paidAmount"), BigDecimal.ZERO);
+            validateBrandPaymentContractCap(brand, receiverId, campaignId, totalAmount, paidAmount);
+        }
         return paymentService.createRecord(brand, payload);
     }
 
@@ -608,9 +623,402 @@ public class BrandCampaignService {
         return paymentService.listForUser(brand, MODULE, null);
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Object> listBrandPaymentsOverview(UserAccount brand) {
+        List<BrandCampaign> campaigns = campaignRepository.findByBrandOrderByIdDesc(brand);
+        Map<Long, BrandCampaign> campById = new HashMap<>();
+        for (BrandCampaign c : campaigns) {
+            campById.put(c.getId(), c);
+        }
+
+        List<PlatformContract> brandContracts = contractRepository.findByPartyId(brand.getId()).stream()
+                .filter(c -> c.getFirstParty() != null && Objects.equals(c.getFirstParty().getId(), brand.getId()))
+                .filter(c -> c.getRelatedModule() != null && c.getRelatedModule().trim().toUpperCase(Locale.ROOT).startsWith("BRAND"))
+                .toList();
+        Map<Long, PlatformContract> contractByProId = new HashMap<>();
+        for (PlatformContract c : brandContracts) {
+            if (c.getSecondParty() != null && !contractByProId.containsKey(c.getSecondParty().getId())) {
+                contractByProId.put(c.getSecondParty().getId(), c);
+            }
+        }
+
+        List<PlatformPaymentRecord> raw = paymentRecordRepository.findByParticipantId(brand.getId()).stream()
+                .filter(p -> p.getPayer() != null && Objects.equals(p.getPayer().getId(), brand.getId()))
+                .filter(p -> p.getRelatedModule() != null && p.getRelatedModule().trim().toUpperCase(Locale.ROOT).startsWith("BRAND"))
+                .sorted((a, b) -> Long.compare(b.getId(), a.getId()))
+                .toList();
+
+        BigDecimal paidInr = BigDecimal.ZERO;
+        BigDecimal pendingInr = BigDecimal.ZERO;
+        List<Map<String, Object>> payments = new ArrayList<>();
+        Map<Long, List<Map<String, Object>>> paymentsByProId = new HashMap<>();
+        for (PlatformPaymentRecord p : raw) {
+            BigDecimal total = p.getTotalAmount() != null ? p.getTotalAmount() : BigDecimal.ZERO;
+            BigDecimal paid = p.getPaidAmount() != null ? p.getPaidAmount() : BigDecimal.ZERO;
+            BigDecimal pending = p.getPendingAmount() != null ? p.getPendingAmount() : total.subtract(paid).max(BigDecimal.ZERO);
+            paidInr = paidInr.add(paid);
+            pendingInr = pendingInr.add(pending);
+            BrandCampaign camp = p.getRelatedRecordId() != null ? campById.get(p.getRelatedRecordId()) : null;
+            Long proId = p.getReceiver() != null ? p.getReceiver().getId() : null;
+            PlatformContract ct = proId != null ? contractByProId.get(proId) : null;
+            boolean ctSigned = isContractSigned(ct);
+            String ctStatus = ct != null ? ct.getContractStatus() : null;
+            if (!ctSigned && brandProfessionalContractRepo != null && proId != null) {
+                List<com.talentplatform.brand.model.BrandProfessionalContract> bpList =
+                        brandProfessionalContractRepo.findByProfessionalUserIdOrderByUpdatedAtDesc(proId);
+                if (bpList.isEmpty() && p.getReceiver().getEmail() != null) {
+                    bpList = brandProfessionalContractRepo.findByProfessionalEmailIgnoreCaseOrderByUpdatedAtDesc(p.getReceiver().getEmail());
+                }
+                for (com.talentplatform.brand.model.BrandProfessionalContract bpc : bpList) {
+                    String bSt = bpc.getStatus() == null ? "" : bpc.getStatus().trim().toUpperCase(Locale.ROOT);
+                    if (Set.of("PROFESSIONAL_SIGNED", "ACTIVE", "COMPLETED").contains(bSt)) {
+                        ctSigned = true;
+                        ctStatus = bSt;
+                        break;
+                    }
+                }
+            }
+            Map<String, Object> row = toBrandPaymentMap(p, camp);
+            row.put("contractSigned", ctSigned);
+            row.put("contractStatus", ctStatus);
+            payments.add(row);
+            if (proId != null) {
+                paymentsByProId.computeIfAbsent(proId, k -> new ArrayList<>()).add(row);
+            }
+        }
+
+        List<CampaignParticipant> participants = participantRepository.findByBrandOrderByIdDesc(brand);
+        Map<Long, Map<String, Object>> proMap = new LinkedHashMap<>();
+        for (CampaignParticipant cp : participants) {
+            if (cp.getProfessional() == null) continue;
+            Long pid = cp.getProfessional().getId();
+            if (!proMap.containsKey(pid)) {
+                PlatformContract ct = contractByProId.get(pid);
+                boolean signed = isContractSigned(ct);
+                BigDecimal agreed = cp.getAgreedCompensation() != null ? cp.getAgreedCompensation() : BigDecimal.ZERO;
+                BigDecimal contractedAmt = ct != null && ct.getAgreedAmount() != null ? ct.getAgreedAmount() : agreed;
+                List<Map<String, Object>> proPayments = paymentsByProId.getOrDefault(pid, List.of());
+                BigDecimal proPaid = proPayments.stream()
+                        .map(pm -> pm.get("paidAmount") instanceof BigDecimal bd ? bd : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal proPending = contractedAmt.subtract(proPaid).max(BigDecimal.ZERO);
+
+                Map<String, Object> pm = new LinkedHashMap<>();
+                pm.put("professionalId", pid);
+                pm.put("professionalName", cp.getProfessional().getFullName());
+                pm.put("professionalEmail", cp.getProfessional().getEmail());
+                pm.put("campaignId", cp.getCampaign() != null ? cp.getCampaign().getId() : null);
+                pm.put("campaignTitle", cp.getCampaign() != null ? cp.getCampaign().getTitle() : "");
+                pm.put("agreedCompensation", agreed);
+                pm.put("contractId", ct != null ? ct.getId() : null);
+                pm.put("contractNumber", ct != null ? ct.getContractNumber() : null);
+                pm.put("contractStatus", ct != null ? ct.getContractStatus() : null);
+                pm.put("contractSigned", signed);
+                pm.put("signedAt", ct != null && ct.getAcceptedAt() != null ? ct.getAcceptedAt().toString() : "");
+                pm.put("contractedInr", contractedAmt);
+                pm.put("paidInr", proPaid);
+                pm.put("pendingInr", proPending);
+                pm.put("payments", proPayments);
+                proMap.put(pid, pm);
+            }
+        }
+
+        List<Map<String, Object>> campaignOptions = campaigns.stream().map(c -> {
+            Map<String, Object> cm = new LinkedHashMap<>();
+            cm.put("id", c.getId());
+            cm.put("title", c.getTitle());
+            cm.put("budget", c.getTotalBudget());
+            cm.put("status", c.getStatus());
+            return cm;
+        }).toList();
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalEntries", payments.size());
+        summary.put("paidInr", paidInr);
+        summary.put("pendingInr", pendingInr);
+        summary.put("totalInr", paidInr.add(pendingInr));
+
+        List<Map<String, Object>> agreements = new ArrayList<>(proMap.values());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("payments", payments);
+        out.put("summary", summary);
+        out.put("campaigns", campaignOptions);
+        out.put("professionals", agreements);
+        out.put("agreements", agreements);
+        return out;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.talentplatform.brand.repository.BrandProfessionalContractRepository brandProfessionalContractRepo;
+
+    private void validateBrandPaymentContractCap(UserAccount brand, Long receiverId, Long campaignId,
+            BigDecimal totalAmount, BigDecimal paidAmount) {
+        requireSignedBrandContract(brand, receiverId, campaignId);
+        BigDecimal contractCap = resolveSignedBrandContractAmount(brand, receiverId, campaignId);
+        if (contractCap.compareTo(BigDecimal.ZERO) > 0) {
+            final Long targetReceiverId = receiverId;
+            BigDecimal alreadyPaidTotal = paymentRecordRepository.findByParticipantId(brand.getId()).stream()
+                    .filter(pr -> pr.getPayer() != null && Objects.equals(pr.getPayer().getId(), brand.getId()))
+                    .filter(pr -> pr.getReceiver() != null && Objects.equals(pr.getReceiver().getId(), targetReceiverId))
+                    .filter(pr -> pr.getRelatedModule() != null && pr.getRelatedModule().trim().toUpperCase(Locale.ROOT).startsWith("BRAND"))
+                    .map(pr -> pr.getPaidAmount() != null ? pr.getPaidAmount() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal remainingCap = contractCap.subtract(alreadyPaidTotal).max(BigDecimal.ZERO);
+            if (remainingCap.compareTo(BigDecimal.ZERO) == 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Payment is already completed for the full contracted amount (₹" + contractCap + ").");
+            }
+            if (paidAmount != null && paidAmount.compareTo(BigDecimal.ZERO) > 0 && paidAmount.compareTo(remainingCap) > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Payment amount (₹" + paidAmount + ") exceeds the remaining contract balance (₹" + remainingCap + " of ₹" + contractCap + ").");
+            }
+            if ((paidAmount == null || paidAmount.compareTo(BigDecimal.ZERO) == 0)
+                    && totalAmount != null && totalAmount.compareTo(contractCap) > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Total amount (₹" + totalAmount + ") exceeds the contracted amount (₹" + contractCap + ").");
+            }
+        }
+    }
+
+    @Transactional
+    public Map<String, Object> createBrandPayment(UserAccount brand, Map<String, Object> body) {
+        Long campaignId = toLong(body.get("campaignId"));
+        BrandCampaign camp = null;
+        if (campaignId != null) {
+            camp = campaignRepository.findByIdAndBrand(campaignId, brand)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found."));
+        }
+        Long receiverId = toLong(body.get("receiverId"));
+        if (receiverId == null) {
+            String receiverEmail = trimOrNull(str(body.get("receiverEmail")));
+            if (receiverEmail != null) {
+                receiverId = userAccountRepository.findFirstByEmailIgnoreCase(receiverEmail)
+                        .map(UserAccount::getId)
+                        .orElse(null);
+            }
+        }
+        if (receiverId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "receiverId (professional) is required.");
+        }
+        BigDecimal totalAmount = toDecimal(body.get("totalAmount"), toDecimal(body.get("amountInr"), BigDecimal.ZERO));
+        if (totalAmount == null || totalAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be greater than zero.");
+        }
+        String status = strOrDefault(body.get("paymentStatus"), "PENDING").toUpperCase(Locale.ROOT);
+        BigDecimal advAmount = toDecimal(body.get("advanceAmount"), BigDecimal.ZERO);
+        BigDecimal paidAmount = toDecimal(body.get("paidAmount"), null);
+        if (paidAmount == null) {
+            if ("PAID".equals(status)) {
+                paidAmount = totalAmount;
+            } else if ("ADVANCE_PAID".equals(status)) {
+                paidAmount = advAmount.compareTo(BigDecimal.ZERO) > 0 ? advAmount : totalAmount;
+            } else {
+                paidAmount = BigDecimal.ZERO;
+            }
+        }
+        if ("ADVANCE_PAID".equals(status) && advAmount.compareTo(BigDecimal.ZERO) == 0 && paidAmount.compareTo(BigDecimal.ZERO) > 0) {
+            advAmount = paidAmount;
+        }
+        validateBrandPaymentContractCap(brand, receiverId, campaignId, totalAmount, paidAmount);
+        String title = strOrDefault(body.get("title"),
+                strOrDefault(body.get("description"),
+                        camp != null ? ("Brand Campaign Fee: " + camp.getTitle()) : "Brand Collaboration Fee"));
+        String notes = strOrDefault(body.get("notes"), "");
+        String desc = notes.isBlank() ? title : (title + " — " + notes);
+        Long targetRelatedId = camp != null ? camp.getId() : receiverId;
+        String contractCode = extractBrandContractCode(desc);
+
+        // Consolidate with any existing unsettled payment record for the same contract/campaign & professional
+        final Long targetReceiverIdFinal = receiverId;
+        final Long campIdFinal = camp != null ? camp.getId() : null;
+        List<PlatformPaymentRecord> existingUnsettled = paymentRecordRepository.findByParticipantId(brand.getId()).stream()
+                .filter(pr -> pr.getPayer() != null && Objects.equals(pr.getPayer().getId(), brand.getId()))
+                .filter(pr -> pr.getReceiver() != null && Objects.equals(pr.getReceiver().getId(), targetReceiverIdFinal))
+                .filter(pr -> pr.getRelatedModule() != null && pr.getRelatedModule().trim().toUpperCase(Locale.ROOT).startsWith("BRAND"))
+                .filter(pr -> !"PAID".equalsIgnoreCase(pr.getPaymentStatus()))
+                .filter(pr -> {
+                    if (contractCode != null) {
+                        String prDesc = pr.getDescription() != null ? pr.getDescription().toUpperCase(Locale.ROOT) : "";
+                        if (prDesc.contains(contractCode)) return true;
+                    }
+                    if (campIdFinal != null && Objects.equals(pr.getRelatedRecordId(), campIdFinal)) return true;
+                    return campIdFinal == null && contractCode == null && Objects.equals(pr.getRelatedRecordId(), targetRelatedId);
+                })
+                .toList();
+
+        if (!existingUnsettled.isEmpty()) {
+            // Prefer an existing record that already has partial/advance payments; otherwise the newest PENDING one
+            PlatformPaymentRecord primary = existingUnsettled.stream()
+                    .filter(pr -> pr.getPaidAmount() != null && pr.getPaidAmount().compareTo(BigDecimal.ZERO) > 0)
+                    .findFirst()
+                    .orElse(existingUnsettled.get(0));
+            if (paidAmount.compareTo(BigDecimal.ZERO) == 0) {
+                return toBrandPaymentMap(primary, camp);
+            }
+            Map<String, Object> upd = new LinkedHashMap<>();
+            upd.put("incremental", true);
+            upd.put("paidAmount", paidAmount);
+            if ("ADVANCE_PAID".equals(status)) {
+                upd.put("paymentType", "ADVANCE");
+            } else if ("PARTIALLY_PAID".equals(status)) {
+                upd.put("paymentType", "PARTIAL");
+            } else if ("PAID".equals(status)) {
+                upd.put("paymentType", "FULL");
+            }
+            upd.put("paymentMethod", strOrDefault(body.get("paymentMethod"), "UPI"));
+            upd.put("paymentDate", strOrDefault(body.get("paymentDate"), LocalDate.now().toString()));
+            if (!notes.isBlank()) {
+                upd.put("notes", notes);
+            }
+            Map<String, Object> updated = updateCampaignPaymentStatus(brand, primary.getId(), upd);
+            // Clean up any redundant zero-paid PENDING placeholders for the exact same item
+            for (PlatformPaymentRecord dup : existingUnsettled) {
+                if (!Objects.equals(dup.getId(), primary.getId())
+                        && "PENDING".equalsIgnoreCase(dup.getPaymentStatus())
+                        && (dup.getPaidAmount() == null || dup.getPaidAmount().compareTo(BigDecimal.ZERO) == 0)) {
+                    paymentRecordRepository.delete(dup);
+                }
+            }
+            return updated;
+        }
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("receiverId", receiverId);
+        payload.put("relatedModule", MODULE);
+        payload.put("relatedRecordId", targetRelatedId);
+        payload.put("totalAmount", totalAmount);
+        payload.put("advanceAmount", advAmount);
+        payload.put("paidAmount", paidAmount);
+        payload.put("paymentStatus", status);
+        payload.put("paymentMethod", strOrDefault(body.get("paymentMethod"), "UPI"));
+        payload.put("paymentDate", strOrDefault(body.get("paymentDate"), LocalDate.now().toString()));
+        payload.put("description", desc.length() > 500 ? desc.substring(0, 500) : desc);
+
+        Map<String, Object> created = paymentService.createRecord(brand, payload);
+        if (camp != null) {
+            created.put("campaignTitle", camp.getTitle());
+        }
+        return created;
+    }
+
+    private String extractBrandContractCode(String text) {
+        if (text == null || text.isBlank()) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b(EW-CON-\\d+)\\b", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        return m.find() ? m.group(1).toUpperCase(Locale.ROOT) : null;
+    }
+
     @Transactional
     public Map<String, Object> updateCampaignPaymentStatus(UserAccount brand, Long paymentId, Map<String, Object> body) {
-        return paymentService.updatePaymentStatus(brand, paymentId, body);
+        PlatformPaymentRecord existing = paymentRecordRepository.findById(paymentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment record not found."));
+        if (!Objects.equals(existing.getPayer().getId(), brand.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to update this payment record.");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>(body);
+        String reqStatus = strOrDefault(body.get("paymentStatus"), "").toUpperCase(Locale.ROOT);
+        String payType = strOrDefault(body.get("paymentType"), "").toUpperCase(Locale.ROOT);
+        if (Set.of("PAID", "ADVANCE_PAID", "PARTIALLY_PAID").contains(reqStatus) || Set.of("ADVANCE", "PARTIAL", "FULL").contains(payType)) {
+            requireSignedBrandContract(brand, existing.getReceiver() != null ? existing.getReceiver().getId() : null, existing.getRelatedRecordId());
+        }
+        BigDecimal totalAmt = existing.getTotalAmount() != null ? existing.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal curPaid = existing.getPaidAmount() != null ? existing.getPaidAmount() : BigDecimal.ZERO;
+        if (Boolean.TRUE.equals(body.get("incremental")) && body.get("paidAmount") != null) {
+            BigDecimal addAmt = toDecimal(body.get("paidAmount"), BigDecimal.ZERO).max(BigDecimal.ZERO);
+            BigDecimal nextPaid = curPaid.add(addAmt);
+            if (totalAmt.compareTo(BigDecimal.ZERO) > 0 && nextPaid.compareTo(totalAmt) > 0) {
+                BigDecimal remAllowed = totalAmt.subtract(curPaid).max(BigDecimal.ZERO);
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Payment amount (₹" + addAmt + ") exceeds the remaining contract balance (₹" + remAllowed + ").");
+            }
+            payload.put("paidAmount", nextPaid);
+            BigDecimal rem = totalAmt.subtract(nextPaid).max(BigDecimal.ZERO);
+            if ("ADVANCE".equals(payType)) {
+                payload.put("paymentStatus", "ADVANCE_PAID");
+                if (existing.getAdvanceAmount() == null || existing.getAdvanceAmount().compareTo(BigDecimal.ZERO) == 0) {
+                    existing.setAdvanceAmount(addAmt);
+                    paymentRecordRepository.save(existing);
+                }
+            } else if (rem.compareTo(BigDecimal.ZERO) == 0 && totalAmt.compareTo(BigDecimal.ZERO) > 0) {
+                payload.put("paymentStatus", "PAID");
+            } else if (nextPaid.compareTo(BigDecimal.ZERO) > 0) {
+                payload.put("paymentStatus", "PARTIALLY_PAID");
+            }
+        } else if ("PAID".equals(reqStatus) && (!payload.containsKey("paidAmount") || payload.get("paidAmount") == null)) {
+            payload.put("paidAmount", existing.getTotalAmount());
+        }
+        return paymentService.updatePaymentStatus(brand, paymentId, payload);
+    }
+
+    private boolean isContractSigned(PlatformContract c) {
+        if (c == null) return false;
+        if (c.isAcceptedBySecondParty()) return true;
+        String st = c.getContractStatus() == null ? "" : c.getContractStatus().trim().toUpperCase(Locale.ROOT);
+        return Set.of("ACCEPTED", "SIGNED", "ACTIVE", "COMPLETED").contains(st);
+    }
+
+    private void requireSignedBrandContract(UserAccount brand, Long professionalId, Long campaignId) {
+        boolean signed = contractRepository.findByPartyId(brand.getId()).stream()
+                .filter(c -> c.getFirstParty() != null && Objects.equals(c.getFirstParty().getId(), brand.getId()))
+                .filter(c -> c.getRelatedModule() != null && c.getRelatedModule().trim().toUpperCase(Locale.ROOT).startsWith("BRAND"))
+                .filter(c -> (professionalId != null && c.getSecondParty() != null && Objects.equals(c.getSecondParty().getId(), professionalId))
+                        || (campaignId != null && Objects.equals(c.getRelatedRecordId(), campaignId)))
+                .anyMatch(this::isContractSigned);
+        if (!signed && brandProfessionalContractRepo != null && professionalId != null) {
+            List<com.talentplatform.brand.model.BrandProfessionalContract> proContracts =
+                    brandProfessionalContractRepo.findByProfessionalUserIdOrderByUpdatedAtDesc(professionalId);
+            if (proContracts.isEmpty()) {
+                String proEmail = userAccountRepository.findById(professionalId)
+                        .map(UserAccount::getEmail)
+                        .orElse(null);
+                if (proEmail != null && !proEmail.isBlank()) {
+                    proContracts = brandProfessionalContractRepo.findByProfessionalEmailIgnoreCaseOrderByUpdatedAtDesc(proEmail);
+                }
+            }
+            signed = proContracts.stream()
+                    .anyMatch(c -> Set.of("PROFESSIONAL_SIGNED", "ACTIVE", "COMPLETED").contains(
+                            c.getStatus() == null ? "" : c.getStatus().trim().toUpperCase(Locale.ROOT)));
+        }
+        if (!signed) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Professional must sign the brand contract before payment can be logged or settled.");
+        }
+    }
+
+    private BigDecimal resolveSignedBrandContractAmount(UserAccount brand, Long professionalId, Long campaignId) {
+        BigDecimal cap = contractRepository.findByPartyId(brand.getId()).stream()
+                .filter(c -> c.getFirstParty() != null && Objects.equals(c.getFirstParty().getId(), brand.getId()))
+                .filter(c -> c.getRelatedModule() != null && c.getRelatedModule().trim().toUpperCase(Locale.ROOT).startsWith("BRAND"))
+                .filter(c -> (professionalId != null && c.getSecondParty() != null && Objects.equals(c.getSecondParty().getId(), professionalId))
+                        || (campaignId != null && Objects.equals(c.getRelatedRecordId(), campaignId)))
+                .filter(this::isContractSigned)
+                .map(c -> c.getAgreedAmount() != null ? c.getAgreedAmount() : BigDecimal.ZERO)
+                .filter(a -> a.compareTo(BigDecimal.ZERO) > 0)
+                .findFirst()
+                .orElse(BigDecimal.ZERO);
+        if (cap.compareTo(BigDecimal.ZERO) == 0 && brandProfessionalContractRepo != null && professionalId != null) {
+            List<com.talentplatform.brand.model.BrandProfessionalContract> proContracts =
+                    brandProfessionalContractRepo.findByProfessionalUserIdOrderByUpdatedAtDesc(professionalId);
+            if (proContracts.isEmpty()) {
+                String proEmail = userAccountRepository.findById(professionalId).map(UserAccount::getEmail).orElse(null);
+                if (proEmail != null && !proEmail.isBlank()) {
+                    proContracts = brandProfessionalContractRepo.findByProfessionalEmailIgnoreCaseOrderByUpdatedAtDesc(proEmail);
+                }
+            }
+            cap = proContracts.stream()
+                    .filter(c -> Set.of("PROFESSIONAL_SIGNED", "ACTIVE", "COMPLETED").contains(
+                            c.getStatus() == null ? "" : c.getStatus().trim().toUpperCase(Locale.ROOT)))
+                    .map(c -> c.getPaymentAmount() != null ? c.getPaymentAmount() : BigDecimal.ZERO)
+                    .filter(a -> a.compareTo(BigDecimal.ZERO) > 0)
+                    .findFirst()
+                    .orElse(BigDecimal.ZERO);
+        }
+        return cap;
+    }
+
+    @Transactional
+    public Map<String, Object> deleteBrandPayment(UserAccount brand, Long paymentId) {
+        paymentService.deleteRecord(brand, paymentId);
+        return Map.of("deleted", true, "id", paymentId);
     }
 
     public Map<String, Object> getBrandReportsSummary(UserAccount brand) {
@@ -903,8 +1311,54 @@ public class BrandCampaignService {
         return contractService.listForUser(prof, MODULE, null);
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listProfessionalCampaignPayments(UserAccount prof) {
-        return paymentService.listForUser(prof, MODULE, null);
+        List<PlatformPaymentRecord> raw = paymentRecordRepository.findByParticipantId(prof.getId()).stream()
+                .filter(p -> p.getReceiver() != null && Objects.equals(p.getReceiver().getId(), prof.getId()))
+                .filter(p -> p.getRelatedModule() != null && p.getRelatedModule().trim().toUpperCase(Locale.ROOT).startsWith("BRAND"))
+                .sorted((a, b) -> Long.compare(b.getId(), a.getId()))
+                .toList();
+        Map<Long, BrandCampaign> campById = new HashMap<>();
+        for (PlatformPaymentRecord p : raw) {
+            if (p.getRelatedRecordId() != null && !campById.containsKey(p.getRelatedRecordId())) {
+                campaignRepository.findById(p.getRelatedRecordId()).ifPresent(c -> campById.put(c.getId(), c));
+            }
+        }
+        return raw.stream().map(p -> toBrandPaymentMap(p, p.getRelatedRecordId() != null ? campById.get(p.getRelatedRecordId()) : null)).toList();
+    }
+
+    private Map<String, Object> toBrandPaymentMap(PlatformPaymentRecord p, BrandCampaign camp) {
+        BigDecimal total = p.getTotalAmount() != null ? p.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal paid = p.getPaidAmount() != null ? p.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal pending = p.getPendingAmount() != null ? p.getPendingAmount() : total.subtract(paid).max(BigDecimal.ZERO);
+        LocalDateTime ts = p.getUpdatedAt() != null ? p.getUpdatedAt() : p.getCreatedAt();
+        LocalDateTime dt = (p.getPaymentDate() != null && ts != null)
+                ? LocalDateTime.of(p.getPaymentDate(), ts.toLocalTime())
+                : (ts != null ? ts : (p.getPaymentDate() != null ? p.getPaymentDate().atStartOfDay() : null));
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", p.getId());
+        m.put("transactionReference", p.getTransactionReference());
+        m.put("relatedModule", p.getRelatedModule());
+        m.put("relatedRecordId", p.getRelatedRecordId());
+        m.put("campaignId", camp != null ? camp.getId() : p.getRelatedRecordId());
+        m.put("campaignTitle", camp != null ? camp.getTitle() : "Brand Collaboration");
+        m.put("brandId", p.getPayer() != null ? p.getPayer().getId() : null);
+        m.put("brandName", p.getPayer() != null ? p.getPayer().getFullName() : "Brand Partner");
+        m.put("professionalId", p.getReceiver() != null ? p.getReceiver().getId() : null);
+        m.put("professionalName", p.getReceiver() != null ? p.getReceiver().getFullName() : "Professional");
+        m.put("title", p.getDescription() != null && !p.getDescription().isBlank() ? p.getDescription() : "Brand Campaign Fee");
+        m.put("amountInr", total);
+        m.put("totalAmount", total);
+        m.put("advanceAmount", p.getAdvanceAmount() != null ? p.getAdvanceAmount() : BigDecimal.ZERO);
+        m.put("paidAmount", paid);
+        m.put("pendingAmount", pending);
+        m.put("paymentStatus", p.getPaymentStatus());
+        m.put("paymentMethod", p.getPaymentMethod() != null ? p.getPaymentMethod() : "UPI");
+        m.put("paymentDate", p.getPaymentDate() != null ? p.getPaymentDate().toString() : (dt != null ? dt.toLocalDate().toString() : ""));
+        m.put("paymentDateTime", dt != null ? dt.toString() : "");
+        m.put("notes", p.getDescription() != null ? p.getDescription() : "");
+        return m;
     }
 
     public List<Map<String, Object>> listProfessionalCampaignNotifications(UserAccount prof) {

@@ -30,10 +30,10 @@ public class VendorAuthController {
 
     @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AuthResponse> register(
-            @RequestParam String fullName,
-            @RequestParam String email,
-            @RequestParam String password,
-            @RequestParam String organizationName,
+            @RequestParam("fullName") String fullName,
+            @RequestParam("email") String email,
+            @RequestParam("password") String password,
+            @RequestParam("organizationName") String organizationName,
             @RequestParam(required = false) String designation,
             @RequestParam(required = false) String phone,
             @RequestParam(required = false) String alternatePhone,
@@ -48,9 +48,9 @@ public class VendorAuthController {
             @RequestParam(required = false) String websiteUrl,
             @RequestParam(required = false) String bio,
             @RequestParam(required = false) String aboutUs,
-            @RequestParam String documentType,
-            @RequestParam String documentNumber,
-            @RequestParam MultipartFile documentFile,
+            @RequestParam("documentType") String documentType,
+            @RequestParam("documentNumber") String documentNumber,
+            @RequestParam("documentFile") MultipartFile documentFile,
             @RequestParam(required = false) MultipartFile logoFile,
             @RequestParam(required = false) MultipartFile coverFile,
             @RequestParam(defaultValue = "false") boolean acceptedTerms,

@@ -422,6 +422,11 @@ public class CastingPortalBridgeService {
         if (body.get("feedback") != null) au.setFeedback(String.valueOf(body.get("feedback")));
         String next = body.get("status") != null ? String.valueOf(body.get("status")).trim().toUpperCase() : prev;
         au.setStatus(next);
+        if (!"RESCHEDULE_REQUESTED".equalsIgnoreCase(next)) {
+            au.setRescheduleRequestedDate(null);
+            au.setRescheduleRequestedTime(null);
+            au.setRescheduleReason(null);
+        }
         au.setUpdatedAt(LocalDateTime.now());
         AuditionSchedule saved = auditionRepo.save(au);
 
@@ -546,7 +551,7 @@ public class CastingPortalBridgeService {
             if (applicationRepo.findByActingRequirementIdAndArtistId(actingRequirementId, artist.getId()).isPresent()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already applied to this acting requirement.");
             }
-        } else if (applicationRepo.findByProjectIdAndArtistId(projectId, artist.getId()).isPresent()) {
+        } else if (applicationRepo.findFirstByProjectIdAndArtistIdOrderByIdDesc(projectId, artist.getId()).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already applied to this casting call.");
         }
 
@@ -639,7 +644,7 @@ public class CastingPortalBridgeService {
         return notificationRepo.findByRecipientOrderByCreatedAtDesc(user).stream()
                 .filter(n -> {
                     String t = n.getType() == null ? "" : n.getType().trim().toUpperCase(java.util.Locale.ROOT);
-                    return t.startsWith("CASTING_") || t.startsWith("AUDITION_") || t.startsWith("CONTRACT_");
+                    return t.startsWith("CASTING_") || t.startsWith("AUDITION_") || t.startsWith("CONTRACT_") || t.startsWith("ACTOR_PAYMENT_");
                 })
                 .map(n -> Map.<String, Object>of(
                         "id", n.getId(), "title", n.getTitle(), "message", n.getMessage(),
@@ -710,6 +715,7 @@ public class CastingPortalBridgeService {
         m.put("id", au.getId());
         m.put("projectId", au.getProjectId());
         m.put("projectTitle", p != null ? p.getProjectTitle() : "Casting Project");
+        m.put("projectType", p != null && p.getProjectType() != null ? p.getProjectType() : "Movie");
         m.put("companyName", c != null ? c.getCompanyName() : "");
         m.put("artistId", au.getArtistId());
         m.put("artistName", ap != null ? ap.getFullName() : "Artist #" + au.getArtistId());

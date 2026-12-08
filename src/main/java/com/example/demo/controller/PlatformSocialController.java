@@ -99,7 +99,7 @@ public class PlatformSocialController {
     }
 
     @DeleteMapping("/wishlist/{id}")
-    public Map<String, Boolean> removeWishlist(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> removeWishlist(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount user = sessionAuthService.requireUser(request);
         SavedWishlistItem item = wishlistRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Saved item not found."));
@@ -269,7 +269,7 @@ public class PlatformSocialController {
     }
 
     @PostMapping("/follow/{targetId}")
-    public Map<String, Object> follow(@PathVariable Long targetId, HttpServletRequest request) {
+    public Map<String, Object> follow(@PathVariable("targetId") Long targetId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
@@ -290,7 +290,7 @@ public class PlatformSocialController {
     }
 
     @DeleteMapping("/follow/{targetId}")
-    public Map<String, Object> unfollow(@PathVariable Long targetId, HttpServletRequest request) {
+    public Map<String, Object> unfollow(@PathVariable("targetId") Long targetId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
@@ -299,7 +299,7 @@ public class PlatformSocialController {
     }
 
     @PostMapping("/like/{targetId}")
-    public Map<String, Object> like(@PathVariable Long targetId, HttpServletRequest request) {
+    public Map<String, Object> like(@PathVariable("targetId") Long targetId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
@@ -320,7 +320,7 @@ public class PlatformSocialController {
     }
 
     @DeleteMapping("/like/{targetId}")
-    public Map<String, Object> unlike(@PathVariable Long targetId, HttpServletRequest request) {
+    public Map<String, Object> unlike(@PathVariable("targetId") Long targetId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
@@ -394,7 +394,7 @@ public class PlatformSocialController {
     }
 
     @PostMapping("/network/connect/{targetId}")
-    public Map<String, Object> requestConnection(@PathVariable Long targetId, HttpServletRequest request) {
+    public Map<String, Object> requestConnection(@PathVariable("targetId") Long targetId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found."));
@@ -603,7 +603,7 @@ public class PlatformSocialController {
     }
 
     @PostMapping("/network/requests/{requestId}/accept")
-    public Map<String, Object> acceptConnection(@PathVariable Long requestId, HttpServletRequest request) {
+    public Map<String, Object> acceptConnection(@PathVariable("requestId") Long requestId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         NetworkConnection nc = networkConnectionRepository.findById(requestId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Connection request not found."));
@@ -618,7 +618,7 @@ public class PlatformSocialController {
     }
 
     @PostMapping("/network/requests/{requestId}/decline")
-    public Map<String, Object> declineConnection(@PathVariable Long requestId, HttpServletRequest request) {
+    public Map<String, Object> declineConnection(@PathVariable("requestId") Long requestId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         NetworkConnection nc = networkConnectionRepository.findById(requestId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Connection request not found."));
@@ -632,7 +632,7 @@ public class PlatformSocialController {
     }
 
     @DeleteMapping("/network/connections/{targetId}")
-    public Map<String, Object> removeConnection(@PathVariable Long targetId, HttpServletRequest request) {
+    public Map<String, Object> removeConnection(@PathVariable("targetId") Long targetId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found."));
@@ -671,7 +671,7 @@ public class PlatformSocialController {
     }
 
     @GetMapping("/block-status/{otherUserId}")
-    public Map<String, Object> getBlockStatus(@PathVariable Long otherUserId, HttpServletRequest request) {
+    public Map<String, Object> getBlockStatus(@PathVariable("otherUserId") Long otherUserId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount other = userAccountRepository.findById(otherUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
@@ -690,7 +690,7 @@ public class PlatformSocialController {
     }
 
     @PostMapping("/block/{otherUserId}")
-    public Map<String, Object> blockUser(@PathVariable Long otherUserId, HttpServletRequest request) {
+    public Map<String, Object> blockUser(@PathVariable("otherUserId") Long otherUserId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         if (me.getId().equals(otherUserId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block your own account.");
@@ -708,7 +708,7 @@ public class PlatformSocialController {
     }
 
     @PostMapping("/unblock/{otherUserId}")
-    public Map<String, Object> unblockUser(@PathVariable Long otherUserId, HttpServletRequest request) {
+    public Map<String, Object> unblockUser(@PathVariable("otherUserId") Long otherUserId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount other = userAccountRepository.findById(otherUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
@@ -730,7 +730,7 @@ public class PlatformSocialController {
     // ==================== SHARED CHAT ====================
 
     @GetMapping("/chat/{otherUserId}")
-    public List<Map<String, Object>> getConversation(@PathVariable Long otherUserId, HttpServletRequest request) {
+    public List<Map<String, Object>> getConversation(@PathVariable("otherUserId") Long otherUserId, HttpServletRequest request) {
         UserAccount me = sessionAuthService.requireUser(request);
         UserAccount other = userAccountRepository.findById(otherUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient not found."));

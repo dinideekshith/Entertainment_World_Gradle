@@ -22,6 +22,7 @@ import in.sp.main.entity.AuditionSchedule;
 import in.sp.main.entity.CastingCompany;
 import in.sp.main.entity.CastingProject;
 import in.sp.main.entity.CommunicationMessage;
+import in.sp.main.entity.ProductionExpense;
 import in.sp.main.entity.ProductionScheduleItem;
 import in.sp.main.entity.ProjectApplication;
 import in.sp.main.repository.ActorOfferRepository;
@@ -31,6 +32,7 @@ import in.sp.main.repository.AuditionScheduleRepository;
 import in.sp.main.repository.CastingCompanyRepository;
 import in.sp.main.repository.CastingProjectRepository;
 import in.sp.main.repository.CommunicationMessageRepository;
+import in.sp.main.repository.ProductionExpenseRepository;
 import in.sp.main.repository.ProductionScheduleItemRepository;
 import in.sp.main.repository.ProjectApplicationRepository;
 import in.sp.main.service.FileStorageService;
@@ -79,6 +81,7 @@ public class ProfessionalWorkspaceController {
     private final ActorOfferRepository actorOfferRepo;
     private final ArtistContractRepository artistContractRepo;
     private final CommunicationMessageRepository communicationMessageRepo;
+    private final ProductionExpenseRepository productionExpenseRepo;
     private final ProductionScheduleItemRepository shootScheduleRepo;
     private final FileStorageService fileStorage;
     private final TalentProfileRepository talentRepo;
@@ -86,6 +89,10 @@ public class ProfessionalWorkspaceController {
     private final BrandProfileRepository brandProfileRepo;
     private final CampaignRepository campaignRepo;
     private final NotificationService notificationService;
+    private final PlatformPaymentRecordRepository platformPaymentRecordRepo;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private EventPaymentRecordRepository eventPaymentRecordRepo;
 
     public ProfessionalWorkspaceController(
             SessionAuthService sessionAuthService,
@@ -103,13 +110,15 @@ public class ProfessionalWorkspaceController {
             ActorOfferRepository actorOfferRepo,
             ArtistContractRepository artistContractRepo,
             CommunicationMessageRepository communicationMessageRepo,
+            ProductionExpenseRepository productionExpenseRepo,
             ProductionScheduleItemRepository shootScheduleRepo,
             FileStorageService fileStorage,
             TalentProfileRepository talentRepo,
             HireRequestRepository hireRequestRepo,
             BrandProfileRepository brandProfileRepo,
             CampaignRepository campaignRepo,
-            NotificationService notificationService
+            NotificationService notificationService,
+            PlatformPaymentRecordRepository platformPaymentRecordRepo
     ) {
         this.sessionAuthService = sessionAuthService;
         this.userAccountRepository = userAccountRepository;
@@ -126,6 +135,7 @@ public class ProfessionalWorkspaceController {
         this.actorOfferRepo = actorOfferRepo;
         this.artistContractRepo = artistContractRepo;
         this.communicationMessageRepo = communicationMessageRepo;
+        this.productionExpenseRepo = productionExpenseRepo;
         this.shootScheduleRepo = shootScheduleRepo;
         this.fileStorage = fileStorage;
         this.talentRepo = talentRepo;
@@ -133,6 +143,7 @@ public class ProfessionalWorkspaceController {
         this.brandProfileRepo = brandProfileRepo;
         this.campaignRepo = campaignRepo;
         this.notificationService = notificationService;
+        this.platformPaymentRecordRepo = platformPaymentRecordRepo;
     }
 
     @GetMapping("/overview")
@@ -147,11 +158,30 @@ public class ProfessionalWorkspaceController {
         long auditionsCount = artistOpt.map(a -> (long) auditionRepo.findByArtistIdOrderByAuditionDateAscIdDesc(a.getId()).size()).orElse(0L);
 
         List<EventProfessionalBooking> eventBookings = eventBookingRepository.findByProfessionalOrderByIdDesc(me);
-        BigDecimal confirmedEarnings = eventBookings.stream()
+        BigDecimal eventEarnings = eventBookings.stream()
                 .filter(b -> "CONFIRMED".equalsIgnoreCase(b.getStatus()) || "COMPLETED".equalsIgnoreCase(b.getStatus()))
                 .map(b -> b.getCounterOfferFee() != null ? b.getCounterOfferFee() : b.getOfferedFee())
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        String email = me.getEmail() != null ? me.getEmail().trim() : "";
+        List<Long> artistIds = email.isEmpty()
+                ? List.of()
+                : artistRepo.findAllByEmailIgnoreCaseOrderByIdDesc(email).stream().map(ArtistProfile::getId).toList();
+        List<ProductionExpense> castingExpenses = artistIds.isEmpty()
+                ? List.of()
+                : productionExpenseRepo.findByArtistIdInOrderByExpenseDateDescIdDesc(artistIds);
+        BigDecimal castingPaidInr = castingExpenses.stream()
+                .filter(e -> "PAID".equalsIgnoreCase(e.getPaymentStatus()) || "REIMBURSED".equalsIgnoreCase(e.getPaymentStatus()))
+                .map(ProductionExpense::getAmountInr)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal castingPendingInr = castingExpenses.stream()
+                .filter(e -> "PENDING".equalsIgnoreCase(e.getPaymentStatus()))
+                .map(ProductionExpense::getAmountInr)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal confirmedEarnings = eventEarnings.add(castingPaidInr);
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("profile", portalBridgeService.toSessionUserMap(me));
@@ -159,6 +189,8 @@ public class ProfessionalWorkspaceController {
         res.put("shortlistedCount", shortlistedCount);
         res.put("auditionsCount", auditionsCount);
         res.put("earningsInr", confirmedEarnings);
+        res.put("castingPaidInr", castingPaidInr);
+        res.put("castingPendingInr", castingPendingInr);
         res.put("videosCount", videoRepository.countByUser(me));
         return res;
     }
@@ -202,6 +234,8 @@ public class ProfessionalWorkspaceController {
         }
         if (body.containsKey("phone")) me.setPhone(strOrNull(body.get("phone")));
         if (body.containsKey("city")) me.setCity(strOrNull(body.get("city")));
+        if (body.containsKey("shippingAddress")) me.setShippingAddress(strOrNull(body.get("shippingAddress")));
+        if (body.containsKey("shippingPinCode")) me.setShippingPinCode(strOrNull(body.get("shippingPinCode")));
         if (body.containsKey("portfolioOrBio")) me.setPortfolioOrBio(strOrNull(body.get("portfolioOrBio")));
         List<ProfessionalAvailability> calDates = availabilityRepository.findByUserOrderByAvailableDateAsc(me);
         if (!calDates.isEmpty()) {
@@ -275,7 +309,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @GetMapping("/videos/file/{fileName}")
-    public ResponseEntity<Resource> serveVideo(@PathVariable String fileName) throws IOException {
+    public ResponseEntity<Resource> serveVideo(@PathVariable("fileName") String fileName) throws IOException {
         Path path = VIDEO_DIR.resolve(fileName).normalize();
         if (!path.startsWith(VIDEO_DIR) || !Files.exists(path)) {
             return ResponseEntity.notFound().build();
@@ -289,7 +323,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @DeleteMapping("/videos/{id}")
-    public Map<String, Boolean> deleteVideo(@PathVariable Long id, HttpServletRequest request) {
+    public Map<String, Boolean> deleteVideo(@PathVariable("id") Long id, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         ProfessionalVideo video = videoRepository.findByIdAndUser(id, me)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found."));
@@ -329,7 +363,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @DeleteMapping("/availability/{date}")
-    public Map<String, Boolean> deleteAvailability(@PathVariable String date, HttpServletRequest request) {
+    public Map<String, Boolean> deleteAvailability(@PathVariable("date") String date, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         availabilityRepository.findByUserAndAvailableDate(me, LocalDate.parse(date))
                 .ifPresent(availabilityRepository::delete);
@@ -384,17 +418,26 @@ public class ProfessionalWorkspaceController {
                 .collect(Collectors.toMap(CastingProject::getId, Function.identity()));
         Map<Long, CastingCompany> companies = castingCompanyRepo.findAll().stream()
                 .collect(Collectors.toMap(CastingCompany::getId, Function.identity()));
+        Map<Long, ProjectApplication> appsById = applicationRepo.findByArtistIdOrderByAppliedAtDesc(artistId).stream()
+                .collect(Collectors.toMap(ProjectApplication::getId, Function.identity(), (a, b) -> a));
+        Map<Long, ProjectApplication> appsByProjectId = appsById.values().stream()
+                .filter(pa -> pa.getProjectId() != null)
+                .collect(Collectors.toMap(ProjectApplication::getProjectId, Function.identity(), (a, b) -> a));
 
         return auditionRepo.findByArtistIdOrderByAuditionDateAscIdDesc(artistId).stream()
                 .map(s -> {
                     CastingProject proj = projects.get(s.getProjectId());
                     CastingCompany studio = companies.get(s.getCompanyId());
+                    ProjectApplication linkedApp = s.getApplicationId() != null
+                            ? appsById.get(s.getApplicationId())
+                            : appsByProjectId.get(s.getProjectId());
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", s.getId());
                     m.put("projectId", s.getProjectId());
-                    m.put("applicationId", s.getApplicationId());
+                    m.put("applicationId", linkedApp != null ? linkedApp.getId() : s.getApplicationId());
                     m.put("companyId", s.getCompanyId());
                     m.put("title", proj != null ? proj.getProjectTitle() : "Studio Audition");
+                    m.put("projectType", proj != null && proj.getProjectType() != null ? proj.getProjectType() : "Movie");
                     m.put("roleName", s.getRoleName() != null ? s.getRoleName() : (proj != null ? proj.getTargetCategory() : "Cast"));
                     m.put("studioName", studio != null ? studio.getCompanyName() : "Casting Studio");
                     m.put("auditionMode", s.getAuditionMode());
@@ -406,14 +449,20 @@ public class ProfessionalWorkspaceController {
                     m.put("rescheduleRequestedDate", s.getRescheduleRequestedDate() != null ? s.getRescheduleRequestedDate().toString() : "");
                     m.put("rescheduleRequestedTime", s.getRescheduleRequestedTime() == null ? "" : s.getRescheduleRequestedTime());
                     m.put("rescheduleReason", s.getRescheduleReason() == null ? "" : s.getRescheduleReason());
+                    m.put("shareEvaluationWithActor", s.isShareEvaluationWithActor());
                     if (s.isShareEvaluationWithActor()) {
                         m.put("rating", s.getRating());
                         m.put("feedback", s.getFeedback() == null ? "" : s.getFeedback());
                     }
                     m.put("status", s.getStatus());
+                    m.put("applicationStatus", linkedApp != null && linkedApp.getStatus() != null ? linkedApp.getStatus() : "");
+                    m.put("assignedRole", linkedApp != null && linkedApp.getAssignedRole() != null ? linkedApp.getAssignedRole() : "");
+                    m.put("backupCandidate", linkedApp != null && linkedApp.isBackupCandidate());
                     m.put("projectStatus", proj != null && proj.getStatus() != null ? proj.getStatus() : "");
                     m.put("projectStage", proj != null && proj.getProjectStage() != null ? proj.getProjectStage() : "");
+                    m.put("updatedAt", s.getUpdatedAt() != null ? s.getUpdatedAt().toString() : "");
                     boolean attended = "CONFIRMED".equalsIgnoreCase(s.getStatus())
+                            || "ACCEPTED".equalsIgnoreCase(s.getStatus())
                             || "COMPLETED".equalsIgnoreCase(s.getStatus())
                             || "ATTENDED".equalsIgnoreCase(s.getStatus());
                     m.put("attended", attended);
@@ -424,7 +473,7 @@ public class ProfessionalWorkspaceController {
 
     @PostMapping("/audition-invitations/{id}/respond")
     public Map<String, Object> respondAudition(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -436,7 +485,13 @@ public class ProfessionalWorkspaceController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Audition invitation not found."));
         String rawStatus = body != null ? body.getOrDefault("status", "CONFIRMED") : "CONFIRMED";
         String action = rawStatus == null || rawStatus.isBlank() ? "CONFIRMED" : rawStatus.trim().toUpperCase(Locale.ROOT);
-        if ("RESCHEDULE_REQUESTED".equals(action) || "RESCHEDULE".equals(action)) {
+        if ("ACCEPT".equals(action) || "ACCEPTED".equals(action) || "CONFIRM".equals(action)) {
+            action = "CONFIRMED";
+        } else if ("DECLINE".equals(action)) {
+            action = "DECLINED";
+        } else if ("CANCEL".equals(action)) {
+            action = "CANCELLED";
+        } else if ("RESCHEDULE_REQUESTED".equals(action) || "RESCHEDULE".equals(action)) {
             action = "RESCHEDULED";
             if (body != null && body.get("requestedDate") != null && !body.get("requestedDate").isBlank()) {
                 schedule.setRescheduleRequestedDate(LocalDate.parse(body.get("requestedDate").trim()));
@@ -454,6 +509,25 @@ public class ProfessionalWorkspaceController {
         schedule.setStatus(action);
         schedule.setUpdatedAt(LocalDateTime.now());
         AuditionSchedule saved = auditionRepo.save(schedule);
+
+        Optional<ProjectApplication> linkedApp = saved.getApplicationId() != null
+                ? applicationRepo.findById(saved.getApplicationId())
+                : applicationRepo.findFirstByProjectIdAndArtistIdOrderByIdDesc(saved.getProjectId(), artist.getId());
+        final String finalAction = action;
+        linkedApp.ifPresent(pa -> {
+            String cur = pa.getStatus() == null ? "" : pa.getStatus().toUpperCase(Locale.ROOT);
+            if ("RESCHEDULE_REQUESTED".equals(finalAction)
+                    && Set.of("APPLIED", "SUBMITTED", "SHORTLISTED", "INVITED", "AUDITION_INVITED", "AUDITION_SCHEDULED", "RESCHEDULED").contains(cur)) {
+                pa.setStatus("RESCHEDULE_REQUESTED");
+                pa.setUpdatedAt(LocalDateTime.now());
+                applicationRepo.save(pa);
+            } else if ("CONFIRMED".equals(finalAction)
+                    && Set.of("APPLIED", "SUBMITTED", "INVITED", "AUDITION_INVITED", "RESCHEDULE_REQUESTED", "RESCHEDULED").contains(cur)) {
+                pa.setStatus("AUDITION_SCHEDULED");
+                pa.setUpdatedAt(LocalDateTime.now());
+                applicationRepo.save(pa);
+            }
+        });
 
         if (saved.getCompanyId() != null) {
             try {
@@ -473,7 +547,7 @@ public class ProfessionalWorkspaceController {
 
     @PostMapping(value = "/audition-invitations/{id}/self-tape", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> submitSelfTape(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "videoUrl", required = false) String videoUrl,
             HttpServletRequest request
@@ -530,10 +604,54 @@ public class ProfessionalWorkspaceController {
                 .filter(c -> c.getOfferId() != null)
                 .collect(Collectors.toMap(ArtistContract::getOfferId, c -> c, (a, b) -> a));
 
-        return actorOfferRepo.findByArtistIdOrderByIdDesc(artistId).stream().map(o -> {
+        List<ActorOffer> allOffers = actorOfferRepo.findByArtistIdOrderByIdDesc(artistId);
+        List<ProfessionalAvailability> availList = availabilityRepository.findByUserOrderByAvailableDateAsc(me);
+        Map<LocalDate, ProfessionalAvailability> blockedByDate = availList.stream()
+                .filter(a -> a.getAvailableDate() != null && !"AVAILABLE".equalsIgnoreCase(a.getStatus()))
+                .collect(Collectors.toMap(ProfessionalAvailability::getAvailableDate, Function.identity(), (a, b) -> a));
+
+        Map<Long, Set<LocalDate>> offerDatesById = new LinkedHashMap<>();
+        for (ActorOffer ao : allOffers) {
+            offerDatesById.put(ao.getId(), resolveOfferDates(ao, projMap.get(ao.getProjectId())));
+        }
+
+        return allOffers.stream().map(o -> {
             CastingProject p = projMap.get(o.getProjectId());
             CastingCompany c = compMap.get(o.getCompanyId());
             ArtistContract ct = contractByOfferId.get(o.getId());
+            Set<LocalDate> myDates = offerDatesById.getOrDefault(o.getId(), Set.of());
+            String stUpper = o.getStatus() != null ? o.getStatus().toUpperCase(Locale.ROOT) : "";
+            boolean alreadyConfirmedSelf = Set.of("OFFER_ACCEPTED", "CONFIRMED", "CONTRACT_SIGNED").contains(stUpper);
+
+            List<String> conflictDetails = new ArrayList<>();
+            Set<String> conflictDateStrs = new java.util.TreeSet<>();
+            if (!"OFFER_DECLINED".equals(stUpper) && !myDates.isEmpty()) {
+                if (!alreadyConfirmedSelf) {
+                    for (LocalDate d : myDates) {
+                        ProfessionalAvailability blk = blockedByDate.get(d);
+                        if (blk != null) {
+                            conflictDateStrs.add(d.toString());
+                            String note = blk.getNote() != null && !blk.getNote().isBlank() ? blk.getNote() : "Blocked on your calendar";
+                            conflictDetails.add(d + " (" + note + ")");
+                        }
+                    }
+                }
+                for (ActorOffer other : allOffers) {
+                    if (Objects.equals(other.getId(), o.getId())) continue;
+                    String otherSt = other.getStatus() != null ? other.getStatus().toUpperCase(Locale.ROOT) : "";
+                    if ("OFFER_DECLINED".equals(otherSt)) continue;
+                    Set<LocalDate> otherDates = offerDatesById.getOrDefault(other.getId(), Set.of());
+                    List<LocalDate> overlap = myDates.stream().filter(otherDates::contains).sorted().toList();
+                    if (!overlap.isEmpty()) {
+                        CastingProject op = projMap.get(other.getProjectId());
+                        String opTitle = op != null ? op.getProjectTitle() : "Project #" + other.getProjectId();
+                        overlap.forEach(d -> conflictDateStrs.add(d.toString()));
+                        conflictDetails.add("Overlaps with '" + opTitle + "' (" + other.getRoleName() + ") on "
+                                + overlap.stream().map(LocalDate::toString).collect(Collectors.joining(", ")));
+                    }
+                }
+            }
+
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", o.getId());
             m.put("applicationId", o.getApplicationId());
@@ -546,20 +664,62 @@ public class ProfessionalWorkspaceController {
             m.put("remuneration", o.getRemuneration());
             m.put("remunerationBasis", o.getRemunerationBasis());
             m.put("shootingDates", o.getShootingDates());
+            m.put("shootingStartDate", o.getShootingStartDate() != null ? o.getShootingStartDate().toString()
+                    : (p != null && p.getShootingStartDate() != null ? p.getShootingStartDate().toString() : ""));
+            m.put("shootingEndDate", o.getShootingEndDate() != null ? o.getShootingEndDate().toString()
+                    : (p != null && p.getShootingEndDate() != null ? p.getShootingEndDate().toString() : ""));
+            m.put("selectedShootingDates", o.getSelectedShootingDates() != null ? o.getSelectedShootingDates() : "");
             m.put("workingConditions", o.getWorkingConditions());
             m.put("offerMessage", o.getOfferMessage());
             m.put("status", o.getStatus());
             m.put("contractId", ct != null ? ct.getId() : null);
             m.put("contractStatus", ct != null ? ct.getContractStatus() : null);
             m.put("documentPath", ct != null ? ct.getDocumentPath() : null);
+            m.put("hasDateConflict", !conflictDateStrs.isEmpty());
+            m.put("conflictDates", new ArrayList<>(conflictDateStrs));
+            m.put("conflictMessage", conflictDetails.isEmpty() ? "" : "Date conflict detected: " + String.join("; ", conflictDetails.stream().distinct().limit(4).toList()));
             m.put("createdAt", o.getCreatedAt() != null ? o.getCreatedAt().toLocalDate().toString() : "");
             return m;
         }).toList();
     }
 
+    private Set<LocalDate> resolveOfferDates(ActorOffer offer, CastingProject project) {
+        Set<LocalDate> dates = new java.util.TreeSet<>();
+        if (offer != null && offer.getSelectedShootingDates() != null && !offer.getSelectedShootingDates().isBlank()) {
+            for (String token : offer.getSelectedShootingDates().split(",")) {
+                String t = token.trim();
+                if (!t.isBlank()) {
+                    try { dates.add(LocalDate.parse(t)); } catch (Exception ignored) {}
+                }
+            }
+        }
+        if (!dates.isEmpty()) return dates;
+        LocalDate start = offer != null ? offer.getShootingStartDate() : null;
+        LocalDate end = offer != null ? offer.getShootingEndDate() : null;
+        if (start == null && offer != null && offer.getShootingDates() != null && !offer.getShootingDates().isBlank()) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{4}-\\d{2}-\\d{2})").matcher(offer.getShootingDates());
+            if (m.find()) start = LocalDate.parse(m.group(1));
+            if (m.find()) end = LocalDate.parse(m.group(1));
+        }
+        if (start == null && project != null) {
+            start = project.getShootingStartDate();
+            end = project.getShootingEndDate();
+        }
+        if (start == null) return dates;
+        if (end == null || end.isBefore(start)) end = start;
+        LocalDate cursor = start;
+        int guard = 0;
+        while (!cursor.isAfter(end) && guard < 180) {
+            dates.add(cursor);
+            cursor = cursor.plusDays(1);
+            guard++;
+        }
+        return dates;
+    }
+
     @PostMapping("/casting/offers/{id}/respond")
     public Map<String, Object> respondToRoleOffer(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody Map<String, String> body,
             HttpServletRequest request
     ) {
@@ -575,7 +735,7 @@ public class ProfessionalWorkspaceController {
         offer.setRespondedAt(LocalDateTime.now());
         offer.setUpdatedAt(LocalDateTime.now());
 
-        Optional<ArtistContract> contractOpt = artistContractRepo.findByOfferId(offer.getId());
+        Optional<ArtistContract> contractOpt = artistContractRepo.findFirstByOfferIdOrderByIdDesc(offer.getId());
         boolean contractAlreadySigned = contractOpt.isPresent()
                 && Set.of("SIGNED", "ACTIVE", "COMPLETED").contains(String.valueOf(contractOpt.get().getContractStatus()).toUpperCase(Locale.ROOT));
 
@@ -589,31 +749,72 @@ public class ProfessionalWorkspaceController {
             applicationRepo.save(pa);
         });
 
+        List<String> blockedDates = List.of();
+        ArtistContract linkedContract = contractOpt.orElse(null);
+        if (accepted) {
+            CastingProject proj = castingProjectRepo.findById(saved.getProjectId()).orElse(null);
+            if (linkedContract == null) {
+                ArtistContract c = new ArtistContract();
+                c.setCompanyId(saved.getCompanyId());
+                c.setProjectId(saved.getProjectId());
+                c.setArtistId(saved.getArtistId());
+                c.setApplicationId(saved.getApplicationId());
+                c.setOfferId(saved.getId());
+                c.setRoleName(saved.getRoleName());
+                c.setContractTitle((proj != null ? proj.getProjectTitle() : "Movie Project") + " — " + saved.getRoleName() + " Agreement");
+                c.setCompensationAmount(saved.getRemuneration());
+                c.setPaymentTerms("50% advance, 50% on wrap");
+                c.setWorkingConditions(saved.getWorkingConditions());
+                c.setShootingDates(saved.getShootingDates());
+                c.setContractStatus("SENT");
+                c.setStartDate(saved.getShootingStartDate() != null ? saved.getShootingStartDate()
+                        : (proj != null && proj.getShootingStartDate() != null ? proj.getShootingStartDate() : LocalDate.now()));
+                c.setEndDate(saved.getShootingEndDate() != null ? saved.getShootingEndDate()
+                        : (proj != null && proj.getShootingEndDate() != null ? proj.getShootingEndDate() : LocalDate.now().plusMonths(1)));
+                c.setNotes(saved.getWorkingConditions());
+                linkedContract = artistContractRepo.save(c);
+            }
+            blockedDates = blockShootingDatesForProfessional(me, saved, linkedContract, proj);
+        }
+
         castingCompanyRepo.findById(saved.getCompanyId()).ifPresent(company ->
                 notificationService.notifyCompany(company.getId(), company.getCompanyEmail(),
                         "Role Offer " + newStatus + ": " + me.getFullName(),
                         me.getFullName() + " responded " + newStatus + " for role '" + saved.getRoleName() + "'."));
 
-        return Map.of("id", saved.getId(), "status", saved.getStatus());
+        return Map.of("id", saved.getId(), "status", saved.getStatus(), "blockedDates", blockedDates);
     }
 
     @GetMapping("/casting/artist-contracts")
     public List<Map<String, Object>> listMyArtistContracts(HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
-        Optional<ArtistProfile> artistOpt = artistRepo.findByEmailIgnoreCase(me.getEmail());
-        if (artistOpt.isEmpty()) return List.of();
+        String email = me.getEmail() != null ? me.getEmail().trim() : "";
+        List<ArtistProfile> matchingArtists = email.isEmpty()
+                ? List.of()
+                : artistRepo.findAllByEmailIgnoreCaseOrderByIdDesc(email);
+        if (matchingArtists.isEmpty()) return List.of();
+        List<Long> artistIds = matchingArtists.stream().map(ArtistProfile::getId).toList();
         Map<Long, CastingProject> projMap = castingProjectRepo.findAll().stream()
                 .collect(Collectors.toMap(CastingProject::getId, Function.identity()));
         Map<Long, CastingCompany> compMap = castingCompanyRepo.findAll().stream()
                 .collect(Collectors.toMap(CastingCompany::getId, Function.identity()));
+        Map<Long, ActorOffer> offerMap = new LinkedHashMap<>();
+        for (Long aid : artistIds) {
+            actorOfferRepo.findByArtistIdOrderByIdDesc(aid)
+                    .forEach(o -> offerMap.putIfAbsent(o.getId(), o));
+        }
 
-        return artistContractRepo.findByArtistIdOrderByIdDesc(artistOpt.get().getId()).stream().map(c -> {
+        return artistContractRepo.findByArtistIdInOrderByIdDesc(artistIds).stream()
+                .filter(c -> c.getContractStatus() != null && !"DRAFT".equalsIgnoreCase(c.getContractStatus().trim()))
+                .map(c -> {
             CastingProject p = projMap.get(c.getProjectId());
             CastingCompany co = compMap.get(c.getCompanyId());
+            ActorOffer linkedOffer = c.getOfferId() != null ? offerMap.get(c.getOfferId()) : null;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", c.getId());
             m.put("projectId", c.getProjectId());
             m.put("projectTitle", p != null ? p.getProjectTitle() : "Project #" + c.getProjectId());
+            m.put("projectType", p != null && p.getProjectType() != null ? p.getProjectType() : "Movie");
             m.put("companyId", c.getCompanyId());
             m.put("companyName", co != null ? co.getCompanyName() : "Casting Studio");
             m.put("applicationId", c.getApplicationId());
@@ -621,9 +822,15 @@ public class ProfessionalWorkspaceController {
             m.put("roleName", c.getRoleName());
             m.put("contractTitle", c.getContractTitle());
             m.put("compensationAmount", c.getCompensationAmount());
+            m.put("remunerationBasis", linkedOffer != null && linkedOffer.getRemunerationBasis() != null ? linkedOffer.getRemunerationBasis() : "Per Project");
             m.put("paymentTerms", c.getPaymentTerms());
             m.put("workingConditions", c.getWorkingConditions());
             m.put("shootingDates", c.getShootingDates());
+            m.put("selectedShootingDates", c.getSelectedShootingDates() != null && !c.getSelectedShootingDates().isBlank()
+                    ? c.getSelectedShootingDates()
+                    : (linkedOffer != null && linkedOffer.getSelectedShootingDates() != null ? linkedOffer.getSelectedShootingDates() : ""));
+            m.put("roleDetails", linkedOffer != null && linkedOffer.getRoleDetails() != null ? linkedOffer.getRoleDetails() : "");
+            m.put("offerMessage", linkedOffer != null && linkedOffer.getOfferMessage() != null ? linkedOffer.getOfferMessage() : "");
             m.put("contractStatus", c.getContractStatus());
             m.put("startDate", c.getStartDate() != null ? c.getStartDate().toString() : "");
             m.put("endDate", c.getEndDate() != null ? c.getEndDate().toString() : "");
@@ -638,15 +845,25 @@ public class ProfessionalWorkspaceController {
 
     @PostMapping("/casting/artist-contracts/{id}/sign")
     public Map<String, Object> signArtistContract(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request
     ) {
         UserAccount me = requireProfessional(request);
-        ArtistProfile artist = artistRepo.findByEmailIgnoreCase(me.getEmail())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Artist profile not found."));
-        ArtistContract contract = artistContractRepo.findByIdAndArtistId(id, artist.getId())
+        String email = me.getEmail() != null ? me.getEmail().trim() : "";
+        List<ArtistProfile> matchingArtists = email.isEmpty()
+                ? List.of()
+                : artistRepo.findAllByEmailIgnoreCaseOrderByIdDesc(email);
+        if (matchingArtists.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Artist profile not found.");
+        }
+        Set<Long> artistIds = matchingArtists.stream().map(ArtistProfile::getId).collect(Collectors.toSet());
+        ArtistContract contract = artistContractRepo.findById(id)
+                .filter(c -> artistIds.contains(c.getArtistId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contract not found."));
+        if (contract.getContractStatus() == null || "DRAFT".equalsIgnoreCase(contract.getContractStatus().trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contract has not been sent to the artist yet.");
+        }
 
         String sigName = body != null && body.get("signatureName") != null && !body.get("signatureName").isBlank()
                 ? body.get("signatureName").trim() : me.getFullName();
@@ -662,6 +879,7 @@ public class ProfessionalWorkspaceController {
         ArtistContract saved = artistContractRepo.save(contract);
 
         boolean confirmed = true;
+        ActorOffer linkedOffer = null;
         if (saved.getOfferId() != null) {
             Optional<ActorOffer> offerOpt = actorOfferRepo.findById(saved.getOfferId());
             if (offerOpt.isPresent()) {
@@ -670,10 +888,12 @@ public class ProfessionalWorkspaceController {
                         || "CONFIRMED".equalsIgnoreCase(offer.getStatus());
                 offer.setStatus(offerAccepted ? "CONFIRMED" : "CONTRACT_SIGNED");
                 offer.setUpdatedAt(LocalDateTime.now());
-                actorOfferRepo.save(offer);
+                linkedOffer = actorOfferRepo.save(offer);
                 confirmed = offerAccepted;
             }
         }
+        CastingProject proj = castingProjectRepo.findById(saved.getProjectId()).orElse(null);
+        List<String> blockedDates = blockShootingDatesForProfessional(me, linkedOffer, saved, proj);
         final String appNextStatus = confirmed ? "CONFIRMED" : "CONTRACT_SIGNED";
         Long appId = saved.getApplicationId();
         if (appId != null) {
@@ -683,7 +903,7 @@ public class ProfessionalWorkspaceController {
                 applicationRepo.save(pa);
             });
         } else {
-            applicationRepo.findByProjectIdAndArtistId(saved.getProjectId(), artist.getId()).ifPresent(pa -> {
+            applicationRepo.findFirstByProjectIdAndArtistIdOrderByIdDesc(saved.getProjectId(), saved.getArtistId()).ifPresent(pa -> {
                 pa.setStatus(appNextStatus);
                 pa.setUpdatedAt(LocalDateTime.now());
                 applicationRepo.save(pa);
@@ -695,7 +915,84 @@ public class ProfessionalWorkspaceController {
                         "Contract Signed: " + me.getFullName(),
                         me.getFullName() + " signed agreement '" + saved.getContractTitle() + "'. Project status: " + appNextStatus + "."));
 
-        return Map.of("id", saved.getId(), "contractStatus", saved.getContractStatus(), "applicationStatus", appNextStatus);
+        return Map.of("id", saved.getId(), "contractStatus", saved.getContractStatus(),
+                "applicationStatus", appNextStatus, "blockedDates", blockedDates);
+    }
+
+    private List<String> blockShootingDatesForProfessional(UserAccount me, ActorOffer offer, ArtistContract contract, CastingProject project) {
+        String projTitle = project != null && project.getProjectTitle() != null ? project.getProjectTitle() : "Movie Shoot";
+        String role = offer != null && offer.getRoleName() != null ? offer.getRoleName()
+                : (contract != null && contract.getRoleName() != null ? contract.getRoleName() : "Cast");
+        String note = ("Booked: " + projTitle + " (" + role + ")").trim();
+        if (note.length() > 240) note = note.substring(0, 240);
+
+        List<LocalDate> datesToBlock = new ArrayList<>();
+        String rawSelected = offer != null && offer.getSelectedShootingDates() != null && !offer.getSelectedShootingDates().isBlank()
+                ? offer.getSelectedShootingDates()
+                : (contract != null ? contract.getSelectedShootingDates() : null);
+        if (rawSelected != null && !rawSelected.isBlank()) {
+            for (String token : rawSelected.split(",")) {
+                String t = token.trim();
+                if (!t.isBlank()) {
+                    try { datesToBlock.add(LocalDate.parse(t)); } catch (Exception ignored) {}
+                }
+            }
+        }
+        if (datesToBlock.isEmpty()) {
+            String rawTextDates = offer != null && offer.getShootingDates() != null && !offer.getShootingDates().isBlank()
+                    ? offer.getShootingDates()
+                    : (contract != null ? contract.getShootingDates() : null);
+            LocalDate start = offer != null ? offer.getShootingStartDate() : null;
+            LocalDate end = offer != null ? offer.getShootingEndDate() : null;
+            if (start == null && rawTextDates != null && !rawTextDates.isBlank()) {
+                List<LocalDate> parsedTokens = new ArrayList<>();
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{4}-\\d{2}-\\d{2})").matcher(rawTextDates);
+                while (m.find()) {
+                    try { parsedTokens.add(LocalDate.parse(m.group(1))); } catch (Exception ignored) {}
+                }
+                if (parsedTokens.size() >= 2 && !rawTextDates.toLowerCase(Locale.ROOT).contains(" to ")) {
+                    datesToBlock.addAll(parsedTokens);
+                } else if (!parsedTokens.isEmpty()) {
+                    start = parsedTokens.get(0);
+                    end = parsedTokens.size() > 1 ? parsedTokens.get(parsedTokens.size() - 1) : start;
+                }
+            }
+            if (datesToBlock.isEmpty()) {
+                if (start == null && contract != null) {
+                    start = contract.getStartDate();
+                    end = contract.getEndDate();
+                }
+                if (start == null && project != null) {
+                    start = project.getShootingStartDate();
+                    end = project.getShootingEndDate();
+                }
+                if (start == null) return List.of();
+                if (end == null || end.isBefore(start)) end = start;
+                LocalDate cursor = start;
+                int guard = 0;
+                while (!cursor.isAfter(end) && guard < 180) {
+                    datesToBlock.add(cursor);
+                    cursor = cursor.plusDays(1);
+                    guard++;
+                }
+            }
+        }
+
+        List<String> blocked = new ArrayList<>();
+        for (LocalDate d : datesToBlock.stream().distinct().sorted().limit(180).toList()) {
+            ProfessionalAvailability item = availabilityRepository.findByUserAndAvailableDate(me, d)
+                    .orElseGet(ProfessionalAvailability::new);
+            item.setUser(me);
+            item.setAvailableDate(d);
+            item.setStatus("BLOCKED");
+            item.setNote(note);
+            availabilityRepository.save(item);
+            blocked.add(d.toString());
+        }
+        if (!blocked.isEmpty()) {
+            syncAvailabilityLabelFromCalendar(me);
+        }
+        return blocked;
     }
 
     // ==================== ACTOR <-> CASTING STUDIO MESSAGES & SHOOT SCHEDULES ====================
@@ -805,6 +1102,454 @@ public class ProfessionalWorkspaceController {
                 }).toList();
     }
 
+    @GetMapping("/casting/payments")
+    public List<Map<String, Object>> listMyCastingPayments(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        String email = me.getEmail() != null ? me.getEmail().trim() : "";
+        if (email.isEmpty()) return List.of();
+        List<Long> artistIds = artistRepo.findAllByEmailIgnoreCaseOrderByIdDesc(email).stream()
+                .map(ArtistProfile::getId)
+                .toList();
+        if (artistIds.isEmpty()) return List.of();
+
+        Map<Long, CastingCompany> compMap = castingCompanyRepo.findAll().stream()
+                .collect(Collectors.toMap(CastingCompany::getId, Function.identity()));
+        Map<Long, CastingProject> projMap = castingProjectRepo.findAll().stream()
+                .collect(Collectors.toMap(CastingProject::getId, Function.identity()));
+
+        return productionExpenseRepo.findByArtistIdInOrderByExpenseDateDescIdDesc(artistIds).stream().map(e -> {
+            CastingCompany co = e.getCompanyId() != null ? compMap.get(e.getCompanyId()) : null;
+            CastingProject pr = e.getProjectId() != null ? projMap.get(e.getProjectId()) : null;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", e.getId());
+            m.put("companyId", e.getCompanyId());
+            m.put("companyName", co != null ? co.getCompanyName() : "Casting Studio");
+            m.put("projectId", e.getProjectId());
+            m.put("projectTitle", pr != null ? pr.getProjectTitle() : "Studio Production");
+            m.put("category", e.getCategory());
+            m.put("title", e.getTitle());
+            m.put("amountInr", e.getAmountInr());
+            m.put("paymentStatus", e.getPaymentStatus());
+            m.put("paymentMethod", e.getPaymentMethod());
+            java.time.LocalDateTime expDt = e.getCreatedAt() != null
+                    ? (e.getExpenseDate() != null ? java.time.LocalDateTime.of(e.getExpenseDate(), e.getCreatedAt().toLocalTime()) : e.getCreatedAt())
+                    : (e.getExpenseDate() != null ? e.getExpenseDate().atStartOfDay() : null);
+            m.put("expenseDate", e.getExpenseDate() != null ? e.getExpenseDate().toString() : "");
+            m.put("paymentDateTime", expDt != null ? expDt.toString() : "");
+            m.put("notes", e.getNotes());
+            return m;
+        }).toList();
+    }
+
+    @GetMapping("/payments")
+    public Map<String, Object> listAllMyPayments(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        List<Map<String, Object>> items = new ArrayList<>();
+
+        Set<Long> trackedEventBookingIds = new HashSet<>();
+        List<PlatformPaymentRecord> platformRecords = platformPaymentRecordRepo.findByParticipantId(me.getId()).stream()
+                .filter(p -> p.getReceiver() != null && Objects.equals(p.getReceiver().getId(), me.getId()))
+                .toList();
+
+        Map<String, BigDecimal> paidSumByGroup = new HashMap<>();
+        Map<String, BigDecimal> paidSumByRefKey = new HashMap<>();
+        java.util.regex.Pattern refPattern = java.util.regex.Pattern.compile("\\b(EW-CON-\\d+|PBK-[A-Z0-9]+)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+        for (PlatformPaymentRecord p : platformRecords) {
+            String gMod = p.getRelatedModule() == null ? "" : p.getRelatedModule().trim().toUpperCase(Locale.ROOT);
+            Long gRec = p.getRelatedRecordId();
+            Long gPayer = p.getPayer() != null ? p.getPayer().getId() : null;
+            BigDecimal gPaid = nonNullAmt(p.getPaidAmount());
+            if (gRec != null && gPayer != null && gPaid.compareTo(BigDecimal.ZERO) > 0) {
+                String gKey = gMod + "|" + gRec + "|" + gPayer;
+                paidSumByGroup.merge(gKey, gPaid, BigDecimal::add);
+            }
+            if (gPayer != null && gPaid.compareTo(BigDecimal.ZERO) > 0 && p.getDescription() != null) {
+                java.util.regex.Matcher rm = refPattern.matcher(p.getDescription());
+                if (rm.find()) {
+                    paidSumByRefKey.merge(rm.group(1).toUpperCase(Locale.ROOT) + "|" + gPayer, gPaid, BigDecimal::add);
+                }
+            }
+        }
+        Set<String> seenPendingPlaceholders = new HashSet<>();
+
+        for (PlatformPaymentRecord p : platformRecords) {
+            String mod = p.getRelatedModule() == null ? "" : p.getRelatedModule().trim().toUpperCase(Locale.ROOT);
+            String source;
+            String sourceLabel;
+            if (mod.startsWith("EVENT")) {
+                source = "EVENTS";
+                sourceLabel = "Events";
+                if (p.getRelatedRecordId() != null) trackedEventBookingIds.add(p.getRelatedRecordId());
+            } else if (mod.startsWith("BRAND")) {
+                source = "BRANDS";
+                sourceLabel = "Brands";
+            } else {
+                source = "MOVIES";
+                sourceLabel = "Movies";
+            }
+
+            BigDecimal total = nonNullAmt(p.getTotalAmount());
+            BigDecimal adv = nonNullAmt(p.getAdvanceAmount());
+            BigDecimal paid = nonNullAmt(p.getPaidAmount());
+            BigDecimal pending = p.getPendingAmount() != null ? p.getPendingAmount() : total.subtract(paid).max(BigDecimal.ZERO);
+            String status = p.getPaymentStatus() == null ? "PENDING" : p.getPaymentStatus().trim().toUpperCase(Locale.ROOT);
+
+            // Prevent double-counting / stale PENDING placeholders when payments already exist for the same item
+            if ("PENDING".equals(status) && paid.compareTo(BigDecimal.ZERO) == 0) {
+                BigDecimal otherPaid = BigDecimal.ZERO;
+                if (p.getRelatedRecordId() != null && p.getPayer() != null) {
+                    String gKey = mod + "|" + p.getRelatedRecordId() + "|" + p.getPayer().getId();
+                    otherPaid = otherPaid.max(paidSumByGroup.getOrDefault(gKey, BigDecimal.ZERO));
+                }
+                String extractedRef = null;
+                if (p.getPayer() != null && p.getDescription() != null) {
+                    java.util.regex.Matcher rm = refPattern.matcher(p.getDescription());
+                    if (rm.find()) {
+                        extractedRef = rm.group(1).toUpperCase(Locale.ROOT);
+                        otherPaid = otherPaid.max(paidSumByRefKey.getOrDefault(extractedRef + "|" + p.getPayer().getId(), BigDecimal.ZERO));
+                    }
+                }
+                if (otherPaid.compareTo(BigDecimal.ZERO) > 0) {
+                    BigDecimal remBalance = total.subtract(otherPaid).max(BigDecimal.ZERO);
+                    if (remBalance.compareTo(BigDecimal.ZERO) == 0) {
+                        continue;
+                    }
+                    paid = otherPaid;
+                    pending = remBalance;
+                    status = "PARTIALLY_PAID";
+                } else {
+                    String dedupKey = source + "|" + (p.getPayer() != null ? p.getPayer().getId() : 0L) + "|"
+                            + (extractedRef != null ? extractedRef : (p.getDescription() != null ? p.getDescription().trim().toLowerCase(Locale.ROOT) : ""))
+                            + "|" + total.stripTrailingZeros().toPlainString();
+                    if (!seenPendingPlaceholders.add(dedupKey)) {
+                        continue;
+                    }
+                }
+            }
+            BigDecimal advPaid = BigDecimal.ZERO;
+            String descLower = (p.getDescription() != null ? p.getDescription() : "").toLowerCase(Locale.ROOT);
+            boolean looksLikeAdvance = "ADVANCE_PAID".equals(status)
+                    || descLower.contains("advance")
+                    || descLower.contains("token")
+                    || descLower.contains("signing")
+                    || (adv.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(adv) <= 0);
+            if ("PARTIALLY_PAID".equals(status) && looksLikeAdvance) {
+                status = "ADVANCE_PAID";
+            }
+            if (paid.compareTo(BigDecimal.ZERO) > 0) {
+                if (adv.compareTo(BigDecimal.ZERO) > 0) {
+                    advPaid = paid.min(adv);
+                } else if (looksLikeAdvance) {
+                    advPaid = paid;
+                }
+            }
+            String paymentType = switch (status) {
+                case "PAID" -> "Full Payment Paid";
+                case "ADVANCE_PAID" -> "Advance Paid";
+                case "PARTIALLY_PAID" -> (looksLikeAdvance ? "Advance Paid" : "Partial / Milestone Paid");
+                case "NOT_DUE" -> "Not Due Yet";
+                default -> (looksLikeAdvance ? "Advance Pending" : "Pending Payment");
+            };
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", "PLT-" + p.getId());
+            row.put("source", source);
+            row.put("sourceLabel", sourceLabel);
+            row.put("relatedModule", mod);
+            row.put("reference", p.getTransactionReference());
+            row.put("payerName", p.getPayer() != null ? p.getPayer().getFullName() : sourceLabel + " Client");
+            row.put("title", p.getDescription() != null && !p.getDescription().isBlank() ? p.getDescription() : (sourceLabel + " Payment"));
+            row.put("paymentType", paymentType);
+            row.put("totalAmount", total);
+            row.put("advanceAmount", adv);
+            row.put("advancePaidAmount", advPaid);
+            row.put("paidAmount", paid);
+            row.put("pendingAmount", pending);
+            row.put("paymentStatus", status);
+            String rawMethod = p.getPaymentMethod() != null ? p.getPaymentMethod().trim() : "";
+            String displayMethod = ("PENDING".equals(status) || "NOT_DUE".equals(status)) && paid.compareTo(BigDecimal.ZERO) == 0
+                    ? "—"
+                    : ("MANUAL_RECORD".equalsIgnoreCase(rawMethod) ? "Manual Record" : (rawMethod.isEmpty() ? "—" : rawMethod));
+            row.put("paymentMethod", displayMethod);
+            java.time.LocalDateTime tsSource = p.getUpdatedAt() != null ? p.getUpdatedAt() : p.getCreatedAt();
+            java.time.LocalDateTime dt = null;
+            if (p.getPaymentDate() != null && tsSource != null) {
+                dt = java.time.LocalDateTime.of(p.getPaymentDate(), tsSource.toLocalTime());
+            } else if (tsSource != null) {
+                dt = tsSource;
+            } else if (p.getPaymentDate() != null) {
+                dt = p.getPaymentDate().atStartOfDay();
+            }
+            row.put("paymentDate", p.getPaymentDate() != null ? p.getPaymentDate().toString() : (dt != null ? dt.toLocalDate().toString() : ""));
+            row.put("paymentDateTime", dt != null ? dt.toString() : "");
+            row.put("notes", p.getDescription() != null ? p.getDescription() : "");
+            items.add(row);
+        }
+
+        // Include confirmed/completed Event bookings that do not yet have a PlatformPaymentRecord (or sync with EventPaymentRecord)
+        List<EventProfessionalBooking> myEventBookings = eventBookingRepository.findByProfessionalOrderByIdDesc(me);
+        Map<Long, EventProfessionalBooking> myEventBookingById = myEventBookings.stream()
+                .collect(Collectors.toMap(EventProfessionalBooking::getId, Function.identity(), (a, b) -> a));
+
+        if (eventPaymentRecordRepo != null) {
+            for (Map<String, Object> row : items) {
+                if (!"EVENTS".equals(row.get("source"))) continue;
+                String st = String.valueOf(row.get("paymentStatus"));
+                if ("PAID".equalsIgnoreCase(st)) continue;
+                Object ridObj = row.get("id");
+                // Find matching booking via PlatformPaymentRecord list if available
+                platformRecords.stream()
+                        .filter(p -> ("PLT-" + p.getId()).equals(ridObj) && p.getRelatedRecordId() != null)
+                        .findFirst()
+                        .map(p -> myEventBookingById.get(p.getRelatedRecordId()))
+                        .filter(bk -> bk.getBookingCode() != null)
+                        .flatMap(bk -> eventPaymentRecordRepo.findFirstByBookingReferenceIgnoreCaseOrderByIdDesc(bk.getBookingCode()))
+                        .ifPresent(ep -> {
+                            BigDecimal epPaid = nonNullAmt(ep.getPaidAmount());
+                            BigDecimal curPaid = row.get("paidAmount") instanceof BigDecimal bd ? bd : BigDecimal.ZERO;
+                            String epSt = ep.getPaymentStatus() == null ? "PENDING" : ep.getPaymentStatus().trim().toUpperCase(Locale.ROOT);
+                            if ("PAID".equals(epSt) || epPaid.compareTo(curPaid) > 0) {
+                                BigDecimal epTotal = ep.getBookingAmount() != null && ep.getBookingAmount().compareTo(BigDecimal.ZERO) > 0
+                                        ? ep.getBookingAmount()
+                                        : (row.get("totalAmount") instanceof BigDecimal td ? td : epPaid);
+                                BigDecimal epRem = ep.getRemainingBalance() != null
+                                        ? ep.getRemainingBalance()
+                                        : epTotal.subtract(epPaid).max(BigDecimal.ZERO);
+                                BigDecimal epAdv = nonNullAmt(ep.getAdvanceAmount());
+                                boolean epLooksAdv = "ADVANCE_PAID".equals(epSt)
+                                        || (ep.getNotes() != null && ep.getNotes().toLowerCase(Locale.ROOT).contains("advance"))
+                                        || (epAdv.compareTo(BigDecimal.ZERO) > 0 && epPaid.compareTo(BigDecimal.ZERO) > 0 && epPaid.compareTo(epAdv) <= 0);
+                                if ("PARTIALLY_PAID".equals(epSt) && epLooksAdv) {
+                                    epSt = "ADVANCE_PAID";
+                                }
+                                BigDecimal epAdvPaid = epLooksAdv && epAdv.compareTo(BigDecimal.ZERO) == 0 ? epPaid : epPaid.min(epAdv);
+                                row.put("totalAmount", epTotal);
+                                row.put("advanceAmount", epAdv);
+                                row.put("advancePaidAmount", epAdvPaid);
+                                row.put("paidAmount", epPaid);
+                                row.put("pendingAmount", epRem);
+                                row.put("paymentStatus", epSt);
+                                row.put("paymentType", "PAID".equals(epSt) ? "Full Payment Paid" : ("ADVANCE_PAID".equals(epSt) ? "Advance Paid" : ("PARTIALLY_PAID".equals(epSt) ? "Partial / Milestone Paid" : "Pending Payment")));
+                                if (ep.getPaymentMode() != null && !ep.getPaymentMode().isBlank()) {
+                                    row.put("paymentMethod", "MANUAL_RECORD".equalsIgnoreCase(ep.getPaymentMode()) ? "Manual Record" : ep.getPaymentMode());
+                                }
+                                if (ep.getNotes() != null && !ep.getNotes().isBlank()) {
+                                    row.put("notes", ep.getNotes());
+                                }
+                                java.time.LocalDateTime epDt = ep.getUpdatedAt() != null ? ep.getUpdatedAt() : ep.getCreatedAt();
+                                if (epDt != null) {
+                                    row.put("paymentDate", epDt.toLocalDate().toString());
+                                    row.put("paymentDateTime", epDt.toString());
+                                }
+                            }
+                        });
+            }
+        }
+
+        for (EventProfessionalBooking b : myEventBookings) {
+            String st = b.getStatus() == null ? "" : b.getStatus().trim().toUpperCase(Locale.ROOT);
+            EventPaymentRecord ep = (eventPaymentRecordRepo != null && b.getBookingCode() != null)
+                    ? eventPaymentRecordRepo.findFirstByBookingReferenceIgnoreCaseOrderByIdDesc(b.getBookingCode()).orElse(null)
+                    : null;
+            if (!"CONFIRMED".equals(st) && !"COMPLETED".equals(st) && ep == null) continue;
+            if (trackedEventBookingIds.contains(b.getId())) continue;
+            BigDecimal fee = ep != null && ep.getBookingAmount() != null && ep.getBookingAmount().compareTo(BigDecimal.ZERO) > 0
+                    ? ep.getBookingAmount()
+                    : (b.getCounterOfferFee() != null ? b.getCounterOfferFee() : nonNullAmt(b.getOfferedFee()));
+            if (fee.compareTo(BigDecimal.ZERO) <= 0) continue;
+            BigDecimal paidAmt = ep != null ? nonNullAmt(ep.getPaidAmount()) : BigDecimal.ZERO;
+            BigDecimal advAmt = ep != null ? nonNullAmt(ep.getAdvanceAmount()) : BigDecimal.ZERO;
+            BigDecimal pendAmt = ep != null && ep.getRemainingBalance() != null ? ep.getRemainingBalance() : fee.subtract(paidAmt).max(BigDecimal.ZERO);
+            String paySt = ep != null && ep.getPaymentStatus() != null ? ep.getPaymentStatus().trim().toUpperCase(Locale.ROOT) : "PENDING";
+            String payType = switch (paySt) {
+                case "PAID" -> "Full Payment Paid";
+                case "ADVANCE_PAID" -> "Advance Paid";
+                case "PARTIALLY_PAID" -> "Partial / Advance Paid";
+                default -> "Awaiting Organizer Payment";
+            };
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", "EVT-BK-" + b.getId());
+            row.put("source", "EVENTS");
+            row.put("sourceLabel", "Events");
+            row.put("relatedModule", "EVENT_BOOKING");
+            row.put("reference", b.getBookingCode() != null ? b.getBookingCode() : ("EVT-" + b.getId()));
+            row.put("payerName", b.getOrganizer() != null ? b.getOrganizer().getFullName() : "Event Organizer");
+            row.put("title", b.getEvent() != null ? b.getEvent().getEventName() : "Event Assignment");
+            row.put("paymentType", payType);
+            row.put("totalAmount", fee);
+            row.put("advanceAmount", advAmt);
+            row.put("advancePaidAmount", "ADVANCE_PAID".equals(paySt) && advAmt.compareTo(BigDecimal.ZERO) == 0 ? paidAmt : paidAmt.min(advAmt));
+            row.put("paidAmount", paidAmt);
+            row.put("pendingAmount", pendAmt);
+            row.put("paymentStatus", paySt);
+            row.put("paymentMethod", ep != null && ep.getPaymentMode() != null ? ep.getPaymentMode() : "PENDING");
+            java.time.LocalDateTime dt = ep != null && ep.getUpdatedAt() != null ? ep.getUpdatedAt() : (b.getUpdatedAt() != null ? b.getUpdatedAt() : b.getCreatedAt());
+            row.put("paymentDate", dt != null ? dt.toLocalDate().toString() : "");
+            row.put("paymentDateTime", dt != null ? dt.toString() : "");
+            row.put("notes", ep != null && ep.getNotes() != null ? ep.getNotes() : ("Confirmed event booking (" + st + ")"));
+            items.add(row);
+        }
+
+        // Include Movies / Casting ProductionExpense records
+        String email = me.getEmail() != null ? me.getEmail().trim() : "";
+        List<Long> artistIds = email.isEmpty()
+                ? List.of()
+                : artistRepo.findAllByEmailIgnoreCaseOrderByIdDesc(email).stream().map(ArtistProfile::getId).toList();
+        if (!artistIds.isEmpty()) {
+            Map<Long, CastingCompany> compMap = castingCompanyRepo.findAll().stream()
+                    .collect(Collectors.toMap(CastingCompany::getId, Function.identity()));
+            Map<Long, CastingProject> projMap = castingProjectRepo.findAll().stream()
+                    .collect(Collectors.toMap(CastingProject::getId, Function.identity()));
+            List<ProductionExpense> myExpenses = productionExpenseRepo.findByArtistIdInOrderByExpenseDateDescIdDesc(artistIds);
+            Map<String, BigDecimal> paidByMovieArtist = new HashMap<>();
+            for (ProductionExpense e : myExpenses) {
+                String stKey = e.getPaymentStatus() == null ? "" : e.getPaymentStatus().trim().toUpperCase(Locale.ROOT);
+                if (Set.of("PAID", "REIMBURSED", "ADVANCE_PAID", "PARTIALLY_PAID").contains(stKey)) {
+                    String maKey = (e.getCompanyId() != null ? e.getCompanyId() : 0L) + "|"
+                            + (e.getProjectId() != null ? e.getProjectId() : 0L) + "|"
+                            + (e.getArtistId() != null ? e.getArtistId() : 0L);
+                    paidByMovieArtist.merge(maKey, nonNullAmt(e.getAmountInr()), BigDecimal::add);
+                }
+            }
+            for (ProductionExpense e : myExpenses) {
+                CastingCompany co = e.getCompanyId() != null ? compMap.get(e.getCompanyId()) : null;
+                CastingProject pr = e.getProjectId() != null ? projMap.get(e.getProjectId()) : null;
+                BigDecimal amt = nonNullAmt(e.getAmountInr());
+                String status = e.getPaymentStatus() == null ? "PENDING" : e.getPaymentStatus().trim().toUpperCase(Locale.ROOT);
+                if (amt.compareTo(BigDecimal.ZERO) <= 0) {
+                    continue;
+                }
+                boolean isFullPaid = "PAID".equals(status) || "REIMBURSED".equals(status);
+                boolean isAdvPaidStatus = "ADVANCE_PAID".equals(status);
+                boolean isPartPaidStatus = "PARTIALLY_PAID".equals(status);
+                boolean isSettledEntry = isFullPaid || isAdvPaidStatus || isPartPaidStatus;
+                String combinedText = ((e.getTitle() == null ? "" : e.getTitle()) + " " + (e.getNotes() == null ? "" : e.getNotes())).toLowerCase(Locale.ROOT);
+                boolean isAdvance = isAdvPaidStatus || combinedText.contains("advance") || combinedText.contains("token") || combinedText.contains("signing");
+
+                BigDecimal adv = isAdvance ? amt : BigDecimal.ZERO;
+                BigDecimal advPaid = (isAdvance && isSettledEntry) ? amt : BigDecimal.ZERO;
+                BigDecimal paid = isSettledEntry ? amt : BigDecimal.ZERO;
+                BigDecimal pending = isSettledEntry ? BigDecimal.ZERO : amt;
+                if ("PENDING".equals(status)) {
+                    String maKey = (e.getCompanyId() != null ? e.getCompanyId() : 0L) + "|"
+                            + (e.getProjectId() != null ? e.getProjectId() : 0L) + "|"
+                            + (e.getArtistId() != null ? e.getArtistId() : 0L);
+                    BigDecimal otherPaid = paidByMovieArtist.getOrDefault(maKey, BigDecimal.ZERO);
+                    if (otherPaid.compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal rem = amt.subtract(otherPaid).max(BigDecimal.ZERO);
+                        if (rem.compareTo(BigDecimal.ZERO) == 0) {
+                            continue;
+                        }
+                        paid = otherPaid;
+                        pending = rem;
+                        status = "PARTIALLY_PAID";
+                        isPartPaidStatus = true;
+                    }
+                }
+                String paymentType = isAdvPaidStatus
+                        ? "Advance Paid"
+                        : (isPartPaidStatus
+                            ? "Partial / Milestone Paid"
+                            : (isAdvance
+                                ? (isFullPaid ? "Advance Paid" : "Advance Pending")
+                                : (isFullPaid ? "Full Payment Paid" : "Pending Fee")));
+
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("id", "MOV-EXP-" + e.getId());
+                row.put("source", "MOVIES");
+                row.put("sourceLabel", "Movies");
+                row.put("relatedModule", "CASTING_EXPENSE");
+                row.put("reference", "EXP-" + e.getId());
+                row.put("payerName", co != null ? co.getCompanyName() : "Casting Studio");
+                row.put("title", (pr != null ? pr.getProjectTitle() + " — " : "") + (e.getTitle() != null ? e.getTitle() : "Actor Fee"));
+                row.put("paymentType", paymentType);
+                row.put("totalAmount", amt);
+                row.put("advanceAmount", adv);
+                row.put("advancePaidAmount", advPaid);
+                row.put("paidAmount", paid);
+                row.put("pendingAmount", pending);
+                row.put("paymentStatus", status);
+                row.put("paymentMethod", e.getPaymentMethod() != null ? e.getPaymentMethod() : "UPI");
+                java.time.LocalDateTime dt = e.getCreatedAt() != null
+                        ? (e.getExpenseDate() != null ? java.time.LocalDateTime.of(e.getExpenseDate(), e.getCreatedAt().toLocalTime()) : e.getCreatedAt())
+                        : (e.getExpenseDate() != null ? e.getExpenseDate().atStartOfDay() : null);
+                row.put("paymentDate", e.getExpenseDate() != null ? e.getExpenseDate().toString() : (dt != null ? dt.toLocalDate().toString() : ""));
+                row.put("paymentDateTime", dt != null ? dt.toString() : "");
+                row.put("notes", e.getNotes() != null ? e.getNotes() : "");
+                items.add(row);
+            }
+        }
+
+        items.sort((a, b) -> {
+            String da = String.valueOf(a.getOrDefault("paymentDateTime", ""));
+            if (da.isBlank()) da = String.valueOf(a.getOrDefault("paymentDate", ""));
+            String db = String.valueOf(b.getOrDefault("paymentDateTime", ""));
+            if (db.isBlank()) db = String.valueOf(b.getOrDefault("paymentDate", ""));
+            return db.compareTo(da);
+        });
+
+        BigDecimal totalContracted = BigDecimal.ZERO;
+        BigDecimal advancePaidTotal = BigDecimal.ZERO;
+        BigDecimal totalPaid = BigDecimal.ZERO;
+        BigDecimal fullPaidTotal = BigDecimal.ZERO;
+        BigDecimal pendingTotal = BigDecimal.ZERO;
+
+        Map<String, Map<String, Object>> bySource = new LinkedHashMap<>();
+        for (String src : List.of("EVENTS", "BRANDS", "MOVIES")) {
+            Map<String, Object> sMap = new LinkedHashMap<>();
+            sMap.put("count", 0);
+            sMap.put("totalInr", BigDecimal.ZERO);
+            sMap.put("advancePaidInr", BigDecimal.ZERO);
+            sMap.put("paidInr", BigDecimal.ZERO);
+            sMap.put("pendingInr", BigDecimal.ZERO);
+            bySource.put(src, sMap);
+        }
+
+        for (Map<String, Object> row : items) {
+            String src = String.valueOf(row.get("source"));
+            BigDecimal t = (BigDecimal) row.get("totalAmount");
+            BigDecimal ap = (BigDecimal) row.get("advancePaidAmount");
+            BigDecimal pd = (BigDecimal) row.get("paidAmount");
+            BigDecimal pn = (BigDecimal) row.get("pendingAmount");
+            String st = String.valueOf(row.get("paymentStatus"));
+
+            totalContracted = totalContracted.add(t);
+            advancePaidTotal = advancePaidTotal.add(ap);
+            totalPaid = totalPaid.add(pd);
+            if ("PAID".equals(st) || "REIMBURSED".equals(st)) {
+                fullPaidTotal = fullPaidTotal.add(pd);
+            }
+            pendingTotal = pendingTotal.add(pn);
+
+            Map<String, Object> sMap = bySource.get(src);
+            if (sMap != null) {
+                sMap.put("count", ((Integer) sMap.get("count")) + 1);
+                sMap.put("totalInr", ((BigDecimal) sMap.get("totalInr")).add(t));
+                sMap.put("advancePaidInr", ((BigDecimal) sMap.get("advancePaidInr")).add(ap));
+                sMap.put("paidInr", ((BigDecimal) sMap.get("paidInr")).add(pd));
+                sMap.put("pendingInr", ((BigDecimal) sMap.get("pendingInr")).add(pn));
+            }
+        }
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalRecords", items.size());
+        summary.put("totalContractedInr", totalContracted);
+        summary.put("advancePaidInr", advancePaidTotal);
+        summary.put("fullPaidInr", fullPaidTotal);
+        summary.put("totalPaidInr", totalPaid);
+        summary.put("pendingInr", pendingTotal);
+        summary.put("bySource", bySource);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("summary", summary);
+        out.put("payments", items);
+        return out;
+    }
+
+    private static BigDecimal nonNullAmt(BigDecimal val) {
+        return val != null ? val : BigDecimal.ZERO;
+    }
+
     @GetMapping("/event-invitations")
     public List<Map<String, Object>> eventInvitations(HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
@@ -846,7 +1591,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @PostMapping("/event-invitations/{id}/respond")
-    public Map<String, Object> respondEventInvitation(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> respondEventInvitation(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         EventProfessionalBooking b = eventBookingRepository.findByIdAndProfessional(id, me)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event booking invitation not found."));
@@ -903,6 +1648,7 @@ public class ProfessionalWorkspaceController {
                     m.put("message", r.getMessage() == null ? "" : r.getMessage());
                     m.put("negotiatedPrice", r.getNegotiatedPrice());
                     m.put("negotiationNote", r.getNegotiationNote() == null ? "" : r.getNegotiationNote());
+                    m.put("requiresPhysicalShipment", r.isRequiresPhysicalShipment());
                     m.put("status", r.getStatus().name());
                     m.put("sentAt", r.getSentAt() != null ? r.getSentAt().toLocalDate().toString() : "");
                     Object brandUserIdObj = company.get("brandUserId");
@@ -945,7 +1691,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @GetMapping("/brands/{brandId}")
-    public Map<String, Object> brandCompanyDetails(@PathVariable Long brandId, HttpServletRequest request) {
+    public Map<String, Object> brandCompanyDetails(@PathVariable("brandId") Long brandId, HttpServletRequest request) {
         requireProfessional(request);
         BrandProfile brand = brandProfileRepo.findById(brandId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brand company not found."));
@@ -1012,7 +1758,7 @@ public class ProfessionalWorkspaceController {
     }
 
     @PostMapping("/brand-invitations/{id}/respond")
-    public Map<String, Object> respondBrandInvitation(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    public Map<String, Object> respondBrandInvitation(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         UserAccount me = requireProfessional(request);
         TalentProfile talent = talentRepo.findByAccountEmailIgnoreCase(me.getEmail())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Creator profile not found."));
@@ -1041,6 +1787,9 @@ public class ProfessionalWorkspaceController {
             hire.setStatus("DECLINED".equals(action) ? HireRequestStatus.DECLINED : HireRequestStatus.ACCEPTED);
         }
         HireRequest saved = hireRequestRepo.save(hire);
+        if (saved.getStatus() == HireRequestStatus.ACCEPTED && shipmentService != null) {
+            shipmentService.unlockForAcceptedInvitation(saved);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", saved.getId());
         out.put("status", saved.getStatus().name());
@@ -1051,6 +1800,10 @@ public class ProfessionalWorkspaceController {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AccountPreferenceAlertService accountPreferenceAlertService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.talentplatform.brand.service.ProductSeedingShipmentService shipmentService;
 
     @PutMapping("/settings")
     public Map<String, Object> updateSettings(@RequestBody Map<String, Boolean> body, HttpServletRequest request) {
@@ -1099,6 +1852,44 @@ public class ProfessionalWorkspaceController {
             return Map.of("checked", false, "message", "Reminder service unavailable.");
         }
         return accountPreferenceAlertService.checkAuditionRemindersForUser(me);
+    }
+
+    @GetMapping("/notifications")
+    public List<Map<String, Object>> listMyNotifications(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        return vendorNotificationRepository.findByRecipientOrderByCreatedAtDesc(me).stream().map(n -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", n.getId());
+            m.put("title", n.getTitle());
+            m.put("message", n.getMessage());
+            m.put("type", n.getType());
+            m.put("referenceId", n.getReferenceId());
+            m.put("readFlag", n.isReadFlag());
+            m.put("createdAt", n.getCreatedAt());
+            return m;
+        }).toList();
+    }
+
+    @PostMapping("/notifications/{id}/read")
+    public Map<String, Object> markMyNotificationRead(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        VendorNotification n = vendorNotificationRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found."));
+        if (!n.getRecipient().getId().equals(me.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied.");
+        }
+        n.setReadFlag(true);
+        vendorNotificationRepository.save(n);
+        return Map.of("read", true);
+    }
+
+    @PostMapping("/notifications/read-all")
+    public Map<String, Object> markAllMyNotificationsRead(HttpServletRequest request) {
+        UserAccount me = requireProfessional(request);
+        List<VendorNotification> list = vendorNotificationRepository.findByRecipientOrderByCreatedAtDesc(me);
+        list.forEach(n -> n.setReadFlag(true));
+        vendorNotificationRepository.saveAll(list);
+        return Map.of("readAll", true);
     }
 
     private UserAccount requireProfessional(HttpServletRequest request) {

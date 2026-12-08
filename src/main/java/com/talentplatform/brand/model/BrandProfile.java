@@ -23,6 +23,7 @@ public class BrandProfile {
     private String instagramHandle;
     private String gstin;
     private String billingCountry;
+    @Column(length = 1000) private String billingAddress;
     @Column(length = 1000) private String permanentAddress;
     private boolean isProfileComplete = false;
     private Long subscriptionPlanId = 1L;
@@ -66,6 +67,8 @@ public class BrandProfile {
     public void setBillingCountry(String billingCountry) { this.billingCountry = billingCountry; }
     public String getPermanentAddress() { return permanentAddress; }
     public void setPermanentAddress(String permanentAddress) { this.permanentAddress = permanentAddress; }
+    public String getBillingAddress() { return billingAddress; }
+    public void setBillingAddress(String billingAddress) { this.billingAddress = billingAddress; }
     @JsonProperty("isProfileComplete")
     public boolean isProfileComplete() {
         return isProfileComplete || (brandName != null && !brandName.isBlank()
