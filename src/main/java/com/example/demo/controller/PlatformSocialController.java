@@ -46,6 +46,9 @@ public class PlatformSocialController {
     @Autowired(required = false)
     private CategoryVendorBookingRepository categoryVendorBookingRepository;
 
+    @Autowired(required = false)
+    private in.sp.main.repository.CastingCompanyRepository castingCompanyRepository;
+
     public PlatformSocialController(
             SessionAuthService sessionAuthService,
             UserAccountRepository userAccountRepository,
@@ -286,7 +289,9 @@ public class PlatformSocialController {
                     me.getId()
             ));
         }
-        return Map.of("following", true, "followersCount", followRepository.countByFollowing(target));
+        long count = followRepository.countByFollowing(target);
+        syncCastingFollowersCount(target, count);
+        return Map.of("following", true, "followersCount", count);
     }
 
     @DeleteMapping("/follow/{targetId}")
@@ -295,7 +300,18 @@ public class PlatformSocialController {
         UserAccount target = userAccountRepository.findById(targetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
         followRepository.findByFollowerAndFollowing(me, target).ifPresent(followRepository::delete);
-        return Map.of("following", false, "followersCount", followRepository.countByFollowing(target));
+        long count = followRepository.countByFollowing(target);
+        syncCastingFollowersCount(target, count);
+        return Map.of("following", false, "followersCount", count);
+    }
+
+    private void syncCastingFollowersCount(UserAccount target, long count) {
+        if (castingCompanyRepository == null || target == null || target.getEmail() == null) return;
+        if (target.getRole() != UserRole.CASTING) return;
+        castingCompanyRepository.findByCompanyEmailIgnoreCase(target.getEmail()).ifPresent(company -> {
+            company.setFollowersCount((int) Math.max(0L, count));
+            castingCompanyRepository.save(company);
+        });
     }
 
     @PostMapping("/like/{targetId}")

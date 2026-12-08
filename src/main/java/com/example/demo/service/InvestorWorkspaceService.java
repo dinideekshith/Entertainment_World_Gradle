@@ -59,6 +59,7 @@ public class InvestorWorkspaceService {
     private final ProjectApplicationRepository projectAppRepo;
     private final PromotionCampaignRepository promoCampaignRepo;
     private final InfluencerPromotionRequestRepository promoReqRepo;
+    private final FundraisingComplianceService complianceService;
 
     public InvestorWorkspaceService(
             InvestorProfileRepository investorProfileRepo,
@@ -76,7 +77,8 @@ public class InvestorWorkspaceService {
             InvestmentPayoutRepository payoutRepo,
             ProjectApplicationRepository projectAppRepo,
             PromotionCampaignRepository promoCampaignRepo,
-            InfluencerPromotionRequestRepository promoReqRepo
+            InfluencerPromotionRequestRepository promoReqRepo,
+            FundraisingComplianceService complianceService
     ) {
         this.investorProfileRepo = investorProfileRepo;
         this.requestRepo = requestRepo;
@@ -94,6 +96,7 @@ public class InvestorWorkspaceService {
         this.projectAppRepo = projectAppRepo;
         this.promoCampaignRepo = promoCampaignRepo;
         this.promoReqRepo = promoReqRepo;
+        this.complianceService = complianceService;
     }
 
     // ==================== INVESTOR DASHBOARD & PROFILE ====================
@@ -223,6 +226,39 @@ public class InvestorWorkspaceService {
         if (body.containsKey("websiteUrl")) {
             profile.setWebsiteUrl(truncate(str(body.get("websiteUrl")), 255));
         }
+        boolean kycDetailsChanged = false;
+        if (body.containsKey("panOrCin")) {
+            String pan = truncate(str(body.get("panOrCin")).toUpperCase(Locale.ROOT), 40);
+            if (!pan.equals(str(profile.getPanOrCin()))) kycDetailsChanged = true;
+            profile.setPanOrCin(pan);
+        }
+        if (body.containsKey("investorType")) {
+            String invType = truncate(str(body.get("investorType")).toUpperCase(Locale.ROOT), 60);
+            if (!invType.equals(str(profile.getInvestorType()))) kycDetailsChanged = true;
+            profile.setInvestorType(invType);
+        }
+        if (body.containsKey("registeredBankName")) {
+            String bankName = truncate(str(body.get("registeredBankName")), 150);
+            if (!bankName.equals(str(profile.getRegisteredBankName()))) kycDetailsChanged = true;
+            profile.setRegisteredBankName(bankName);
+        }
+        if (body.containsKey("registeredBankAccountLast4")) {
+            String digits = str(body.get("registeredBankAccountLast4")).replaceAll("\\D", "");
+            String last4 = digits.length() > 4 ? digits.substring(digits.length() - 4) : digits;
+            if (!last4.isBlank() && last4.length() != 4) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Registered bank account last 4 digits must be exactly 4 digits.");
+            }
+            if (!last4.equals(str(profile.getRegisteredBankAccountLast4()))) kycDetailsChanged = true;
+            profile.setRegisteredBankAccountLast4(last4);
+        }
+        if (body.containsKey("registeredBankIfsc")) {
+            String ifsc = truncate(str(body.get("registeredBankIfsc")).toUpperCase(Locale.ROOT), 20);
+            if (!ifsc.equals(str(profile.getRegisteredBankIfsc()))) kycDetailsChanged = true;
+            profile.setRegisteredBankIfsc(ifsc);
+        }
+        if (kycDetailsChanged) {
+            profile.setKycStatus("PENDING_REVIEW");
+        }
         String effTier = refreshAndGetEffectiveTier(profile);
         profile.setVerified(profile.isVerified()
                 || (investorUser.getVerificationStatus() == VerificationStatus.APPROVED && !investorUser.isSuspended())
@@ -339,6 +375,7 @@ public class InvestorWorkspaceService {
         return projectRepo.findByOpenForInvestmentTrueOrderByPostedDateDescIdDesc().stream()
                 .filter(p -> activeCompanies.containsKey(p.getCompanyId()))
                 .filter(p -> "APPROVED".equalsIgnoreCase(p.getFundraisingApprovalStatus()))
+                .filter(p -> complianceService.isMarketplacePitchAllowed(p.getCompanyId()))
                 .filter(p -> !"INVITE_ONLY".equalsIgnoreCase(p.getInvestmentVisibility()))
                 .filter(p -> !"CLOSED".equalsIgnoreCase(p.getStatus()) && !"CANCELLED".equalsIgnoreCase(p.getStatus()))
                 .filter(p -> {
@@ -465,9 +502,12 @@ public class InvestorWorkspaceService {
 
         if (commitFunds) {
             deal.setDealStage("FUNDED".equals(rawStage) ? "FUNDED" : "COMMITTED");
-            deal.setCommittedAmount(commitAmount);
+            BigDecimal updatedCommit = Boolean.TRUE.equals(body.get("incrementCommitment")) && existingOpt.isPresent()
+                    ? (deal.getCommittedAmount() != null ? deal.getCommittedAmount() : BigDecimal.ZERO).add(commitAmount)
+                    : commitAmount;
+            deal.setCommittedAmount(updatedCommit);
             if (deal.getTranchesJson() == null || deal.getTranchesJson().isBlank()) {
-                deal.setTranchesJson(buildDefaultTranchesJson(commitAmount));
+                deal.setTranchesJson(buildDefaultTranchesJson(updatedCommit));
             }
         }
         if (!terms.isBlank()) deal.setAgreedTerms(truncate(terms, 1500));
@@ -519,7 +559,12 @@ public class InvestorWorkspaceService {
             if (amt.compareTo(BigDecimal.ZERO) < 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Committed amount cannot be negative.");
             }
-            deal.setCommittedAmount(amt);
+            if (Boolean.TRUE.equals(body.get("incrementCommitment"))) {
+                BigDecimal current = deal.getCommittedAmount() != null ? deal.getCommittedAmount() : BigDecimal.ZERO;
+                deal.setCommittedAmount(current.add(amt));
+            } else {
+                deal.setCommittedAmount(amt);
+            }
         }
         if (isFundedStage(requestedStage)
                 && (deal.getCommittedAmount() == null || deal.getCommittedAmount().compareTo(BigDecimal.ZERO) <= 0)) {
@@ -891,6 +936,13 @@ public class InvestorWorkspaceService {
             deadline = java.time.LocalDate.parse(dlStr);
         }
 
+        Long targetInvestorUserId = parseLong(body.get("targetInvestorUserId"));
+        if (targetInvestorUserId != null) {
+            userAccountRepo.findById(targetInvestorUserId)
+                    .filter(u -> u.getRole() == UserRole.INVESTOR && !u.isSuspended())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Selected target investor account not found."));
+        }
+
         // Sync project fields and enforce Admin approval gate (never auto-publish)
         project.setRequiresExternalInvestment(true);
         project.setTotalEstimatedBudget(totalBudget);
@@ -926,6 +978,7 @@ public class InvestorWorkspaceService {
         fr.setExpectedReturns(truncate(expectedReturns, 1000));
         fr.setProposedTerms(truncate(proposedTerms, 1000));
         fr.setInvestmentVisibility(visibility);
+        fr.setTargetInvestorUserId(targetInvestorUserId);
         fr.setStatus("PENDING_APPROVAL");
         fr.setSubmittedAt(LocalDateTime.now());
         fr.setUpdatedAt(LocalDateTime.now());
@@ -998,6 +1051,18 @@ public class InvestorWorkspaceService {
 
         if (approved) {
             notifyInvestorsOfOpenProject(project, company);
+            if (fr.getTargetInvestorUserId() != null
+                    && userAccountRepo.findById(fr.getTargetInvestorUserId())
+                            .filter(u -> u.getRole() == UserRole.INVESTOR && !u.isSuspended())
+                            .isPresent()) {
+                Map<String, Object> pitchPayload = new LinkedHashMap<>();
+                pitchPayload.put("projectId", project.getId());
+                pitchPayload.put("investorUserId", fr.getTargetInvestorUserId());
+                pitchPayload.put("askAmount", fr.getRequiredInvestmentAmount() != null ? fr.getRequiredInvestmentAmount() : project.getFundingGoal());
+                pitchPayload.put("proposedTerms", nonBlank(fr.getProposedTerms(), nonBlank(fr.getExpectedReturns(), "Equity / Revenue Share")));
+                pitchPayload.put("pitchMessage", nonBlank(fr.getInvestmentProposal(), nonBlank(fr.getInvestmentPurpose(), "Fundraising pitch approved by Admin.")));
+                sendDirectPitch(company, pitchPayload);
+            }
         }
         return toFundraisingRequestMap(saved);
     }
@@ -1075,6 +1140,10 @@ public class InvestorWorkspaceService {
         m.put("proposedTerms", nonBlank(fr.getProposedTerms(), ""));
         m.put("pitchDeckUrl", p != null ? nonBlank(p.getPitchDeckUrl(), "") : "");
         m.put("investmentVisibility", nonBlank(fr.getInvestmentVisibility(), "PUBLIC"));
+        m.put("targetInvestorUserId", fr.getTargetInvestorUserId());
+        if (fr.getTargetInvestorUserId() != null) {
+            userAccountRepo.findById(fr.getTargetInvestorUserId()).ifPresent(inv -> m.put("targetInvestorName", inv.getFullName()));
+        }
         m.put("status", fr.getStatus());
         m.put("adminRemarks", nonBlank(fr.getAdminRemarks(), ""));
         m.put("reviewedBy", nonBlank(fr.getReviewedBy(), ""));
@@ -1215,6 +1284,12 @@ public class InvestorWorkspaceService {
             m.put("investorName", invProf != null ? invProf.getInvestorName() : (inv != null ? inv.getFullName() : "Investor"));
             m.put("investorFirm", invProf != null ? nonBlank(invProf.getFirmName(), "") : "");
             m.put("investorVerified", invProf != null && invProf.isVerified());
+            InvestmentDeal pairedDeal = dealRepo.findByProjectId(r.getProjectId()).stream()
+                    .filter(d -> Objects.equals(d.getInvestorUserId(), r.getInvestorUserId()))
+                    .max(Comparator.comparing(InvestmentDeal::getId))
+                    .orElse(null);
+            m.put("dealId", pairedDeal != null ? pairedDeal.getId() : null);
+            m.putAll(complianceService.buildComplianceOverlay(r, pairedDeal));
             return m;
         }).toList();
     }
@@ -1304,6 +1379,8 @@ public class InvestorWorkspaceService {
             m.put("investorFirm", invProf != null ? nonBlank(invProf.getFirmName(), "") : "");
             m.put("investorVerified", invProf != null && invProf.isVerified());
             m.put("messagesCount", messageRepo.findByDealIdOrderByIdAsc(d.getId()).size());
+            InvestmentRequest pairedReq = d.getInvestmentRequestId() != null ? requestRepo.findById(d.getInvestmentRequestId()).orElse(null) : null;
+            m.putAll(complianceService.buildComplianceOverlay(pairedReq, d));
             return m;
         }).toList();
     }
@@ -1419,6 +1496,15 @@ public class InvestorWorkspaceService {
         m.put("promotionExpiryDate", p.getPromotionExpiryDate() != null ? p.getPromotionExpiryDate().toString() : "");
         m.put("promotionPackageCode", nonBlank(p.getPromotionPackageCode(), ""));
         m.put("ndaSignedProjects", parseSignedNdaList(p.getNdaSignedProjects()));
+        m.put("panOrCin", nonBlank(p.getPanOrCin(), ""));
+        m.put("investorType", nonBlank(p.getInvestorType(), ""));
+        m.put("registeredBankName", nonBlank(p.getRegisteredBankName(), ""));
+        m.put("registeredBankAccountLast4", nonBlank(p.getRegisteredBankAccountLast4(), ""));
+        m.put("registeredBankIfsc", nonBlank(p.getRegisteredBankIfsc(), ""));
+        m.put("kycStatus", nonBlank(p.getKycStatus(), "PENDING_REVIEW"));
+        m.put("kycRemarks", nonBlank(p.getKycRemarks(), ""));
+        m.put("kycReviewedBy", nonBlank(p.getKycReviewedBy(), ""));
+        m.put("kycReviewedByAdminAt", p.getKycReviewedByAdminAt() != null ? p.getKycReviewedByAdminAt().toString() : "");
         PortalBridgeService.populateReferralFields(u, userAccountRepo, m);
         return m;
     }
@@ -1618,15 +1704,18 @@ public class InvestorWorkspaceService {
         profile.setUpdatedAt(LocalDateTime.now());
         investorProfileRepo.save(profile);
 
-        dealRepo.findByProjectIdAndInvestorUserId(projectId, investorUser.getId()).ifPresent(deal -> {
-            deal.setNdaSigned(true);
-            deal.setNdaSignedAt(LocalDateTime.now());
-            if (Set.of("REQUEST_SENT", "UNDER_REVIEW", "INTEREST_EXPRESSED").contains(str(deal.getDealStage()).toUpperCase(Locale.ROOT))) {
-                deal.setDealStage("NDA_SIGNED");
-            }
-            deal.setUpdatedAt(LocalDateTime.now());
-            dealRepo.save(deal);
-        });
+        dealRepo.findByProjectId(projectId).stream()
+                .filter(d -> Objects.equals(d.getInvestorUserId(), investorUser.getId()))
+                .forEach(deal -> {
+                    deal.setNdaSigned(true);
+                    deal.setNdaSignedAt(LocalDateTime.now());
+                    if (Set.of("REQUEST_SENT", "UNDER_REVIEW", "INTEREST_EXPRESSED").contains(str(deal.getDealStage()).toUpperCase(Locale.ROOT))) {
+                        deal.setDealStage("NDA_SIGNED");
+                    }
+                    deal.setUpdatedAt(LocalDateTime.now());
+                    dealRepo.save(deal);
+                    complianceService.syncRequestFromDealStage(deal, "NDA_SIGNED");
+                });
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("projectId", projectId);
@@ -1777,6 +1866,7 @@ public class InvestorWorkspaceService {
         }
         deal.setUpdatedAt(LocalDateTime.now());
         InvestmentDeal saved = dealRepo.save(deal);
+        complianceService.syncRequestFromDealStage(saved, "TERM_SHEET_ISSUED");
 
         saveDealMessageInternal(saved, company.getId(), company.getCompanyName(), "Casting Studio",
                 "Sent Digital Term Sheet: " + summaryTerms + (tsNotes.isBlank() ? "" : " — " + tsNotes));
@@ -1815,6 +1905,7 @@ public class InvestorWorkspaceService {
         }
         deal.setUpdatedAt(LocalDateTime.now());
         InvestmentDeal saved = dealRepo.save(deal);
+        complianceService.syncRequestFromDealStage(saved, "TERM_SHEET_ACCEPTED");
 
         saveDealMessageInternal(saved, investorUser.getId(), sigName, "Investor",
                 "Digitally e-signed Term Sheet (" + nonBlank(saved.getTermSheetTitle(), "Investment Terms") + ") as '" + sigName + "'.");

@@ -92,6 +92,33 @@ public class InvestorProfile {
     @Column(columnDefinition = "TEXT")
     private String teamMembersJson;
 
+    @Column(name = "pan_or_cin", length = 40)
+    private String panOrCin;
+
+    @Column(name = "investor_type", length = 60)
+    private String investorType;
+
+    @Column(name = "registered_bank_name", length = 150)
+    private String registeredBankName;
+
+    @Column(name = "registered_bank_account_last4", length = 8)
+    private String registeredBankAccountLast4;
+
+    @Column(name = "registered_bank_ifsc", length = 20)
+    private String registeredBankIfsc;
+
+    @Column(name = "kyc_status", length = 32)
+    private String kycStatus = "PENDING_REVIEW";
+
+    @Column(name = "kyc_remarks", length = 500)
+    private String kycRemarks;
+
+    @Column(name = "kyc_reviewed_by", length = 150)
+    private String kycReviewedBy;
+
+    @Column(name = "kyc_reviewed_by_admin_at")
+    private LocalDateTime kycReviewedByAdminAt;
+
     private LocalDateTime updatedAt;
 
     public InvestorProfile() {}
@@ -162,6 +189,24 @@ public class InvestorProfile {
     public void setNdaSignedProjects(String ndaSignedProjects) { this.ndaSignedProjects = ndaSignedProjects; }
     public String getTeamMembersJson() { return teamMembersJson; }
     public void setTeamMembersJson(String teamMembersJson) { this.teamMembersJson = teamMembersJson; }
+    public String getPanOrCin() { return panOrCin; }
+    public void setPanOrCin(String panOrCin) { this.panOrCin = panOrCin; }
+    public String getInvestorType() { return investorType; }
+    public void setInvestorType(String investorType) { this.investorType = investorType; }
+    public String getRegisteredBankName() { return registeredBankName; }
+    public void setRegisteredBankName(String registeredBankName) { this.registeredBankName = registeredBankName; }
+    public String getRegisteredBankAccountLast4() { return registeredBankAccountLast4; }
+    public void setRegisteredBankAccountLast4(String registeredBankAccountLast4) { this.registeredBankAccountLast4 = registeredBankAccountLast4; }
+    public String getRegisteredBankIfsc() { return registeredBankIfsc; }
+    public void setRegisteredBankIfsc(String registeredBankIfsc) { this.registeredBankIfsc = registeredBankIfsc; }
+    public String getKycStatus() { return kycStatus; }
+    public void setKycStatus(String kycStatus) { this.kycStatus = kycStatus; }
+    public String getKycRemarks() { return kycRemarks; }
+    public void setKycRemarks(String kycRemarks) { this.kycRemarks = kycRemarks; }
+    public String getKycReviewedBy() { return kycReviewedBy; }
+    public void setKycReviewedBy(String kycReviewedBy) { this.kycReviewedBy = kycReviewedBy; }
+    public LocalDateTime getKycReviewedByAdminAt() { return kycReviewedByAdminAt; }
+    public void setKycReviewedByAdminAt(LocalDateTime kycReviewedByAdminAt) { this.kycReviewedByAdminAt = kycReviewedByAdminAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

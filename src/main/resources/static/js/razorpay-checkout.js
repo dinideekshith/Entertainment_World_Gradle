@@ -246,7 +246,7 @@
     }
 
     function setButtonBusy(btn, busy, busyLabel) {
-        if (!btn) return;
+        if (!btn || btn === document.body || btn === document.documentElement || btn.tagName === 'BODY' || btn.tagName === 'HTML') return;
         if (busy) {
             if (btn.dataset.rzpOrigText == null) {
                 btn.dataset.rzpOrigText = btn.textContent;

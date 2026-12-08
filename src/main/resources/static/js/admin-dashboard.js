@@ -60,11 +60,15 @@
         document.querySelectorAll('.ew-nav-item[data-view]').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.view === viewName);
         });
+        document.querySelectorAll('.ew-topbar-link[data-goto-view]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.gotoView === viewName);
+        });
         document.querySelectorAll('.ew-view[data-view-panel]').forEach((panel) => {
             panel.classList.toggle('active', panel.dataset.viewPanel === viewName);
         });
         closeMobileSidebar();
         if (userMenuPopover) userMenuPopover.hidden = true;
+        window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
     menuToggle?.addEventListener('click', () => {

@@ -76,6 +76,9 @@ public class CategoryVendorBooking {
 
     private LocalDate endDate;
 
+    @Column(columnDefinition = "TEXT")
+    private String dateRangesJson;
+
     private LocalDateTime meetingScheduledAt;
 
     @Column(length = 500)
@@ -124,6 +127,8 @@ public class CategoryVendorBooking {
     public void setProjectLocation(String projectLocation) { this.projectLocation = projectLocation; }
     public LocalDate getEndDate() { return endDate; }
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
+    public String getDateRangesJson() { return dateRangesJson; }
+    public void setDateRangesJson(String dateRangesJson) { this.dateRangesJson = dateRangesJson; }
     public LocalDateTime getMeetingScheduledAt() { return meetingScheduledAt; }
     public void setMeetingScheduledAt(LocalDateTime meetingScheduledAt) { this.meetingScheduledAt = meetingScheduledAt; }
     public String getMeetingLinkOrPlace() { return meetingLinkOrPlace; }

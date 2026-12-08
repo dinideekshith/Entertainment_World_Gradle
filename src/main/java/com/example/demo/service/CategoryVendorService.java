@@ -2,6 +2,8 @@ package com.example.demo.service;
 
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import com.example.demo.util.DateRangeHelper;
+import com.example.demo.util.DateRangeHelper.DateRange;
 import com.example.demo.util.SimplePdfGenerator;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -971,11 +973,51 @@ public class CategoryVendorService {
         return Map.of("id", saved.getId(), "clientName", saved.getClientName());
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listAvailability(UserAccount vendor) {
         requireCategoryProfile(vendor);
         return availabilityRepository.findByVendorOrderByAvailableDateAsc(vendor).stream().map(a -> Map.<String, Object>of(
                 "id", a.getId(), "date", a.getAvailableDate().toString(), "status", a.getStatus(), "note", a.getNote() == null ? "" : a.getNote()
         )).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getVendorAvailabilityForPublic(Long vendorUserId, LocalDate start, LocalDate end) {
+        UserAccount vendor = userAccountRepository.findById(vendorUserId)
+                .filter(u -> u.getRole() == UserRole.VENDOR)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendor not found."));
+        LocalDate from = start != null ? start : LocalDate.now().withDayOfMonth(1);
+        LocalDate to = end != null ? end : from.plusMonths(3);
+        Map<LocalDate, Map<String, Object>> byDate = new LinkedHashMap<>();
+        for (CategoryVendorAvailability a : availabilityRepository.findByVendorOrderByAvailableDateAsc(vendor)) {
+            LocalDate d = a.getAvailableDate();
+            if (d == null || d.isBefore(from) || d.isAfter(to)) continue;
+            byDate.put(d, Map.of(
+                    "date", d.toString(),
+                    "status", a.getStatus() != null ? a.getStatus().toUpperCase(Locale.ROOT) : "AVAILABLE",
+                    "note", a.getNote() == null ? "" : a.getNote()
+            ));
+        }
+        for (CategoryVendorBooking b : bookingRepository.findByVendorOrderByIdDesc(vendor)) {
+            String st = b.getStatus() == null ? "" : b.getStatus().toUpperCase(Locale.ROOT);
+            if (!"CONFIRMED".equals(st) && !"IN_PROGRESS".equals(st)) continue;
+            for (DateRange dr : DateRangeHelper.parseJson(b.getDateRangesJson(), b.getEventDate(), b.getEndDate())) {
+                LocalDate cur = dr.startDate().isBefore(from) ? from : dr.startDate();
+                LocalDate limit = dr.effectiveEnd().isAfter(to) ? to : dr.effectiveEnd();
+                while (!cur.isAfter(limit)) {
+                    byDate.put(cur, Map.of(
+                            "date", cur.toString(),
+                            "status", "BOOKED",
+                            "note", "Booked (" + b.getBookingCode() + ")"
+                    ));
+                    cur = cur.plusDays(1);
+                }
+            }
+        }
+        return byDate.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue)
+                .toList();
     }
 
     @Transactional
@@ -1100,6 +1142,9 @@ public class CategoryVendorService {
         m.put("projectLocation", b.getProjectLocation());
         m.put("eventDate", b.getEventDate().toString());
         m.put("endDate", b.getEndDate() != null ? b.getEndDate().toString() : null);
+        List<DateRange> svRanges = DateRangeHelper.parseJson(b.getDateRangesJson(), b.getEventDate(), b.getEndDate());
+        m.put("dateRanges", DateRangeHelper.toMapList(svRanges));
+        m.put("dateRangesSummary", DateRangeHelper.formatSummary(svRanges));
         m.put("meetingScheduledAt", b.getMeetingScheduledAt() != null ? b.getMeetingScheduledAt().toString() : null);
         m.put("meetingLinkOrPlace", b.getMeetingLinkOrPlace());
         m.put("startTime", b.getStartTime());
@@ -1286,15 +1331,34 @@ public class CategoryVendorService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendor not found."));
         CategoryVendorProfile vp = requireCategoryProfile(vendor);
 
-        LocalDate eventDate = LocalDate.parse(str(body.get("eventDate")).trim());
-        if (eventDate.isBefore(LocalDate.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event date cannot be in the past.");
+        LocalDate rawStart = isNotBlank(str(body.get("eventDate"))) ? LocalDate.parse(str(body.get("eventDate")).trim()) : null;
+        LocalDate rawEnd = isNotBlank(str(body.get("endDate"))) ? LocalDate.parse(str(body.get("endDate")).trim()) : null;
+        List<DateRange> ranges;
+        try {
+            ranges = DateRangeHelper.parseFromBody(body.get("dateRanges"), rawStart, rawEnd);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
         }
-        availabilityRepository.findByVendorAndAvailableDate(vendor, eventDate).ifPresent(av -> {
-            if ("BLOCKED".equals(av.getStatus())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Vendor is unavailable / blocked on " + eventDate + ".");
+        LocalDate eventDate = DateRangeHelper.minStart(ranges, rawStart);
+        if (eventDate == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event date is required.");
+        }
+        for (DateRange dr : ranges) {
+            if (dr.startDate().isBefore(LocalDate.now())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Event date (" + dr.startDate() + ") cannot be in the past.");
             }
-        });
+            LocalDate cur = dr.startDate();
+            LocalDate limit = dr.effectiveEnd();
+            while (!cur.isAfter(limit)) {
+                LocalDate checkDate = cur;
+                availabilityRepository.findByVendorAndAvailableDate(vendor, checkDate).ifPresent(av -> {
+                    if ("BLOCKED".equals(av.getStatus())) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT, "Vendor is unavailable / blocked on " + checkDate + ".");
+                    }
+                });
+                cur = cur.plusDays(1);
+            }
+        }
 
         Event ev = null;
         Long eventId = toLong(body.get("eventId"));
@@ -1326,9 +1390,13 @@ public class CategoryVendorService {
         b.setCustomerPhone(organizer.getPhone());
         b.setEventName(isNotBlank(str(body.get("eventName"))) ? str(body.get("eventName")).trim() : (ev != null ? ev.getEventName() : "Event"));
         b.setEventDate(eventDate);
-        if (isNotBlank(str(body.get("endDate")))) {
-            b.setEndDate(LocalDate.parse(str(body.get("endDate")).trim()));
+        LocalDate maxEnd = !ranges.isEmpty() ? DateRangeHelper.maxEnd(ranges, rawEnd) : rawEnd;
+        if (maxEnd != null && !maxEnd.equals(eventDate)) {
+            b.setEndDate(maxEnd);
+        } else if (rawEnd != null) {
+            b.setEndDate(rawEnd);
         }
+        b.setDateRangesJson(DateRangeHelper.toJson(ranges));
         if (isNotBlank(str(body.get("meetingScheduledAt")))) {
             String ms = str(body.get("meetingScheduledAt")).trim();
             if (ms.length() == 16) ms += ":00";
@@ -1517,7 +1585,14 @@ public class CategoryVendorService {
                 if (isNotBlank(note)) b.setVendorReply(note.trim());
                 b.setUpdatedAt(LocalDateTime.now());
                 bookingRepository.save(b);
-                markAvailabilityStatus(q.getVendor(), b.getEventDate(), "BOOKED", "Confirmed " + b.getBookingCode());
+                for (DateRange dr : DateRangeHelper.parseJson(b.getDateRangesJson(), b.getEventDate(), b.getEndDate())) {
+                    LocalDate cur = dr.startDate();
+                    LocalDate end = dr.effectiveEnd();
+                    while (!cur.isAfter(end)) {
+                        markAvailabilityStatus(q.getVendor(), cur, "BOOKED", "Confirmed " + b.getBookingCode());
+                        cur = cur.plusDays(1);
+                    }
+                }
 
                 if (b.getEventId() != null) {
                     BigDecimal finalPaid = cumulativePaid;

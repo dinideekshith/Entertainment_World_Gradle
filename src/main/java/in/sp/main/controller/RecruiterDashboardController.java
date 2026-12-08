@@ -1,11 +1,14 @@
 package in.sp.main.controller;
 
 import com.example.demo.model.UserAccount;
+import com.example.demo.model.UserFollow;
 import com.example.demo.model.UserRole;
+import com.example.demo.model.VerificationStatus;
 import com.example.demo.repository.CategoryVendorBookingRepository;
 import com.example.demo.repository.ProductionCoordinationRequestRepository;
 import com.example.demo.repository.ProfessionalAvailabilityRepository;
 import com.example.demo.repository.UserAccountRepository;
+import com.example.demo.repository.UserFollowRepository;
 import com.example.demo.service.InvestorWorkspaceService;
 import in.sp.main.entity.*;
 import in.sp.main.repository.*;
@@ -75,6 +78,9 @@ public class RecruiterDashboardController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ProfessionalAvailabilityRepository availabilityRepo;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UserFollowRepository userFollowRepo;
+
     public RecruiterDashboardController(CastingCompanyRepository companyRepo,
                                       CastingProjectRepository projectRepo,
                                       ProjectApplicationRepository appRepo,
@@ -137,14 +143,17 @@ public class RecruiterDashboardController {
         boolean isTeamMember = authHelper.isTeamMemberSession(session);
         List<CastingProject> projects = authHelper.filterProjectsForSession(
                 projectRepo.findByCompanyIdOrderByPostedDateDescIdDesc(company.getId()), session);
-        long activeProjects = projects.stream().filter(p -> "ACTIVE".equalsIgnoreCase(p.getStatus())).count();
-        long profilesViewed = historyRepo.countByCompanyIdAndViewType(company.getId(), "PORTFOLIO_VIEW")
-                + historyRepo.countByCompanyIdAndViewType(company.getId(), "CONTACT_VIEW");
-        List<CompanyNotification> notifications = notificationRepo.findByCompanyIdOrderByCreatedAtDesc(company.getId());
-        long unreadCount = notificationRepo.countByCompanyIdAndReadFlagFalse(company.getId());
-
         List<ArtistProfile> allArtists = artistRepo.findAll();
         long verifiedActors = allArtists.stream().filter(ArtistProfile::isProfileVerified).count();
+        Map<Long, ArtistProfile> artistById = allArtists.stream()
+                .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
+        long activeProjects = projects.stream().filter(p -> "ACTIVE".equalsIgnoreCase(p.getStatus())).count();
+        long profilesViewed = historyRepo.findByCompanyIdOrderByViewedAtDesc(company.getId()).stream()
+                .filter(h -> ("PORTFOLIO_VIEW".equalsIgnoreCase(h.getViewType()) || "CONTACT_VIEW".equalsIgnoreCase(h.getViewType()))
+                        && artistById.containsKey(h.getArtistId()))
+                .count();
+        List<CompanyNotification> notifications = notificationRepo.findByCompanyIdOrderByCreatedAtDesc(company.getId());
+        long unreadCount = notificationRepo.countByCompanyIdAndReadFlagFalse(company.getId());
         List<Long> projectIds = projects.stream().map(CastingProject::getId).toList();
         Set<Long> allowedProjectSet = new HashSet<>(projectIds);
         List<ProjectApplication> allApps = projectIds.isEmpty() ? List.of() : appRepo.findByProjectIdInOrderByAppliedAtDesc(projectIds);
@@ -166,8 +175,6 @@ public class RecruiterDashboardController {
                 .filter(c -> !isTeamMember || allowedProjectSet.contains(c.getProjectId()))
                 .filter(c -> !"TERMINATED".equalsIgnoreCase(c.getContractStatus())).count();
 
-        Map<Long, ArtistProfile> artistById = allArtists.stream()
-                .collect(Collectors.toMap(ArtistProfile::getId, a -> a));
         Map<Long, CastingProject> projectById = projects.stream()
                 .collect(Collectors.toMap(CastingProject::getId, p -> p));
 
@@ -245,8 +252,9 @@ public class RecruiterDashboardController {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         long pendingFundraisingApprovalsCount = fundraisingRepo.countByCompanyIdAndStatusIgnoreCase(company.getId(), "PENDING_APPROVAL");
 
+        Map<String, Object> companyMap = toCompanyMapWithLiveFollowers(company);
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("company", authHelper.toSafeCompanyMap(company));
+        response.put("company", companyMap);
         Map<String, Object> sessionTeamMember = authHelper.resolveSessionTeamMemberMap(session);
         if (sessionTeamMember != null) {
             response.put("teamMember", sessionTeamMember);
@@ -261,12 +269,15 @@ public class RecruiterDashboardController {
         response.put("shortlistedCount", shortlistedCount);
         response.put("selectedCount", selectedCount);
         response.put("upcomingAuditionsCount", upcomingAuditionsCount);
-        response.put("pendingEventRequestsCount", isTeamMember ? 0L : pendingEventRequestsCount);
-        response.put("pendingVendorRequestsCount", isTeamMember ? 0L : pendingVendorRequestsCount);
+        boolean canEvent = authHelper.hasTeamPermission(session, "EVENT_MODULE");
+        boolean canVendor = authHelper.hasTeamPermission(session, "VENDOR_MODULE");
+        boolean canInvestor = authHelper.hasTeamPermission(session, "INVESTOR_MODULE");
+        response.put("pendingEventRequestsCount", canEvent ? pendingEventRequestsCount : 0L);
+        response.put("pendingVendorRequestsCount", canVendor ? pendingVendorRequestsCount : 0L);
         response.put("totalProjectBudget", isTeamMember ? BigDecimal.ZERO : totalProjectBudget);
-        response.put("totalInvestmentRequired", isTeamMember ? BigDecimal.ZERO : totalInvestmentRequired);
-        response.put("totalAmountRaised", isTeamMember ? BigDecimal.ZERO : totalAmountRaised);
-        response.put("pendingFundraisingApprovalsCount", isTeamMember ? 0L : pendingFundraisingApprovalsCount);
+        response.put("totalInvestmentRequired", canInvestor ? totalInvestmentRequired : BigDecimal.ZERO);
+        response.put("totalAmountRaised", canInvestor ? totalAmountRaised : BigDecimal.ZERO);
+        response.put("pendingFundraisingApprovalsCount", canInvestor ? pendingFundraisingApprovalsCount : 0L);
         response.put("favoriteActorsCount", favoriteActorsCount);
         response.put("teamMembersCount", teamMembersCount);
         response.put("activeContractsCount", activeContractsCount);
@@ -280,6 +291,33 @@ public class RecruiterDashboardController {
                 "actorsByCategory", actorsByCategory
         ));
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/followers")
+    public ResponseEntity<?> getFollowers(HttpSession session) {
+        CastingCompany company = authHelper.requirePaidDashboardCompany(session);
+        List<UserFollow> rawFollows = resolveLiveFollowers(company);
+        List<Map<String, Object>> followers = rawFollows.stream()
+                .map(f -> {
+                    UserAccount u = f.getFollower();
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("userId", u.getId());
+                    m.put("fullName", u.getFullName() != null ? u.getFullName() : "Platform Member");
+                    m.put("role", u.getRole() != null ? u.getRole().name() : "");
+                    m.put("roleDisplayName", u.getRole() != null ? u.getRole().getDisplayName() : "Member");
+                    m.put("professionalCategory", u.getProfessionalCategory() != null ? u.getProfessionalCategory() : "");
+                    m.put("city", u.getCity() != null ? u.getCity() : "");
+                    m.put("organizationName", u.getOrganizationName() != null ? u.getOrganizationName() : "");
+                    m.put("profilePhotoUrl", com.example.demo.service.PortalBridgeService.buildPhotoUrl(u.getProfilePhotoFileName()));
+                    m.put("verified", u.getVerificationStatus() == VerificationStatus.APPROVED);
+                    m.put("followedAt", f.getCreatedAt() != null ? f.getCreatedAt().toString() : "");
+                    return m;
+                })
+                .toList();
+        return ResponseEntity.ok(Map.of(
+                "followersCount", followers.size(),
+                "followers", followers
+        ));
     }
 
     @PutMapping("/profile")
@@ -1636,7 +1674,7 @@ public class RecruiterDashboardController {
                 .toList();
 
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("company", authHelper.toSafeCompanyMap(company));
+        result.put("company", toCompanyMapWithLiveFollowers(company));
         result.put("passes", passRepo.findAllByOrderByDisplayOrderAsc());
         result.put("viewedItems", viewedItems);
         result.put("viewCounts", viewCounts);
@@ -1883,6 +1921,39 @@ public class RecruiterDashboardController {
         if (email == null || !email.contains("@")) return "****@hidden";
         int idx = email.indexOf('@');
         return email.substring(0, Math.min(3, idx)) + "****" + email.substring(idx);
+    }
+
+    private Optional<UserAccount> resolveStudioUserAccount(CastingCompany company) {
+        if (company == null || company.getCompanyEmail() == null || company.getCompanyEmail().isBlank()) {
+            return Optional.empty();
+        }
+        String email = company.getCompanyEmail().trim().toLowerCase(Locale.ROOT);
+        Optional<UserAccount> castingUser = userAccountRepo.findByEmailAndRole(email, UserRole.CASTING);
+        return castingUser.isPresent() ? castingUser : userAccountRepo.findFirstByEmailIgnoreCase(email);
+    }
+
+    private List<UserFollow> resolveLiveFollowers(CastingCompany company) {
+        if (userFollowRepo == null) return List.of();
+        return resolveStudioUserAccount(company)
+                .map(studioUser -> userFollowRepo.findByFollowing(studioUser).stream()
+                        .filter(f -> f.getFollower() != null && !f.getFollower().isSuspended())
+                        .sorted(Comparator.comparing(UserFollow::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                                .thenComparing(UserFollow::getId, Comparator.nullsLast(Comparator.reverseOrder())))
+                        .toList())
+                .orElse(List.of());
+    }
+
+    private Map<String, Object> toCompanyMapWithLiveFollowers(CastingCompany company) {
+        Map<String, Object> companyMap = authHelper.toSafeCompanyMap(company);
+        if (userFollowRepo != null) {
+            int liveCount = resolveLiveFollowers(company).size();
+            companyMap.put("followersCount", liveCount);
+            if (company.getFollowersCount() != liveCount) {
+                company.setFollowersCount(liveCount);
+                companyRepo.save(company);
+            }
+        }
+        return companyMap;
     }
 
     private String cleanCell(String value) {

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Investor Dashboard — Entertainment World</title>
+    <title>Investor Dashboard Â— Entertainment World</title>
     <link rel="stylesheet" href="/css/professional-dashboard.css">
     <style>
         .ew-progress-bar { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 8px 0; }
@@ -34,15 +34,17 @@
         .ew-chart-bar-row { display: grid; grid-template-columns: 130px 1fr 70px; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
         .ew-chart-bar-track { height: 10px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
         .ew-chart-bar-fill { height: 100%; background: linear-gradient(90deg, #be123c, #7c3aed); border-radius: 999px; }
+        [id^="deal-card-"] { scroll-margin-top: 84px; }
+        .ew-compact-strip { display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: rgba(255,255,255,0.82); border: 1px solid rgba(139,92,246,0.18); border-radius: 14px; margin-bottom: 16px; }
     </style>
-    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
+    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=6">
 </head>
 <body data-role="INVESTOR" data-login="/investor-login.html">
     <header class="ew-topbar">
         <div class="ew-topbar-left">
             <button type="button" id="ew-menu-toggle" class="ew-menu-toggle" aria-label="Toggle navigation">&#9776;</button>
             <div class="ew-brand-lockup">
-                <span class="ew-brand-logo" aria-hidden="true">?</span>
+                <span class="ew-brand-logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="#ffffff"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
                 <div class="ew-brand-stack">
                     <span class="ew-brand">Entertainment World</span>
                     <span class="ew-brand-sub">INVESTOR &amp; DEAL ROOM</span>
@@ -51,17 +53,18 @@
         </div>
 
         <nav class="ew-topbar-nav" aria-label="Investor views">
-            <button type="button" class="ew-topbar-link" data-goto-view="requests">Requests</button>
+            <button type="button" class="ew-topbar-link active" data-goto-view="requests">Requests</button>
             <button type="button" class="ew-topbar-link" data-goto-view="marketplace">Marketplace</button>
             <button type="button" class="ew-topbar-link" data-goto-view="deals">Pipeline</button>
             <button type="button" class="ew-topbar-link" data-goto-view="tranches">Tranches</button>
             <button type="button" class="ew-topbar-link" data-goto-view="analytics">Analytics</button>
+            <button type="button" class="ew-topbar-link" data-goto-view="transactions">Transactions</button>
             <button type="button" class="ew-topbar-link" data-goto-view="profile">Profile</button>
         </nav>
 
         <div class="ew-topbar-right">
             <button type="button" id="notif-btn" class="ew-icon-btn" aria-label="Notifications">
-                ?? <span id="notif-dot" class="ew-notif-dot"></span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span id="notif-dot" class="ew-notif-dot"></span>
             </button>
             <button type="button" id="user-menu-btn" class="ew-avatar-btn">
                 <span id="topbar-avatar-fallback" class="ew-avatar-fallback">IN</span>
@@ -94,7 +97,7 @@
         <div id="ew-sidebar-backdrop" class="ew-sidebar-backdrop"></div>
 
         <main class="ew-main">
-            <!-- Hero + KPI Strip (Always visible header band) -->
+            <div id="investor-compact-bar" class="ew-compact-strip"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong id="compact-inv-name">Investor Workspace</strong><span id="compact-tier-pill" class="ew-verified-pill">FREE</span></div><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="requests">&larr; Back to Overview &amp; Inbox</button></div><div id="investor-overview-band">
             <div class="ew-hero-card" style="margin-bottom: 18px;">
                 <div class="ew-hero-left">
                     <div class="ew-hero-avatar-box">
@@ -109,7 +112,7 @@
                     </div>
                 </div>
                 <div class="ew-hero-right">
-                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="hero-promote-btn">? Promote / Spotlight</button>
+                    <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="hero-promote-btn">Promote / Spotlight</button>
                     <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" id="hero-upgrade-btn">Upgrade Plan</button>
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="inv-refresh-btn">Refresh</button>
                 </div>
@@ -119,6 +122,7 @@
 
             <div id="investor-kpi-strip" class="ew-stats-grid" style="margin-bottom: 22px;"></div>
 
+            </div>
             <!-- Tab 1: Direct Requests Inbox -->
             <section class="ew-view active" data-view-panel="requests">
                 <div class="ew-page-header">
@@ -203,6 +207,18 @@
             </section>
 
             <!-- Tab 4: Investor Profile Setup -->
+                        <!-- Tab 7: Transaction History & Receipts -->
+            <section class="ew-view" data-view-panel="transactions">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Escrow &amp; Razorpay Transaction History</h1>
+                        <p class="ew-page-subtitle">Download your full payment ledger, UTR / Razorpay IDs, and receipt files</p>
+                    </div>
+                    <button type="button" id="inv-download-tx-csv-btn" class="ew-btn ew-btn-primary ew-btn-sm">Download Transaction History (CSV)</button>
+                </div>
+                <div id="inv-transactions-container"></div>
+            </section>
+
             <section class="ew-view" data-view-panel="profile">
                 <div class="ew-page-header">
                     <div>
@@ -255,7 +271,38 @@
                             </div>
                             <input id="ip-genres-text" class="ew-input" style="margin-top:8px;" placeholder="Comma-separated genres (e.g., Feature Film, Thriller, Web Series)">
                         </div>
-                        <div class="ew-field full">
+                                                <div class="ew-field full" style="background:#faf8f5;border:1px solid #e7e2d9;border-radius:10px;padding:12px;">
+                            <div id="ip-kyc-status-box" style="font-size:13px;font-weight:700;margin-bottom:8px;">KYC Status: PENDING_REVIEW</div>
+                            <div class="ew-form-grid">
+                                <div class="ew-field">
+                                    <label for="ip-pan-cin">PAN / CIN (KYC Watermark ID) *</label>
+                                    <input id="ip-pan-cin" class="ew-input" placeholder="e.g., ABCDE1234F or U74999MH2020PTC123456">
+                                </div>
+                                <div class="ew-field">
+                                    <label for="ip-investor-type">Investor Classification</label>
+                                    <select id="ip-investor-type" class="ew-select">
+                                        <option value="INDIVIDUAL">Individual / Angel</option>
+                                        <option value="HNI">High Net-Worth Individual (HNI)</option>
+                                        <option value="ANGEL_SYNDICATE">Angel Syndicate</option>
+                                        <option value="VC_FUND">Venture / Film Fund (AIF)</option>
+                                        <option value="PRODUCTION_HOUSE">Corporate Production House</option>
+                                    </select>
+                                </div>
+                                <div class="ew-field">
+                                    <label for="ip-bank-name">Verified Bank Name</label>
+                                    <input id="ip-bank-name" class="ew-input" placeholder="e.g., HDFC Bank Ltd.">
+                                </div>
+                                <div class="ew-field">
+                                    <label for="ip-bank-last4">Registered Account Last 4 Digits *</label>
+                                    <input id="ip-bank-last4" class="ew-input" maxlength="4" pattern="\d{4}" placeholder="e.g., 4321">
+                                </div>
+                                <div class="ew-field">
+                                    <label for="ip-bank-ifsc">Registered Bank IFSC *</label>
+                                    <input id="ip-bank-ifsc" class="ew-input" placeholder="e.g., HDFC0000123">
+                                </div>
+                            </div>
+                        </div>
+<div class="ew-field full">
                             <label for="ip-website">Website / LinkedIn / AngelList</label>
                             <input id="ip-website" type="url" class="ew-input" placeholder="https://...">
                         </div>
@@ -277,15 +324,16 @@
                 <button type="button" class="ew-nav-item active" data-view="requests">1. Requests &amp; Inbox <span id="badge-requests" class="ew-nav-badge">0</span></button>
                 <button type="button" class="ew-nav-item" data-view="marketplace">2. Project Marketplace <span id="badge-marketplace" class="ew-nav-badge">0</span></button>
                 <button type="button" class="ew-nav-item" data-view="deals">3. Deal Pipeline <span id="badge-deals" class="ew-nav-badge">0</span></button>
-                <button type="button" class="ew-nav-item" data-view="tranches" id="nav-tranches">4. Tranche Tracker <span id="lock-tranches" class="ew-lock-pill">?? ENT</span></button>
-                <button type="button" class="ew-nav-item" data-view="analytics" id="nav-analytics">5. ROI Analytics <span id="lock-analytics" class="ew-lock-pill">?? ENT</span></button>
-                <button type="button" class="ew-nav-item" data-view="team" id="nav-team">6. Team Access <span id="lock-team" class="ew-lock-pill">?? ENT</span></button>
-                <button type="button" class="ew-nav-item" data-view="profile">7. My Investor Profile</button>
+                <button type="button" class="ew-nav-item" data-view="tranches" id="nav-tranches">4. Tranche Tracker <span id="lock-tranches" class="ew-lock-pill">ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="analytics" id="nav-analytics">5. ROI Analytics <span id="lock-analytics" class="ew-lock-pill">ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="team" id="nav-team">6. Team Access <span id="lock-team" class="ew-lock-pill">ENT</span></button>
+                <button type="button" class="ew-nav-item" data-view="transactions">7. Transaction History <span id="badge-transactions" class="ew-nav-badge">0</span></button>
+                <button type="button" class="ew-nav-item" data-view="profile">8. My Investor Profile</button>
             </nav>
             <div class="ew-sidebar-footer" style="display:grid;gap:8px;">
                 <span class="ew-category-pill" id="side-model-pill">Investor</span>
                 <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" id="side-upgrade-btn">Upgrade via Razorpay</button>
-                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="side-promote-btn">? Promote Brand</button>
+                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" id="side-promote-btn">Promote Brand</button>
             </div>
         </aside>
     </div>
@@ -304,7 +352,7 @@
 
     <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
-    <script src="/js/investor-dashboard.js?v=3"></script>
+    <script src="/js/investor-dashboard.js?v=10"></script>
     <script src="/js/shared-platform-hub.js?v=24"></script>
   <script src="/js/ai-chatbot.js"></script>
     <script src="/js/ew-unified-rope-bg.js?v=2"></script>

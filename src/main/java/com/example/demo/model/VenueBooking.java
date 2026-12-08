@@ -58,6 +58,11 @@ public class VenueBooking {
     @Column(nullable = false)
     private LocalDate eventDate;
 
+    private LocalDate eventEndDate;
+
+    @Column(columnDefinition = "TEXT")
+    private String dateRangesJson;
+
     private Integer guestCount;
 
     @Column(nullable = false, precision = 12, scale = 2)
@@ -111,6 +116,10 @@ public class VenueBooking {
     public void setEventTime(String eventTime) { this.eventTime = eventTime; }
     public LocalDate getEventDate() { return eventDate; }
     public void setEventDate(LocalDate eventDate) { this.eventDate = eventDate; }
+    public LocalDate getEventEndDate() { return eventEndDate; }
+    public void setEventEndDate(LocalDate eventEndDate) { this.eventEndDate = eventEndDate; }
+    public String getDateRangesJson() { return dateRangesJson; }
+    public void setDateRangesJson(String dateRangesJson) { this.dateRangesJson = dateRangesJson; }
     public Integer getGuestCount() { return guestCount; }
     public void setGuestCount(Integer guestCount) { this.guestCount = guestCount; }
     public BigDecimal getTotalAmount() { return totalAmount; }

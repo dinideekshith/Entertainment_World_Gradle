@@ -7,6 +7,45 @@
         { key: 'DUE_DILIGENCE', label: '4. Due Diligence', aliases: ['DUE_DILIGENCE', 'TERM_SHEET'] },
         { key: 'FUNDED', label: '5. Funded', aliases: ['FUNDED', 'COMMITTED'] }
     ];
+    const SECTION42_STEPS = [
+        '1. Pitch Sent',
+        '2. NDA Signed',
+        '3. Deal Room Open',
+        '4. Q&A & Call',
+        '5. Term Sheet',
+        '6. Escrow Transfer',
+        '7. Funds Confirmed',
+        '8. Shares Allotted'
+    ];
+
+    function renderSection42Stepper(stepNum, complianceStatus) {
+        const cur = Math.max(1, Math.min(8, Number(stepNum || 1)));
+        const st = String(complianceStatus || 'REQUEST_SENT').toUpperCase();
+        const isTerminal = st === 'WITHDRAWN' || st === 'REFUNDED' || st === 'REJECTED';
+        return `
+            <div style="margin:10px 0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                    <span style="font-size:11.5px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">Section 42 Deal Compliance Stepper</span>
+                    <span class="ew-verified-pill" style="${isTerminal ? 'background:#fef2f2;color:#991b1b;' : ''}">${esc(st.replace(/_/g, ' '))}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(8,minmax(90px,1fr));gap:4px;overflow-x:auto;padding-bottom:2px;">
+                    ${SECTION42_STEPS.map((label, idx) => {
+                        const n = idx + 1;
+                        const bg = n < cur ? '#ecfdf5' : (n === cur ? '#be123c' : '#f8fafc');
+                        const fg = n < cur ? '#065f46' : (n === cur ? '#fff' : '#64748b');
+                        const bd = n < cur ? '#a7f3d0' : (n === cur ? '#be123c' : '#e2e8f0');
+                        return `<div style="padding:5px 6px;border-radius:7px;border:1px solid ${bd};background:${bg};color:${fg};font-size:10.5px;font-weight:700;text-align:center;white-space:nowrap;">${n < cur ? '✓ ' : ''}${esc(label)}</div>`;
+                    }).join('')}
+                </div>
+            </div>`;
+    }
+
+    async function uploadInvestorFile(file, docType) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('docType', docType || 'document');
+        return api('/api/investor/compliance-upload', { method: 'POST', body: fd });
+    }
 
     const state = {
         activeView: 'requests',
@@ -19,6 +58,7 @@
         marketplace: [],
         deals: [],
         payouts: [],
+        transactions: [],
         notifications: [],
         openDealThreads: {}
     };
@@ -78,20 +118,45 @@
     $('#inv-modal-close')?.addEventListener('click', closeModal);
     $('#inv-modal-backdrop')?.addEventListener('click', (e) => { if (e.target.id === 'inv-modal-backdrop') closeModal(); });
 
-    function switchView(viewId) {
-        state.activeView = viewId;
-        document.querySelectorAll('.ew-view').forEach((v) => v.classList.toggle('active', v.dataset.viewPanel === viewId));
-        document.querySelectorAll('.ew-nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === viewId));
+    function switchView(viewId, opts = {}) {
+        const target = viewId || 'requests';
+        state.activeView = target;
+        document.querySelectorAll('.ew-view').forEach((v) => v.classList.toggle('active', v.dataset.viewPanel === target));
+        document.querySelectorAll('.ew-nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === target));
+        document.querySelectorAll('.ew-topbar-link[data-goto-view]').forEach((t) => t.classList.toggle('active', t.dataset.gotoView === target));
+        const ovBand = document.getElementById('investor-overview-band');
+        const compactBar = document.getElementById('investor-compact-bar');
+        if (ovBand) ovBand.style.display = target === 'requests' ? '' : 'none';
+        if (compactBar) compactBar.style.display = target === 'requests' ? 'none' : 'flex';
         $('#ew-sidebar')?.classList.remove('open');
         $('#ew-sidebar-backdrop')?.classList.remove('open');
-    }
-
-    document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
-    document.querySelectorAll('[data-goto-view]').forEach((b) => b.addEventListener('click', () => {
         if ($('#user-menu-popover')) $('#user-menu-popover').hidden = true;
         if ($('#notif-popover')) $('#notif-popover').hidden = true;
-        switchView(b.dataset.gotoView);
-    }));
+
+        if (opts && opts.focusDealId) {
+            setTimeout(() => {
+                const card = document.getElementById(`deal-card-${opts.focusDealId}`);
+                if (card) {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    card.style.outline = '2px solid #be123c';
+                    setTimeout(() => { card.style.outline = ''; }, 1800);
+                    return;
+                }
+                window.scrollTo({ top: 0, behavior: 'instant' });
+            }, 30);
+        } else {
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+    }
+
+    document.addEventListener('click', (e) => {
+        const navBtn = e.target.closest('[data-view], [data-goto-view]');
+        if (navBtn) {
+            const view = navBtn.dataset.view || navBtn.dataset.gotoView;
+            const focusDealId = navBtn.dataset.focusDeal ? Number(navBtn.dataset.focusDeal) : null;
+            if (view) switchView(view, focusDealId ? { focusDealId } : {});
+        }
+    });
     $('#ew-menu-toggle')?.addEventListener('click', () => {
         $('#ew-sidebar')?.classList.toggle('open');
         $('#ew-sidebar-backdrop')?.classList.toggle('open');
@@ -269,14 +334,17 @@
             return;
         }
         try {
-            const proj = await api(`/api/investor/projects/${projectId}/pitch-deck`);
-            renderPitchDeckModal(proj);
+            const [proj, wm] = await Promise.all([
+                api(`/api/investor/projects/${projectId}/pitch-deck`),
+                api('/api/investor/watermark-context').catch(() => null)
+            ]);
+            await renderPitchDeckModal(proj, wm);
         } catch (err) {
             showToast(err.message);
         }
     }
 
-    function renderPitchDeckModal(proj) {
+    async function renderPitchDeckModal(proj, wmCtx = null) {
         const unlocked = Boolean(proj.financialsUnlocked || proj.ndaSigned);
         if (!unlocked) {
             openModal(`Digital Mutual NDA — ${proj.projectTitle}`, `
@@ -296,10 +364,12 @@
             `);
             document.getElementById('sign-nda-submit-btn')?.addEventListener('click', async () => {
                 const cb = document.getElementById('nda-accept-checkbox');
+                const btn = document.getElementById('sign-nda-submit-btn');
                 if (!cb || !cb.checked) {
                     showToast('Please check the Digital NDA acceptance box first.');
                     return;
                 }
+                if (btn) { btn.disabled = true; btn.textContent = 'Signing NDA...'; }
                 try {
                     const res = await api(`/api/investor/projects/${proj.projectId}/sign-nda`, {
                         method: 'POST',
@@ -308,37 +378,90 @@
                     });
                     showToast('Digital NDA signed! Pitch Deck & Financial Breakdown unlocked.');
                     await refreshDashboard();
-                    renderPitchDeckModal(res.project || proj);
+                    await renderPitchDeckModal(res.project || proj, wmCtx);
                 } catch (err) {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Sign NDA & Reveal Financials'; }
                     showToast(err.message);
                 }
             });
             return;
         }
 
+        const matchedDeal = (state.deals || []).find((d) => Number(d.projectId) === Number(proj.projectId));
+        const matchedReq = (state.requests || []).find((r) => Number(r.projectId) === Number(proj.projectId));
+        const auditTargetId = matchedDeal?.dealId || matchedReq?.requestId || null;
+
+        let watermarkLine = wmCtx?.watermarkText || `${state.profile?.investorName || 'Investor'} | ${state.profile?.panOrCin || 'KYC-ID'} | ${new Date().toISOString().slice(0, 19).replace('T', ' ')}`;
+        if (auditTargetId) {
+            try {
+                const logged = await api(`/api/investor/deals/${auditTargetId}/audit`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        documentId: `DECK-${proj.projectId}`,
+                        documentName: `${proj.projectTitle} Pitch Deck & Financials`,
+                        actionType: 'VIEWED_DECK'
+                    })
+                });
+                if (logged?.watermarkText) watermarkLine = logged.watermarkText;
+            } catch (_) {}
+        }
+
         const budgetRows = Array.isArray(proj.budgetBreakdown) ? proj.budgetBreakdown : [];
-        openModal(`Pitch Deck & Financials — ${proj.projectTitle}`, `
-            <div style="display:grid;gap:12px;font-size:13.5px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:10px 12px;border-radius:10px;">
-                    <strong style="color:#065f46;">✓ Digital NDA Signed — Confidential Financials Unlocked</strong>
-                    ${proj.pitchDeckUrl ? `<a href="${esc(proj.pitchDeckUrl)}" target="_blank" rel="noopener noreferrer" class="ew-btn ew-btn-primary ew-btn-sm">Open Full Pitch Deck ↗</a>` : '<span class="ew-meta-note">No external deck PDF link attached</span>'}
+        openModal(`Watermarked Deal Room — ${proj.projectTitle}`, `
+            <div style="position:relative;overflow:hidden;border-radius:12px;padding:6px;">
+                <div style="pointer-events:none;position:absolute;inset:0;display:grid;place-items:center;opacity:0.12;transform:rotate(-24deg);font-size:15px;font-weight:800;color:#9f1239;text-align:center;line-height:2.4;z-index:2;user-select:none;">
+                    ${esc(watermarkLine)}<br/>${esc(watermarkLine)}<br/>${esc(watermarkLine)}
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
-                    <div class="ew-stat-card"><span class="ew-stat-label">Total Est. Budget</span><strong class="ew-stat-value">${inr(proj.totalEstimatedBudget)}</strong></div>
-                    <div class="ew-stat-card"><span class="ew-stat-label">Funding Goal</span><strong class="ew-stat-value">${inr(proj.fundingGoal)}</strong></div>
-                    <div class="ew-stat-card"><span class="ew-stat-label">Projected ROI / Terms</span><strong class="ew-stat-value" style="font-size:0.95rem;">${esc(proj.expectedReturns || proj.equityOrRevShareTerms || '—')}</strong></div>
-                </div>
-                ${proj.investmentProposal ? `<div><strong>Investment Proposal &amp; Distribution Thesis:</strong><p style="margin:4px 0;color:#334155;">${esc(proj.investmentProposal)}</p></div>` : ''}
-                <div>
-                    <strong>Line-Item Budget Breakdown (${budgetRows.length})</strong>
-                    ${budgetRows.length ? `
-                        <table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px;">
-                            <thead><tr style="text-align:left;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">Category</th><th style="padding:6px;">Item</th><th style="padding:6px;">Allocated</th><th style="padding:6px;">Spent</th></tr></thead>
-                            <tbody>${budgetRows.map((b) => `<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:6px;">${esc(b.category)}</td><td style="padding:6px;">${esc(b.lineItemTitle || '—')}</td><td style="padding:6px;">${inr(b.allocatedAmount)}</td><td style="padding:6px;">${inr(b.spentAmount)}</td></tr>`).join('')}</tbody>
-                        </table>` : '<p class="ew-meta-note" style="margin-top:4px;">Studio has not published itemized budget lines yet.</p>'}
+                <div style="position:relative;z-index:1;display:grid;gap:12px;font-size:13.5px;">
+                    <div style="background:#fef2f2;border:1px solid #fecaca;padding:8px 12px;border-radius:8px;font-size:12px;color:#991b1b;">
+                        <strong>🔒 Dynamic Audit Watermark Active:</strong> ${esc(watermarkLine)}
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:10px 12px;border-radius:10px;">
+                        <strong style="color:#065f46;">✓ Digital NDA Signed — Confidential Financials Unlocked</strong>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            ${proj.pitchDeckUrl ? `<a href="${esc(proj.pitchDeckUrl)}" target="_blank" rel="noopener noreferrer" id="wm-open-deck-link" class="ew-btn ew-btn-primary ew-btn-sm">Open Full Pitch Deck ↗</a>` : '<span class="ew-meta-note">No external deck link attached</span>'}
+                            <button type="button" id="wm-download-financials-btn" class="ew-btn ew-btn-outline ew-btn-sm">⬇ Download Watermarked Financials</button>
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+                        <div class="ew-stat-card"><span class="ew-stat-label">Total Est. Budget</span><strong class="ew-stat-value">${inr(proj.totalEstimatedBudget)}</strong></div>
+                        <div class="ew-stat-card"><span class="ew-stat-label">Funding Goal</span><strong class="ew-stat-value">${inr(proj.fundingGoal)}</strong></div>
+                        <div class="ew-stat-card"><span class="ew-stat-label">Projected ROI / Terms</span><strong class="ew-stat-value" style="font-size:0.95rem;">${esc(proj.expectedReturns || proj.equityOrRevShareTerms || '—')}</strong></div>
+                    </div>
+                    ${proj.investmentProposal ? `<div><strong>Investment Proposal &amp; Distribution Thesis:</strong><p style="margin:4px 0;color:#334155;">${esc(proj.investmentProposal)}</p></div>` : ''}
+                    <div>
+                        <strong>Line-Item Budget Breakdown (${budgetRows.length})</strong>
+                        ${budgetRows.length ? `
+                            <table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px;">
+                                <thead><tr style="text-align:left;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">Category</th><th style="padding:6px;">Item</th><th style="padding:6px;">Allocated</th><th style="padding:6px;">Spent</th></tr></thead>
+                                <tbody>${budgetRows.map((b) => `<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:6px;">${esc(b.category)}</td><td style="padding:6px;">${esc(b.lineItemTitle || '—')}</td><td style="padding:6px;">${inr(b.allocatedAmount)}</td><td style="padding:6px;">${inr(b.spentAmount)}</td></tr>`).join('')}</tbody>
+                            </table>` : '<p class="ew-meta-note" style="margin-top:4px;">Studio has not published itemized budget lines yet.</p>'}
+                    </div>
                 </div>
             </div>
         `);
+        document.getElementById('wm-download-financials-btn')?.addEventListener('click', async () => {
+            if (auditTargetId) {
+                try {
+                    await api(`/api/investor/deals/${auditTargetId}/audit`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            documentId: `FIN-${proj.projectId}`,
+                            documentName: `${proj.projectTitle} Watermarked Financial Breakdown`,
+                            actionType: 'DOWNLOADED_FINANCIALS'
+                        })
+                    });
+                } catch (_) {}
+            }
+            const blob = new Blob([`<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:28px;position:relative;"><div style="color:#9f1239;font-weight:bold;border:1px dashed #9f1239;padding:8px;margin-bottom:16px;">WATERMARK AUDIT STAMP: ${watermarkLine}</div><h2>${proj.projectTitle} — Confidential Financials</h2><p>Studio: ${proj.companyName || ''}</p><p>Est. Budget: ${proj.totalEstimatedBudget || 0} INR | Goal: ${proj.fundingGoal || 0} INR</p><p>${proj.investmentProposal || ''}</p></body></html>`], { type: 'text/html' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${(proj.projectTitle || 'Financials').replace(/[^a-zA-Z0-9_-]/g, '_')}_Watermarked.html`;
+            a.click();
+            showToast('Watermarked Financials downloaded & logged to Deal Room Audit Trail.');
+        });
     }
 
     // ==================== RENDERERS ====================
@@ -387,6 +510,17 @@
         $('#ip-genres-text').value = p.preferredGenres || '';
         $('#ip-website').value = p.websiteUrl || '';
         $('#ip-bio').value = p.bio || '';
+        if ($('#ip-pan-cin')) $('#ip-pan-cin').value = p.panOrCin || '';
+        if ($('#ip-investor-type')) $('#ip-investor-type').value = p.investorType || 'INDIVIDUAL';
+        if ($('#ip-bank-name')) $('#ip-bank-name').value = p.registeredBankName || '';
+        if ($('#ip-bank-last4')) $('#ip-bank-last4').value = p.registeredBankAccountLast4 || '';
+        if ($('#ip-bank-ifsc')) $('#ip-bank-ifsc').value = p.registeredBankIfsc || '';
+        const kycBox = $('#ip-kyc-status-box');
+        if (kycBox) {
+            const kycSt = String(p.kycStatus || 'PENDING_REVIEW').toUpperCase();
+            kycBox.style.color = kycSt === 'APPROVED' ? '#065f46' : (kycSt === 'REJECTED' ? '#b91c1c' : '#92400e');
+            kycBox.textContent = `KYC & Bank Verification Status: ${kycSt}` + (p.kycRemarks ? ` — ${p.kycRemarks}` : '');
+        }
 
         const chosen = new Set((p.preferredGenresList || []).map((g) => g.toLowerCase()));
         document.querySelectorAll('#ip-genre-chips input[type="checkbox"]').forEach((cb) => {
@@ -394,6 +528,8 @@
         });
 
         renderPlanQuotaWidget(sub);
+        if ($('#compact-inv-name')) $('#compact-inv-name').textContent = p.firmName ? `${p.investorName} (${p.firmName})` : (p.investorName || 'Investor Workspace');
+        if ($('#compact-tier-pill')) $('#compact-tier-pill').textContent = `${effectiveTier()} · KYC: ${p.kycStatus || 'PENDING'}`;
     }
 
     function renderPlanQuotaWidget(sub) {
@@ -486,15 +622,20 @@
                     <strong style="color:#be123c;font-size:1.05rem;">Ask: ${inr(r.askAmount)}</strong>
                 </div>
                 <p style="font-size:13px;margin:8px 0;"><strong>Logline:</strong> ${esc(r.logline || '—')}</p>
+                ${renderSection42Stepper(r.stepperStep, r.complianceStatus)}
                 <p style="font-size:13px;margin:4px 0;"><strong>Proposed Terms:</strong> ${esc(r.proposedTerms || 'Negotiable')} • <strong>Stage:</strong> ${esc(r.productionStage || '—')}</p>
+                ${r.pas4OfferLetterUrl ? `<p class="ew-meta-note">📄 <strong>PAS-4 Offer Letter:</strong> <a href="${esc(r.pas4OfferLetterUrl)}" target="_blank" rel="noopener noreferrer" style="color:#be123c;font-weight:700;">View PAS-4 Offer ↗</a></p>` : ''}
+                ${r.complianceStatus === 'PAYMENT_CONFIRMED' && r.allotmentDeadlineDate ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#92400e;margin:6px 0;">⏳ <strong>60-Day Statutory Share Allotment Window:</strong> ${Math.max(0, Number(r.allotmentDaysRemaining || 0))} Days Remaining (Due ${esc(r.allotmentDeadlineDate)})</div>` : ''}
                 ${r.pitchMessage ? `<p style="font-size:13px;margin:6px 0;background:#faf8f5;padding:8px;border-radius:8px;">${esc(r.pitchMessage)}</p>` : ''}
                 ${r.investorResponseNote ? `<p class="ew-meta-note"><strong>Response Note:</strong> ${esc(r.investorResponseNote)}</p>` : ''}
                 <div class="ew-card-actions" style="margin-top:10px;">
-                    ${r.direction !== 'INVESTOR_TO_COMPANY' && (r.status === 'PENDING' || r.status === 'MORE_INFO_REQUESTED') ? `
+                    ${r.direction !== 'INVESTOR_TO_COMPANY' && ['PENDING', 'REQUEST_SENT', 'VIEWED', 'MORE_INFO_REQUESTED'].includes(String(r.status || '').toUpperCase()) ? `
                         <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-req-act="ACCEPT" data-id="${r.requestId}">Accept &amp; Open Deal Room</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-req-act="REQUEST_INFO" data-id="${r.requestId}">Request More Info</button>
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-req-act="DECLINE" data-id="${r.requestId}">Decline</button>
                     ` : ''}
+                    ${r.dealId ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="deals" data-focus-deal="${r.dealId}">Open Deal Room →</button>` : ''}
+                    ${r.complianceStatus === 'SHARES_ALLOTTED' && (r.dealId || r.requestId) ? `<a href="/api/investor/deals/${r.dealId || r.requestId}/allotment-certificate/download" target="_blank" class="ew-btn ew-btn-primary ew-btn-sm">⬇ Official Share Allotment Certificate</a>` : ''}
                     <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-pitch="${r.projectId}">
                         ${isProOrAbove() ? (r.ndaSigned ? 'View Pitch Deck & Financials' : '🔒 Sign NDA & View Financials') : '🔒 Upgrade to Unlock Pitch Deck'}
                     </button>
@@ -597,10 +738,20 @@
             return;
         }
         const canMsg = isProOrAbove();
-        el.innerHTML = state.deals.map((d) => {
+        const qaEnabled = canMsg || Boolean(state.deals.length);
+        const quickJumpBar = state.deals.length > 1 ? `
+            <div class="ew-panel" style="padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:12.5px;color:#475569;">Jump to Deal (${state.deals.length}):</strong>
+                ${state.deals.map((d) => `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-goto-view="deals" data-focus-deal="${d.dealId}">${esc(d.projectTitle)} (${esc(d.complianceStatus || d.dealStage)})</button>`).join('')}
+            </div>` : '';
+        el.innerHTML = quickJumpBar + state.deals.map((d) => {
             const curIdx = resolvePipelineIndex(d.dealStage);
+            const txs = Array.isArray(d.transactions) ? d.transactions : [];
+            const qas = Array.isArray(d.qaMessages) ? d.qaMessages : [];
+            const compSt = String(d.complianceStatus || 'DEAL_ROOM_UNLOCKED').toUpperCase();
             return `
-                <article class="ew-panel">
+                <article class="ew-panel" id="deal-card-${d.dealId}">
+                    ${renderSection42Stepper(d.stepperStep, compSt)}
                     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;">
                         <div>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -613,17 +764,36 @@
                             <p class="ew-meta-note">Syndicate: ${Number(d.fundingProgressPct || 0)}% Funded (${Number(d.coInvestorsCount || 0)} co-investor${Number(d.coInvestorsCount || 0) === 1 ? '' : 's'}) • Studio Raised: ${inr(d.amountRaised)} / ${inr(d.fundingGoal)} • Your Commitment: <strong>${inr(d.committedAmount)}</strong>${Number(d.actualReturnedAmount || 0) > 0 ? ` • <strong style="color:#065f46;">ROI Returned: ${inr(d.actualReturnedAmount)} (${esc(d.realizedRoiPercent || 0)}%)</strong>` : ''}</p>
                         </div>
                         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-pitch="${d.projectId}">View Pitch Deck &amp; Financials</button>
-                            <input type="number" min="0" id="commit-amt-${d.dealId}" class="ew-input" style="max-width:140px;" value="${Number(d.committedAmount || 0)}" placeholder="Commit INR">
-                            <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-commit-deal="${d.dealId}">Commit Funds</button>
+                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-view-pitch="${d.projectId}">Watermarked Pitch Deck</button>
+                            <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-open-escrow-modal="${d.dealId}">Make Investment Payment (Bank Escrow)</button>
+                            <input type="number" min="0" id="commit-amt-${d.dealId}" class="ew-input" style="max-width:130px;" value="${Number(d.committedAmount || 0)}" placeholder="Commit INR">
+                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-commit-deal="${d.dealId}">Razorpay Commit</button>
                         </div>
                     </div>
+                    ${compSt === 'PAYMENT_CONFIRMED' ? `
+                        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;color:#92400e;">
+                            ⏳ <strong>60-Day Statutory Share Allotment Window: ${Math.max(0, Number(d.allotmentDaysRemaining || 0))} Days Remaining</strong> (Statutory Deadline: ${esc(d.allotmentDeadlineDate || 'Pending')}). Funds remain protected in compliance escrow until PAS-3 &amp; Share Certificate are uploaded.
+                        </div>` : ''}
+                    ${compSt === 'SHARES_ALLOTTED' ? `
+                        <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                            <div style="font-size:13px;color:#065f46;">
+                                ✓ <strong>SHARES ALLOTTED (PAS-3 Verified)</strong>
+                                ${d.pas3FilingUrl ? ` • <a href="${esc(d.pas3FilingUrl)}" target="_blank" rel="noopener noreferrer" style="color:#065f46;font-weight:700;">PAS-3 Filing ↗</a>` : ''}
+                                ${d.shareCertificateUrl ? ` • <a href="${esc(d.shareCertificateUrl)}" target="_blank" rel="noopener noreferrer" style="color:#065f46;font-weight:700;">Share Certificate ↗</a>` : ''}
+                            </div>
+                            <a href="/api/investor/deals/${d.dealId}/allotment-certificate/download" target="_blank" class="ew-btn ew-btn-primary ew-btn-sm">⬇ Download Official Share Allotment Certificate</a>
+                        </div>` : ''}
+                    ${txs.length ? `
+                        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:12.5px;">
+                            <strong>Escrow Bank Transfers (${txs.length}):</strong>
+                            ${txs.map((tx) => `<div style="margin-top:4px;">UTR <strong>${esc(tx.transactionReferenceUtr)}</strong> • ${inr(tx.amountPaid)} from A/C ****${esc(tx.remitterBankAccountLast4)} (${esc(tx.remitterIfsc)}) • <span class="ew-verified-pill">${esc(tx.status)}</span> ${tx.refundUtrNumber ? `• Refund UTR: <strong>${esc(tx.refundUtrNumber)}</strong>` : ''} ${tx.bankReceiptUrl ? `<a href="${esc(tx.bankReceiptUrl)}" target="_blank" rel="noopener noreferrer">Receipt ↗</a>` : ''}</div>`).join('')}
+                        </div>` : ''}
                     <div class="ew-stage-track">
                         ${PIPELINE_STAGES.map((st, idx) => `
                             <button type="button" class="ew-stage-step ${idx === curIdx ? 'active' : (idx < curIdx ? 'done' : '')}"
                                 data-stage-deal="${d.dealId}" data-stage-val="${st.key}">${esc(st.label)}</button>`).join('')}
                     </div>
-                    <p class="ew-meta-note"><strong>Agreed Terms:</strong> ${esc(d.agreedTerms || 'Under discussion')}</p>
+                    <p class="ew-meta-note"><strong>Agreed Terms:</strong> ${esc(d.agreedTerms || 'Under discussion')} ${d.proposedMeetingDate ? ` · <strong>Pitch Call:</strong> ${esc(d.proposedMeetingDate)} ${esc(d.proposedMeetingTime || '')} ${d.proposedMeetingLink ? `<a href="${esc(d.proposedMeetingLink)}" target="_blank" rel="noopener noreferrer">Join Call ↗</a>` : ''}` : ''}</p>
                     ${d.termSheetStatus === 'SIGNED' ? `
                         <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;color:#065f46;">
                             ✓ <strong>${esc(d.termSheetTitle || 'Digital Term Sheet')}</strong> — E-signed by <strong>${esc(d.termSheetSignedBy)}</strong> (${esc(String(d.termSheetSignedAt || '').slice(0, 10))})
@@ -641,6 +811,23 @@
                                 <button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-sign-termsheet-deal="${d.dealId}">✍ E-Sign Term Sheet</button>
                             </div>
                         </div>` : '')}
+                    <div style="background:#faf8f5;border:1px solid #e7e2d9;border-radius:10px;padding:10px 12px;margin:8px 0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                            <strong style="font-size:13px;">Private Due-Diligence Q&amp;A &amp; Pitch Call Scheduler (${qas.length})</strong>
+                            ${!['WITHDRAWN', 'REFUNDED', 'SHARES_ALLOTTED'].includes(compSt) ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-withdraw-deal="${d.dealId}">Withdraw Deal</button>` : ''}
+                        </div>
+                        <div style="max-height:140px;overflow-y:auto;display:grid;gap:6px;margin-bottom:8px;">
+                            ${qas.length ? qas.map((qm) => `<div style="background:#fff;padding:6px 8px;border-radius:8px;border:1px solid #e2e8f0;font-size:12.5px;"><strong>${esc(qm.senderName)} <small style="color:#be123c;">(${esc(qm.senderRole)})</small>:</strong> ${esc(qm.messageText)} ${qm.meetingDate ? `<div style="color:#065f46;font-weight:600;">📅 Call Slot: ${esc(qm.meetingDate)} ${esc(qm.meetingTime || '')} ${qm.meetingLink ? `• <a href="${esc(qm.meetingLink)}" target="_blank" rel="noopener noreferrer">${esc(qm.meetingLink)}</a>` : ''}</div>` : ''} ${qm.attachmentUrl ? `<div><a href="${esc(qm.attachmentUrl)}" target="_blank" rel="noopener noreferrer">📎 Attachment ↗</a></div>` : ''}</div>`).join('') : '<span class="ew-meta-note">No Q&amp;A messages or call slots yet.</span>'}
+                        </div>
+                        ${qaEnabled ? `
+                        <form class="deal-qa-form" data-deal-id="${d.dealId}" style="display:grid;grid-template-columns:1fr 130px 100px 1fr auto;gap:6px;align-items:center;">
+                            <input type="text" class="ew-input" id="qa-msg-${d.dealId}" placeholder="Ask due-diligence question...">
+                            <input type="date" class="ew-input" id="qa-date-${d.dealId}" title="Propose Call Date">
+                            <input type="text" class="ew-input" id="qa-time-${d.dealId}" placeholder="11:30 AM">
+                            <input type="url" class="ew-input" id="qa-link-${d.dealId}" placeholder="Meeting link (optional)">
+                            <button type="submit" class="ew-btn ew-btn-primary ew-btn-sm">Send / Propose Call</button>
+                        </form>` : ''}
+                    </div>
                     <div class="ew-deal-thread" id="deal-thread-${d.dealId}"><p class="ew-meta-note">Loading Deal Room thread...</p></div>
                     ${canMsg ? `
                         <form class="deal-msg-form" data-deal-id="${d.dealId}" style="display:flex;gap:8px;">
@@ -820,8 +1007,58 @@
         `;
     }
 
+    function renderTransactionsView() {
+        const el = $('#inv-transactions-container');
+        if (!el) return;
+        const txs = state.transactions || [];
+        if ($('#badge-transactions')) $('#badge-transactions').textContent = txs.length;
+        if (!txs.length) {
+            el.innerHTML = '<article class="ew-panel"><p class="ew-meta-note">No escrow bank transfers submitted yet. Use "Make Investment Payment (Bank Escrow)" inside Deal Pipeline to log a UTR transfer and upload your receipt.</p></article>';
+            return;
+        }
+        el.innerHTML = `
+            <article class="ew-panel">
+                <div style="overflow-x:auto;">
+                    <table class="ew-table" style="width:100%;border-collapse:collapse;font-size:13px;">
+                        <thead>
+                            <tr style="text-align:left;border-bottom:1px solid #e2e8f0;">
+                                <th style="padding:8px;">Project &amp; Studio</th>
+                                <th style="padding:8px;">UTR / Razorpay ID</th>
+                                <th style="padding:8px;">Channel / Bank</th>
+                                <th style="padding:8px;">Amount (INR)</th>
+                                <th style="padding:8px;">Status</th>
+                                <th style="padding:8px;">Receipt URL / File</th>
+                                <th style="padding:8px;">Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${txs.map((t) => `
+                                <tr style="border-bottom:1px solid #f1f5f9;">
+                                    <td style="padding:8px;"><strong>${esc(t.projectTitle)}</strong><br><small class="ew-meta-note">${esc(t.companyName)}</small></td>
+                                    <td style="padding:8px;"><strong>${esc(t.transactionReferenceUtr)}</strong>${t.refundUtrNumber ? `<br><small style="color:#991b1b;">Refund UTR: ${esc(t.refundUtrNumber)}</small>` : ''}</td>
+                                    <td style="padding:8px;">${t.paymentChannel === 'RAZORPAY' ? `<span class="ew-verified-pill">Razorpay Online</span><br><small>${esc(t.moduleType || '')}</small>` : `A/C ****${esc(t.remitterBankAccountLast4)}<br><small>${esc(t.remitterIfsc)}</small>`}</td>
+                                    <td style="padding:8px;"><strong>${inr(t.amountPaid)}</strong></td>
+                                    <td style="padding:8px;"><span class="ew-verified-pill">${esc(t.status)}</span></td>
+                                    <td style="padding:8px;">
+                                        ${t.bankReceiptUrl ? `
+                                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                                <a href="${esc(t.bankReceiptUrl)}" target="_blank" rel="noopener noreferrer" class="ew-btn ew-btn-outline ew-btn-sm">View ↗</a>
+                                                <a href="${esc(t.paymentChannel === 'RAZORPAY' ? (t.bankReceiptUrl + '?download=true') : t.bankReceiptUrl)}" download class="ew-btn ew-btn-primary ew-btn-sm">⬇ Download</a>
+                                            </div>` : '<span class="ew-meta-note">No file</span>'}
+                                    </td>
+                                    <td style="padding:8px;">${esc(String(t.createdAt || '').replace('T', ' ').slice(0, 16) || '—')}</td>
+                                </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </article>`;
+    }
+
     async function refreshDashboard() {
-        const data = await api('/api/investor/dashboard');
+        const [data, txs] = await Promise.all([
+            api('/api/investor/dashboard'),
+            api('/api/investor/transactions').catch(() => [])
+        ]);
         state.kpis = data.kpis || {};
         state.profile = data.profile;
         state.subscription = data.subscription || state.subscription;
@@ -831,6 +1068,7 @@
         state.marketplace = data.marketplace || [];
         state.deals = data.deals || [];
         state.payouts = data.payouts || [];
+        state.transactions = Array.isArray(txs) ? txs : [];
         state.notifications = data.notifications || [];
         renderProfileAndHero();
         renderKpis();
@@ -841,6 +1079,7 @@
         renderTranchesView();
         renderAnalyticsView();
         renderTeamView();
+        renderTransactionsView();
     }
 
     // ==================== EVENT HANDLERS ====================
@@ -1089,10 +1328,82 @@
             return;
         }
 
+        const escrowModalBtn = e.target.closest('[data-open-escrow-modal]');
+        if (escrowModalBtn) {
+            const dealId = Number(escrowModalBtn.dataset.openEscrowModal);
+            const deal = state.deals.find((x) => Number(x.dealId) === dealId);
+            const regLast4 = state.profile?.registeredBankAccountLast4 || 'UNREGISTERED';
+            const regIfsc = state.profile?.registeredBankIfsc || '';
+            openModal(`Make Investment Payment — ${deal?.projectTitle || 'Deal #' + dealId}`, `
+                <form id="inv-escrow-pay-form" data-deal-id="${dealId}" style="display:grid;gap:12px;">
+                    <div style="background:#fef2f2;border:2px solid #f87171;color:#991b1b;padding:12px;border-radius:10px;font-size:13px;font-weight:700;">
+                        ⚠ Section 42 Compliance Warning: Transfers must originate ONLY from your verified bank account ending in [${esc(regLast4)}]. Third-party or cash transfers are strictly prohibited and will be rejected.
+                    </div>
+                    <div class="ew-form-grid">
+                        <div class="ew-field">
+                            <label>Remitter Bank Account Last 4 Digits *</label>
+                            <input id="esc-last4" class="ew-input" required maxlength="4" value="${esc(regLast4 === 'UNREGISTERED' ? '' : regLast4)}" placeholder="e.g., 4321">
+                        </div>
+                        <div class="ew-field">
+                            <label>Remitter Bank IFSC *</label>
+                            <input id="esc-ifsc" class="ew-input" required value="${esc(regIfsc)}" placeholder="e.g., HDFC0000123">
+                        </div>
+                        <div class="ew-field">
+                            <label>Transaction Reference / UTR Number *</label>
+                            <input id="esc-utr" class="ew-input" required placeholder="e.g., UTR9988776655">
+                        </div>
+                        <div class="ew-field">
+                            <label>Amount Paid (INR) *</label>
+                            <input id="esc-amt" type="number" min="1" class="ew-input" required value="${Number(deal?.committedAmount || 500000)}">
+                        </div>
+                    </div>
+                    <div class="ew-field">
+                        <label>Upload Bank Transfer Receipt (PDF/Image)</label>
+                        <input id="esc-receipt-file" type="file" class="ew-input" accept=".pdf,.png,.jpg,.jpeg">
+                    </div>
+                    <div class="ew-field">
+                        <label>Or Receipt URL (Optional)</label>
+                        <input id="esc-receipt-url" type="url" class="ew-input" placeholder="https://...">
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="submit" class="ew-btn ew-btn-primary ew-btn-sm">Submit Bank-Matched Escrow Payment →</button>
+                    </div>
+                </form>
+            `);
+            return;
+        }
+
+        const withdrawBtn = e.target.closest('[data-withdraw-deal]');
+        if (withdrawBtn) {
+            const dealId = Number(withdrawBtn.dataset.withdrawDeal);
+            const reason = prompt('Reason for withdrawing from this deal:', 'Due diligence conditions not met');
+            if (reason === null) return;
+            try {
+                await api(`/api/investor/deals/${dealId}/withdraw`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ reason })
+                });
+                showToast('Deal marked as WITHDRAWN.');
+                await refreshDashboard();
+            } catch (err) { showToast(err.message); }
+            return;
+        }
+
         const notifItem = e.target.closest('[data-notif-read]');
         if (notifItem) {
-            await api(`/api/investor/notifications/${notifItem.dataset.notifRead}/read`, { method: 'POST' });
+            const nid = Number(notifItem.dataset.notifRead);
+            const notif = state.notifications.find((n) => Number(n.id) === nid);
+            await api(`/api/investor/notifications/${nid}/read`, { method: 'POST' });
             await refreshDashboard();
+            const nType = String(notif?.type || '').toUpperCase();
+            if (nType.includes('KYC')) {
+                switchView('profile');
+            } else if (nType.includes('REQUEST')) {
+                switchView('requests');
+            } else if (nType.includes('TERM_SHEET') || nType.includes('PAYMENT') || nType.includes('DEAL') || nType.includes('ALLOTTED') || nType.includes('TRANCHE') || nType.includes('ROI')) {
+                switchView('deals', notif?.referenceId ? { focusDealId: notif.referenceId } : {});
+            }
         }
     });
 
@@ -1129,6 +1440,55 @@
                 });
                 inp.value = '';
                 await loadDealThread(dealId);
+            } catch (err) { showToast(err.message); }
+            return;
+        }
+
+        if (e.target.id === 'inv-escrow-pay-form') {
+            e.preventDefault();
+            const dealId = Number(e.target.dataset.dealId);
+            try {
+                let receiptUrl = document.getElementById('esc-receipt-url')?.value.trim() || '';
+                const f = document.getElementById('esc-receipt-file')?.files?.[0];
+                if (f) {
+                    const up = await uploadInvestorFile(f, 'bank-receipt');
+                    receiptUrl = up.url || receiptUrl;
+                }
+                await api(`/api/investor/deals/${dealId}/escrow-payment`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        remitterBankAccountLast4: document.getElementById('esc-last4').value.trim(),
+                        remitterIfsc: document.getElementById('esc-ifsc').value.trim(),
+                        transactionReferenceUtr: document.getElementById('esc-utr').value.trim(),
+                        amountPaid: Number(document.getElementById('esc-amt').value || 0),
+                        bankReceiptUrl: receiptUrl
+                    })
+                });
+                closeModal();
+                showToast('Escrow transfer submitted! Casting Company notified to confirm receipt.');
+                await refreshDashboard();
+            } catch (err) { showToast(err.message); }
+            return;
+        }
+
+        const qaForm = e.target.closest('.deal-qa-form');
+        if (qaForm) {
+            e.preventDefault();
+            const dealId = qaForm.dataset.dealId;
+            try {
+                await api(`/api/investor/deals/${dealId}/qa`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        messageText: document.getElementById(`qa-msg-${dealId}`)?.value.trim() || '',
+                        meetingDate: document.getElementById(`qa-date-${dealId}`)?.value || '',
+                        meetingTime: document.getElementById(`qa-time-${dealId}`)?.value.trim() || '',
+                        meetingLink: document.getElementById(`qa-link-${dealId}`)?.value.trim() || ''
+                    })
+                });
+                showToast('Q&A message / Pitch Call slot saved.');
+                await refreshDashboard();
             } catch (err) { showToast(err.message); }
             return;
         }
@@ -1171,7 +1531,12 @@
                     city: $('#ip-city').value.trim(),
                     preferredGenres: $('#ip-genres-text').value.trim(),
                     websiteUrl: $('#ip-website').value.trim(),
-                    bio: $('#ip-bio').value.trim()
+                    bio: $('#ip-bio').value.trim(),
+                    panOrCin: $('#ip-pan-cin')?.value.trim() || '',
+                    investorType: $('#ip-investor-type')?.value || 'INDIVIDUAL',
+                    registeredBankName: $('#ip-bank-name')?.value.trim() || '',
+                    registeredBankAccountLast4: $('#ip-bank-last4')?.value.trim() || '',
+                    registeredBankIfsc: $('#ip-bank-ifsc')?.value.trim() || ''
                 })
             });
             showToast('Investor profile updated.');
@@ -1198,6 +1563,36 @@
         await refreshDashboard();
     });
     $('#inv-refresh-btn')?.addEventListener('click', refreshDashboard);
+    document.addEventListener('click', (e) => {
+        const csvBtn = e.target.closest('#inv-download-tx-csv-btn');
+        if (!csvBtn) return;
+        const txs = state.transactions || [];
+        if (!txs.length) {
+            showToast('No transactions available to download yet.');
+            return;
+        }
+        const headers = ['Channel', 'Module', 'Project', 'Studio', 'UTR / Payment ID', 'Remitter Last4', 'IFSC', 'Amount INR', 'Status', 'Receipt URL', 'Refund UTR', 'Created At'];
+        const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = txs.map((t) => [
+            t.paymentChannel || 'BANK_ESCROW', t.moduleType || '', t.projectTitle, t.companyName,
+            t.transactionReferenceUtr, t.remitterBankAccountLast4, t.remitterIfsc,
+            t.amountPaid, t.status, t.bankReceiptUrl, t.refundUtrNumber, t.createdAt
+        ].map(csvEsc).join(','));
+        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.setAttribute('download', `investor_transaction_history_${new Date().toISOString().slice(0, 10)}.csv`);
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+            URL.revokeObjectURL(url);
+            a.remove();
+        }, 1000);
+        showToast('Transaction history CSV downloaded!');
+    });
 
     (async () => {
         if (window.EWAuth?.getReadySession) {

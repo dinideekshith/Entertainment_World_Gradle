@@ -4,6 +4,36 @@
   const esc = (v) => window.EW ? window.EW.esc(v) : String(v ?? '');
   const money = (v) => window.EW ? window.EW.formatInr(v) : '₹' + Number(v || 0).toLocaleString('en-IN');
 
+  function launchRazorpayCheckout({ amountInr, description, receipt, metadata, buttonEl, onVerified }) {
+    if (!window.EWRazorpay || typeof window.EWRazorpay.checkout !== 'function') {
+      EW.toast('Razorpay checkout script is not loaded. Refresh the page and try again.', 'error');
+      return;
+    }
+    window.EWRazorpay.checkout({
+      amount: amountInr,
+      currency: 'INR',
+      description: description || 'Entertainment World Payment',
+      receipt: String(receipt || 'EW-PAY').slice(0, 40),
+      showMethodPicker: false,
+      metadata: metadata || {},
+      buttonEl,
+      loadingText: 'Opening Razorpay...',
+      onSuccess: async (verifyRes) => {
+        try {
+          await onVerified(verifyRes);
+        } catch (err) {
+          EW.toast(err?.message || 'Payment verified on Razorpay, but updating status failed.', 'error');
+        }
+      },
+      onFailure: (err) => {
+        EW.toast(err?.message || 'Razorpay payment failed.', 'error');
+      },
+      onDismiss: () => {
+        EW.toast('Razorpay checkout closed. Request remains unchanged.', 'info');
+      }
+    });
+  }
+
   function avatarHtml(logoUrl, name, size = 48) {
     const label = String(name || 'P').trim();
     const initials = label.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'P';
@@ -592,6 +622,7 @@
             <label class="form-label">Additional Project Notes</label>
             <textarea name="requirements" class="form-textarea" placeholder="Schedule expectations, safety, unit size..."></textarea>
           </div>
+          <div id="ev-coord-calendar-box" style="grid-column:span 2;"></div>
           <div style="grid-column:span 2; display:flex; justify-content:flex-end; gap:8px;">
             <button type="button" onclick="closeArtistModal()" class="btn btn-outline-dark btn-sm">Cancel</button>
             <button type="submit" class="btn btn-primary">Send Request for Hosted Event →</button>
@@ -691,6 +722,45 @@
       eventIdSelect?.addEventListener('change', updateEventOwnLocationPrompt);
       syncLocationTypeUI(false);
 
+      const evStartInput = document.querySelector('#ev-coord-form input[name="shootingStartDate"]');
+      const evEndInput = document.querySelector('#ev-coord-form input[name="shootingEndDate"]');
+      const evCalBox = document.getElementById('ev-coord-calendar-box');
+      let evCalInstance = null;
+      const mountOrRefreshEventCalendar = () => {
+        if (!evCalBox || !window.EWAvailabilityCalendar) return;
+        const selectedEv = getSelectedHostedEvent();
+        const fetchFn = async (startIso, endIso) => {
+          if (!selectedEv?.eventId) return [];
+          const rows = await EW.api(`/api/dashboard/event-coordination/hosted-events/${selectedEv.eventId}/availability?start=${startIso}&end=${endIso}`).catch(() => null);
+          if (Array.isArray(rows)) return rows;
+          const fallback = [];
+          (Array.isArray(selectedEv.bookedSlots) ? selectedEv.bookedSlots : []).forEach((s) => {
+            if (!s.startDate) return;
+            const dEnd = s.endDate || s.startDate;
+            let cur = new Date(s.startDate + 'T00:00:00');
+            const limit = new Date(dEnd + 'T00:00:00');
+            while (cur <= limit) {
+              const iso = cur.toISOString().slice(0, 10);
+              if (iso >= startIso && iso <= endIso) fallback.push({ date: iso, status: 'BOOKED', note: `Booked (${s.requestCode || ''})` });
+              cur.setDate(cur.getDate() + 1);
+            }
+          });
+          return fallback;
+        };
+        const calOpts = {
+          title: selectedEv ? `Event Availability Calendar — ${selectedEv.eventName}` : 'Event Availability Calendar',
+          subtitle: 'Green = Available (click to select dates) · Red = Already Booked',
+          startInput: evStartInput,
+          endInput: evEndInput,
+          fetchMonthAvailability: fetchFn,
+          onBlockedClick: (iso) => EW.toast(`${iso} is already booked for this event. Choose a green date.`, 'error')
+        };
+        if (evCalInstance) evCalInstance.refresh(calOpts);
+        else evCalInstance = window.EWAvailabilityCalendar.mount(evCalBox, calOpts);
+      };
+      mountOrRefreshEventCalendar();
+      eventIdSelect?.addEventListener('change', mountOrRefreshEventCalendar);
+
       document.getElementById('ev-coord-form').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const payload = Object.fromEntries(new FormData(ev.target).entries());
@@ -727,14 +797,27 @@
           return;
         }
         const selectedEv = getSelectedHostedEvent();
-        const reqStart = payload.shootingStartDate || selectedEv?.eventDate || '';
-        const reqEnd = payload.shootingEndDate || reqStart;
-        if (reqStart && reqEnd && reqEnd < reqStart) {
-          EW.toast('Shooting End Date cannot be before Shooting Start Date.', 'error');
-          return;
+        const calRanges = evCalInstance?.getRanges ? evCalInstance.getRanges() : [];
+        const reqRanges = calRanges.length
+          ? calRanges
+          : (payload.shootingStartDate ? [{ startDate: payload.shootingStartDate, endDate: payload.shootingEndDate || payload.shootingStartDate }] : []);
+        for (const r of reqRanges) {
+          if (r.startDate && r.endDate && r.endDate < r.startDate) {
+            EW.toast('Shooting End Date cannot be before Shooting Start Date.', 'error');
+            return;
+          }
+        }
+        if (reqRanges.length) {
+          payload.dateRanges = reqRanges;
+          payload.shootingStartDate = reqRanges.map(r => r.startDate).sort()[0];
+          payload.shootingEndDate = reqRanges.map(r => r.endDate).sort().slice(-1)[0];
         }
         const activeSlots = Array.isArray(selectedEv?.bookedSlots) ? selectedEv.bookedSlots : [];
-        const conflictSlot = reqStart ? activeSlots.find(s => reqEnd >= s.startDate && s.endDate >= reqStart) : null;
+        let conflictSlot = null;
+        for (const r of reqRanges) {
+          conflictSlot = activeSlots.find(s => r.endDate >= s.startDate && s.endDate >= r.startDate);
+          if (conflictSlot) break;
+        }
         if (conflictSlot) {
           EW.toast(`This slot is already booked (${conflictSlot.startDate} → ${conflictSlot.endDate}). Choose other dates or wait until it is marked Completed.`, 'error');
           return;
@@ -874,26 +957,63 @@
       <div class="card" style="padding:18px;">
         <h3 style="margin-bottom:12px;">Coordination Requests (${requests.length})</h3>
         ${requests.length ? `
-          <div style="overflow-x:auto;">
-            <table class="ew-table">
-              <thead><tr><th>Code</th><th>Movie Project</th><th>Targeted Hosted Event</th><th>Event Manager</th><th>Type / Dates</th><th>Venue &amp; Meeting</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody>
-                ${requests.map(r => `
-                  <tr>
-                    <td class="mono">${esc(r.requestCode)}</td>
-                    <td><strong>${esc(r.projectTitle)}</strong>${r.locationType === 'OUR_LAND' ? ' <span class="badge badge-neutral" style="font-size:0.68rem;">Our Land</span>' : (r.locationType === 'EVENT_OWN_LOCATION' ? ' <span class="badge badge-showcase" style="font-size:0.68rem;">Event Own Location</span>' : '')}<br><small>${esc(r.location)}</small></td>
-                    <td>${r.hostedEventName ? `<strong>${esc(r.hostedEventName)}</strong><br><small>${esc(r.hostedEventType || '')} · ${esc(r.hostedEventDate || '')}</small>` : '<span style="color:var(--text-muted);">—</span>'}</td>
-                    <td>${esc(r.eventManagerOrg)}<br><small>${esc(r.eventManagerName)}</small></td>
-                    <td>${esc(r.requestType)}<br><small>${esc(r.shootingStartDate || 'TBD')} → ${esc(r.shootingEndDate || 'TBD')}</small></td>
-                    <td><small>${esc(r.venueRequirements || '—')}${r.requirements ? '<br><em>' + esc(r.requirements) + '</em>' : ''}${r.meetingScheduledAt ? '<br>📅 ' + esc(r.meetingScheduledAt.replace('T', ' ').slice(0, 16)) : ''}${r.meetingLinkOrPlace ? '<br>🔗 ' + (/^https?:\/\//i.test(r.meetingLinkOrPlace) ? `<a href="${esc(r.meetingLinkOrPlace)}" target="_blank" rel="noopener" style="color:var(--crimson);">${esc(r.meetingLinkOrPlace)} ↗</a>` : esc(r.meetingLinkOrPlace)) : ''}</small></td>
-                    <td><span class="badge ${EW_OPS.opBadge(r.status)}">${esc(r.status)}</span></td>
-                    <td style="display:flex; gap:6px; flex-wrap:wrap;">
-                      <button type="button" class="btn btn-dark btn-sm ev-chat-btn" data-id="${r.id}" data-code="${esc(r.requestCode)}">Chat &amp; Docs (${(r.sharedDocuments || []).length})</button>
-                      ${r.status !== 'COMPLETED' ? `<button type="button" class="btn btn-outline-dark btn-sm ev-done-btn" data-id="${r.id}">Mark Complete</button>` : ''}
-                    </td>
-                  </tr>`).join('')}
-              </tbody>
-            </table>
+          <div style="display:grid; gap:12px;">
+            ${requests.map(r => {
+              const st = String(r.status || '').toUpperCase();
+              const grandAmt = Number(r.grandTotal || 0);
+              const advAmt = Number(r.advanceAmount || 0);
+              const paidAmt = Number(r.paidAmount || 0);
+              const balAmt = Math.max(0, grandAmt - paidAmt);
+              const paySt = String(r.paymentStatus || 'PENDING').toUpperCase();
+              const canPay = !['REJECTED', 'CANCELLED'].includes(st) && grandAmt > 0 && balAmt > 0 && (st === 'QUOTED' || ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED'].includes(st));
+              const canMarkComplete = ['ACCEPTED', 'IN_PROGRESS'].includes(st) && (grandAmt <= 0 || balAmt <= 0);
+              const datesText = r.shootingDatesSummary || ((r.shootingStartDate || 'TBD') + ' → ' + (r.shootingEndDate || 'TBD'));
+              return `
+              <div style="padding:14px; border:1px solid var(--border-light); border-radius:12px; background:#fff;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+                  <div style="flex:1; min-width:260px;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <strong style="font-size:0.96rem;">${esc(r.projectTitle)}</strong>
+                      <span class="mono" style="font-size:0.78rem; color:var(--text-muted);">(${esc(r.requestCode)})</span>
+                      ${r.locationType === 'OUR_LAND' ? '<span class="badge badge-neutral" style="font-size:0.68rem;">Our Land</span>' : (r.locationType === 'EVENT_OWN_LOCATION' ? '<span class="badge badge-showcase" style="font-size:0.68rem;">Event Own Location</span>' : '')}
+                      <span class="badge ${EW_OPS.opBadge(r.status)}">${esc(r.status)}</span>
+                      ${grandAmt > 0 ? `<span class="badge ${EW_OPS.opBadge(paySt)}">${esc(paySt)}</span>` : ''}
+                    </div>
+                    <div style="font-size:0.83rem; color:var(--text-muted); margin-top:4px;">
+                      ${r.hostedEventName ? `🎯 Event: <strong>${esc(r.hostedEventName)}</strong> (${esc(r.hostedEventType || '')}${r.hostedEventDate ? ' · ' + esc(r.hostedEventDate) : ''}) · ` : ''}
+                      🏢 Manager: <strong>${esc(r.eventManagerOrg)}</strong> (${esc(r.eventManagerName)})
+                    </div>
+                    <div style="font-size:0.82rem; margin-top:4px;">
+                      📋 <strong>${esc(r.requestType)}</strong> · 📆 <strong>${esc(datesText)}</strong> · 📍 ${esc(r.location)}
+                    </div>
+                    ${(r.venueRequirements || r.requirements || r.meetingScheduledAt || r.meetingLinkOrPlace) ? `
+                      <div style="font-size:0.8rem; color:#475569; margin-top:4px;">
+                        ${r.venueRequirements ? `<span>${esc(r.venueRequirements)}</span>` : ''}
+                        ${r.requirements ? ` · <em>${esc(r.requirements)}</em>` : ''}
+                        ${r.meetingScheduledAt ? ` · 📅 ${esc(r.meetingScheduledAt.replace('T', ' ').slice(0, 16))}` : ''}
+                        ${r.meetingLinkOrPlace ? ` · 🔗 ${/^https?:\/\//i.test(r.meetingLinkOrPlace) ? `<a href="${esc(r.meetingLinkOrPlace)}" target="_blank" rel="noopener" style="color:var(--crimson);">${esc(r.meetingLinkOrPlace)} ↗</a>` : esc(r.meetingLinkOrPlace)}` : ''}
+                      </div>` : ''}
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    ${canPay ? `<button type="button" class="btn btn-primary btn-sm ev-pay-btn" data-id="${r.id}">${st === 'QUOTED' ? 'Pay Advance &amp; Accept' : 'Pay Balance'}</button>` : ''}
+                    <button type="button" class="btn btn-dark btn-sm ev-chat-btn" data-id="${r.id}" data-code="${esc(r.requestCode)}">Chat &amp; Docs (${(r.sharedDocuments || []).length})</button>
+                    ${canMarkComplete ? `<button type="button" class="btn btn-outline-dark btn-sm ev-done-btn" data-id="${r.id}">Mark Complete</button>` : ''}
+                  </div>
+                </div>
+                ${grandAmt > 0 ? `
+                  <div style="margin-top:10px; padding:9px 12px; border-radius:9px; background:${st === 'QUOTED' ? '#fff7ed' : '#f0fdf4'}; border:1px solid ${st === 'QUOTED' ? '#fed7aa' : '#bbf7d0'}; font-size:0.82rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div>
+                      <strong>💰 Quote:</strong> Total <strong>${money(grandAmt)}</strong> ·
+                      Advance Required: <strong>${money(advAmt)}</strong> ·
+                      Paid: <strong style="color:#059669;">${money(paidAmt)}</strong> ·
+                      Balance: <strong style="color:var(--crimson);">${money(balAmt)}</strong>
+                      ${r.quoteValidUntil ? ` · Valid: ${esc(r.quoteValidUntil)}` : ''}
+                      ${r.quoteNotes ? ` · <em>${esc(r.quoteNotes)}</em>` : ''}
+                    </div>
+                    ${canPay ? `<button type="button" class="btn btn-primary btn-sm ev-pay-btn" data-id="${r.id}">${st === 'QUOTED' ? `Pay ${money(advAmt)} Advance &amp; Accept →` : `Pay ${money(balAmt)} Balance →`}</button>` : ''}
+                  </div>` : `<div style="margin-top:6px; font-size:0.78rem; color:var(--text-muted);">⏳ Awaiting quote &amp; advance payment terms from Event Manager.</div>`}
+              </div>`;
+            }).join('')}
           </div>
         ` : '<p style="color:var(--text-muted);">No coordination requests sent yet.</p>'}
       </div>`;
@@ -1053,6 +1173,147 @@
     };
 
     document.querySelectorAll('.ev-chat-btn').forEach(b => b.addEventListener('click', () => openCoordChat(b.dataset.id, b.dataset.code)));
+
+    const openEventQuotePayModal = (r) => {
+      if (!r) return;
+      const grandTotal = Number(r.grandTotal || 0);
+      const alreadyPaid = Number(r.paidAmount || 0);
+      const balance = Math.max(0, grandTotal - alreadyPaid);
+      const advReq = Number(r.advanceAmount || 0);
+      const isInitialAdvance = String(r.status || '').toUpperCase() === 'QUOTED' && alreadyPaid < advReq;
+      const minPay = isInitialAdvance ? Math.min(balance, advReq) : 1;
+      const defaultPay = alreadyPaid > 0 ? balance : Math.min(balance, advReq > 0 ? advReq : balance);
+      const mgrName = `${r.eventManagerOrg || r.eventManagerName || 'Event Manager'} — ${r.hostedEventName || r.projectTitle || ''}`;
+
+      document.getElementById('am-title').textContent = `${isInitialAdvance ? 'Pay Advance & Accept' : 'Pay Balance'} — ${r.requestCode}`;
+      document.getElementById('am-body').innerHTML = `
+        <form id="ev-quote-pay-form" style="display:grid; gap:12px;">
+          <div style="padding:12px; border:1px solid var(--border-light); border-radius:12px; background:#faf8f5; font-size:0.86rem;">
+            <div><strong>${esc(mgrName)}</strong></div>
+            <div style="margin-top:4px; color:var(--text-muted);">
+              Grand Total: <strong>${money(grandTotal)}</strong> ·
+              Required Advance: <strong>${money(advReq)}</strong> ·
+              Already Paid: <strong>${money(alreadyPaid)}</strong> ·
+              Remaining Balance: <strong style="color:var(--crimson);">${money(balance)}</strong>
+            </div>
+            ${r.quoteNotes ? `<div style="margin-top:4px; font-size:0.8rem; color:#475569;">Event Manager Terms: ${esc(r.quoteNotes)}</div>` : ''}
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${advReq > 0 && advReq <= balance && alreadyPaid === 0 ? `<button type="button" class="btn btn-outline-dark btn-sm evqp-preset" data-val="${advReq}">Required Advance (${money(advReq)})</button>` : ''}
+            ${Math.round(balance * 0.5) >= minPay && Math.round(balance * 0.5) < balance ? `<button type="button" class="btn btn-outline-dark btn-sm evqp-preset" data-val="${Math.round(balance * 0.5)}">50% (${money(Math.round(balance * 0.5))})</button>` : ''}
+            <button type="button" class="btn btn-outline-dark btn-sm evqp-preset" data-val="${balance}">Full Balance (${money(balance)})</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div>
+              <label class="form-label">Payment Amount Now (₹) *</label>
+              <input type="number" id="evqp-amount" class="form-control" min="${minPay}" max="${balance}" step="0.01" required value="${defaultPay}">
+            </div>
+            <div>
+              <label class="form-label">Payment Method</label>
+              <select id="evqp-method" class="form-select">
+                <option value="RAZORPAY">Razorpay (UPI / Card / NetBanking / Wallet)</option>
+                <option value="UPI">Manual UPI / Instant Transfer Record</option>
+                <option value="NETBANKING">NEFT / RTGS / NetBanking</option>
+                <option value="BANK_TRANSFER">Corporate Bank Transfer</option>
+              </select>
+            </div>
+          </div>
+          <div id="evqp-rzp-hint" style="font-size:0.78rem; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:9px; padding:8px 10px;">
+            Razorpay Checkout processes payment securely and automatically accepts the Event Coordination request upon verification.
+          </div>
+          <div>
+            <label class="form-label">Payment Note (visible to Event Manager)</label>
+            <input type="text" id="evqp-note" class="form-control" value="Advance payment sent by Casting Studio">
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+            <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeArtistModal()">Cancel</button>
+            <button type="submit" id="evqp-submit-btn" class="btn btn-primary btn-sm">Pay via Razorpay &amp; Accept</button>
+          </div>
+        </form>
+      `;
+      document.getElementById('artist-modal').classList.add('open');
+
+      const amtInput = document.getElementById('evqp-amount');
+      const methodSelect = document.getElementById('evqp-method');
+      const submitBtn = document.getElementById('evqp-submit-btn');
+      const rzpHint = document.getElementById('evqp-rzp-hint');
+      const syncBtn = () => {
+        const payAmt = Number(amtInput?.value || 0);
+        const method = methodSelect?.value || 'RAZORPAY';
+        if (rzpHint) rzpHint.style.display = (method === 'RAZORPAY' && payAmt > 0) ? 'block' : 'none';
+        if (submitBtn) {
+          submitBtn.textContent = method === 'RAZORPAY'
+            ? `Pay ${money(payAmt)} via Razorpay →`
+            : `Confirm & Record ${money(payAmt)}`;
+        }
+      };
+      syncBtn();
+      amtInput?.addEventListener('input', syncBtn);
+      methodSelect?.addEventListener('change', syncBtn);
+      document.querySelectorAll('.evqp-preset').forEach(pBtn => pBtn.addEventListener('click', () => {
+        amtInput.value = pBtn.dataset.val;
+        syncBtn();
+      }));
+
+      const commitAdvancePayment = async ({ payAmt, method, note, razorpayPaymentId = '', razorpayOrderId = '' }) => {
+        await EW.api(`/api/dashboard/event-coordination/requests/${r.id}/pay-advance`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            advancePaidAmount: payAmt,
+            paymentMethod: method,
+            razorpayPaymentId,
+            razorpayOrderId,
+            note
+          })
+        });
+        closeArtistModal();
+        EW.toast(isInitialAdvance
+          ? `Advance ${money(payAmt)} paid! Coordination request is now ACCEPTED.`
+          : `Payment ${money(payAmt)} recorded!`);
+        await renderEventCoordination();
+      };
+
+      document.getElementById('ev-quote-pay-form')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const payAmt = Number(amtInput?.value || 0);
+        const method = methodSelect?.value || 'RAZORPAY';
+        const note = document.getElementById('evqp-note').value.trim();
+        if (payAmt > 0 && method === 'RAZORPAY') {
+          launchRazorpayCheckout({
+            amountInr: payAmt,
+            description: `${r.requestCode} — ${mgrName}`.slice(0, 200),
+            receipt: r.requestCode || `PCR-${r.id}`,
+            metadata: {
+              moduleType: 'EVENT_COORDINATION_PAYMENT',
+              referenceId: String(r.id),
+              requestCode: String(r.requestCode || '')
+            },
+            buttonEl: submitBtn,
+            onVerified: async (verifyRes) => {
+              await commitAdvancePayment({
+                payAmt,
+                method: 'RAZORPAY',
+                note,
+                razorpayPaymentId: verifyRes?.paymentId || '',
+                razorpayOrderId: verifyRes?.orderId || ''
+              });
+            }
+          });
+          return;
+        }
+        try {
+          await commitAdvancePayment({ payAmt, method, note });
+        } catch (err) {
+          EW.toast(err.message, 'error');
+        }
+      });
+    };
+
+    document.querySelectorAll('.ev-pay-btn').forEach(b => b.addEventListener('click', () => {
+      const r = requests.find(x => Number(x.id) === Number(b.dataset.id));
+      openEventQuotePayModal(r);
+    }));
   }
 
   // ==================== 11. VENDOR COORDINATION & VENUES ====================
@@ -1384,7 +1645,7 @@
             ${venueEnquiries.map(e => `
               <div style="padding:10px; border:1px solid var(--border-light); border-radius:10px; margin-bottom:6px; font-size:0.84rem;">
                 <strong>${esc(e.enquiryCode)} — ${esc(e.venueName)}</strong> <span class="badge ${EW_OPS.opBadge(e.status)}">${esc(e.status)}</span>
-                <div style="color:var(--text-muted);">${esc(e.eventName || '')} · Date: ${esc(e.eventDate)}${e.eventEndDate ? ` → ${esc(e.eventEndDate)}` : ''}</div>
+                <div style="color:var(--text-muted);">${esc(e.eventName || '')} · Date: ${esc(e.dateRangesSummary || (e.eventDate + (e.eventEndDate ? ` → ${e.eventEndDate}` : '')))}</div>
                 ${e.meetingScheduledAt || e.meetingLinkOrPlace ? `<div style="font-size:0.78rem; margin-top:2px;">${e.meetingScheduledAt ? `📅 Recce: ${esc(e.meetingScheduledAt.replace('T', ' ').slice(0, 16))} ` : ''}${e.meetingLinkOrPlace ? `🔗 ${linkifyIfUrl(e.meetingLinkOrPlace)}` : ''}</div>` : ''}
               </div>`).join('') || '<p style="color:var(--text-muted);">No venue enquiries yet.</p>'}
           </div>
@@ -1493,16 +1754,35 @@
             <label class="form-label">Schedule &amp; Space Requirements *</label>
             <textarea name="message" class="form-textarea" required placeholder="Mention shift timing, green rooms, generator/parking access, or set construction needs..."></textarea>
           </div>
+          <div id="vv-enq-calendar-box"></div>
           <div style="display:flex; justify-content:flex-end; gap:8px;">
             <button type="button" onclick="closeArtistModal()" class="btn btn-outline-dark btn-sm">Cancel</button>
             <button type="submit" class="btn btn-primary">Send Venue Request →</button>
           </div>
         </form>`;
       document.getElementById('artist-modal').classList.add('open');
+      let vvCalInstance = null;
+      if (window.EWAvailabilityCalendar) {
+        vvCalInstance = window.EWAvailabilityCalendar.mount(document.getElementById('vv-enq-calendar-box'), {
+          title: `Venue Availability Calendar — ${v.venueName}`,
+          subtitle: 'Green = Available (1st click Start, 2nd click End) · Red = Booked / Blocked',
+          startInput: document.querySelector('#vv-enq-form input[name="eventDate"]'),
+          endInput: document.querySelector('#vv-enq-form input[name="eventEndDate"]'),
+          fetchMonthAvailability: (startIso, endIso) =>
+            EW.api(`/api/public/venues/${v.id}/availability?start=${startIso}&end=${endIso}`),
+          onBlockedClick: (iso) => EW.toast(`${iso} is already booked/blocked for ${v.venueName}.`, 'error')
+        });
+      }
       document.getElementById('vv-enq-form').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const payload = Object.fromEntries(new FormData(ev.target).entries());
         payload.requirementsNote = payload.message;
+        const vvRanges = vvCalInstance?.getRanges ? vvCalInstance.getRanges() : [];
+        if (vvRanges.length) {
+          payload.dateRanges = vvRanges;
+          payload.eventDate = vvRanges.map(r => r.startDate).sort()[0];
+          payload.eventEndDate = vvRanges.map(r => r.endDate).sort().slice(-1)[0];
+        }
         try {
           await EW.api(`/api/dashboard/vendor-coordination/venues/${v.id}/enquiries`, {
             method: 'POST',
@@ -1551,35 +1831,7 @@
     };
     bindVenueEnq();
 
-    const launchVendorRazorpayPayment = ({ amountInr, description, receipt, metadata, buttonEl, onVerified }) => {
-      if (!window.EWRazorpay || typeof window.EWRazorpay.checkout !== 'function') {
-        EW.toast('Razorpay checkout script is not loaded. Refresh the page and try again.', 'error');
-        return;
-      }
-      window.EWRazorpay.checkout({
-        amount: amountInr,
-        currency: 'INR',
-        description: description || 'Entertainment World Vendor Payment',
-        receipt: String(receipt || 'EW-VENDOR').slice(0, 40),
-        showMethodPicker: false,
-        metadata: metadata || {},
-        buttonEl,
-        loadingText: 'Opening Razorpay...',
-        onSuccess: async (verifyRes) => {
-          try {
-            await onVerified(verifyRes);
-          } catch (err) {
-            EW.toast(err?.message || 'Payment verified on Razorpay, but updating booking failed.', 'error');
-          }
-        },
-        onFailure: (err) => {
-          EW.toast(err?.message || 'Razorpay payment failed.', 'error');
-        },
-        onDismiss: () => {
-          EW.toast('Razorpay checkout closed. Booking remains unchanged.', 'info');
-        }
-      });
-    };
+    const launchVendorRazorpayPayment = launchRazorpayCheckout;
 
     const openQuotationConfirmPayModal = ({ isVenue = false, q }) => {
       if (!q) return;
@@ -1815,16 +2067,36 @@
             <label class="form-label">Detailed Gear / Crew Requirements *</label>
             <textarea name="requirements" class="form-textarea" required placeholder="Specify camera/lighting gear, crew size, transport vehicles, or setup shift..."></textarea>
           </div>
+          <div id="vc-enq-calendar-box"></div>
           <div style="display:flex; justify-content:flex-end; gap:8px;">
             <button type="button" onclick="closeArtistModal()" class="btn btn-outline-dark btn-sm">Cancel</button>
             <button type="submit" class="btn btn-primary">Send Request to Vendor →</button>
           </div>
         </form>`;
       document.getElementById('artist-modal').classList.add('open');
+      const calVid = targetVendor?.vendorId || presetService?.vendorId;
+      let vcCalInstance = null;
+      if (calVid && window.EWAvailabilityCalendar) {
+        vcCalInstance = window.EWAvailabilityCalendar.mount(document.getElementById('vc-enq-calendar-box'), {
+          title: `Vendor Availability Calendar — ${targetVendor?.businessName || 'Vendor'}`,
+          subtitle: 'Green = Available (1st click Start, 2nd click End) · Red = Booked / Blocked',
+          startInput: document.querySelector('#vc-enq-form input[name="eventDate"]'),
+          endInput: document.querySelector('#vc-enq-form input[name="endDate"]'),
+          fetchMonthAvailability: (startIso, endIso) =>
+            EW.api(`/api/dashboard/vendor-coordination/vendors/${calVid}/availability?start=${startIso}&end=${endIso}`),
+          onBlockedClick: (iso) => EW.toast(`${iso} is already booked/blocked for this vendor.`, 'error')
+        });
+      }
       document.getElementById('vc-enq-form').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const payload = Object.fromEntries(new FormData(ev.target).entries());
         if (hasSvcs) payload.requireServiceSelection = true;
+        const vcRanges = vcCalInstance?.getRanges ? vcCalInstance.getRanges() : [];
+        if (vcRanges.length) {
+          payload.dateRanges = vcRanges;
+          payload.eventDate = vcRanges.map(r => r.startDate).sort()[0];
+          payload.endDate = vcRanges.map(r => r.endDate).sort().slice(-1)[0];
+        }
         const vid = targetVendor?.vendorId || presetService?.vendorId;
         try {
           await EW.api(`/api/dashboard/vendor-coordination/enquiries/${vid}`, {

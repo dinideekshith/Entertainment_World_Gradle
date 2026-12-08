@@ -56,6 +56,9 @@ public class VenueEnquiry {
 
     private LocalDate eventEndDate;
 
+    @Column(columnDefinition = "TEXT")
+    private String dateRangesJson;
+
     private LocalDateTime meetingScheduledAt;
 
     @Column(length = 500)
@@ -108,6 +111,8 @@ public class VenueEnquiry {
     public void setEventDate(LocalDate eventDate) { this.eventDate = eventDate; }
     public LocalDate getEventEndDate() { return eventEndDate; }
     public void setEventEndDate(LocalDate eventEndDate) { this.eventEndDate = eventEndDate; }
+    public String getDateRangesJson() { return dateRangesJson; }
+    public void setDateRangesJson(String dateRangesJson) { this.dateRangesJson = dateRangesJson; }
     public LocalDateTime getMeetingScheduledAt() { return meetingScheduledAt; }
     public void setMeetingScheduledAt(LocalDateTime meetingScheduledAt) { this.meetingScheduledAt = meetingScheduledAt; }
     public String getMeetingLinkOrPlace() { return meetingLinkOrPlace; }

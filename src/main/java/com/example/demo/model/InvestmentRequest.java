@@ -2,6 +2,7 @@ package com.example.demo.model;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -37,8 +38,8 @@ public class InvestmentRequest {
     @Column(length = 3000)
     private String pitchMessage;
 
-    @Column(nullable = false, length = 32)
-    private String status = "PENDING"; // PENDING, MORE_INFO_REQUESTED, ACCEPTED, DECLINED
+    @Column(nullable = false, length = 40)
+    private String status = "PENDING"; // REQUEST_SENT, VIEWED, NDA_SIGNED, DEAL_ROOM_UNLOCKED, MEETING_SCHEDULED, TERM_SHEET_ISSUED, TERM_SHEET_ACCEPTED, PAYMENT_SUBMITTED, PAYMENT_CONFIRMED, SHARES_ALLOTTED, WITHDRAWN, REFUNDED, REJECTED, plus legacy PENDING/MORE_INFO_REQUESTED/ACCEPTED/DECLINED
 
     @Column(nullable = false, length = 24)
     private String priorityLevel = "NORMAL"; // NORMAL, HIGH (PRO), VIP (ENTERPRISE)
@@ -48,6 +49,18 @@ public class InvestmentRequest {
 
     @Column(length = 1500)
     private String investorResponseNote;
+
+    @Column(name = "pas4_offer_letter_url", length = 500)
+    private String pas4OfferLetterUrl;
+
+    @Column(name = "allotment_deadline_date")
+    private LocalDate allotmentDeadlineDate;
+
+    @Column(name = "pas3_filing_url", length = 500)
+    private String pas3FilingUrl;
+
+    @Column(name = "share_certificate_url", length = 500)
+    private String shareCertificateUrl;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -77,6 +90,14 @@ public class InvestmentRequest {
     public void setDirection(String direction) { this.direction = direction; }
     public String getInvestorResponseNote() { return investorResponseNote; }
     public void setInvestorResponseNote(String investorResponseNote) { this.investorResponseNote = investorResponseNote; }
+    public String getPas4OfferLetterUrl() { return pas4OfferLetterUrl; }
+    public void setPas4OfferLetterUrl(String pas4OfferLetterUrl) { this.pas4OfferLetterUrl = pas4OfferLetterUrl; }
+    public LocalDate getAllotmentDeadlineDate() { return allotmentDeadlineDate; }
+    public void setAllotmentDeadlineDate(LocalDate allotmentDeadlineDate) { this.allotmentDeadlineDate = allotmentDeadlineDate; }
+    public String getPas3FilingUrl() { return pas3FilingUrl; }
+    public void setPas3FilingUrl(String pas3FilingUrl) { this.pas3FilingUrl = pas3FilingUrl; }
+    public String getShareCertificateUrl() { return shareCertificateUrl; }
+    public void setShareCertificateUrl(String shareCertificateUrl) { this.shareCertificateUrl = shareCertificateUrl; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

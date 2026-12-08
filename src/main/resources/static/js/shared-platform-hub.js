@@ -42,25 +42,25 @@
         drawer.id = 'ew-shared-hub-drawer';
         drawer.hidden = true;
         drawer.dataset.hubState = 'CLOSED';
-        drawer.style.cssText = 'position:fixed;bottom:72px;right:20px;z-index:9991;width:min(460px,calc(100vw - 24px));max-height:78vh;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 44px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
+        drawer.style.cssText = 'position:fixed;bottom:72px;right:20px;z-index:9991;width:min(460px,calc(100vw - 24px));max-height:min(76vh,calc(100vh - 156px));background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 44px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
         drawer.innerHTML = `
-            <div style="padding:12px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;">
-                <div>
+            <div style="flex-shrink:0;padding:12px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+                <div style="min-width:0;">
                     <strong style="font-size:14px;">Entertainment World Hub</strong>
-                    <div id="ew-hub-user" style="font-size:11px;color:#cbd5e1;"></div>
+                    <div id="ew-hub-user" style="font-size:11px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
                 </div>
-                <div style="display:flex;align-items:center;gap:6px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                     <button type="button" id="ew-hub-minimize" title="Minimize" aria-label="Minimize Hub" style="background:rgba(255,255,255,0.12);border:none;color:#fff;width:28px;height:28px;border-radius:8px;font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center;">&#8722;</button>
                     <button type="button" id="ew-hub-close" title="Close" aria-label="Close Hub" style="background:rgba(255,255,255,0.12);border:none;color:#fff;width:28px;height:28px;border-radius:8px;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;">&times;</button>
                 </div>
             </div>
-            <div style="display:flex;gap:4px;padding:8px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;">
-                <button type="button" class="ew-hub-tab" data-tab="notifications" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Notifications</button>
-                <button type="button" class="ew-hub-tab" data-tab="support" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Support</button>
-                <button type="button" class="ew-hub-tab" data-tab="referral" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Referral</button>
+            <div style="flex-shrink:0;display:flex;align-items:center;gap:6px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;">
+                <button type="button" class="ew-hub-tab" data-tab="notifications" style="padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;line-height:1.2;flex-shrink:0;">Notifications</button>
+                <button type="button" class="ew-hub-tab" data-tab="support" style="padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;line-height:1.2;flex-shrink:0;">Support</button>
+                <button type="button" class="ew-hub-tab" data-tab="referral" style="padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;line-height:1.2;flex-shrink:0;">Referral</button>
             </div>
-            <div id="ew-hub-status" style="display:none;padding:8px 14px;font-size:12px;font-weight:600;"></div>
-            <div id="ew-hub-body" style="padding:14px;overflow-y:auto;flex:1;font-size:13px;"></div>
+            <div id="ew-hub-status" style="flex-shrink:0;display:none;padding:8px 14px;font-size:12px;font-weight:600;"></div>
+            <div id="ew-hub-body" style="padding:14px;overflow-y:auto;flex:1 1 auto;min-height:0;font-size:13px;"></div>
         `;
         document.body.appendChild(drawer);
 
@@ -69,6 +69,7 @@
             hubState = nextState;
             drawer.dataset.hubState = nextState;
             if (nextState === 'OPEN') {
+                document.querySelectorAll('.notif-panel.open').forEach(p => p.classList.remove('open'));
                 drawer.hidden = false;
                 drawer.style.display = 'flex';
                 if (prevState !== 'MINIMIZED' || !hasLoadedInitialTab) {
@@ -111,7 +112,8 @@
                 if (tab) activeTab = tab;
                 hasLoadedInitialTab = true;
                 await setHubState('OPEN');
-            }
+            },
+            minimize: () => setHubState('MINIMIZED')
         };
     }
 

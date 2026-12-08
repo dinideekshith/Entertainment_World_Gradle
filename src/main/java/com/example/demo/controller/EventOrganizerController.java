@@ -392,6 +392,17 @@ public class EventOrganizerController {
         return categoryVendorService.searchServiceVendorsForOrganizer(category, city, maxPrice, q);
     }
 
+    @GetMapping("/organizer/service-vendors/{vendorId}/availability")
+    public List<Map<String, Object>> serviceVendorAvailability(
+            @PathVariable Long vendorId,
+            @RequestParam(required = false) java.time.LocalDate start,
+            @RequestParam(required = false) java.time.LocalDate end,
+            HttpServletRequest request
+    ) {
+        sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return categoryVendorService.getVendorAvailabilityForPublic(vendorId, start, end);
+    }
+
     @PostMapping("/organizer/service-vendors/{vendorId}/enquiries")
     public ResponseEntity<Map<String, Object>> sendServiceVendorEnquiry(
             @PathVariable Long vendorId,
@@ -609,6 +620,16 @@ public class EventOrganizerController {
     ) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
         return castingCoordinationService.respondEventRequestAsOrganizer(org, id, body);
+    }
+
+    @PostMapping("/organizer/casting-requests/{id}/quote")
+    public Map<String, Object> sendCastingRequestQuote(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return castingCoordinationService.sendEventQuoteAsOrganizer(org, id, body);
     }
 
     @PostMapping("/organizer/casting-requests/{id}/cancel")

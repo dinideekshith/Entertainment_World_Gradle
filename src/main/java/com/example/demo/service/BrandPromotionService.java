@@ -98,8 +98,8 @@ public class BrandPromotionService {
 
         for (TalentProfile tp : talentRepo.findAll()) {
             String emailKey = normalizeEmail(tp.getAccountEmail());
-            if (!emailKey.isEmpty() && seenEmails.contains(emailKey)) continue;
-            if (!emailKey.isEmpty()) seenEmails.add(emailKey);
+            if (emailKey.isEmpty() || seenEmails.contains(emailKey)) continue;
+            seenEmails.add(emailKey);
             long followers = tp.getFollowerCount() != null ? tp.getFollowerCount() : 12000L;
             boolean isInf = tp.getCategory() != null && tp.getCategory().toLowerCase(Locale.ROOT).contains("influencer");
             Map<String, Object> m = new LinkedHashMap<>();

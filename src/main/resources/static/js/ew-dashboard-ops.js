@@ -98,10 +98,10 @@ window.EW_OPS = (() => {
         ${list.length ? `
           <div style="display:grid; gap:14px;">
             ${list.map(a => `
-              <div class="card" style="padding:18px 20px; display:grid; grid-template-columns:1.6fr 1fr auto; gap:16px; align-items:center;">
-                <div style="display:flex; gap:14px; align-items:center;">
-                  <img src="${EW.esc(a.artistAvatar)}" style="width:62px; height:62px; border-radius:14px; object-fit:cover;">
-                  <div>
+              <div class="card" style="padding:18px 20px; display:grid; grid-template-columns:minmax(0,1.6fr) minmax(130px,0.8fr) auto; gap:16px; align-items:center;">
+                <div style="display:flex; gap:14px; align-items:center; min-width:0;">
+                  <img src="${EW.esc(a.artistAvatar)}" style="width:62px; height:62px; border-radius:14px; object-fit:cover; flex-shrink:0;">
+                  <div style="min-width:0;">
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
                       <strong style="font-size:1rem;">${EW.esc(a.artistName)}</strong>
                       <span class="badge badge-neutral" style="background:${a.professionalType === 'INFLUENCER' ? '#EDE9FE' : '#F1F5F9'}; color:${a.professionalType === 'INFLUENCER' ? '#6D28D9' : '#334155'};">${a.professionalType === 'INFLUENCER' ? 'Influencer' : 'Actor'}</span>
@@ -114,7 +114,7 @@ window.EW_OPS = (() => {
                     <div style="font-size:0.84rem; color:var(--text-muted);">
                       Project: <strong style="color:var(--text-dark);">${EW.esc(a.projectTitle)}</strong> · Role: <strong>${EW.esc(a.roleName || 'Candidate')}</strong>
                     </div>
-                    <div style="font-size:0.82rem; color:var(--text-body); margin-top:4px;">
+                    <div style="font-size:0.82rem; color:var(--text-body); margin-top:4px; overflow-wrap:anywhere; word-break:break-word;">
                       📅 <strong>${EW.esc(a.auditionDate)}</strong> at <strong>${EW.esc(a.auditionTime)}</strong> · 📍 ${EW.esc(a.locationOrLink || '—')}
                     </div>
                     ${a.rescheduleRequestedDate || a.rescheduleReason ? `<div style="font-size:0.78rem; color:#B45309; background:#FEF3C7; padding:4px 8px; border-radius:8px; margin-top:4px; display:inline-block;">🔄 Reschedule Requested: <strong>${EW.esc(a.rescheduleRequestedDate || '')} ${EW.esc(a.rescheduleRequestedTime || '')}</strong> ${a.rescheduleReason ? '— ' + EW.esc(a.rescheduleReason) : ''}</div>` : ''}
@@ -202,12 +202,36 @@ window.EW_OPS = (() => {
             <label class="form-label">Audition Invitation Message</label>
             <textarea name="invitationMessage" class="form-textarea" placeholder="Please prepare Scene 2 monologue and arrive 15 mins early..."></textarea>
           </div>
+          <div id="ops-aud-calendar-box" style="grid-column:span 2;"></div>
           <div style="grid-column:span 2; display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
             <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeArtistModal()">Cancel</button>
             <button type="submit" class="btn btn-primary">Schedule &amp; Send Invitation</button>
           </div>
         </form>`;
       document.getElementById('artist-modal').classList.add('open');
+
+      const audArtistSelect = document.querySelector('#ops-audition-form select[name="artistId"]');
+      const audDateInput = document.querySelector('#ops-audition-form input[name="auditionDate"]');
+      const audCalBox = document.getElementById('ops-aud-calendar-box');
+      let audCalInstance = null;
+      const mountOrRefreshArtistSchedule = () => {
+        if (!audCalBox || !window.EWAvailabilityCalendar || !audArtistSelect?.value) return;
+        const selectedArtist = artists.find(a => String(a.id) === String(audArtistSelect.value));
+        const artistLabel = selectedArtist ? `${selectedArtist.fullName} (${selectedArtist.category || 'Artist'})` : 'Artist';
+        const calOpts = {
+          singleDate: true,
+          title: `Schedule Calendar — ${artistLabel}`,
+          subtitle: 'Green = Available (click to select Audition / Meeting Date) · Red = Booked / Blocked',
+          startInput: audDateInput,
+          fetchMonthAvailability: (startIso, endIso) =>
+            EW.api(`/api/dashboard/ops/artists/${audArtistSelect.value}/availability?start=${startIso}&end=${endIso}`),
+          onBlockedClick: (iso) => EW.toast(`${iso} is booked or blocked on ${artistLabel}'s schedule. Choose a green date.`, 'error')
+        };
+        if (audCalInstance) audCalInstance.refresh(calOpts);
+        else audCalInstance = window.EWAvailabilityCalendar.mount(audCalBox, calOpts);
+      };
+      mountOrRefreshArtistSchedule();
+      audArtistSelect?.addEventListener('change', mountOrRefreshArtistSchedule);
 
       document.getElementById('ops-audition-form').addEventListener('submit', async (ev) => {
         ev.preventDefault();
@@ -921,6 +945,27 @@ window.EW_OPS = (() => {
   }
 
   // ==================== 9. TEAM MANAGEMENT ====================
+  const TEAM_PERMISSIONS = [
+    { code: 'VIEW_APPLICATIONS', label: 'VIEW APPLICATIONS' },
+    { code: 'SHORTLIST_ARTISTS', label: 'SHORTLIST ARTISTS' },
+    { code: 'SCHEDULE_AUDITIONS', label: 'SCHEDULE AUDITIONS' },
+    { code: 'MANAGE_PROJECTS', label: 'MANAGE PROJECTS' },
+    { code: 'VERIFY_ACTORS', label: 'VERIFY ACTORS' },
+    { code: 'MANAGE_CONTRACTS', label: 'MANAGE CONTRACTS' },
+    { code: 'VENDOR_MODULE', label: 'VENDOR MODULE' },
+    { code: 'EVENT_MODULE', label: 'EVENT MODULE' },
+    { code: 'INVESTOR_MODULE', label: 'INVESTOR MODULE' }
+  ];
+
+  function renderTeamPermissionCheckboxes(cssClass, selectedSet) {
+    return TEAM_PERMISSIONS.map(({ code, label }) => {
+      const checked = selectedSet
+        ? selectedSet.has(code)
+        : (code === 'VIEW_APPLICATIONS' || code === 'SHORTLIST_ARTISTS');
+      return `<label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="${cssClass}" value="${code}" ${checked ? 'checked' : ''}> ${label}</label>`;
+    }).join('');
+  }
+
   async function renderTeam() {
     showLoading('Loading casting team members...');
     try {
@@ -984,10 +1029,7 @@ window.EW_OPS = (() => {
               <div>
                 <label class="form-label">Permissions</label>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:0.78rem;">
-                  ${['VIEW_APPLICATIONS', 'SHORTLIST_ARTISTS', 'SCHEDULE_AUDITIONS', 'MANAGE_PROJECTS', 'VERIFY_ACTORS', 'MANAGE_CONTRACTS'].map(perm => `
-                    <label style="display:flex; align-items:center; gap:6px;">
-                      <input type="checkbox" class="tm-perm-cb" value="${perm}" ${perm.startsWith('VIEW') || perm.startsWith('SHORTLIST') ? 'checked' : ''}> ${perm.replace('_', ' ')}
-                    </label>`).join('')}
+                  ${renderTeamPermissionCheckboxes('tm-perm-cb', null)}
                 </div>
               </div>
               <button type="submit" class="btn btn-primary" style="margin-top:6px;">Add Team Member</button>
@@ -1106,10 +1148,7 @@ window.EW_OPS = (() => {
         <div>
           <label class="form-label">Permissions</label>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:0.8rem;">
-            ${['VIEW_APPLICATIONS', 'SHORTLIST_ARTISTS', 'SCHEDULE_AUDITIONS', 'MANAGE_PROJECTS', 'VERIFY_ACTORS', 'MANAGE_CONTRACTS'].map(perm => `
-              <label style="display:flex; align-items:center; gap:6px;">
-                <input type="checkbox" class="tme-perm-cb" value="${perm}" ${permSet.has(perm) ? 'checked' : ''}> ${perm.replace('_', ' ')}
-              </label>`).join('')}
+            ${renderTeamPermissionCheckboxes('tme-perm-cb', permSet)}
           </div>
         </div>
         <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -1312,7 +1351,7 @@ window.EW_OPS = (() => {
                   </div>
                   <div>
                     <label class="form-label">Amount (₹) *</label>
-                    <input type="number" name="amountInr" class="form-control" required value="15000">
+                    <input type="number" name="amountInr" class="form-control" min="1" step="0.01" required value="15000">
                   </div>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -1326,6 +1365,7 @@ window.EW_OPS = (() => {
                   <div>
                     <label class="form-label">Status</label>
                     <select name="paymentStatus" class="form-select">
+                      <option value="PAY_NOW">Pay Now via Razorpay</option>
                       <option value="PENDING">PENDING</option>
                       <option value="PAID">PAID</option>
                       <option value="REIMBURSED">REIMBURSED</option>
@@ -1335,10 +1375,14 @@ window.EW_OPS = (() => {
                 <div>
                   <label class="form-label">Payment Method</label>
                   <select name="paymentMethod" class="form-select">
-                    <option>UPI</option><option>NEFT</option><option>Bank Transfer</option><option>Card</option>
+                    <option value="RAZORPAY">Razorpay Online</option>
+                    <option value="UPI">UPI</option>
+                    <option value="NEFT">NEFT / IMPS</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Card">Card</option>
                   </select>
                 </div>
-                <button type="submit" class="btn btn-primary">Record Expense</button>
+                <button type="submit" class="btn btn-primary">Pay via Razorpay →</button>
               </form>
             </div>
             <div class="card" style="padding:20px; overflow-x:auto;">
@@ -1381,16 +1425,13 @@ window.EW_OPS = (() => {
       }
       const expForm = document.getElementById('ops-expense-form');
       if (expForm) {
+        bindExpenseRazorpaySync(expForm, 'Record Expense', true);
         expForm.addEventListener('submit', async (ev) => {
           ev.preventDefault();
           try {
             const fd = new FormData(ev.target);
-            await EW.api('/api/dashboard/ops/expenses', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(Object.fromEntries(fd.entries()))
-            });
-            EW.toast('Expense recorded!');
+            const ok = await submitExpenseWithOptionalRazorpay(Object.fromEntries(fd.entries()));
+            if (!ok) return;
             renderContractsAndExpenses();
           } catch (err) { EW.toast(err.message, 'error'); }
         });
@@ -1423,30 +1464,118 @@ window.EW_OPS = (() => {
       renderContractsAndExpenses();
     } catch (err) { EW.toast(err.message, 'error'); }
   }
+  function bindExpenseRazorpaySync(formEl, defaultSubmitLabel, allowReimbursed = false) {
+    if (!formEl) return;
+    const methodSel = formEl.querySelector('[name="paymentMethod"]');
+    const statusSel = formEl.querySelector('[name="paymentStatus"]');
+    const submitBtn = formEl.querySelector('button[type="submit"]');
+    if (!methodSel || !statusSel) return;
+
+    const sync = () => {
+      const isRzp = String(methodSel.value || '').toUpperCase() === 'RAZORPAY';
+      const prevVal = statusSel.value;
+      if (isRzp) {
+        statusSel.innerHTML = `
+          <option value="PAY_NOW">Pay Now via Razorpay Checkout</option>
+          <option value="PENDING">Pending (Pay via Razorpay later)</option>`;
+        statusSel.value = prevVal === 'PENDING' ? 'PENDING' : 'PAY_NOW';
+      } else {
+        statusSel.innerHTML = `
+          <option value="PAID">Mark Paid (Offline Transfer)</option>
+          <option value="PENDING">Pending (Pay via Razorpay later)</option>
+          ${allowReimbursed ? '<option value="REIMBURSED">Reimbursed</option>' : ''}`;
+        if (['PAID', 'PENDING', 'REIMBURSED'].includes(prevVal) && !(prevVal === 'REIMBURSED' && !allowReimbursed)) {
+          statusSel.value = prevVal;
+        } else {
+          statusSel.value = allowReimbursed ? 'PENDING' : 'PAID';
+        }
+      }
+      if (submitBtn) {
+        submitBtn.textContent = (isRzp && statusSel.value === 'PAY_NOW')
+          ? 'Pay via Razorpay →'
+          : defaultSubmitLabel;
+      }
+    };
+
+    methodSel.addEventListener('change', sync);
+    statusSel.addEventListener('change', () => {
+      if (submitBtn) {
+        const isRzp = String(methodSel.value || '').toUpperCase() === 'RAZORPAY';
+        submitBtn.textContent = (isRzp && statusSel.value === 'PAY_NOW')
+          ? 'Pay via Razorpay →'
+          : defaultSubmitLabel;
+      }
+    });
+    sync();
+  }
+
+  async function submitExpenseWithOptionalRazorpay(payload, { closeModal = false } = {}) {
+    const amountNum = Number(payload.amountInr || 0);
+    if (!Number.isFinite(amountNum) || amountNum < 1) {
+      EW.toast('Please enter a payment amount of at least ₹1.', 'error');
+      return false;
+    }
+    const isRazorpay = String(payload.paymentMethod || '').toUpperCase() === 'RAZORPAY';
+    const launchRazorpayNow = isRazorpay && String(payload.paymentStatus || '').toUpperCase() !== 'PENDING';
+    if (isRazorpay) {
+      // Never mark an online Razorpay payment PAID before Razorpay signature verification
+      payload.paymentStatus = 'PENDING';
+    }
+    const created = await EW.api('/api/dashboard/ops/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (closeModal && typeof closeArtistModal === 'function') {
+      closeArtistModal();
+    }
+    if (launchRazorpayNow && created && created.id) {
+      await payExpenseRazorpay(created.id, amountNum, payload.title, null);
+    } else {
+      EW.toast(isRazorpay
+        ? 'Pending payment saved — click Pay Now in the ledger to pay via Razorpay.'
+        : 'Actor payment entry recorded!');
+      if (window.refreshDashboardOverview) await window.refreshDashboardOverview();
+    }
+    return true;
+  }
+
   async function payExpenseRazorpay(id, amountInr, title, buttonEl) {
     try {
+      const amt = Number(amountInr || 0);
+      if (!Number.isFinite(amt) || amt < 1) {
+        EW.toast('Payment amount must be at least ₹1 to pay via Razorpay.', 'error');
+        return;
+      }
       if (!window.EWRazorpay) {
         throw new Error('Razorpay Checkout utility is not loaded.');
       }
+      const safeButtonEl = (buttonEl && buttonEl !== document.body && buttonEl !== document.documentElement && buttonEl.tagName !== 'BODY')
+        ? buttonEl
+        : null;
       await window.EWRazorpay.checkout({
-        amount: Number(amountInr || 0),
+        amount: amt,
         currency: 'INR',
         receipt: `cast_exp_${id}`,
         description: `Production Expense: ${title || 'Payout'}`,
-        buttonEl,
+        buttonEl: safeButtonEl,
         metadata: {
           moduleType: 'CASTING_EXPENSE',
           expenseId: id
         }
       });
       EW.toast('Expense paid & verified via Razorpay!');
+      if (window.refreshDashboardOverview) await window.refreshDashboardOverview();
       if (document.querySelector('.side-link.active')?.dataset?.sec === 'my-cast-actors') {
         await renderMyCastActorsHub();
       } else {
         renderContractsAndExpenses();
       }
     } catch (err) {
-      if (err && err.cancelled) return;
+      if (err && err.cancelled) {
+        EW.toast('Razorpay payment cancelled. Entry kept as PENDING — click Pay Now to retry.', 'info');
+        return;
+      }
       EW.toast(err.message, 'error');
     }
   }
@@ -1619,7 +1748,7 @@ window.EW_OPS = (() => {
         </div>
         <div>
           <label class="form-label">Amount (₹) *</label>
-          <input type="number" name="amountInr" class="form-control" required value="${defaultAmt}">
+          <input type="number" name="amountInr" class="form-control" min="1" step="0.01" required value="${defaultAmt}">
         </div>
         <div>
           <label class="form-label">Category</label>
@@ -1641,8 +1770,8 @@ window.EW_OPS = (() => {
         <div>
           <label class="form-label">Payment Status</label>
           <select name="paymentStatus" class="form-select">
-            <option value="PAID">Mark Paid</option>
-            <option value="PENDING">Pending (Pay via Razorpay next)</option>
+            <option value="PAY_NOW">Pay Now via Razorpay Checkout</option>
+            <option value="PENDING">Pending (Pay via Razorpay later)</option>
           </select>
         </div>
         <div style="grid-column:span 2;">
@@ -1651,29 +1780,22 @@ window.EW_OPS = (() => {
         </div>
         <div style="grid-column:span 2; display:flex; justify-content:flex-end; gap:10px;">
           <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeArtistModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Actor Payment →</button>
+          <button type="submit" class="btn btn-primary">Pay via Razorpay →</button>
         </div>
       </form>`;
     document.getElementById('artist-modal').classList.add('open');
 
-    document.getElementById('ops-actor-pay-form').addEventListener('submit', async (ev) => {
+    const actorPayForm = document.getElementById('ops-actor-pay-form');
+    bindExpenseRazorpaySync(actorPayForm, 'Save Actor Payment →', false);
+    actorPayForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {
         const fd = new FormData(ev.target);
         const payload = Object.fromEntries(fd.entries());
         payload.artistId = actor.artistId;
         if (actor.projectId) payload.projectId = actor.projectId;
-        const created = await EW.api('/api/dashboard/ops/expenses', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        closeArtistModal();
-        EW.toast('Actor payment entry recorded!');
-        if (payload.paymentStatus === 'PENDING' && payload.paymentMethod === 'RAZORPAY' && created && created.id) {
-          await payExpenseRazorpay(created.id, Number(payload.amountInr || 0), payload.title, document.body);
-        }
-        if (window.refreshDashboardOverview) await window.refreshDashboardOverview();
+        const ok = await submitExpenseWithOptionalRazorpay(payload, { closeModal: true });
+        if (!ok) return;
         renderMyCastActorsHub();
       } catch (err) { EW.toast(err.message, 'error'); }
     });

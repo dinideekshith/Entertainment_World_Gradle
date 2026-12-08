@@ -147,11 +147,15 @@
                 const meetTime = r.meetingScheduledAt ? String(r.meetingScheduledAt).replace('T', ' ').slice(0, 16) : '';
                 const docs = Array.isArray(r.sharedDocuments) ? r.sharedDocuments : [];
                 const st = String(r.status || '').toUpperCase();
-                const isActive = ['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(st);
+                const isActive = ['PENDING', 'QUOTED', 'ACCEPTED', 'IN_PROGRESS'].includes(st);
                 const deadlineMs = r.cancelDeadline ? Date.parse(r.cancelDeadline) : NaN;
                 const within12h = Number.isFinite(deadlineMs) ? (Date.now() <= deadlineMs) : (r.canCancel !== false);
                 const canCancel = isActive && (r.canCancel !== undefined ? Boolean(r.canCancel) && within12h : within12h);
                 const cancelDeadlineText = Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '';
+                const grandTotal = Number(r.grandTotal || 0);
+                const advAmt = Number(r.advanceAmount || 0);
+                const paidAmt = Number(r.paidAmount || 0);
+                const paySt = String(r.paymentStatus || 'PENDING').toUpperCase();
                 return `
                 <div class="panel-card" style="padding:14px; margin-bottom:10px; border:1px solid #e5e0d5;">
                     <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:flex-start;">
@@ -165,7 +169,7 @@
                                 ${(r.venueRequirements || r.requestDetails) ? `<div style="font-size:0.84rem; margin-top:5px;"><strong>Arrangement Requirements:</strong> ${esc(r.venueRequirements || r.requestDetails)}</div>` : ''}
                                 ${r.requirements ? `<div style="font-size:0.83rem; color:#475569; margin-top:3px;"><strong>Additional Notes:</strong> ${esc(r.requirements)}</div>` : ''}
                                 <div style="font-size:0.8rem; color:#666; margin-top:4px;">
-                                    ${(r.shootingStartDate || r.shootingDates) ? `📆 Shoot Dates: <strong>${esc(r.shootingDates || (r.shootingStartDate + (r.shootingEndDate ? ' → ' + r.shootingEndDate : '')))}</strong> · ` : ''}
+                                    ${(r.shootingDatesSummary || r.shootingStartDate || r.shootingDates) ? `📆 Shoot Dates: <strong>${esc(r.shootingDatesSummary || r.shootingDates || (r.shootingStartDate + (r.shootingEndDate ? ' → ' + r.shootingEndDate : '')))}</strong> · ` : ''}
                                     📍 Location: <strong>${esc(r.location || 'TBD')}</strong>
                                     ${r.locationType === 'EVENT_OWN_LOCATION' ? ' <span class="pill" style="background:#fef3c7;color:#92400e;">Your Event Own Location · Share Requested</span>' : (r.locationType === 'OUR_LAND' ? ' <span class="pill" style="background:#e0f2fe;color:#075985;">Our Land (Casting Decided)</span>' : '')}
                                 </div>
@@ -179,13 +183,20 @@
                                         <strong>📎 Shared Docs:</strong>
                                         ${docs.map((d, i) => `<a href="${esc(d)}" target="_blank" rel="noopener noreferrer" class="pill" style="text-decoration:none; color:#9f1239;">Document ${i + 1} ↗</a>`).join('')}
                                     </div>` : ''}
+                                ${grandTotal > 0 ? `
+                                    <div style="margin-top:8px; padding:9px 11px; border-radius:8px; background:${st === 'QUOTED' ? '#fff7ed' : '#f0fdf4'}; border:1px solid ${st === 'QUOTED' ? '#fed7aa' : '#bbf7d0'}; font-size:0.82rem;">
+                                        <div><strong>💰 Quote Sent:</strong> Total ₹${grandTotal.toLocaleString('en-IN')} · <strong>Advance Required:</strong> ₹${advAmt.toLocaleString('en-IN')} · <strong>Paid:</strong> ₹${paidAmt.toLocaleString('en-IN')} <span class="pill">${esc(paySt)}</span></div>
+                                        ${r.quoteValidUntil ? `<div style="margin-top:2px; color:#64748b;">Valid Until: ${esc(r.quoteValidUntil)}${r.razorpayPaymentId ? ` · Razorpay Ref: <code>${esc(r.razorpayPaymentId)}</code>` : ''}</div>` : ''}
+                                        ${st === 'QUOTED' ? `<div style="margin-top:3px; color:#b45309; font-weight:600;">⏳ Waiting for Casting Company to pay the advance — request will accept automatically once paid.</div>` : ''}
+                                        ${r.quoteNotes ? `<div style="margin-top:2px; color:#475569;">Terms: ${esc(r.quoteNotes)}</div>` : ''}
+                                    </div>` : ''}
                                 ${r.managerResponseNote ? `<div style="font-size:0.8rem; color:#0f766e; margin-top:4px;"><strong>Your Response Note:</strong> ${esc(r.managerResponseNote)}</div>` : ''}
                             </div>
                         </div>
                         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                             ${r.companyId ? `<button type="button" class="btn-sm btn-secondary org-cr-explore" data-company-id="${r.companyId}">🏢 Explore About Company</button>` : ''}
-                            ${r.status === 'PENDING' ? `
-                                <button type="button" class="btn-sm btn-primary org-cr-act" data-id="${r.id}" data-act="ACCEPTED">Accept</button>
+                            ${(st === 'PENDING' || st === 'QUOTED') ? `
+                                <button type="button" class="btn-sm btn-primary org-cr-quote" data-id="${r.id}">${st === 'QUOTED' ? 'Update Quote' : 'Send Quote'}</button>
                                 <button type="button" class="btn-sm btn-secondary org-cr-act" data-id="${r.id}" data-act="REJECTED">Reject</button>
                             ` : ''}
                             ${(st === 'ACCEPTED' || st === 'IN_PROGRESS') ? `
@@ -211,6 +222,105 @@
                 } catch (err) {
                     notify(err.message || 'Unable to load casting company profile.', 'error');
                 }
+            }));
+
+            reqBox.querySelectorAll('.org-cr-quote').forEach(b => b.addEventListener('click', () => {
+                const reqItem = reqs.find(x => String(x.id) === String(b.dataset.id));
+                if (!reqItem) return;
+                const defaultBase = Number(reqItem.quotedAmount || 25000);
+                const defaultTax = Number(reqItem.taxAmount || 0);
+                const defaultAdv = Number(reqItem.advanceAmount || Math.round(defaultBase * 0.25));
+                const defaultValid = reqItem.quoteValidUntil || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+                openModal(`Send Quote & Advance Terms — ${esc(reqItem.requestCode)}`, `
+                    <form id="org-cr-quote-form" style="display:grid; gap:12px;">
+                        <div style="padding:10px 12px; border-radius:10px; background:#faf8f5; border:1px solid #e7e2d9; font-size:0.84rem;">
+                            <div><strong>${esc(reqItem.projectTitle)}</strong> · From: <strong>${esc(reqItem.companyName || 'Casting Studio')}</strong></div>
+                            <div style="color:#64748b; margin-top:3px;">Once the Casting Company pays the advance amount, this request will be accepted automatically.</div>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                            <div class="field-group">
+                                <label>Quoted Amount (₹) *</label>
+                                <input type="number" id="ocrq-base" min="1" step="0.01" required value="${defaultBase}">
+                            </div>
+                            <div class="field-group">
+                                <label>Tax / GST (₹)</label>
+                                <input type="number" id="ocrq-tax" min="0" step="0.01" value="${defaultTax}">
+                            </div>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                            <div class="field-group">
+                                <label>Advance Payment Required (₹) *</label>
+                                <input type="number" id="ocrq-adv" min="1" step="0.01" required value="${defaultAdv}">
+                            </div>
+                            <div class="field-group">
+                                <label>Valid Until *</label>
+                                <input type="date" id="ocrq-valid" required value="${esc(defaultValid)}">
+                            </div>
+                        </div>
+                        <div id="ocrq-total-preview" style="font-size:0.86rem; font-weight:700; color:#9f1239; background:#fff1f2; border:1px solid #fecdd3; border-radius:8px; padding:8px 10px;">
+                            Grand Total: ₹${(defaultBase + defaultTax).toLocaleString('en-IN')} · Advance Required: ₹${defaultAdv.toLocaleString('en-IN')}
+                        </div>
+                        ${reqItem.locationType === 'EVENT_OWN_LOCATION' ? `
+                            <div class="field-group">
+                                <label>Event Location / Venue Address (Optional)</label>
+                                <input type="text" id="ocrq-loc" value="${esc(reqItem.location || '')}" placeholder="Share venue address for Casting Company">
+                            </div>` : ''}
+                        <div class="field-group">
+                            <label>Quote Notes / Advance Terms</label>
+                            <textarea id="ocrq-notes" rows="3" placeholder="Mention package inclusions, advance payment terms, balance schedule...">${esc(reqItem.quoteNotes || '')}</textarea>
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:8px;">
+                            <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('org-modal').hidden=true;">Cancel</button>
+                            <button type="submit" id="ocrq-submit-btn" class="btn-sm btn-primary">Send Quote to Casting Studio</button>
+                        </div>
+                    </form>
+                `);
+                const baseEl = document.getElementById('ocrq-base');
+                const taxEl = document.getElementById('ocrq-tax');
+                const advEl = document.getElementById('ocrq-adv');
+                const prevEl = document.getElementById('ocrq-total-preview');
+                const syncPreview = () => {
+                    const bVal = Number(baseEl?.value || 0);
+                    const tVal = Number(taxEl?.value || 0);
+                    const aVal = Number(advEl?.value || 0);
+                    const gt = Math.max(0, bVal + tVal);
+                    if (prevEl) {
+                        prevEl.textContent = `Grand Total: ₹${gt.toLocaleString('en-IN')} · Advance Required: ₹${aVal.toLocaleString('en-IN')}`;
+                    }
+                };
+                baseEl?.addEventListener('input', syncPreview);
+                taxEl?.addEventListener('input', syncPreview);
+                advEl?.addEventListener('input', syncPreview);
+
+                document.getElementById('org-cr-quote-form')?.addEventListener('submit', async (ev) => {
+                    ev.preventDefault();
+                    const btn = document.getElementById('ocrq-submit-btn');
+                    if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+                    try {
+                        const payload = {
+                            quotedAmount: Number(baseEl?.value || 0),
+                            taxAmount: Number(taxEl?.value || 0),
+                            advanceAmount: Number(advEl?.value || 0),
+                            validUntil: document.getElementById('ocrq-valid')?.value || '',
+                            notes: document.getElementById('ocrq-notes')?.value.trim() || ''
+                        };
+                        const locEl = document.getElementById('ocrq-loc');
+                        if (locEl && locEl.value.trim()) {
+                            payload.location = locEl.value.trim();
+                        }
+                        await api(`/api/organizer/casting-requests/${reqItem.id}/quote`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        document.getElementById('org-modal').hidden = true;
+                        notify('Quote & advance payment terms sent! Request will accept automatically once advance is paid.');
+                        loadCastingRequests();
+                    } catch (err) {
+                        if (btn) { btn.disabled = false; btn.textContent = 'Send Quote to Casting Studio'; }
+                        notify(err.message || 'Unable to send quote.', 'error');
+                    }
+                });
             }));
 
             reqBox.querySelectorAll('.org-cr-act').forEach(b => b.addEventListener('click', async () => {
@@ -1616,26 +1726,82 @@
                     <button type="button" class="btn-sm btn-secondary v-wish">Wishlist</button>
                 </div>
             `;
-            card.querySelector('.v-enq').addEventListener('click', async (evClick) => {
+            card.querySelector('.v-enq').addEventListener('click', (evClick) => {
                 const btn = evClick.currentTarget;
                 if (btn.disabled) return;
-                const ev = eventsCache[0];
-                const d = prompt(`Booking Date (YYYY-MM-DD) for ${v.venueName}:`, ev?.eventDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
-                if (!d) return;
-                btn.disabled = true;
-                btn.textContent = 'Sending...';
-                try {
-                    const res = await api(`/api/organizer/venues/${v.id}/enquiries`, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ eventId: ev?.id || null, eventName: ev?.eventName || 'Event', eventType: ev?.eventType || 'Wedding', eventDate: d, guestCount: ev?.expectedGuests || 300, budget: v.pricePerDay, message: 'Venue enquiry from Event Management Dashboard' })
+                const defEv = eventsCache[0];
+                const todayIso = new Date().toISOString().slice(0, 10);
+                const defDate = defEv?.eventDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+                const evOpts = eventsCache.map((ev) => `<option value="${ev.id}" data-date="${esc(ev.eventDate || '')}" data-guests="${ev.expectedGuests || 300}">${esc(ev.eventName)} (${esc(ev.eventDate || '')})</option>`).join('');
+                openModal(`Send Venue Enquiry — ${v.venueName}`, `
+                    <form id="org-ven-enq-form" class="form-grid">
+                        <div class="field-group"><label for="m-ven-ev">Select Event</label><select id="m-ven-ev">${evOpts || '<option value="">General Event</option>'}</select></div>
+                        <div class="field-group"><label for="m-ven-date">Booking Date *</label><input type="date" id="m-ven-date" min="${todayIso}" value="${esc(defDate)}" required></div>
+                        <div class="field-group"><label for="m-ven-end">End Date (Optional)</label><input type="date" id="m-ven-end" min="${todayIso}"></div>
+                        <div class="field-group"><label for="m-ven-guests">Expected Guests</label><input type="number" id="m-ven-guests" min="1" value="${defEv?.expectedGuests || 300}"></div>
+                        <div class="field-group" style="grid-column:1/-1;"><label for="m-ven-msg">Requirements / Notes *</label><textarea id="m-ven-msg" rows="2" required>Venue enquiry from Event Management Dashboard</textarea></div>
+                        <div id="org-ven-enq-calendar" style="grid-column:1/-1;"></div>
+                        <div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;">
+                            <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('org-modal').hidden=true;">Cancel</button>
+                            <button type="submit" class="btn-sm btn-primary">Send Venue Enquiry</button>
+                        </div>
+                    </form>
+                `);
+                const venStartEl = document.getElementById('m-ven-date');
+                const venEndEl = document.getElementById('m-ven-end');
+                document.getElementById('m-ven-ev')?.addEventListener('change', (selEv) => {
+                    const opt = selEv.target.selectedOptions?.[0];
+                    if (opt?.dataset?.date && venStartEl) {
+                        venStartEl.value = opt.dataset.date;
+                        venStartEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    if (opt?.dataset?.guests) {
+                        const gEl = document.getElementById('m-ven-guests');
+                        if (gEl) gEl.value = opt.dataset.guests;
+                    }
+                });
+                let venCalInstance = null;
+                if (window.EWAvailabilityCalendar) {
+                    venCalInstance = window.EWAvailabilityCalendar.mount(document.getElementById('org-ven-enq-calendar'), {
+                        title: `Venue Availability Calendar — ${v.venueName}`,
+                        subtitle: 'Green = Available (1st click Start, 2nd click End; + Add Date Range to extend) · Red = Booked',
+                        startInput: venStartEl,
+                        endInput: venEndEl,
+                        fetchMonthAvailability: (startIso, endIso) =>
+                            api(`/api/public/venues/${v.id}/availability?start=${startIso}&end=${endIso}`),
+                        onBlockedClick: (iso) => notify(`${iso} is already booked/blocked for ${v.venueName}. Choose a green date.`, 'error')
                     });
-                    notify(`Enquiry ${res.enquiryCode} sent to ${v.venueName}!`);
-                    loadVenuesWorkflow();
-                } catch (err) {
-                    btn.disabled = false;
-                    btn.textContent = 'Send Enquiry';
-                    notify(err.message, 'error');
                 }
+                document.getElementById('org-ven-enq-form').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const submitBtn = e.target.querySelector('button[type="submit"]');
+                    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending...'; }
+                    try {
+                        const evSel = document.getElementById('m-ven-ev');
+                        const selectedEv = eventsCache.find((x) => String(x.id) === String(evSel?.value));
+                        const venRanges = venCalInstance?.getRanges ? venCalInstance.getRanges() : [];
+                        const res = await api(`/api/organizer/venues/${v.id}/enquiries`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                eventId: selectedEv?.id || null,
+                                eventName: selectedEv?.eventName || 'Event',
+                                eventType: selectedEv?.eventType || 'Wedding',
+                                eventDate: venRanges.length ? venRanges.map(r => r.startDate).sort()[0] : venStartEl?.value,
+                                eventEndDate: venRanges.length ? venRanges.map(r => r.endDate).sort().slice(-1)[0] : (venEndEl?.value || null),
+                                dateRanges: venRanges,
+                                guestCount: Number(document.getElementById('m-ven-guests')?.value || 300),
+                                budget: v.pricePerDay,
+                                message: document.getElementById('m-ven-msg')?.value.trim() || 'Venue enquiry from Event Management Dashboard'
+                            })
+                        });
+                        document.getElementById('org-modal').hidden = true;
+                        notify(`Enquiry ${res.enquiryCode} sent to ${v.venueName}!`);
+                        loadVenuesWorkflow();
+                    } catch (err) {
+                        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Send Venue Enquiry'; }
+                        notify(err.message, 'error');
+                    }
+                });
             });
             card.querySelector('.v-wish').addEventListener('click', async () => {
                 try {
@@ -1647,7 +1813,7 @@
         });
 
         document.getElementById('org-ven-enq-tbody').innerHTML = enquiries.length
-            ? enquiries.map((e) => `<tr><td><strong>${esc(e.enquiryCode)}</strong></td><td>${esc(e.eventName || e.eventType)}</td><td>${esc(e.venueName)}</td><td>${esc(e.eventDate)}</td><td><span class="pill">${esc(e.status)}</span></td></tr>`).join('')
+            ? enquiries.map((e) => `<tr><td><strong>${esc(e.enquiryCode)}</strong></td><td>${esc(e.eventName || e.eventType)}</td><td>${esc(e.venueName)}</td><td>${esc(e.dateRangesSummary || e.eventDate)}</td><td><span class="pill">${esc(e.status)}</span></td></tr>`).join('')
             : '<tr><td colspan="5">No venue enquiries sent yet.</td></tr>';
 
         const qBody = document.getElementById('org-ven-qtn-tbody');
@@ -1984,27 +2150,60 @@
                     <form id="sv-enq-modal-form" class="form-grid">
                         <div class="field-group"><label for="m-sv-ev">Select Event</label><select id="m-sv-ev">${evOpts || '<option value="">General Event</option>'}</select></div>
                         <div class="field-group"><label for="m-sv-svc">Requested Service</label><select id="m-sv-svc">${svcOpts}</select></div>
-                        <div class="field-group"><label for="m-sv-date">Event Date *</label><input type="date" id="m-sv-date" min="${today}" value="${defEv?.eventDate || today}" required></div>
+                        <div class="field-group"><label for="m-sv-date">Start Date *</label><input type="date" id="m-sv-date" min="${today}" value="${defEv?.eventDate || today}" required></div>
+                        <div class="field-group"><label for="m-sv-end">End Date (Optional)</label><input type="date" id="m-sv-end" min="${today}"></div>
                         <div class="field-group"><label for="m-sv-loc">Event Location</label><input type="text" id="m-sv-loc" value="${esc(defEv?.city || v.city || '')}"></div>
                         <div class="field-group"><label for="m-sv-qty">Quantity</label><input type="number" id="m-sv-qty" min="1" value="1"></div>
                         <div class="field-group"><label for="m-sv-budget">Expected Budget (₹)</label><input type="number" id="m-sv-budget" min="0" value="${v.startingPrice || 25000}"></div>
                         <div class="field-group" style="grid-column:1/-1;"><label for="m-sv-req">Requirements / Notes *</label><textarea id="m-sv-req" rows="2" required placeholder="Describe your service requirements..."></textarea></div>
-                        <div style="grid-column:1/-1;"><button type="submit" class="btn-sm btn-primary">Submit Enquiry</button></div>
+                        <div id="org-sv-enq-calendar" style="grid-column:1/-1;"></div>
+                        <div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;">
+                            <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('org-modal').hidden=true;">Cancel</button>
+                            <button type="submit" class="btn-sm btn-primary">Submit Enquiry</button>
+                        </div>
                     </form>
                 `);
+                const svDateEl = document.getElementById('m-sv-date');
+                const svEndEl = document.getElementById('m-sv-end');
+                document.getElementById('m-sv-ev')?.addEventListener('change', (selEv) => {
+                    const opt = selEv.target.selectedOptions?.[0];
+                    if (opt?.dataset?.date && svDateEl) {
+                        svDateEl.value = opt.dataset.date;
+                        svDateEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    if (opt?.dataset?.city) {
+                        const locEl = document.getElementById('m-sv-loc');
+                        if (locEl) locEl.value = opt.dataset.city;
+                    }
+                });
+                let svCalInstance = null;
+                if (window.EWAvailabilityCalendar) {
+                    svCalInstance = window.EWAvailabilityCalendar.mount(document.getElementById('org-sv-enq-calendar'), {
+                        title: `Vendor Availability Calendar — ${v.businessName}`,
+                        subtitle: 'Green = Available (1st click Start, 2nd click End; + Add Date Range to extend) · Red = Booked',
+                        startInput: svDateEl,
+                        endInput: svEndEl,
+                        fetchMonthAvailability: (startIso, endIso) =>
+                            api(`/api/organizer/service-vendors/${v.vendorId}/availability?start=${startIso}&end=${endIso}`),
+                        onBlockedClick: (iso) => notify(`${iso} is already booked/blocked for ${v.businessName}. Choose a green date.`, 'error')
+                    });
+                }
                 document.getElementById('sv-enq-modal-form').addEventListener('submit', async (e) => {
                     e.preventDefault();
                     const submitBtn = e.target.querySelector('button[type="submit"]');
                     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending...'; }
                     try {
                         const evSel = document.getElementById('m-sv-ev');
+                        const svRanges = svCalInstance?.getRanges ? svCalInstance.getRanges() : [];
                         const res = await api(`/api/organizer/service-vendors/${v.vendorId}/enquiries`, {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 eventId: evSel.value ? Number(evSel.value) : null,
                                 eventName: evSel.value ? evSel.options[evSel.selectedIndex].text.split(' (')[0] : 'Event',
                                 serviceItemId: document.getElementById('m-sv-svc').value ? Number(document.getElementById('m-sv-svc').value) : null,
-                                eventDate: document.getElementById('m-sv-date').value,
+                                eventDate: svRanges.length ? svRanges.map(r => r.startDate).sort()[0] : document.getElementById('m-sv-date').value,
+                                endDate: svRanges.length ? svRanges.map(r => r.endDate).sort().slice(-1)[0] : (svEndEl?.value || null),
+                                dateRanges: svRanges,
                                 eventLocation: document.getElementById('m-sv-loc').value,
                                 requiredQuantity: Number(document.getElementById('m-sv-qty').value || 1),
                                 expectedBudget: Number(document.getElementById('m-sv-budget').value || 0),

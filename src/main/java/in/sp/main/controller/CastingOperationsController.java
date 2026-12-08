@@ -1,6 +1,10 @@
 package in.sp.main.controller;
 
+import com.example.demo.model.ProfessionalAvailability;
+import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
+import com.example.demo.repository.ProfessionalAvailabilityRepository;
+import com.example.demo.repository.UserAccountRepository;
 import in.sp.main.entity.*;
 import in.sp.main.repository.*;
 import in.sp.main.service.FileStorageService;
@@ -10,6 +14,7 @@ import in.sp.main.service.ProfessionalTypeHelper;
 import in.sp.main.service.SessionAuthHelper;
 import in.sp.main.service.SimplePdfExportService;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -57,6 +62,12 @@ public class CastingOperationsController {
     private final SessionAuthHelper authHelper;
     private final ProfessionalTypeHelper profTypeHelper;
     private final PasswordService passwordService;
+
+    @Autowired(required = false)
+    private ProfessionalAvailabilityRepository availabilityRepo;
+
+    @Autowired(required = false)
+    private UserAccountRepository userAccountRepo;
 
     public CastingOperationsController(CastingProjectRepository projectRepo,
                                        ProjectApplicationRepository appRepo,
@@ -153,6 +164,62 @@ public class CastingOperationsController {
                 "projects", projects.stream().map(this::toCompactProject).toList(),
                 "artists", artistRepo.findAll().stream().map(this::toCompactArtist).toList()
         ));
+    }
+
+    @GetMapping("/artists/{artistId}/availability")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> getArtistAvailability(
+            @PathVariable("artistId") Long artistId,
+            @RequestParam(value = "start", required = false) LocalDate start,
+            @RequestParam(value = "end", required = false) LocalDate end,
+            HttpSession session
+    ) {
+        authHelper.requirePaidDashboardCompany(session);
+        authHelper.requireTeamPermission(session, "SCHEDULE_AUDITIONS", "VIEW_APPLICATIONS", "SHORTLIST_ARTISTS");
+        ArtistProfile artist = artistRepo.findById(artistId)
+                .orElseThrow(() -> new IllegalArgumentException("Artist not found"));
+
+        LocalDate from = start != null ? start : LocalDate.now().withDayOfMonth(1);
+        LocalDate to = end != null ? end : from.plusMonths(3);
+        Map<LocalDate, Map<String, Object>> byDate = new LinkedHashMap<>();
+
+        if (availabilityRepo != null && userAccountRepo != null && artist.getEmail() != null && !artist.getEmail().isBlank()) {
+            userAccountRepo.findFirstByEmailIgnoreCase(artist.getEmail().trim()).ifPresent((UserAccount ua) -> {
+                for (ProfessionalAvailability av : availabilityRepo.findByUserOrderByAvailableDateAsc(ua)) {
+                    LocalDate d = av.getAvailableDate();
+                    if (d == null || d.isBefore(from) || d.isAfter(to)) continue;
+                    String rawSt = av.getStatus() == null ? "AVAILABLE" : av.getStatus().trim().toUpperCase(Locale.ROOT);
+                    String mappedSt = "AVAILABLE".equals(rawSt) ? "AVAILABLE" : "BLOCKED";
+                    byDate.put(d, Map.of(
+                            "date", d.toString(),
+                            "status", mappedSt,
+                            "note", av.getNote() != null && !av.getNote().isBlank()
+                                    ? av.getNote()
+                                    : ("AVAILABLE".equals(mappedSt) ? "Marked Available" : "Blocked by Artist")
+                    ));
+                }
+            });
+        }
+
+        for (AuditionSchedule au : auditionRepo.findByArtistIdOrderByAuditionDateAscIdDesc(artistId)) {
+            LocalDate d = au.getAuditionDate();
+            if (d == null || d.isBefore(from) || d.isAfter(to)) continue;
+            String st = au.getStatus() == null ? "" : au.getStatus().trim().toUpperCase(Locale.ROOT);
+            if (Set.of("CANCELLED", "DECLINED", "REJECTED", "COMPLETED").contains(st)) continue;
+            String timeNote = au.getAuditionTime() != null ? au.getAuditionTime() : "";
+            String roleNote = au.getRoleName() != null ? au.getRoleName() : "";
+            String note = "Audition Scheduled" + (!timeNote.isBlank() ? " (" + timeNote + ")" : "") + (!roleNote.isBlank() ? " · " + roleNote : "");
+            byDate.put(d, Map.of(
+                    "date", d.toString(),
+                    "status", "BOOKED",
+                    "note", note
+            ));
+        }
+
+        return ResponseEntity.ok(byDate.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue)
+                .toList());
     }
 
     @PostMapping("/auditions")
