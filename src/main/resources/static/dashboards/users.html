@@ -3,10 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User Dashboard — Entertainment World</title>
+    <title>User Dashboard � Entertainment World</title>
     <link rel="stylesheet" href="/css/professional-dashboard.css?v=9">
     <link rel="stylesheet" href="/css/users-dashboard.css?v=1">
-    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=6">
 </head>
 <body data-role="USER" data-login="/users-login.html">
     <header class="ew-topbar">
@@ -91,9 +90,9 @@
                 <div class="ew-pass-banner">
                     <button type="button" class="ew-pass-pill" data-goto-view="events">
                         <span class="ew-plan-dot"></span>
-                        <span>Audience Pass • Active Member</span>
+                        <span>Audience Pass � Active Member</span>
                     </button>
-                    <span class="ew-pass-meta">Entertainment World • Movies, Events, Brands &amp; Talent</span>
+                    <span class="ew-pass-meta">Entertainment World � Movies, Events, Brands &amp; Talent</span>
                 </div>
 
                 <div class="ew-hero-card">
@@ -249,7 +248,7 @@
                 <div class="ew-page-header">
                     <div>
                         <h1>Downloaded Movies</h1>
-                        <p class="ew-page-subtitle">Movies saved inside Entertainment World only — automatically expire when your subscription ends</p>
+                        <p class="ew-page-subtitle">Movies saved inside Entertainment World only � automatically expire when your subscription ends</p>
                     </div>
                 </div>
                 <div id="downloaded-movies-banner" class="ew-panel" style="margin-bottom:14px;"></div>
@@ -317,7 +316,7 @@
                         <option value="followers_desc">Followers: Highest to Lowest</option>
                         <option value="followers_asc">Followers: Lowest to Highest</option>
                         <option value="likes_desc">Most Liked</option>
-                        <option value="name_asc">Name (A–Z)</option>
+                        <option value="name_asc">Name (A�Z)</option>
                     </select>
                 </div>
                 <div id="talent-grid" class="ew-cards-grid"></div>
@@ -570,20 +569,20 @@
     </div>
 
     <!-- Subscription Gate (Shown until User has an active subscription) -->
-    <div id="user-subscription-gate" hidden style="position:fixed;inset:0;z-index:9990;background:rgba(248,250,252,0.96);backdrop-filter:blur(12px);overflow-y:auto;padding:36px 16px;">
-        <div style="max-width:980px;margin:0 auto;color:#0f172a;">
+    <div id="user-subscription-gate" hidden style="position:fixed;inset:0;z-index:9990;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%);overflow-y:auto;padding:32px 16px;">
+        <div style="max-width:980px;margin:0 auto;color:#f8fafc;">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
                 <div>
-                    <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(91,33,182,0.1);color:#5b21b6;border:1px solid rgba(91,33,182,0.2);font-size:12px;font-weight:700;letter-spacing:0.04em;">SUBSCRIPTION REQUIRED</span>
-                    <h1 style="margin:8px 0 4px;font-size:28px;color:#0f172a;">Subscribe to Enter User Dashboard</h1>
-                    <p style="margin:0;color:#475569;font-size:14px;">Choose a User / Audience plan below to unlock Movies &amp; Streaming, Movie Promotions, In-App Downloads, and Event Bookings.</p>
+                    <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(251,191,36,0.18);color:#fbbf24;font-size:12px;font-weight:700;letter-spacing:0.04em;">SUBSCRIPTION REQUIRED</span>
+                    <h1 style="margin:8px 0 4px;font-size:28px;color:#fff;">Subscribe to Enter User Dashboard</h1>
+                    <p style="margin:0;color:#cbd5e1;font-size:14px;">Choose a User / Audience plan below to unlock Movies &amp; Streaming, Movie Promotions, In-App Downloads, and Event Bookings.</p>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                     <button type="button" id="gate-cycle-monthly" class="ew-btn ew-btn-primary ew-btn-sm">Monthly</button>
-                    <button type="button" id="gate-cycle-quarterly" class="ew-btn ew-btn-outline ew-btn-sm">3 Months (5% OFF)</button>
-                    <button type="button" id="gate-cycle-halfyearly" class="ew-btn ew-btn-outline ew-btn-sm">6 Months (10% OFF)</button>
-                    <button type="button" id="gate-cycle-annual" class="ew-btn ew-btn-outline ew-btn-sm">Yearly (20% OFF)</button>
-                    <button type="button" id="gate-signout-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#be123c;border-color:rgba(190,18,60,0.35);">Sign Out</button>
+                    <button type="button" id="gate-cycle-quarterly" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.35);">3 Months (5% OFF)</button>
+                    <button type="button" id="gate-cycle-halfyearly" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.35);">6 Months (10% OFF)</button>
+                    <button type="button" id="gate-cycle-annual" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.35);">Yearly (20% OFF)</button>
+                    <button type="button" id="gate-signout-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="color:#fda4af;border-color:rgba(253,164,175,0.4);">Sign Out</button>
                 </div>
             </div>
             <div id="user-gate-plans-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;"></div>
@@ -609,6 +608,5 @@
     <script src="/js/users-dashboard.js?v=18"></script>
     <script src="/js/shared-platform-hub.js?v=24"></script>
   <script src="/js/ai-chatbot.js"></script>
-    <script src="/js/ew-unified-rope-bg.js?v=2"></script>
 </body>
 </html>

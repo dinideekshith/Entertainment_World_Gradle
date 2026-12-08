@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Super Admin Panel  Entertainment World</title>
+
     <link rel="stylesheet" href="/css/professional-dashboard.css?v=8">
-    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=6">
+    <link rel="stylesheet" href="/css/actors-special.css?v=4">
 </head>
 <body data-role="ADMIN" data-login="/admin-login.html">
     <!-- Top Header -->
@@ -81,6 +82,7 @@
 <span>Super Admin Governance  Active</span>
                     </span>
                     <span class="ew-pass-meta">Core Platform Control  Entertainment World</span>
+
                 </div>
 
                 <div class="ew-hero-card">
@@ -180,6 +182,7 @@
                 <div class="ew-section" style="margin-top: 20px;">
                     <div class="ew-section-head">
 <h2 class="ew-section-title">All Login Portals  Plans &amp; Revenue</h2>
+
                         <span class="ew-app-meta">5 Active Portals</span>
                     </div>
                     <div id="admin-portal-revenue-grid" class="ew-plans-grid"></div>
@@ -572,7 +575,23 @@
     <script src="/js/admin-dashboard.js?v=3"></script>
     <script src="/js/admin-monitoring.js?v=3"></script>
     <script src="/js/shared-platform-hub.js?v=25"></script>
+
   <script src="/js/ai-chatbot.js"></script>
-    <script src="/js/ew-unified-rope-bg.js?v=2"></script>
-</body>
+<script id="ew-admin-btn-ripple-js">
+(() => {
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('button, .ew-btn, .ew-nav-item, .ew-topbar-link, .btn');
+    if (!btn || btn.disabled) return;
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const ripple = document.createElement('span');
+    ripple.className = 'ew-btn-ripple';
+    ripple.style.width = ripple.style.height = size + 'px';
+    ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+    ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+    btn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 620);
+  }, { passive: true });
+})();
+</script></body>
 </html>

@@ -1,0 +1,186 @@
+/* ==========================================================================
+   Entertainment World — Event Management Portal (events.html) Special Theme
+   Matches Professionals Portal:
+   1. Sky-Sapphire & Teal Blue Background + Subtle Sparkle/Diamond/Arc Motifs
+   2. Dark Obsidian-Burgundy VIP Right-Side Sidebar & Sleek Topbar
+   3. Stylish Crimson-Top Cards + Button Hover Shimmer & Click Ripple
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+html,
+body,
+body.vendor-shell {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important;
+    background-color: #e8f3ff !important;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none'%3E%3Cpath d='M24 18 L26 24 L32 26 L26 28 L24 34 L22 28 L16 26 L22 24 Z' fill='%230284c7' fill-opacity='0.11'/%3E%3Ccircle cx='88' cy='28' r='2.2' fill='%2310b981' fill-opacity='0.14'/%3E%3Cpath d='M86 82 L88 87 L93 89 L88 91 L86 96 L84 91 L79 89 L84 87 Z' fill='%230284c7' fill-opacity='0.10'/%3E%3Crect x='20' y='84' width='7' height='7' rx='1.5' transform='rotate(45 23.5 87.5)' stroke='%230369a1' stroke-opacity='0.10' stroke-width='1.2'/%3E%3Cpath d='M54 52 Q62 44 70 52' stroke='%2310b981' stroke-opacity='0.10' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E"),
+        radial-gradient(circle at 10% 12%, rgba(2, 132, 199, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 88% 16%, rgba(16, 185, 129, 0.14) 0%, transparent 44%),
+        radial-gradient(circle at 48% 92%, rgba(56, 189, 248, 0.12) 0%, transparent 46%),
+        linear-gradient(165deg, #eff6ff 0%, #e0f2fe 54%, #ecfdf5 100%) !important;
+    background-size: 120px 120px, 100% 100%, 100% 100%, 100% 100%, 100% 100% !important;
+    background-attachment: fixed !important;
+}
+
+/* Sleek Obsidian-Crimson Topbar */
+.ew-navbar {
+    background: linear-gradient(90deg, #11090e 0%, #240c17 52%, #11090e 100%) !important;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.28) !important;
+    box-shadow: 0 10px 28px rgba(17, 9, 14, 0.24) !important;
+}
+
+.ew-nav-links a,
+.ew-nav-links button {
+    position: relative;
+    overflow: hidden;
+    border-radius: 999px !important;
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease !important;
+}
+
+.ew-nav-links a:hover,
+.ew-nav-links button:hover {
+    background: linear-gradient(135deg, rgba(225, 29, 72, 0.24), rgba(217, 119, 6, 0.24)) !important;
+    color: #fde68a !important;
+    transform: translateY(-1px);
+}
+
+/* VIP Dark Obsidian-Burgundy Right Sidebar */
+aside.sidebar,
+.sidebar {
+    background: linear-gradient(172deg, #160910 0%, #260d19 56%, #180c21 100%) !important;
+    color: #f5ebf0 !important;
+    border: 1px solid rgba(251, 191, 36, 0.28) !important;
+    border-radius: 22px !important;
+    box-shadow:
+        0 24px 54px -14px rgba(22, 9, 16, 0.48),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+.sidebar .nav-item {
+    position: relative;
+    overflow: hidden;
+    color: #e9d8e0 !important;
+    border-radius: 12px !important;
+    font-weight: 600 !important;
+    border: 1px solid transparent !important;
+    transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease !important;
+}
+
+.sidebar .nav-item:hover {
+    transform: translateX(4px);
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(251, 191, 36, 0.18) !important;
+    color: #ffffff !important;
+}
+
+.sidebar .nav-item.active {
+    background: linear-gradient(135deg, #e11d48 0%, #b45309 100%) !important;
+    color: #ffffff !important;
+    border-color: rgba(253, 230, 138, 0.32) !important;
+    box-shadow: 0 10px 22px -6px rgba(225, 29, 72, 0.55) !important;
+}
+
+.sidebar-footer {
+    border-top: 1px solid rgba(251, 191, 36, 0.2) !important;
+}
+
+.sidebar-status-chip {
+    background: rgba(16, 185, 129, 0.18) !important;
+    color: #6ee7b7 !important;
+    border: 1px solid rgba(52, 211, 153, 0.32) !important;
+}
+
+/* Main Content & Stylish Crimson-Top Cards */
+.dash-main,
+main {
+    background: transparent !important;
+}
+
+.panel-card,
+.kpi-card,
+.card-grid > * {
+    background: rgba(255, 255, 255, 0.96) !important;
+    border: 1px solid rgba(2, 132, 199, 0.18) !important;
+    border-top: 3px solid #be123c !important;
+    border-radius: 18px !important;
+    box-shadow: 0 12px 28px -14px rgba(15, 23, 42, 0.12) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+
+.kpi-card:hover,
+.card-grid > *:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 36px -14px rgba(190, 18, 60, 0.18) !important;
+}
+
+/* Interactive Button Effects (Hover Shimmer + Lift + Click Ripple) */
+button,
+.btn-primary,
+.btn-secondary,
+.ew-btn-signout {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.22s ease, border-color 0.22s ease !important;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #e11d48 0%, #b45309 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 12px !important;
+    box-shadow: 0 8px 20px -6px rgba(225, 29, 72, 0.45) !important;
+}
+
+.btn-primary::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 75%;
+    height: 100%;
+    background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+    transform: skewX(-18deg);
+    transition: left 0.55s ease;
+    pointer-events: none;
+}
+
+.btn-primary:hover::before {
+    left: 140%;
+}
+
+.btn-primary:hover {
+    filter: brightness(1.06);
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px -6px rgba(225, 29, 72, 0.52) !important;
+}
+
+.btn-secondary:hover {
+    transform: translateY(-2px);
+    border-color: rgba(225, 29, 72, 0.48) !important;
+    background: rgba(255, 241, 242, 0.85) !important;
+    color: #9f1239 !important;
+}
+
+button:active,
+.sidebar .nav-item:active {
+    transform: scale(0.96) !important;
+}
+
+/* Click Ripple Circle Animation */
+.ew-btn-ripple {
+    position: absolute;
+    border-radius: 50%;
+    transform: scale(0);
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(253, 230, 138, 0.72) 0%, rgba(225, 29, 72, 0.28) 65%, transparent 100%);
+    animation: ewBtnRipple 580ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+    z-index: 2;
+}
+
+@keyframes ewBtnRipple {
+    to {
+        transform: scale(3.2);
+        opacity: 0;
+    }
+}
