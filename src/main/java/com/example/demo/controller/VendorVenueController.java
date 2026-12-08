@@ -276,6 +276,12 @@ public class VendorVenueController {
         return venueService.updateBookingStatus(vendor, id, body.get("status"), body.get("note"));
     }
 
+    @PostMapping("/bookings/{id}/invoice")
+    public Map<String, Object> prepareBookingInvoice(@PathVariable Long id, HttpServletRequest request) {
+        UserAccount vendor = sessionAuthService.requireUser(request, UserRole.VENDOR);
+        return venueService.getOrPrepareBookingInvoice(vendor, id);
+    }
+
     // ==================== MULTIPLE LOCATIONS ====================
 
     @GetMapping("/locations")

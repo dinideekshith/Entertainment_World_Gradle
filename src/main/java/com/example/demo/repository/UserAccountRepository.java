@@ -14,6 +14,10 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
     Optional<UserAccount> findFirstByEmailIgnoreCase(String email);
 
+    default Optional<UserAccount> findByEmailIgnoreCase(String email) {
+        return findFirstByEmailIgnoreCase(email);
+    }
+
     boolean existsByEmailAndRole(String email, UserRole role);
 
     List<UserAccount> findByRoleInOrderByIdDesc(Collection<UserRole> roles);

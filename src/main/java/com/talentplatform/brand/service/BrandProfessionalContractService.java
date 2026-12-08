@@ -648,6 +648,7 @@ public class BrandProfessionalContractService {
         m.put("brandId", c.getBrandId());
         m.put("brandName", c.getBrandName());
         m.put("talentId", c.getTalentId());
+        m.put("professionalUserId", c.getProfessionalUserId());
         m.put("professionalName", c.getProfessionalName());
         m.put("professionalEmail", c.getProfessionalEmail());
         m.put("templateType", c.getTemplateType());

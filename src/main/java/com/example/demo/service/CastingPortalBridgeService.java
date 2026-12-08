@@ -644,7 +644,7 @@ public class CastingPortalBridgeService {
         return notificationRepo.findByRecipientOrderByCreatedAtDesc(user).stream()
                 .filter(n -> {
                     String t = n.getType() == null ? "" : n.getType().trim().toUpperCase(java.util.Locale.ROOT);
-                    return t.startsWith("CASTING_") || t.startsWith("AUDITION_") || t.startsWith("CONTRACT_");
+                    return t.startsWith("CASTING_") || t.startsWith("AUDITION_") || t.startsWith("CONTRACT_") || t.startsWith("ACTOR_PAYMENT_");
                 })
                 .map(n -> Map.<String, Object>of(
                         "id", n.getId(), "title", n.getTitle(), "message", n.getMessage(),

@@ -63,12 +63,18 @@
 
                 moviePromosBox.querySelectorAll('[data-mp-inf-resp]').forEach((btn) => {
                     btn.addEventListener('click', async () => {
-                        await api(`/api/influencer/movie-promotions/${btn.dataset.id}/respond`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ action: btn.dataset.mpInfResp })
-                        });
-                        loadInvitations();
+                        btn.disabled = true;
+                        try {
+                            await api(`/api/influencer/movie-promotions/${btn.dataset.id}/respond`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: btn.dataset.mpInfResp })
+                            });
+                            loadInvitations();
+                        } catch (err) {
+                            btn.disabled = false;
+                            alert(err.message || 'Could not update movie promotion response.');
+                        }
                     });
                 });
                 moviePromosBox.querySelectorAll('[data-mp-inf-draft]').forEach((btn) => {
@@ -76,12 +82,18 @@
                         const draftUrl = prompt('Paste your Draft Video / Reel Review Link:', btn.dataset.cur || 'https://drive.google.com/...');
                         if (draftUrl === null) return;
                         const livePostUrl = prompt('Live Post URL (leave blank if still in draft review):', '') || '';
-                        await api(`/api/influencer/movie-promotions/${btn.dataset.mpInfDraft}/submit-deliverable`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ draftUrl: draftUrl.trim(), livePostUrl: livePostUrl.trim() })
-                        });
-                        loadInvitations();
+                        btn.disabled = true;
+                        try {
+                            await api(`/api/influencer/movie-promotions/${btn.dataset.mpInfDraft}/submit-deliverable`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ draftUrl: draftUrl.trim(), livePostUrl: livePostUrl.trim() })
+                            });
+                            loadInvitations();
+                        } catch (err) {
+                            btn.disabled = false;
+                            alert(err.message || 'Could not submit deliverable.');
+                        }
                     });
                 });
             }
@@ -142,12 +154,18 @@
 
                 brandBox.querySelectorAll('[data-brand-resp]').forEach((btn) => {
                     btn.addEventListener('click', async () => {
-                        await api(`/api/professional/brand-invitations/${btn.dataset.id}/respond`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ status: btn.dataset.brandResp })
-                        });
-                        loadInvitations();
+                        btn.disabled = true;
+                        try {
+                            await api(`/api/professional/brand-invitations/${btn.dataset.id}/respond`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: btn.dataset.brandResp })
+                            });
+                            loadInvitations();
+                        } catch (err) {
+                            btn.disabled = false;
+                            alert(err.message || 'Could not respond to brand invitation.');
+                        }
                     });
                 });
             }
@@ -173,12 +191,18 @@
 
                 eventBox.querySelectorAll('[data-event-resp]').forEach((btn) => {
                     btn.addEventListener('click', async () => {
-                        await api(`/api/professional/event-invitations/${btn.dataset.id}/respond`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ status: btn.dataset.eventResp })
-                        });
-                        loadInvitations();
+                        btn.disabled = true;
+                        try {
+                            await api(`/api/professional/event-invitations/${btn.dataset.id}/respond`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: btn.dataset.eventResp })
+                            });
+                            loadInvitations();
+                        } catch (err) {
+                            btn.disabled = false;
+                            alert(err.message || 'Could not respond to event invitation.');
+                        }
                     });
                 });
             }

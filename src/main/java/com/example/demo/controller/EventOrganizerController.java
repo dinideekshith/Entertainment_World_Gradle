@@ -267,6 +267,16 @@ public class EventOrganizerController {
         return eventService.searchProfessionals(category, city, query);
     }
 
+    @GetMapping("/organizer/professionals/{id}/availability")
+    public Map<String, Object> checkProfessionalAvailability(
+            @PathVariable Long id,
+            @RequestParam String date,
+            HttpServletRequest request
+    ) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return eventService.checkProfessionalAvailability(org, id, date);
+    }
+
     @GetMapping("/organizer/shortlist")
     public List<Map<String, Object>> listShortlist(@RequestParam(required = false) Long eventId, HttpServletRequest request) {
         UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);

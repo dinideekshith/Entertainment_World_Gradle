@@ -29,20 +29,13 @@
     let hasLoadedInitialTab = false;
 
     function mountLauncherAndDrawer() {
-        if (document.getElementById('ew-shared-hub-btn')) return;
-
-        const btn = document.createElement('button');
-        btn.id = 'ew-shared-hub-btn';
-        btn.type = 'button';
-        btn.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9990;background:#0f172a;color:#fff;border:none;border-radius:999px;padding:11px 18px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 8px 24px rgba(15,23,42,.28);display:flex;align-items:center;gap:8px;';
-        btn.innerHTML = 'Platform Hub <span id="ew-hub-badge" style="background:#e11d48;color:#fff;border-radius:999px;padding:2px 7px;font-size:11px;display:none;">0</span>';
-        document.body.appendChild(btn);
+        if (document.getElementById('ew-shared-hub-drawer')) return;
 
         const drawer = document.createElement('div');
         drawer.id = 'ew-shared-hub-drawer';
         drawer.hidden = true;
         drawer.dataset.hubState = 'CLOSED';
-        drawer.style.cssText = 'position:fixed;bottom:72px;right:20px;z-index:9991;width:min(460px,calc(100vw - 24px));max-height:78vh;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 44px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
+        drawer.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9991;width:min(460px,calc(100vw - 24px));max-height:78vh;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 44px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;font-family:inherit;color:#0f172a;';
         drawer.innerHTML = `
             <div style="padding:12px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;">
                 <div>
@@ -82,14 +75,6 @@
             }
         }
 
-        btn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            if (hubState === 'OPEN') {
-                await setHubState('MINIMIZED');
-            } else {
-                await setHubState('OPEN');
-            }
-        });
         document.getElementById('ew-hub-minimize').addEventListener('click', (e) => {
             e.stopPropagation();
             setHubState('MINIMIZED');

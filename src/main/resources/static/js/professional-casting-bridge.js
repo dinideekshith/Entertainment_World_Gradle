@@ -83,23 +83,35 @@
         }).join('');
 
         listEl.querySelectorAll('.mp-mod-resp').forEach((b) => b.addEventListener('click', async () => {
-            await api(`/api/professional/movie-promotions/${b.dataset.id}/respond`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: b.dataset.act })
-            });
-            await loadLiveAuditionsAndContracts();
+            b.disabled = true;
+            try {
+                await api(`/api/professional/movie-promotions/${b.dataset.id}/respond`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: b.dataset.act })
+                });
+                await loadLiveAuditionsAndContracts();
+            } catch (err) {
+                b.disabled = false;
+                alert(err.message || 'Could not update movie promotion response.');
+            }
         }));
         listEl.querySelectorAll('.mp-mod-draft').forEach((b) => b.addEventListener('click', async () => {
             const draftUrl = prompt('Paste your Draft Video / Reel Review Link:', b.dataset.cur || 'https://drive.google.com/...');
             if (draftUrl === null) return;
             const livePostUrl = prompt('Live Post URL (leave blank if still in draft review):', '') || '';
-            await api(`/api/professional/movie-promotions/${b.dataset.id}/submit-deliverable`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ draftUrl: draftUrl.trim(), livePostUrl: livePostUrl.trim() })
-            });
-            await loadLiveAuditionsAndContracts();
+            b.disabled = true;
+            try {
+                await api(`/api/professional/movie-promotions/${b.dataset.id}/submit-deliverable`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ draftUrl: draftUrl.trim(), livePostUrl: livePostUrl.trim() })
+                });
+                await loadLiveAuditionsAndContracts();
+            } catch (err) {
+                b.disabled = false;
+                alert(err.message || 'Could not submit deliverable.');
+            }
         }));
     }
 
@@ -167,7 +179,7 @@
                                 <button type="button" class="ew-btn ew-btn-outline ew-btn-sm pro-offer-dec" data-id="${o.id}">Decline</button>
                             </div>` : (st === 'OFFER_ACCEPTED' && String(o.contractStatus || '').toUpperCase() !== 'SIGNED' ? `
                             <div class="ew-aud-actions">
-                                <button type="button" class="ew-btn ew-btn-primary ew-btn-sm pro-offer-goto-contract" data-goto-view="contracts">Sign Agreement in Movie Contracts →</button>
+                                <button type="button" class="ew-btn ew-btn-primary ew-btn-sm pro-offer-goto-contract" data-goto-view="movie-contracts">Sign Agreement in Contracts →</button>
                             </div>` : '')}
                     </article>`;
                 }).join('')}
@@ -190,7 +202,7 @@
                 const blockMsg = res?.blockedDates?.length
                     ? `${res.blockedDates.length} shooting date(s) (${res.blockedDates[0]}${res.blockedDates.length > 1 ? ' to ' + res.blockedDates[res.blockedDates.length - 1] : ''}) have been blocked on your calendar.\n\n`
                     : '';
-                alert(`${blockMsg}Offer accepted! The agreement is now available in Movie Contracts for your digital signature.`);
+                alert(`${blockMsg}Offer accepted! The agreement is now available in Contracts for your digital signature.`);
             } catch (err) {
                 b.disabled = false;
                 alert(err.message || 'Could not accept offer');
@@ -251,7 +263,12 @@
                     isSigned
                 };
             }),
-            ...cachedCastingContracts.map((c) => {
+            ...cachedCastingContracts
+                .filter((c) => {
+                    const mod = String(c.relatedModule || c.contractType || '').toUpperCase();
+                    return !mod.startsWith('EVENT') && !mod.startsWith('BRAND');
+                })
+                .map((c) => {
                 const status = String(c.contractStatus || 'SENT').toUpperCase();
                 const isSigned = ['SIGNED', 'ACTIVE', 'COMPLETED', 'ACCEPTED'].includes(status);
                 return {
@@ -286,8 +303,10 @@
     }
 
     function renderUnifiedContractsModule() {
-        const listEl = document.getElementById('contracts-list');
-        const badgeEl = document.getElementById('contracts-nav-badge');
+        const unifiedListEl = document.getElementById('contracts-list');
+        const movieListEl = document.getElementById('movie-contracts-list');
+        const listEl = unifiedListEl || movieListEl;
+        const badgeEl = document.getElementById('contracts-nav-badge') || document.getElementById('movie-contracts-nav-badge');
         const store = window.__ewContractsStore || {};
         const allItems = [
             ...(Array.isArray(store.MOVIE) ? store.MOVIE : []),
@@ -295,14 +314,15 @@
             ...(Array.isArray(store.BRAND) ? store.BRAND : [])
         ];
 
-        const pendingCount = allItems.filter((x) => !x.isSigned).length;
+        const isClosedStatus = (st) => ['TERMINATED', 'CANCELLED'].includes(String(st || '').toUpperCase());
+        const pendingCount = allItems.filter((x) => !x.isSigned && !isClosedStatus(x.status)).length;
         if (badgeEl) badgeEl.textContent = String(pendingCount > 0 ? pendingCount : allItems.length);
         if (!listEl) return;
 
-        const q = (document.getElementById('contracts-search')?.value || '').trim().toLowerCase();
+        const q = (document.getElementById('contracts-search')?.value || document.getElementById('movie-contracts-search')?.value || '').trim().toLowerCase();
         const filtered = allItems.filter((item) => {
             if (mcSource !== 'ALL' && item.source !== mcSource) return false;
-            if (mcFilter === 'PENDING' && item.isSigned) return false;
+            if (mcFilter === 'PENDING' && (item.isSigned || isClosedStatus(item.status))) return false;
             if (mcFilter === 'SIGNED' && !item.isSigned) return false;
             if (q && ![item.sourceLabel, item.title, item.subtitle, item.roleName, item.meta, item.conditions, item.roleDetails, item.notes, item.status].join(' ').toLowerCase().includes(q)) return false;
             return true;
@@ -316,14 +336,15 @@
         listEl.innerHTML = filtered.map((c) => {
             const notesDiff = c.notes && c.notes !== c.conditions ? c.notes : '';
             const signedDateStr = c.actorSignedAt ? String(c.actorSignedAt).slice(0, 10) : '';
+            const closed = isClosedStatus(c.status);
             return `
-            <article class="ew-panel ew-my-app-card ${c.isSigned ? 'is-selected' : 'is-rescheduled'}" style="margin-bottom:12px;">
+            <article class="ew-panel ew-my-app-card ${c.isSigned ? 'is-selected' : (closed ? 'is-cancelled' : 'is-rescheduled')}" style="margin-bottom:12px;">
                 <div class="ew-aud-card-top">
                     <div class="ew-aud-tags">
                         <span class="module-tag">${esc(c.sourceLabel || c.source)}</span>
                         ${c.roleName ? `<span class="ew-aud-type-pill">Role: ${esc(c.roleName)}</span>` : ''}
                     </div>
-                    <span class="ew-badge ${c.isSigned ? 'accepted' : 'shortlisted'}">${esc(String(c.status || '').replaceAll('_', ' '))}</span>
+                    <span class="ew-badge ${c.isSigned ? 'accepted' : (closed ? 'rejected' : 'shortlisted')}">${esc(String(c.status || '').replaceAll('_', ' '))}</span>
                 </div>
                 <div class="ew-aud-title-block">
                     <h3>${esc(c.title)}</h3>
@@ -344,8 +365,8 @@
                 <div class="ew-aud-actions">
                     ${c.documentPath ? `<a href="${esc(c.documentPath)}" target="_blank" class="ew-btn ew-btn-outline ew-btn-sm">View Agreement ↗</a>` : ''}
                     ${c.isSigned ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm uc-pdf-btn" data-source="${c.source}" data-kind="${c.kind}" data-id="${c.id}">⬇ Download Signed PDF</button>` : ''}
-                    ${!c.isSigned && c.kind !== 'CASTING' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm uc-sign-btn" data-source="${c.source}" data-kind="${c.kind}" data-id="${c.id}">Sign &amp; Accept →</button>` : ''}
-                    ${!c.isSigned && c.kind === 'CASTING' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm uc-accept-casting" data-id="${c.id}">Accept Contract</button>` : ''}
+                    ${!c.isSigned && !closed && c.kind !== 'CASTING' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm uc-sign-btn" data-source="${c.source}" data-kind="${c.kind}" data-id="${c.id}">Sign &amp; Accept →</button>` : ''}
+                    ${!c.isSigned && !closed && c.kind === 'CASTING' ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm uc-accept-casting" data-id="${c.id}">Accept Contract</button>` : ''}
                 </div>
             </article>`;
         }).join('');
@@ -402,6 +423,19 @@
     });
     document.getElementById('contracts-search')?.addEventListener('input', renderUnifiedContractsModule);
     document.getElementById('contracts-refresh')?.addEventListener('click', refreshAllContracts);
+    document.getElementById('movie-contracts-filters')?.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-mc-filter]');
+        if (!chip) return;
+        document.querySelectorAll('#movie-contracts-filters .ew-chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        mcFilter = chip.dataset.mcFilter || 'ALL';
+        renderUnifiedContractsModule();
+    });
+    document.getElementById('movie-contracts-search')?.addEventListener('input', renderUnifiedContractsModule);
+    document.getElementById('movie-contracts-refresh')?.addEventListener('click', refreshAllContracts);
+    document.querySelector('[data-view="movie-contracts"]')?.addEventListener('click', () => {
+        refreshAllContracts();
+    });
 
     function openDigitalSignatureModal(contract) {
         let backdrop = document.getElementById('ew-digital-sig-backdrop');
@@ -524,11 +558,21 @@
             try {
                 const signatureDataUrl = canvas.toDataURL('image/png');
                 if (contract.kind === 'ARTIST') {
-                    await api(`/api/professional/casting/artist-contracts/${contract.id}/sign`, {
+                    const signRes = await api(`/api/professional/casting/artist-contracts/${contract.id}/sign`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ signatureName: nameVal, signatureDataUrl })
                     });
+                    closeSigModal();
+                    await refreshAllContracts();
+                    window.dispatchEvent(new CustomEvent('ew:workflow-updated', { detail: { source: 'contracts' } }));
+                    window.dispatchEvent(new CustomEvent('ew:availability-updated'));
+                    if (signRes?.blockedDates?.length) {
+                        const firstD = signRes.blockedDates[0];
+                        const lastD = signRes.blockedDates[signRes.blockedDates.length - 1];
+                        alert(`Agreement signed! ${signRes.blockedDates.length} shooting date(s) (${firstD}${signRes.blockedDates.length > 1 ? ' to ' + lastD : ''}) have been automatically blocked on your Availability Calendar.`);
+                    }
+                    return;
                 } else {
                     await api(`/api/platform/contracts/${contract.id}/status`, {
                         method: 'PATCH',
@@ -557,10 +601,54 @@
         };
     }
 
+    function renderCastingPaymentsModule(payments) {
+        const panel = document.getElementById('pro-casting-payments-panel');
+        if (!panel) return;
+        const rows = Array.isArray(payments) ? payments : [];
+        const paidTotal = rows.filter((p) => ['PAID', 'REIMBURSED'].includes(String(p.paymentStatus || '').toUpperCase()))
+            .reduce((s, p) => s + Number(p.amountInr || 0), 0);
+        const pendingTotal = rows.filter((p) => String(p.paymentStatus || '').toUpperCase() === 'PENDING')
+            .reduce((s, p) => s + Number(p.amountInr || 0), 0);
+
+        panel.innerHTML = `
+            <div class="ew-panel">
+                <div class="ew-section-head" style="margin-bottom:10px;">
+                    <div>
+                        <h2 class="ew-section-title" style="margin:0;">Studio Actor Fees &amp; Payments (${rows.length})</h2>
+                        <span class="ew-meta-note">Paid: ₹${paidTotal.toLocaleString('en-IN')} • Pending: ₹${pendingTotal.toLocaleString('en-IN')}</span>
+                    </div>
+                </div>
+                ${rows.length ? rows.map((p) => {
+                    const st = String(p.paymentStatus || 'PENDING').toUpperCase();
+                    const isPaid = st === 'PAID' || st === 'REIMBURSED';
+                    const rawDt = String(p.paymentDateTime || p.expenseDate || '').trim();
+                    let dtLabel = rawDt;
+                    if (rawDt) {
+                        const d = /^\d{4}-\d{2}-\d{2}$/.test(rawDt) ? new Date(`${rawDt}T00:00:00`) : new Date(rawDt);
+                        if (!Number.isNaN(d.getTime())) {
+                            const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+                            dtLabel = /T\d{2}:\d{2}/.test(rawDt)
+                                ? `${datePart}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`
+                                : datePart;
+                        }
+                    }
+                    return `
+                    <div class="ew-panel ew-bridge-row" style="margin-top:8px;">
+                        <div class="ew-bridge-row-info">
+                            <strong>${esc(p.title || 'Actor Fee')}</strong>
+                            <div class="ew-app-meta">${esc(p.companyName || 'Casting Studio')} • ${esc(p.projectTitle || 'Production')}${dtLabel ? ` • Paid/Logged: ${esc(dtLabel)}` : ''}</div>
+                            <div class="ew-app-meta">Amount: <strong>₹${Number(p.amountInr || 0).toLocaleString('en-IN')}</strong> via ${esc(p.paymentMethod || 'UPI')}${p.notes ? ` · ${esc(p.notes)}` : ''}</div>
+                        </div>
+                        <span class="ew-badge ${isPaid ? 'accepted' : 'shortlisted'}">${esc(st)}</span>
+                    </div>`;
+                }).join('') : '<p class="ew-app-meta" style="margin:0;">No actor fee payments logged by casting studios yet.</p>'}
+            </div>`;
+    }
+
     async function loadLiveAuditionsAndContracts() {
         const box = document.getElementById('pro-live-casting-panel');
         try {
-            const [auditions, contracts, notifs, offers, artistContracts, studioMessages, shootSchedules, moviePromos] = await Promise.all([
+            const [auditions, contracts, notifs, offers, artistContracts, studioMessages, shootSchedules, moviePromos, castingPayments] = await Promise.all([
                 box ? api('/api/professional/casting/auditions') : Promise.resolve([]),
                 api('/api/professional/casting/contracts'),
                 box ? api('/api/professional/casting/notifications') : Promise.resolve([]),
@@ -568,7 +656,8 @@
                 api('/api/professional/casting/artist-contracts').catch(() => []),
                 box ? api('/api/professional/casting/studio-messages').catch(() => []) : Promise.resolve([]),
                 box ? api('/api/professional/casting/shoot-schedules').catch(() => []) : Promise.resolve([]),
-                api('/api/professional/movie-promotions').catch(() => [])
+                api('/api/professional/movie-promotions').catch(() => []),
+                api('/api/professional/casting/payments').catch(() => [])
             ]);
             cachedArtistContracts = artistContracts || [];
             cachedCastingContracts = contracts || [];
@@ -576,6 +665,7 @@
             renderRoleOffersModule(offers || []);
             renderMovieContractsModule();
             renderMoviePromotionsModule();
+            renderCastingPaymentsModule(castingPayments || []);
             if (!box) return;
             box.innerHTML = `
                 <div class="ew-bridge-stack">
@@ -585,7 +675,7 @@
                                 <h2 class="ew-section-title">Role Offers &amp; Agreements (${offers.length})</h2>
                                 <span class="ew-bridge-sub">Formal role offers, studio contracts, shoot dates &amp; direct chats</span>
                             </div>
-                            <button type="button" id="pro-live-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
+                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm pro-live-refresh-btn">Refresh</button>
                         </div>
                         ${offers.map((o) => `
                             <div class="ew-panel ew-bridge-row" style="margin-top:8px;">
@@ -619,6 +709,19 @@
                                 </div>
                             </div>`;
                         }).join('') || '<p class="ew-app-meta">No studio agreements issued yet.</p>'}
+
+                        <h3 style="margin-top:16px;">Studio Actor Fees &amp; Payments (${castingPayments.length})</h3>
+                        ${castingPayments.map((p) => {
+                            const isPaid = ['PAID', 'REIMBURSED'].includes(String(p.paymentStatus || '').toUpperCase());
+                            return `
+                            <div class="ew-panel ew-bridge-row" style="margin-top:8px;">
+                                <div class="ew-bridge-row-info">
+                                    <strong>${esc(p.title)}</strong> (${esc(p.companyName)} — ${esc(p.projectTitle)})
+                                    <div class="ew-app-meta">₹${Number(p.amountInr || 0).toLocaleString('en-IN')} • ${esc(p.paymentMethod || '')} • ${esc(p.expenseDate || '')}</div>
+                                </div>
+                                <span class="ew-badge ${isPaid ? 'accepted' : 'shortlisted'}">${esc(p.paymentStatus || 'PENDING')}</span>
+                            </div>`;
+                        }).join('') || '<p class="ew-app-meta">No actor fee payments logged yet.</p>'}
 
                         <h3 style="margin-top:16px;">Confirmed Shooting Schedules (${shootSchedules.length})</h3>
                         ${shootSchedules.map((s) => `
@@ -690,7 +793,7 @@
                             </div>
                             <div class="ew-bridge-head-actions">
                                 <span class="ew-bridge-count">${auditions.length}</span>
-                                <button type="button" id="pro-live-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
+                                <button type="button" class="ew-btn ew-btn-outline ew-btn-sm pro-live-refresh-btn">Refresh</button>
                             </div>
                         </div>
                         <div class="ew-bridge-list">
@@ -809,7 +912,7 @@
                     } catch (err) { alert(err.message); }
                 }));
             });
-            document.getElementById('pro-live-refresh')?.addEventListener('click', loadLiveAuditionsAndContracts);
+            box.querySelectorAll('.pro-live-refresh-btn').forEach((btn) => btn.addEventListener('click', loadLiveAuditionsAndContracts));
             box.querySelectorAll('.po-acc').forEach((b) => b.addEventListener('click', async () => {
                 await api(`/api/professional/casting/offers/${b.dataset.id}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ACCEPT' }) });
                 loadLiveAuditionsAndContracts();

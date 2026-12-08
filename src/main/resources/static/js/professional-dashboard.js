@@ -18,6 +18,7 @@
         announcements: [],
         complaints: [],
         subData: { activeSubscription: null, availablePlans: [], history: [] },
+        myPayments: { summary: null, payments: [] },
         filters: {
             appStatus: 'All',
             audHistFilter: 'All',
@@ -25,7 +26,10 @@
             auditionStatus: 'All',
             eventStatus: 'All',
             brandStatus: 'All',
-            calMonthOffset: 0
+            calMonthOffset: 0,
+            paySource: 'ALL',
+            payStatus: 'ALL',
+            paySearch: ''
         },
         activeInvRef: null,
         activeChatPerson: null,
@@ -90,6 +94,9 @@
 
     function switchView(viewName) {
         if (viewName === 'brand-invitations') viewName = 'event-invitations';
+        if (viewName === 'contracts' && !document.querySelector('.ew-view[data-view-panel="contracts"]') && document.querySelector('.ew-view[data-view-panel="movie-contracts"]')) {
+            viewName = 'movie-contracts';
+        }
         document.querySelectorAll('.ew-nav-item[data-view]').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.view === viewName);
         });
@@ -99,7 +106,7 @@
         closeMobileSidebar();
         closePopovers();
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        if (['opportunities', 'applications', 'dashboard', 'audition-invitations', 'event-invitations', 'brand-invitations', 'casting-studios'].includes(viewName)) {
+        if (['opportunities', 'applications', 'dashboard', 'audition-invitations', 'event-invitations', 'brand-invitations', 'brand-campaigns', 'movie-promotions', 'casting-studios', 'movie-contracts', 'contracts'].includes(viewName)) {
             refreshLiveWorkflow().catch(() => {});
             if (typeof window.refreshProLiveCastingPanel === 'function') {
                 window.refreshProLiveCastingPanel();
@@ -107,6 +114,9 @@
         }
         if (viewName === 'network' || viewName === 'categories') {
             reloadNetworkAndDirectory().catch(() => {});
+        }
+        if (viewName === 'my-payments') {
+            loadAllMyPayments().catch(() => {});
         }
     }
 
@@ -999,7 +1009,11 @@
             showToast('Company profile unavailable for this application.');
             return;
         }
-        window.EWCastingShowcase?.openStudioProfileById(Number(companyId), {
+        if (!window.EWCastingShowcase?.openStudioProfileById) {
+            showToast('Company profile viewer is unavailable.');
+            return;
+        }
+        window.EWCastingShowcase.openStudioProfileById(Number(companyId), {
             allowApply: true,
             appliedProjectIds: new Set(state.applications.map((a) => String(a.backendProjectId))),
             onApplied: async () => {
@@ -3613,6 +3627,8 @@
         renderNotifications();
         renderComplaints();
         renderCareerTools();
+        initMyPaymentsBindings();
+        loadAllMyPayments().catch(() => {});
         startRealtimeSync();
     }
 
@@ -3736,14 +3752,20 @@
                         renderBrandInvitations();
                     }
                 }
-                if ((activePanel === 'contracts' || activePanel === 'movie-promotions' || activePanel === 'applications') && !isEditing) {
+                if ((activePanel === 'contracts' || activePanel === 'movie-contracts' || activePanel === 'movie-promotions' || activePanel === 'applications' || activePanel === 'dashboard') && !isEditing) {
                     if (typeof window.refreshProLiveCastingPanel === 'function') {
                         window.refreshProLiveCastingPanel();
                     }
-                    if (activePanel === 'contracts') {
+                    if (activePanel === 'dashboard' || activePanel === 'movie-contracts') {
+                        loadOverview().catch(() => {});
+                    }
+                    if (activePanel === 'contracts' || activePanel === 'movie-contracts') {
                         window.__ewReloadEventContracts?.();
                         window.__ewReloadBrandContracts?.();
                     }
+                }
+                if (activePanel === 'my-payments' && !isEditing) {
+                    loadAllMyPayments().catch(() => {});
                 }
                 if (activePanel === 'network' || activePanel === 'categories' || tick % 3 === 0) {
                     const [net, dir] = await Promise.all([
@@ -3787,6 +3809,344 @@
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') runSyncCycle(true);
         });
+    }
+
+    const fmtInrPay = (v) => '₹' + Number(v || 0).toLocaleString('en-IN');
+
+    function fmtPayDateTime(dateTimeStr, dateStr) {
+        const raw = String(dateTimeStr || dateStr || '').trim();
+        if (!raw) return '—';
+        const d = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00`) : new Date(raw);
+        if (Number.isNaN(d.getTime())) return raw;
+        const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        const hasTime = /T\d{2}:\d{2}/.test(raw);
+        if (!hasTime) return datePart;
+        const timePart = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+        return `${datePart}, ${timePart}`;
+    }
+
+    function openPaymentDetailModal(paymentId) {
+        const modal = $('#ew-payment-detail-modal');
+        if (!modal) return;
+        const p = (state.myPayments?.payments || []).find((item) => String(item.id) === String(paymentId));
+        if (!p) return;
+        const st = String(p.paymentStatus || 'PENDING').toUpperCase();
+        const badgeCls = (s) => {
+            if (s === 'PAID' || s === 'REIMBURSED') return 'accepted';
+            if (s === 'ADVANCE_PAID' || s === 'PARTIALLY_PAID') return 'shortlisted';
+            return 'pending';
+        };
+        const srcEl = $('#ew-pay-detail-source');
+        const stEl = $('#ew-pay-detail-status');
+        const titleEl = $('#ew-pay-detail-title');
+        const subEl = $('#ew-pay-detail-subtitle');
+        const bodyEl = $('#ew-pay-detail-body');
+        const statusLabel = (s, payType) => {
+            const stUpper = String(s || '').toUpperCase();
+            if (stUpper === 'ADVANCE_PAID') return 'ADVANCE PAYMENT';
+            if (stUpper === 'PARTIALLY_PAID') {
+                return String(payType || '').toLowerCase().includes('advance') ? 'ADVANCE PAYMENT' : 'PARTIAL PAYMENT';
+            }
+            if (stUpper === 'PAID') return 'FULL PAYMENT';
+            return stUpper.replace(/_/g, ' ');
+        };
+        if (srcEl) srcEl.textContent = p.sourceLabel || p.source || 'PAYMENT';
+        if (stEl) {
+            stEl.className = `ew-badge ${badgeCls(st)}`;
+            stEl.textContent = statusLabel(st, p.paymentType);
+        }
+        if (titleEl) titleEl.textContent = p.title || 'Payment Details';
+        if (subEl) subEl.textContent = `${p.payerName || 'Client'} • Ref: ${p.reference || '—'}`;
+        if (bodyEl) {
+            const dtText = fmtPayDateTime(p.paymentDateTime, p.paymentDate);
+            bodyEl.innerHTML = `
+                <div class="ew-pay-modal-kpis">
+                    <div class="ew-pay-modal-kpi">
+                        <span class="ew-pay-modal-kpi-label">Total Amount</span>
+                        <strong class="ew-pay-modal-kpi-val">${fmtInrPay(p.totalAmount)}</strong>
+                    </div>
+                    <div class="ew-pay-modal-kpi is-advance">
+                        <span class="ew-pay-modal-kpi-label">Advance Paid</span>
+                        <strong class="ew-pay-modal-kpi-val">${fmtInrPay(p.advancePaidAmount ?? 0)}</strong>
+                    </div>
+                    <div class="ew-pay-modal-kpi is-paid">
+                        <span class="ew-pay-modal-kpi-label">Total Paid</span>
+                        <strong class="ew-pay-modal-kpi-val">${fmtInrPay(p.paidAmount)}</strong>
+                    </div>
+                    <div class="ew-pay-modal-kpi is-pending">
+                        <span class="ew-pay-modal-kpi-label">Pending Balance</span>
+                        <strong class="ew-pay-modal-kpi-val">${fmtInrPay(p.pendingAmount)}</strong>
+                    </div>
+                </div>
+                <div class="ew-pay-modal-details">
+                    <div class="ew-pay-modal-row"><span>Payment Type</span><strong>${escapeHtml(p.paymentType || '—')}</strong></div>
+                    <div class="ew-pay-modal-row"><span>Payment Method</span><strong>${escapeHtml(p.paymentMethod || '—')}</strong></div>
+                    <div class="ew-pay-modal-row"><span>Date &amp; Time</span><strong>${escapeHtml(dtText)}</strong></div>
+                    <div class="ew-pay-modal-row"><span>Module</span><strong>${escapeHtml(p.relatedModule || p.source || '—')}</strong></div>
+                    <div class="ew-pay-modal-notes">
+                        <div class="ew-pay-modal-notes-label">Notes / Details</div>
+                        <div class="ew-pay-modal-notes-text">${escapeHtml(p.notes || p.title || 'No additional notes.')}</div>
+                    </div>
+                </div>`;
+        }
+        modal.hidden = false;
+    }
+
+    function initMyPaymentsBindings() {
+        const chipsBox = $('#my-payments-source-chips');
+        if (chipsBox && !chipsBox.dataset.bound) {
+            chipsBox.dataset.bound = '1';
+            chipsBox.querySelectorAll('[data-pay-source]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.filters.paySource = btn.dataset.paySource || 'ALL';
+                    chipsBox.querySelectorAll('[data-pay-source]').forEach((b) => b.classList.toggle('active', b === btn));
+                    renderMyPayments();
+                });
+            });
+        }
+        const statusSel = $('#my-payments-status-filter');
+        if (statusSel && !statusSel.dataset.bound) {
+            statusSel.dataset.bound = '1';
+            statusSel.addEventListener('change', () => {
+                state.filters.payStatus = statusSel.value || 'ALL';
+                renderMyPayments();
+            });
+        }
+        const searchInp = $('#my-payments-search');
+        if (searchInp && !searchInp.dataset.bound) {
+            searchInp.dataset.bound = '1';
+            searchInp.addEventListener('input', () => {
+                state.filters.paySearch = searchInp.value || '';
+                renderMyPayments();
+            });
+        }
+        const refreshBtn = $('#my-payments-refresh');
+        if (refreshBtn && !refreshBtn.dataset.bound) {
+            refreshBtn.dataset.bound = '1';
+            refreshBtn.addEventListener('click', () => loadAllMyPayments(true));
+        }
+        const listEl = $('#my-payments-list');
+        if (listEl && !listEl.dataset.bound) {
+            listEl.dataset.bound = '1';
+            listEl.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-pay-detail-id]');
+                if (btn) openPaymentDetailModal(btn.dataset.payDetailId);
+            });
+        }
+        const payModal = $('#ew-payment-detail-modal');
+        if (payModal && !payModal.dataset.bound) {
+            payModal.dataset.bound = '1';
+            $('#ew-payment-detail-close')?.addEventListener('click', () => { payModal.hidden = true; });
+            $('#ew-pay-detail-ok')?.addEventListener('click', () => { payModal.hidden = true; });
+            payModal.addEventListener('click', (e) => {
+                if (e.target === payModal) payModal.hidden = true;
+            });
+        }
+    }
+
+    async function loadAllMyPayments(showFeedback = false) {
+        const data = await api('/api/professional/payments');
+        state.myPayments = {
+            summary: data?.summary || null,
+            payments: Array.isArray(data?.payments) ? data.payments : []
+        };
+        const navBadge = $('#my-payments-nav-badge');
+        if (navBadge) {
+            const count = state.myPayments.payments.length;
+            navBadge.textContent = String(count);
+            navBadge.hidden = count === 0;
+        }
+        renderMyPayments();
+        if (showFeedback) showToast('Payments ledger refreshed.');
+    }
+
+    function renderMyPayments() {
+        const summaryEl = $('#my-payments-summary');
+        const sourcesEl = $('#my-payments-sources');
+        const listEl = $('#my-payments-list');
+        if (!summaryEl || !sourcesEl || !listEl) return;
+
+        const summary = state.myPayments?.summary || {
+            totalRecords: 0,
+            totalContractedInr: 0,
+            advancePaidInr: 0,
+            fullPaidInr: 0,
+            totalPaidInr: 0,
+            pendingInr: 0,
+            bySource: {}
+        };
+        const allItems = state.myPayments?.payments || [];
+
+        summaryEl.innerHTML = `
+            <div class="ew-kpi-card ew-pay-kpi-card is-paid">
+                <div class="ew-pay-kpi-top">
+                    <span class="ew-kpi-label">Total Paid (All Sources)</span>
+                    <span class="ew-pay-kpi-dot"></span>
+                </div>
+                <strong class="ew-kpi-value ew-pay-kpi-val">${fmtInrPay(summary.totalPaidInr)}</strong>
+                <span class="ew-kpi-sub">${Number(summary.totalRecords || 0)} payment records</span>
+            </div>
+            <div class="ew-kpi-card ew-pay-kpi-card is-advance">
+                <div class="ew-pay-kpi-top">
+                    <span class="ew-kpi-label">Advance Paid</span>
+                    <span class="ew-pay-kpi-dot"></span>
+                </div>
+                <strong class="ew-kpi-value ew-pay-kpi-val">${fmtInrPay(summary.advancePaidInr)}</strong>
+                <span class="ew-kpi-sub">Upfront / booking advances</span>
+            </div>
+            <div class="ew-kpi-card ew-pay-kpi-card is-full">
+                <div class="ew-pay-kpi-top">
+                    <span class="ew-kpi-label">Full Payments Paid</span>
+                    <span class="ew-pay-kpi-dot"></span>
+                </div>
+                <strong class="ew-kpi-value ew-pay-kpi-val">${fmtInrPay(summary.fullPaidInr)}</strong>
+                <span class="ew-kpi-sub">Settled in full</span>
+            </div>
+            <div class="ew-kpi-card ew-pay-kpi-card is-pending">
+                <div class="ew-pay-kpi-top">
+                    <span class="ew-kpi-label">Pending Balance</span>
+                    <span class="ew-pay-kpi-dot"></span>
+                </div>
+                <strong class="ew-kpi-value ew-pay-kpi-val">${fmtInrPay(summary.pendingInr)}</strong>
+                <span class="ew-kpi-sub">Total contracted ${fmtInrPay(summary.totalContractedInr)}</span>
+            </div>`;
+
+        const bySrc = summary.bySource || {};
+        const srcMeta = [
+            { key: 'EVENTS', title: 'Events', cls: 'is-events' },
+            { key: 'BRANDS', title: 'Brands & Campaigns', cls: 'is-brands' },
+            { key: 'MOVIES', title: 'Movies & Casting', cls: 'is-movies' }
+        ];
+        sourcesEl.innerHTML = srcMeta.map(({ key, title, cls }) => {
+            const s = bySrc[key] || { count: 0, totalInr: 0, advancePaidInr: 0, paidInr: 0, pendingInr: 0 };
+            const totalBase = Number(s.paidInr || 0) + Number(s.pendingInr || 0);
+            const pct = totalBase > 0 ? Math.min(100, Math.round((Number(s.paidInr || 0) / totalBase) * 100)) : 0;
+            return `
+                <div class="ew-panel ew-pay-source-card ${cls}">
+                    <div class="ew-pay-source-head">
+                        <strong class="ew-pay-source-title">${title}</strong>
+                        <span class="ew-badge neutral">${Number(s.count || 0)} items</span>
+                    </div>
+                    <div class="ew-pay-source-stats">
+                        <div class="ew-pay-source-stat">
+                            <span>Advance Paid</span>
+                            <strong class="is-advance">${fmtInrPay(s.advancePaidInr)}</strong>
+                        </div>
+                        <div class="ew-pay-source-stat">
+                            <span>Total Paid</span>
+                            <strong class="is-paid">${fmtInrPay(s.paidInr)}</strong>
+                        </div>
+                        <div class="ew-pay-source-stat">
+                            <span>Pending</span>
+                            <strong class="is-pending">${fmtInrPay(s.pendingInr)}</strong>
+                        </div>
+                    </div>
+                    <div class="ew-pay-source-progress" title="${pct}% settled">
+                        <div class="ew-pay-source-bar" style="width:${pct}%;"></div>
+                    </div>
+                </div>`;
+        }).join('');
+
+        const srcFilter = String(state.filters.paySource || 'ALL').toUpperCase();
+        const statusFilter = String(state.filters.payStatus || 'ALL').toUpperCase();
+        const q = String(state.filters.paySearch || '').trim().toLowerCase();
+
+        const normPayStatus = (p) => {
+            const st = String(p?.paymentStatus || 'PENDING').toUpperCase();
+            if (st === 'PARTIALLY_PAID') {
+                const pt = String(p?.paymentType || '').toLowerCase();
+                const notes = String(p?.notes || p?.title || '').toLowerCase();
+                if (pt.includes('advance') || notes.includes('advance')) return 'ADVANCE_PAID';
+            }
+            return st;
+        };
+        const statusLabel = (normSt) => {
+            if (normSt === 'ADVANCE_PAID') return 'ADVANCE PAYMENT';
+            if (normSt === 'PARTIALLY_PAID') return 'PARTIAL PAYMENT';
+            if (normSt === 'PAID') return 'FULL PAYMENT';
+            return String(normSt || '').replace(/_/g, ' ');
+        };
+        const badgeCls = (normSt) => {
+            if (normSt === 'PAID' || normSt === 'REIMBURSED') return 'accepted';
+            if (normSt === 'ADVANCE_PAID' || normSt === 'PARTIALLY_PAID') return 'shortlisted';
+            return 'pending';
+        };
+
+        const filtered = allItems.filter((p) => {
+            if (srcFilter !== 'ALL' && String(p.source || '').toUpperCase() !== srcFilter) return false;
+            const st = normPayStatus(p);
+            if (statusFilter !== 'ALL') {
+                if (statusFilter === 'PAID' && st !== 'PAID' && st !== 'REIMBURSED') return false;
+                if (statusFilter !== 'PAID' && st !== statusFilter) return false;
+            }
+            if (q && ![p.sourceLabel, p.payerName, p.title, p.reference, p.paymentType, p.paymentStatus, statusLabel(st), p.notes].join(' ').toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        if (!filtered.length) {
+            listEl.innerHTML = `
+                <div class="ew-pay-empty">
+                    <div class="ew-pay-empty-icon" aria-hidden="true">₹</div>
+                    <strong>No payments found for this filter</strong>
+                    <p>Payments from Events, Brands, and Movies will appear here automatically.</p>
+                </div>`;
+            return;
+        }
+
+        const sourcePillCls = (src) => {
+            const s = String(src || '').toUpperCase();
+            if (s === 'EVENTS') return 'is-events';
+            if (s === 'BRANDS') return 'is-brands';
+            if (s === 'MOVIES') return 'is-movies';
+            return '';
+        };
+
+        listEl.innerHTML = `
+            <div class="ew-table-wrap ew-pay-table-wrap">
+                <table class="ew-table ew-pay-table">
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Project / Event / Campaign</th>
+                            <th>Payment Type</th>
+                            <th class="is-num">Total</th>
+                            <th class="is-num">Advance</th>
+                            <th class="is-num">Paid</th>
+                            <th class="is-num">Pending</th>
+                            <th>Status</th>
+                            <th>Method</th>
+                            <th>Paid Date &amp; Time</th>
+                            <th class="is-action">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filtered.map((p) => {
+                            const dtFormatted = fmtPayDateTime(p.paymentDateTime, p.paymentDate);
+                            const dtParts = dtFormatted.includes(',') ? dtFormatted.split(',') : [dtFormatted, ''];
+                            return `
+                            <tr>
+                                <td><span class="ew-pay-source-pill ${sourcePillCls(p.source)}">${escapeHtml(p.sourceLabel || p.source)}</span></td>
+                                <td class="ew-pay-project-cell">
+                                    <strong class="ew-pay-project-title">${escapeHtml(p.title)}</strong>
+                                    <div class="ew-pay-project-meta">${escapeHtml(p.payerName)} • Ref: ${escapeHtml(p.reference || '—')}</div>
+                                    ${p.notes && p.notes !== p.title ? `<div class="ew-pay-project-notes">${escapeHtml(p.notes)}</div>` : ''}
+                                </td>
+                                <td class="ew-pay-type-cell">${escapeHtml(p.paymentType || '—')}</td>
+                                <td class="is-num ew-pay-amt-total">${fmtInrPay(p.totalAmount)}</td>
+                                <td class="is-num ew-pay-amt-advance">${fmtInrPay(p.advancePaidAmount ?? 0)}</td>
+                                <td class="is-num ew-pay-amt-paid">${fmtInrPay(p.paidAmount)}</td>
+                                <td class="is-num ew-pay-amt-pending">${fmtInrPay(p.pendingAmount)}</td>
+                                <td><span class="ew-badge ${badgeCls(normPayStatus(p))}">${escapeHtml(statusLabel(normPayStatus(p)))}</span></td>
+                                <td class="ew-pay-method-cell">${escapeHtml(p.paymentMethod || '—')}</td>
+                                <td class="ew-pay-date-cell">
+                                    <strong>${escapeHtml(dtParts[0].trim())}</strong>${dtParts[1] ? `<div>${escapeHtml(dtParts[1].trim())}</div>` : ''}
+                                </td>
+                                <td class="is-action"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-pay-detail-id="${escapeHtml(p.id)}">View</button></td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>`;
     }
 
     if (window.EWAuth) {

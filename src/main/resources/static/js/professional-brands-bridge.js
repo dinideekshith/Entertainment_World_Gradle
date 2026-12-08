@@ -237,15 +237,98 @@
         });
     }
 
+    function renderBrandPaymentCards(payments) {
+        const list = Array.isArray(payments) ? payments : [];
+        if (!list.length) return '<p class="ew-app-meta" style="color:#64748b;margin:0;">No brand campaign fee payments logged yet.</p>';
+        return list.map((p) => {
+            const st = String(p.paymentStatus || 'PENDING').toUpperCase();
+            const isPaid = st === 'PAID' || st === 'REIMBURSED';
+            const rawDt = String(p.paymentDateTime || p.paymentDate || '').trim();
+            let dtLabel = rawDt;
+            if (rawDt) {
+                const d = /^\d{4}-\d{2}-\d{2}$/.test(rawDt) ? new Date(`${rawDt}T00:00:00`) : new Date(rawDt);
+                if (!Number.isNaN(d.getTime())) {
+                    const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+                    dtLabel = /T\d{2}:\d{2}/.test(rawDt)
+                        ? `${datePart}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`
+                        : datePart;
+                }
+            }
+            return `
+            <div class="ew-panel ew-bridge-row" style="border:1px solid #e2e8f0;border-radius:10px;padding:0.75rem;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;background:#fff;">
+                <div class="ew-bridge-row-info">
+                    <strong>${esc(p.title || 'Brand Campaign Fee')}</strong>
+                    <div class="ew-app-meta" style="font-size:0.84rem;color:#475569;">${esc(p.brandName || p.payerName || 'Brand Partner')} • ${esc(p.campaignTitle || 'Brand Collaboration')}${dtLabel ? ` • ${esc(dtLabel)}` : ''}</div>
+                    <div class="ew-app-meta" style="font-size:0.84rem;color:#334155;">Amount: <strong>₹${Number(p.amountInr || p.totalAmount || 0).toLocaleString('en-IN')}</strong> (Paid: ₹${Number(p.paidAmount || 0).toLocaleString('en-IN')}) via ${esc(p.paymentMethod || 'UPI')}${p.notes ? ` · ${esc(p.notes)}` : ''}</div>
+                </div>
+                <span class="ew-badge ${isPaid ? 'accepted' : 'shortlisted'}">${esc(st)}</span>
+            </div>`;
+        }).join('');
+    }
+
+    function syncBrandContractsToUnifiedStore(contracts) {
+        window.__ewContractsStore = window.__ewContractsStore || { MOVIE: [], EVENT: [], BRAND: [] };
+        window.__ewContractsStore.BRAND = (Array.isArray(contracts) ? contracts : []).map((c) => {
+            const status = String(c.contractStatus || 'SENT').toUpperCase();
+            const isSigned = ['SIGNED', 'ACTIVE', 'COMPLETED', 'ACCEPTED'].includes(status);
+            let savedSig = null;
+            try { savedSig = JSON.parse(localStorage.getItem(`ew_br_sig_${c.id}`) || 'null'); } catch (_) { savedSig = null; }
+            const dates = [c.startDate, c.endDate].filter(Boolean).join(' → ') || 'As scheduled';
+            return {
+                source: 'BRAND',
+                sourceLabel: '🏷 Brand',
+                kind: 'BRAND',
+                id: c.id,
+                title: c.contractNumber || `Brand Contract #${c.id}`,
+                subtitle: `${c.firstPartyName || 'Brand Partner'} — ${c.serviceDetails || 'Brand Campaign Agreement'}`,
+                companyName: c.firstPartyName || 'Brand Partner',
+                projectTitle: c.serviceDetails || 'Brand Campaign Agreement',
+                roleName: 'Brand Creator / Talent',
+                paymentTerms: c.contractType || 'Brand Campaign Collaboration',
+                shootingDates: dates,
+                actorSignedAt: c.acceptedAt || savedSig?.signedAt || '',
+                amount: c.agreedAmount,
+                meta: `${c.contractType || 'Brand Agreement'} • Campaign Dates: ${dates}`,
+                conditions: c.termsAndConditions || '',
+                signedBy: savedSig?.signatureName || (isSigned ? (c.secondPartyName || 'Accepted') : ''),
+                signedData: savedSig?.signatureDataUrl || '',
+                documentPath: '',
+                status,
+                isSigned
+            };
+        });
+        window.__ewRenderUnifiedContracts?.();
+    }
+
     async function loadContractsAndPayments() {
         const box = document.getElementById('pro-br-contracts-list');
-        if (!box) return;
+        const panel = document.getElementById('pro-brand-payments-panel');
         const [contracts, payments, disputes] = await Promise.all([
-            api('/api/professional/campaigns/contracts'),
-            api('/api/professional/campaigns/payments'),
-            api('/api/professional/disputes').catch(() => [])
+            api('/api/professional/campaigns/contracts').catch(() => []),
+            (box || panel) ? api('/api/professional/campaigns/payments').catch(() => []) : Promise.resolve([]),
+            (box || panel) ? api('/api/professional/disputes').catch(() => []) : Promise.resolve([])
         ]);
-        if (!contracts.length && !payments.length && !disputes.length) {
+        syncBrandContractsToUnifiedStore(contracts);
+        if (!box && !panel) return;
+        const payList = Array.isArray(payments) ? payments : [];
+        const paidTotal = payList.reduce((s, p) => s + Number(p.paidAmount || 0), 0);
+        const pendingTotal = payList.reduce((s, p) => s + Number(p.pendingAmount || 0), 0);
+
+        if (panel) {
+            panel.innerHTML = `
+                <div class="ew-panel">
+                    <div class="ew-section-head" style="margin-bottom:10px;">
+                        <div>
+                            <h2 class="ew-section-title" style="margin:0;">Brand Campaign Fees &amp; Payments (${payList.length})</h2>
+                            <span class="ew-meta-note">Paid: ₹${paidTotal.toLocaleString('en-IN')} • Pending: ₹${pendingTotal.toLocaleString('en-IN')}</span>
+                        </div>
+                    </div>
+                    ${renderBrandPaymentCards(payList)}
+                </div>`;
+        }
+
+        if (!box) return;
+        if (!contracts.length && !payList.length && !disputes.length) {
             box.innerHTML = '<p style="color:#64748b;">No brand campaign contracts or payment records yet.</p>';
             return;
         }
@@ -255,7 +338,10 @@
                 <button type="button" class="btn-sm btn-secondary pro-dsp-open" data-id="${d.id}">View Mediation Case</button>
             </div>
         `).join('');
-        box.innerHTML = `<div>Contracts: <b>${contracts.length}</b> &bull; Payment Records: <b>${payments.length}</b> &bull; Disputes: <b>${disputes.length}</b></div>${disputeCards}`;
+        box.innerHTML = `
+            <div style="margin-bottom:8px;">Contracts: <b>${contracts.length}</b> &bull; Payment Records: <b>${payList.length}</b> (Paid: <b>₹${paidTotal.toLocaleString('en-IN')}</b> • Pending: <b>₹${pendingTotal.toLocaleString('en-IN')}</b>) &bull; Disputes: <b>${disputes.length}</b></div>
+            ${renderBrandPaymentCards(payList)}
+            ${disputeCards}`;
         box.querySelectorAll('.pro-dsp-open').forEach(btn => {
             btn.addEventListener('click', () => window.EWDisputeCenter?.openCaseModal(btn.dataset.id));
         });
@@ -489,6 +575,8 @@
             console.warn('Phase 7 pro brands bridge:', err.message);
         }
     }
+
+    window.__ewReloadBrandContracts = loadContractsAndPayments;
 
     document.addEventListener('DOMContentLoaded', () => {
         renderShell();

@@ -115,7 +115,10 @@
                 </div>`).join('') || '<p class="brand-subtitle">No upcoming events.</p>';
             document.getElementById('ov-requests').innerHTML = (d.pendingRequests || []).map((r) => `<p><strong>${esc(r.professionalName)}</strong> for ${esc(r.eventName)}${r.counterOfferFee ? ` — <strong style="color:#b45309;">Counter: ₹${Number(r.counterOfferFee).toLocaleString('en-IN')}</strong>` : ''} <span class="pill pill-${esc(r.status)}">${esc(r.status)}</span></p>`).join('') || '<p class="brand-subtitle">No pending requests.</p>';
             document.getElementById('ov-schedule').innerHTML = (d.upcomingSchedule || []).map((s) => `<p><strong>${esc(s.scheduleDate)} ${esc(s.startTime)}</strong> — ${esc(s.title)}</p>`).join('') || '<p class="brand-subtitle">No schedule entries.</p>';
-            document.getElementById('ov-payments').innerHTML = (d.recentPayments || []).map((p) => `<p><strong>${esc(p.bookingReference)}</strong> — ${esc(p.payeeName)} (₹${p.bookingAmount}) <span class="pill">${esc(p.paymentStatus)}</span></p>`).join('') || '<p class="brand-subtitle">No payment records.</p>';
+            document.getElementById('ov-payments').innerHTML = (d.recentPayments || []).map((p) => {
+                const dt = fmtPayDateTime(p.paymentDateTime || p.updatedAt || p.createdAt);
+                return `<p><strong>${esc(p.bookingReference)}</strong> — ${esc(p.payeeName)} (₹${p.bookingAmount})${dt ? ` <small style="color:#64748b;">• ${esc(dt)}</small>` : ''} <span class="pill">${esc(p.paymentStatus)}</span></p>`;
+            }).join('') || '<p class="brand-subtitle">No payment records.</p>';
             loadCastingStudiosOverview();
         } catch (err) { notify(err.message, 'error'); }
     }
@@ -1265,6 +1268,7 @@
                         <label class="field-group">Category
                             <input type="text" id="hire-cat" value="${esc(p.category || 'Entertainment Professional')}" required>
                         </label>
+                        <div id="hire-availability-banner" class="full" style="display:none;padding:9px 12px;border-radius:8px;font-size:0.84rem;font-weight:600;"></div>
                         <label class="field-group">Start Time
                             <input type="time" id="hire-start">
                         </label>
@@ -1290,15 +1294,73 @@
                     </form>
                 `);
                 const hireEventSel = document.getElementById('hire-event-id');
+                const hireDateEl = document.getElementById('hire-date');
+                const hireSubmitBtn = document.getElementById('hire-submit-btn');
+                const availBanner = document.getElementById('hire-availability-banner');
+                let availSeq = 0;
+                let hireDateAvailable = true;
+
+                const checkHireAvailability = async (dateVal) => {
+                    const d = String(dateVal || '').trim();
+                    if (!availBanner) return;
+                    if (!d) {
+                        availBanner.style.display = 'none';
+                        hireDateAvailable = true;
+                        if (hireSubmitBtn) hireSubmitBtn.disabled = false;
+                        return;
+                    }
+                    const seq = ++availSeq;
+                    availBanner.style.display = 'block';
+                    availBanner.style.background = '#f8fafc';
+                    availBanner.style.color = '#475569';
+                    availBanner.style.border = '1px solid #cbd5e1';
+                    availBanner.textContent = `Checking ${p.fullName}'s availability on ${d}...`;
+                    if (hireSubmitBtn) hireSubmitBtn.disabled = true;
+                    try {
+                        const res = await api(`/api/organizer/professionals/${p.id}/availability?date=${encodeURIComponent(d)}`);
+                        if (seq !== availSeq) return;
+                        if (res && res.available === false) {
+                            hireDateAvailable = false;
+                            availBanner.style.background = '#fef2f2';
+                            availBanner.style.color = '#991b1b';
+                            availBanner.style.border = '1px solid #fecaca';
+                            availBanner.textContent = `⚠ Unavailable on ${d}: ${res.reason || 'Professional is already booked or marked unavailable.'}`;
+                            if (hireSubmitBtn) hireSubmitBtn.disabled = true;
+                        } else {
+                            hireDateAvailable = true;
+                            availBanner.style.background = '#f0fdf4';
+                            availBanner.style.color = '#166534';
+                            availBanner.style.border = '1px solid #86efac';
+                            availBanner.textContent = `✓ ${res?.reason || `${p.fullName} is available on ${d}.`}`;
+                            if (hireSubmitBtn) hireSubmitBtn.disabled = false;
+                        }
+                    } catch (err) {
+                        if (seq !== availSeq) return;
+                        hireDateAvailable = true;
+                        availBanner.style.display = 'none';
+                        if (hireSubmitBtn) hireSubmitBtn.disabled = false;
+                    }
+                };
+
                 const getSelectedHireEvent = () => eventsCache.find((ev) => String(ev.id) === String(hireEventSel?.value));
-                syncHireFieldsFromEvent(getSelectedHireEvent() || eventsCache[0]);
-                hireEventSel?.addEventListener('change', () => syncHireFieldsFromEvent(getSelectedHireEvent()));
+                const syncAndCheck = (ev) => {
+                    syncHireFieldsFromEvent(ev);
+                    checkHireAvailability(hireDateEl?.value || ev?.eventDate);
+                };
+                syncAndCheck(getSelectedHireEvent() || eventsCache[0]);
+                hireEventSel?.addEventListener('change', () => syncAndCheck(getSelectedHireEvent()));
+                hireDateEl?.addEventListener('change', () => checkHireAvailability(hireDateEl.value));
 
                 document.getElementById('hire-prof-form')?.addEventListener('submit', async (e) => {
                     e.preventDefault();
                     const errEl = document.getElementById('hire-err');
                     const btn = document.getElementById('hire-submit-btn');
                     errEl.hidden = true;
+                    if (!hireDateAvailable) {
+                        errEl.textContent = 'Selected professional is not available on this date. Please choose another date.';
+                        errEl.hidden = false;
+                        return;
+                    }
                     const eventId = Number(document.getElementById('hire-event-id').value);
                     const fee = Number(document.getElementById('hire-fee').value || '0');
                     const requiredCategory = document.getElementById('hire-cat').value.trim() || p.category;
@@ -1420,6 +1482,84 @@
         return '🤝 Mutual Connect';
     }
 
+    function openEventAgreementModal(b) {
+        if (!b || !b.id) return;
+        const agreedDefault = Number(b.counterOfferFee || b.offeredFee || 0);
+        const timeStr = [b.startTime, b.endTime].filter(Boolean).join(' – ');
+        const defaultService = `${b.eventName || 'Event'} — ${b.requiredCategory || 'Professional'} Attendance (${b.bookingCode || ''})`.trim();
+        const defaultTerms = [
+            `1. Engagement: ${b.professionalName || 'Professional'} agrees to attend and perform as ${b.requiredCategory || 'Professional'} for "${b.eventName || 'the Event'}".`,
+            `2. Schedule & Venue: Event Date ${b.eventDate || 'TBD'}${timeStr ? ` (${timeStr})` : ''}${b.eventLocation ? ` at ${b.eventLocation}` : ''}.`,
+            `3. Compensation: Agreed total fee of ₹${agreedDefault.toLocaleString('en-IN')} settled upon fulfillment of attendance and deliverables.`,
+            `4. Cancellation: Any schedule change or cancellation must be communicated at least 24 hours prior to the event start time.`
+        ].join('\n');
+
+        openModal('Create Event Attendance Agreement', `
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+                <div style="font-size:0.78rem;color:#64748b;font-weight:700;">${esc(b.bookingCode)} • ${esc(b.eventName)}</div>
+                <div style="font-size:1.02rem;font-weight:700;color:#0f172a;margin-top:2px;">${esc(b.professionalName)} <span style="font-weight:500;font-size:0.84rem;color:#475569;">(${esc(b.requiredCategory || 'Professional')})</span></div>
+                <div style="font-size:0.82rem;color:#475569;margin-top:4px;">📅 ${esc(b.eventDate || 'TBD')}${timeStr ? ` • 🕒 ${esc(timeStr)}` : ''}${b.eventLocation ? ` • 📍 ${esc(b.eventLocation)}` : ''}</div>
+            </div>
+            <form id="ev-agreement-form" class="form-grid">
+                <div class="field-group full">
+                    <label for="ev-ag-service">Agreement / Service Details *</label>
+                    <input type="text" id="ev-ag-service" required value="${esc(defaultService)}">
+                </div>
+                <div class="field-group">
+                    <label for="ev-ag-amount">Agreed Fee (₹) *</label>
+                    <input type="number" id="ev-ag-amount" min="0" step="0.01" required value="${esc(agreedDefault)}">
+                </div>
+                <div class="field-group">
+                    <label for="ev-ag-advance">Advance Amount (₹)</label>
+                    <input type="number" id="ev-ag-advance" min="0" step="0.01" value="0">
+                </div>
+                <div class="field-group full">
+                    <label for="ev-ag-terms">Terms &amp; Conditions *</label>
+                    <textarea id="ev-ag-terms" rows="5" required style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:0.86rem;">${esc(defaultTerms)}</textarea>
+                </div>
+                <label style="grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:600;color:#334155;">
+                    <input type="checkbox" id="ev-ag-create-pay" checked> Auto-create pending payment record in ledger
+                </label>
+                <div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+                    <button type="button" class="btn-sm btn-secondary" id="ev-ag-cancel">Cancel</button>
+                    <button type="submit" class="btn-sm btn-primary" id="ev-ag-submit">Create &amp; Send Agreement →</button>
+                </div>
+            </form>
+        `);
+
+        document.getElementById('ev-ag-cancel')?.addEventListener('click', () => {
+            document.getElementById('org-modal').hidden = true;
+        });
+
+        document.getElementById('ev-agreement-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const submitBtn = document.getElementById('ev-ag-submit');
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                await api(`/api/organizer/events/bookings/${b.id}/contract`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        serviceDetails: document.getElementById('ev-ag-service').value.trim(),
+                        agreedAmount: Number(document.getElementById('ev-ag-amount').value || 0),
+                        advanceAmount: Number(document.getElementById('ev-ag-advance').value || 0),
+                        termsAndConditions: document.getElementById('ev-ag-terms').value.trim(),
+                        contractStatus: 'SENT',
+                        createPaymentRecord: Boolean(document.getElementById('ev-ag-create-pay')?.checked)
+                    })
+                });
+                document.getElementById('org-modal').hidden = true;
+                notify(`Event Attendance Agreement sent to ${b.professionalName}!`);
+                window.dispatchEvent(new CustomEvent('ew:organizer-payment-updated'));
+                await Promise.all([loadProfBookings(), loadOverview()]);
+            } catch (err) {
+                if (submitBtn) submitBtn.disabled = false;
+                notify(err.message || 'Unable to create agreement.', 'error');
+            }
+        });
+    }
+    window.EWOpenEventAgreementModal = openEventAgreementModal;
+
     async function loadProfBookings() {
         const rawRows = await api('/api/organizer/bookings');
         const rows = Array.isArray(rawRows) ? [...rawRows] : [];
@@ -1452,6 +1592,14 @@
             const offeredStr = `₹${Number(b.offeredFee || 0).toLocaleString('en-IN')}`;
             const counterStr = b.counterOfferFee ? `<div style="margin-top:4px;color:#b45309;font-weight:700;">Counter Offer: ₹${Number(b.counterOfferFee).toLocaleString('en-IN')}</div>` : '';
             const timeLoc = [b.eventDate, b.startTime, b.eventLocation].filter(Boolean).join(' • ');
+            const hasAgreement = Boolean(b.platformContractStatus);
+            const agreementSigned = Boolean(b.platformContractSigned);
+            const canCreateAgreement = (isAccepted || isConfirmed) && !hasAgreement;
+            const agreementBadge = hasAgreement
+                ? (agreementSigned
+                    ? `<span class="pill" style="background:#dcfce7;color:#166534;border-color:#86efac;font-weight:700;">✍ Agreement Signed${b.platformContractCode ? ' (' + esc(b.platformContractCode) + ')' : ''}</span>`
+                    : `<span class="pill" style="background:#fef3c7;color:#92400e;border-color:#fde68a;font-weight:700;">📄 Agreement Sent (${esc(b.platformContractStatus)})</span>`)
+                : '';
             card.innerHTML = `
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
                     <div>
@@ -1463,13 +1611,16 @@
                 </div>
                 <div style="font-size:0.84rem;color:#4a4754;margin-bottom:6px;">${esc(timeLoc || 'Date TBD')}</div>
                 <div style="font-size:0.86rem;margin-bottom:6px;"><strong>Offered Fee:</strong> ${offeredStr}${counterStr}</div>
+                ${agreementBadge ? `<div style="margin-bottom:6px;">${agreementBadge}</div>` : ''}
                 ${b.message ? `<p style="font-size:0.82rem;color:#5c5966;margin:0 0 8px;">${esc(b.message)}</p>` : ''}
                 <div class="btn-row" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;">
+                    ${canCreateAgreement ? '<button type="button" class="btn-sm btn-primary pb-create-agreement">📄 Create Agreement</button>' : ''}
                     ${isCounter ? '<button type="button" class="btn-sm btn-primary pb-acc-counter">Accept Counter</button>' : (isConfirmed ? '<button type="button" class="btn-sm btn-secondary pb-conf-done" disabled style="background:#dcfce7;color:#166534;border-color:#86efac;font-weight:700;cursor:default;">✓ Confirmed</button>' : (!isCompleted && !isCancelled ? '<button type="button" class="btn-sm btn-primary pb-conf">Confirm</button>' : ''))}
                     ${!isCompleted && !isCancelled ? '<button type="button" class="btn-sm btn-secondary pb-comp">Complete</button>' : ''}
                     ${b.professionalId ? `<button type="button" class="btn-sm ${isConnected ? 'btn-primary' : 'btn-secondary'} pb-connect" data-ew-connect-user="${b.professionalId}" ${isPendingSent ? 'disabled' : ''}>${formatBookingConnectLabel(connStatus)}</button>` : ''}
                 </div>
             `;
+            card.querySelector('.pb-create-agreement')?.addEventListener('click', () => openEventAgreementModal(b));
             card.querySelector('.pb-connect')?.addEventListener('click', async (e) => {
                 const btn = e.currentTarget;
                 btn.disabled = true;
@@ -1850,42 +2001,195 @@
         } catch (err) { notify(err.message, 'error'); }
     });
 
+    function fmtPayDateTime(raw) {
+        if (!raw) return '';
+        const d = new Date(String(raw));
+        if (Number.isNaN(d.getTime())) return String(raw);
+        const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        const hasTime = /T\d{2}:\d{2}/.test(String(raw));
+        if (!hasTime) return datePart;
+        const timePart = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+        return `${datePart}, ${timePart}`;
+    }
+
+    function openOrganizerPayModal(p) {
+        const total = Number(p.bookingAmount || 0);
+        const alreadyPaid = Number(p.paidAmount || 0);
+        const remaining = Number(p.remainingBalance != null ? p.remainingBalance : Math.max(0, total - alreadyPaid));
+        const suggestedAdv = Number(p.advanceAmount || 0) > 0 && alreadyPaid === 0
+            ? Math.min(remaining, Number(p.advanceAmount))
+            : Math.max(1, Math.round(remaining * 0.3));
+
+        openModal('Make Payment — ' + (p.payeeName || p.bookingReference), `
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+                <div style="font-size:0.78rem;color:#64748b;font-weight:700;">${esc(p.bookingReference)} • ${esc(p.eventName || 'Event')}</div>
+                <div style="font-size:1rem;font-weight:700;color:#0f172a;margin-top:2px;">${esc(p.payeeName || 'Payee')}</div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;font-size:0.82rem;">
+                    <div><span style="color:#64748b;">Total</span><br><strong>₹${total.toLocaleString('en-IN')}</strong></div>
+                    <div><span style="color:#64748b;">Paid</span><br><strong style="color:#0d7f44;">₹${alreadyPaid.toLocaleString('en-IN')}</strong></div>
+                    <div><span style="color:#64748b;">Remaining</span><br><strong style="color:#b45309;">₹${remaining.toLocaleString('en-IN')}</strong></div>
+                </div>
+            </div>
+            <form id="org-pay-modal-form" class="form-grid">
+                <div class="field-group full">
+                    <label for="opm-type">Payment Type *</label>
+                    <select id="opm-type" required>
+                        <option value="FULL">${alreadyPaid > 0 ? `Pay Remaining Balance (₹${remaining.toLocaleString('en-IN')})` : `Full Payment (Settle ₹${remaining.toLocaleString('en-IN')})`}</option>
+                        <option value="ADVANCE">Advance Payment (Upfront / Booking Advance)</option>
+                        <option value="PARTIAL">Partial / Milestone Payment</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label for="opm-amount">Amount to Pay Now (₹) *</label>
+                    <input type="number" id="opm-amount" min="1" max="${remaining}" step="0.01" required value="${remaining}">
+                </div>
+                <div class="field-group">
+                    <label for="opm-mode">Payment Method *</label>
+                    <select id="opm-mode" required>
+                        <option value="RAZORPAY">Online via Razorpay</option>
+                        <option value="UPI">Manual Record — UPI</option>
+                        <option value="BANK_TRANSFER">Manual Record — Bank Transfer</option>
+                        <option value="CASH">Manual Record — Cash</option>
+                    </select>
+                </div>
+                <div class="field-group full">
+                    <label for="opm-notes">Notes / Reference</label>
+                    <input type="text" id="opm-notes" placeholder="e.g. 30% booking advance, final settlement, UTR...">
+                </div>
+                <div id="opm-err" class="status-banner error full" hidden></div>
+                <div class="btn-row full" style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="button" class="btn-sm btn-secondary" id="opm-cancel">Cancel</button>
+                    <button type="submit" class="btn-sm btn-primary" id="opm-submit">Proceed to Pay →</button>
+                </div>
+            </form>
+        `);
+
+        const typeSel = document.getElementById('opm-type');
+        const amtInput = document.getElementById('opm-amount');
+        const notesInput = document.getElementById('opm-notes');
+        const errEl = document.getElementById('opm-err');
+
+        typeSel?.addEventListener('change', () => {
+            if (!amtInput) return;
+            if (typeSel.value === 'FULL') {
+                amtInput.value = String(remaining);
+                if (notesInput && !notesInput.value) notesInput.placeholder = 'Full & final settlement';
+            } else if (typeSel.value === 'ADVANCE') {
+                amtInput.value = String(suggestedAdv);
+                if (notesInput && !notesInput.value) notesInput.placeholder = 'Advance booking payment';
+            } else {
+                amtInput.value = String(Math.max(1, Math.round(remaining / 2)));
+                if (notesInput && !notesInput.value) notesInput.placeholder = 'Partial / milestone installment';
+            }
+        });
+
+        document.getElementById('opm-cancel')?.addEventListener('click', () => {
+            document.getElementById('org-modal').hidden = true;
+        });
+
+        document.getElementById('org-pay-modal-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errEl.hidden = true;
+            const payType = typeSel?.value || 'FULL';
+            const payAmt = Number(amtInput?.value || 0);
+            const payMode = document.getElementById('opm-mode')?.value || 'RAZORPAY';
+            const payNotes = (notesInput?.value || '').trim();
+            const submitBtn = document.getElementById('opm-submit');
+
+            if (!Number.isFinite(payAmt) || payAmt <= 0 || payAmt > remaining) {
+                errEl.textContent = `Enter a valid amount between ₹1 and ₹${remaining.toLocaleString('en-IN')}.`;
+                errEl.hidden = false;
+                return;
+            }
+
+            if (payMode === 'RAZORPAY') {
+                try {
+                    if (!window.EWRazorpay) {
+                        throw new Error('Razorpay Checkout utility is not loaded.');
+                    }
+                    await window.EWRazorpay.checkout({
+                        amount: payAmt,
+                        currency: 'INR',
+                        receipt: `org_pay_${p.id}`,
+                        description: `${payType === 'ADVANCE' ? 'Advance' : (payType === 'PARTIAL' ? 'Partial' : 'Full')} Payout: ${p.payeeName} (${p.bookingReference})`,
+                        buttonEl: submitBtn,
+                        metadata: {
+                            moduleType: 'ORGANIZER_PAYMENT',
+                            paymentRecordId: p.id,
+                            bookingReference: p.bookingReference,
+                            paymentType: payType
+                        }
+                    });
+                    document.getElementById('org-modal').hidden = true;
+                    notify('Razorpay payment verified and ledger updated.');
+                    window.dispatchEvent(new CustomEvent('ew:organizer-payment-updated'));
+                    await Promise.all([loadPayments(), loadOverview()]);
+                } catch (err) {
+                    if (err && err.cancelled) return;
+                    errEl.textContent = err.message || 'Razorpay payment failed.';
+                    errEl.hidden = false;
+                }
+            } else {
+                if (submitBtn) submitBtn.disabled = true;
+                try {
+                    const newTotalPaid = Math.min(total || (alreadyPaid + payAmt), alreadyPaid + payAmt);
+                    const newRem = Math.max(0, total - newTotalPaid);
+                    const computedStatus = newRem === 0 ? 'PAID' : (payType === 'ADVANCE' ? 'ADVANCE_PAID' : 'PARTIALLY_PAID');
+                    await api('/api/organizer/payments', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            id: p.id,
+                            bookingAmount: total,
+                            advanceAmount: payType === 'ADVANCE' && Number(p.advanceAmount || 0) === 0 ? payAmt : Number(p.advanceAmount || 0),
+                            paidAmount: newTotalPaid,
+                            paymentType: payType,
+                            paymentStatus: computedStatus,
+                            paymentMode: payMode,
+                            notes: payNotes || `${payType} payment via ${payMode}`
+                        })
+                    });
+                    document.getElementById('org-modal').hidden = true;
+                    notify(`${payType === 'ADVANCE' ? 'Advance' : (payType === 'PARTIAL' ? 'Partial' : 'Full')} payment recorded (${computedStatus}).`);
+                    window.dispatchEvent(new CustomEvent('ew:organizer-payment-updated'));
+                    await Promise.all([loadPayments(), loadOverview()]);
+                } catch (err) {
+                    if (submitBtn) submitBtn.disabled = false;
+                    errEl.textContent = err.message || 'Could not record payment.';
+                    errEl.hidden = false;
+                }
+            }
+        });
+    }
+
     async function loadPayments() {
         const rows = await api('/api/organizer/payments');
         const tbody = document.getElementById('pay-tbody');
-        tbody.innerHTML = rows.length ? '' : '<tr><td colspan="8">No payment records yet.</td></tr>';
+        tbody.innerHTML = rows.length ? '' : '<tr><td colspan="9">No payment records yet.</td></tr>';
         rows.forEach((p) => {
             const tr = document.createElement('tr');
             const due = Number(p.remainingBalance != null ? p.remainingBalance : p.bookingAmount || 0);
             const totalPay = due > 0 ? due : Number(p.bookingAmount || 0);
-            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill">${esc(p.paymentStatus)}</span></td><td>${totalPay > 0 && p.paymentStatus !== 'PAID' ? '<button type="button" class="btn-sm btn-primary pay-rec">Pay via Razorpay</button>' : `<span class="pill">Settled${p.paymentMode && p.paymentMode !== 'MANUAL_RECORD' ? ' (' + esc(p.paymentMode) + ')' : ''}</span>`}</td>`;
+            const dtFormatted = fmtPayDateTime(p.paymentDateTime || p.updatedAt || p.createdAt);
+            const dtParts = dtFormatted ? dtFormatted.split(',') : [];
+            const dtHtml = dtFormatted
+                ? `<div style="white-space:nowrap;"><strong>${esc(dtParts[0].trim())}</strong>${dtParts[1] ? `<br><small style="color:#64748b;">${esc(dtParts[1].trim())}</small>` : ''}</div>`
+                : '<span style="color:#94a3b8;">—</span>';
+            const st = String(p.paymentStatus || 'PENDING').toUpperCase();
+            const stLabel = st === 'ADVANCE_PAID' ? 'ADVANCE PAYMENT' : st.replace(/_/g, ' ');
+            const pillStyle = st === 'PAID'
+                ? 'background:#dcfce7;color:#166534;border-color:#86efac;'
+                : (st === 'ADVANCE_PAID' || st === 'PARTIALLY_PAID'
+                    ? 'background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;'
+                    : '');
+            const paidSoFar = Number(p.paidAmount || 0);
+            const payBtnLabel = paidSoFar > 0 && totalPay > 0
+                ? `Pay Remaining (₹${totalPay.toLocaleString('en-IN')})`
+                : 'Pay (Advance / Full)';
+            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill" style="${pillStyle}">${esc(stLabel)}</span></td><td>${dtHtml}</td><td>${totalPay > 0 && st !== 'PAID' ? `<button type="button" class="btn-sm btn-primary pay-rec">${esc(payBtnLabel)}</button>` : `<span class="pill" style="background:#dcfce7;color:#166534;border-color:#86efac;">Settled${p.paymentMode && p.paymentMode !== 'MANUAL_RECORD' ? ' (' + esc(p.paymentMode) + ')' : ''}</span>`}</td>`;
             const payBtn = tr.querySelector('.pay-rec');
             if (payBtn) {
-                payBtn.addEventListener('click', async () => {
-                    try {
-                        if (!window.EWRazorpay) {
-                            throw new Error('Razorpay Checkout utility is not loaded.');
-                        }
-                        await window.EWRazorpay.checkout({
-                            amount: totalPay,
-                            currency: 'INR',
-                            receipt: `org_pay_${p.id}`,
-                            description: `Organizer Payout: ${p.payeeName} (${p.bookingReference})`,
-                            buttonEl: payBtn,
-                            metadata: {
-                                moduleType: 'ORGANIZER_PAYMENT',
-                                paymentRecordId: p.id,
-                                bookingReference: p.bookingReference
-                            }
-                        });
-                        notify('Razorpay payment verified and ledger updated.');
-                        window.dispatchEvent(new CustomEvent('ew:organizer-payment-updated'));
-                        await Promise.all([loadPayments(), loadOverview()]);
-                    } catch (err) {
-                        if (err && err.cancelled) return;
-                        notify(err.message, 'error');
-                    }
-                });
+                payBtn.addEventListener('click', () => openOrganizerPayModal(p));
             }
             tbody.appendChild(tr);
         });

@@ -312,16 +312,16 @@
         if (!panel) {
             panel = document.createElement('div');
             panel.id = 'ew-campaign-workflow-panel';
-            panel.style.cssText = 'margin:18px 0;padding:18px;border-radius:14px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);color:#f8fafc;';
+            panel.style.cssText = 'margin:18px 0;padding:18px;border-radius:16px;background:rgba(255,255,255,0.88);border:1px solid #e2e8f0;color:#0f172a;box-shadow:0 6px 20px rgba(15,23,42,0.06);';
             container.prepend(panel);
         }
 
         panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
             <div>
-                <h3 style="margin:0;font-size:16px;">Campaign Approval Workflow</h3>
-                <div style="font-size:12px;color:#94a3b8;">Draft (Editor) → In Review (Approver) → Changes Requested / Approved → Live (Admin) → Completed / Paid (Admin / Finance)</div>
+                <h3 style="margin:0;font-size:16px;color:#0b132b;">Campaign Approval Workflow</h3>
+                <div style="font-size:12px;color:#475569;">Draft (Editor) → In Review (Approver) → Changes Requested / Approved → Live (Admin) → Completed / Paid (Admin / Finance)</div>
             </div>
-            <button type="button" id="ew-wf-refresh" style="padding:6px 12px;border-radius:8px;border:1px solid #475569;background:transparent;color:#e2e8f0;cursor:pointer;font-size:12px;">Refresh</button>
+            <button type="button" id="ew-wf-refresh" style="padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#0b132b;cursor:pointer;font-size:12px;font-weight:600;">Refresh</button>
         </div>
         <div id="ew-wf-list" style="display:grid;gap:10px;">Loading campaigns...</div>`;
         document.getElementById('ew-wf-refresh')?.addEventListener('click', renderCampaignWorkflowPanel);
@@ -647,7 +647,7 @@
                             })
                         });
                         const loginLink = `${window.location.origin}${resp.loginUrl || '/brands-login.html'}`;
-                        resBox.innerHTML = `Team Member Credentials Active! Email: <code>${esc(resp.email)}</code> · Password: <code style="user-select:all;">${esc(resp.generatedPassword)}</code> · Role: <strong>${esc(resp.workspaceRole)}</strong> · Sign in at <a href="${esc(loginLink)}" target="_blank" style="color:#93c5fd;">${esc(loginLink)}</a>`;
+                        resBox.innerHTML = `Team Member Credentials Active! Email: <code>${esc(resp.email)}</code> · Password: <code style="user-select:all;">${esc(resp.generatedPassword)}</code> · Role: <strong>${esc(resp.workspaceRole)}</strong> · Sign in at <a href="${esc(loginLink)}" target="_blank" style="color:#5b21b6;font-weight:700;">${esc(loginLink)}</a>`;
                         resBox.style.display = 'block';
                         setTimeout(() => renderAdminGovernancePanel(), 2500);
                     } else {

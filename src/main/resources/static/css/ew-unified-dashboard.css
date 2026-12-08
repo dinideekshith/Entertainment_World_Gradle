@@ -94,7 +94,7 @@ h1, h2, h3, h4,
     color: var(--ew-navy);
 }
 
-body > *:not(#ew-rope-stars-canvas):not(.ew-topbar):not(.ew-navbar):not(.ew-sidebar-backdrop):not(.ew-popover):not(.ew-modal):not(.vp-modal-backdrop):not(.modal):not(.ew-toast):not(.ew-ai-fab):not(.ew-ai-drawer):not(.mobile-nav) {
+:where(body > *:not(#ew-rope-stars-canvas):not(.ew-topbar):not(.ew-navbar):not(.ew-sidebar-backdrop):not(.ew-popover):not(.ew-modal):not(.modal-backdrop):not(.ew-modal-backdrop):not(.ew-cs-backdrop):not(.vp-modal-backdrop):not(.dh-modal-overlay):not(.upgrade-overlay):not(.terms-modal):not(#user-subscription-gate):not(.modal):not(.ew-toast):not(.ew-toast-stack):not(.ew-ai-fab):not(.ew-ai-drawer):not(.mobile-nav):not([class*="modal"]):not([class*="backdrop"]):not([class*="overlay"]):not([class*="toast"]):not([class*="popover"]):not([class*="drawer"])) {
     position: relative;
     z-index: 1;
 }
@@ -673,7 +673,8 @@ button.primary:hover {
     box-shadow: 0 10px 24px rgba(91, 33, 182, 0.34) !important;
 }
 
-.btn-gold {
+.btn-gold,
+.ew-btn-gold {
     background: linear-gradient(135deg, var(--ew-gold), #E5A93C) !important;
     color: var(--ew-navy) !important;
     border: none !important;
@@ -805,4 +806,368 @@ textarea:focus {
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .ew-rope-active { transform: none; }
+}
+
+/* ==========================================================================
+   6. Professional & Users Dashboard Polish (Hero, Grids, KPIs, Tables, Modals)
+   ========================================================================== */
+.ew-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 1100px) {
+    .ew-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .ew-grid-4 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.ew-pass-banner {
+    background: linear-gradient(90deg, rgba(108, 60, 233, 0.07) 0%, rgba(245, 184, 65, 0.09) 100%) !important;
+    border: 1px solid rgba(108, 60, 233, 0.18) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--ew-shadow-sm) !important;
+}
+
+.ew-pass-pill {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(108, 60, 233, 0.22) !important;
+    color: var(--ew-navy) !important;
+    font-weight: 700 !important;
+}
+
+.ew-hero-card {
+    background: rgba(255, 255, 255, 0.88) !important;
+    border: 1px solid rgba(226, 232, 240, 0.95) !important;
+    border-top: 3px solid var(--ew-purple) !important;
+    border-radius: 20px !important;
+    box-shadow: var(--ew-shadow-md) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+}
+
+.ew-hero-avatar-box {
+    border-color: rgba(108, 60, 233, 0.24) !important;
+    box-shadow: 0 8px 20px rgba(91, 33, 182, 0.14) !important;
+}
+
+.ew-spotlight-card {
+    background: rgba(255, 255, 255, 0.86) !important;
+    border: 1px solid var(--ew-border) !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ew-shadow-sm) !important;
+    transition: transform 220ms var(--ew-ease), box-shadow 220ms var(--ew-ease), border-color 220ms ease !important;
+}
+
+.ew-spotlight-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--ew-purple-bright) !important;
+    box-shadow: var(--ew-shadow-md) !important;
+}
+
+.ew-kpi-card {
+    padding: 18px 20px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ew-kpi-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ew-muted);
+}
+
+.ew-kpi-value {
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--ew-navy);
+}
+
+.ew-kpi-sub {
+    font-size: 0.78rem;
+    color: var(--ew-muted);
+}
+
+.ew-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ew-table th {
+    padding: 11px 14px !important;
+    font-size: 0.74rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.ew-table td {
+    padding: 12px 14px !important;
+    font-size: 0.86rem;
+    vertical-align: middle;
+}
+
+.ew-table tbody tr:hover td {
+    background: rgba(108, 60, 233, 0.03);
+}
+
+.ew-page-header h1 {
+    color: var(--ew-navy) !important;
+    letter-spacing: -0.02em;
+}
+
+.ew-page-subtitle {
+    color: var(--ew-muted) !important;
+}
+
+.ew-modal {
+    background: #FFFFFF !important;
+    border: 1px solid var(--ew-border) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22) !important;
+    color: var(--ew-text) !important;
+}
+
+/* ==========================================================================
+   7. Global Responsive Layout & Mobile Adaptation (All Screen Sizes)
+   ========================================================================== */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+img,
+svg,
+video,
+canvas,
+iframe {
+    max-width: 100%;
+}
+
+img,
+video {
+    height: auto;
+}
+
+.app-layout > *,
+.ew-shell > *,
+.ew-layout > *,
+.dash-shell > *,
+.ew-main,
+.main-content,
+.dashboard-main,
+.dashboard-page,
+.content,
+.dash-main {
+    min-width: 0;
+}
+
+.ew-grid-2,
+.grid-2,
+.two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.ew-grid-3,
+.grid-3,
+.three-col {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.table-wrap,
+.admin-table-card,
+.ew-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1024px) {
+    .ew-grid-3,
+    .grid-3,
+    .three-col {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ew-topbar,
+    .ew-navbar,
+    header.topbar,
+    .topbar,
+    nav.navbar,
+    .dashboard-topbar {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .ew-topbar-actions,
+    .ew-nav-actions,
+    .ew-section-head {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+}
+
+@media (max-width: 960px) {
+    .app-layout,
+    .ew-shell,
+    .ew-layout,
+    .dash-shell {
+        grid-template-columns: 1fr !important;
+    }
+
+    .ew-main,
+    .main-content,
+    .dashboard-main,
+    .dash-main,
+    .content {
+        margin-left: 0 !important;
+        max-width: 100% !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .ew-grid-2,
+    .grid-2,
+    .two-col,
+    .ew-grid-3,
+    .grid-3,
+    .three-col {
+        grid-template-columns: 1fr;
+    }
+
+    .ew-topbar,
+    .ew-navbar,
+    header.topbar,
+    .topbar,
+    nav.navbar,
+    .dashboard-topbar {
+        padding: 12px 16px !important;
+    }
+
+    .ew-hero-card,
+    .studio-topbar,
+    .ew-pass-banner,
+    .ew-pass-strip,
+    .brand-pass-banner,
+    .brand-hero-card {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 12px !important;
+        padding: 16px !important;
+    }
+
+    .ew-hero-right {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    table.ew-table,
+    table.vp-table,
+    table.adm-tbl,
+    table.data-table {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .ew-table th,
+    .ew-table td {
+        padding: 9px 10px !important;
+        font-size: 0.82rem;
+    }
+}
+
+@media (max-width: 640px) {
+    body[data-role="INFLUENCER"] {
+        padding: 12px 10px 72px !important;
+    }
+
+    .dashboard-page,
+    .ew-page,
+    .page-wrap,
+    .admin-wrap {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+
+    .ew-hero-title,
+    .ew-hero-info h1,
+    .studio-topbar h1,
+    .ew-page-header h1 {
+        font-size: clamp(1.25rem, 5vw, 1.65rem) !important;
+    }
+
+    .ew-kpi-value,
+    .ew-stat-value {
+        font-size: clamp(1.25rem, 5vw, 1.55rem) !important;
+    }
+
+    .ew-card,
+    .card,
+    .panel,
+    .panel-card,
+    .ew-panel,
+    .vp-panel-card {
+        padding: 14px !important;
+        border-radius: 14px !important;
+    }
+
+    .ew-modal,
+    .modal-card,
+    .ew-modal-card,
+    .vp-modal-card,
+    .modal-box,
+    .dh-modal-box {
+        width: min(100%, calc(100vw - 20px)) !important;
+        max-height: 92dvh !important;
+        border-radius: 16px !important;
+    }
+
+    .ew-modal-backdrop,
+    .modal-backdrop {
+        padding: 10px !important;
+    }
+
+    .ew-modal-header,
+    .ew-modal-body {
+        padding: 14px 16px !important;
+    }
+
+    .mobile-nav {
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea {
+        max-width: 100%;
+        font-size: 16px;
+    }
 }

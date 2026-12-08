@@ -83,6 +83,11 @@ class AllDashboardModulesBackendTest {
         mockMvc.perform(get("/api/platform/wishlist").session(session)).andExpect(status().isOk());
         mockMvc.perform(get("/api/platform/support").session(session)).andExpect(status().isOk());
         mockMvc.perform(get("/api/subscriptions/plans").session(session)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/professional/notifications").session(session)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/professional/notifications/read-all").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readAll").value(true));
+        mockMvc.perform(get("/api/professional/movie-promotions").session(session)).andExpect(status().isOk());
     }
 
     @Test
@@ -94,6 +99,32 @@ class AllDashboardModulesBackendTest {
         mockMvc.perform(get("/api/vendors/dashboard").session(session)).andExpect(status().isOk());
         mockMvc.perform(get("/api/vendors/profile").session(session)).andExpect(status().isOk());
         mockMvc.perform(get("/api/public/venues").session(session)).andExpect(status().isOk());
+
+        String freshVendorEmail = "test.vendor.inv." + System.currentTimeMillis() + "@ew.com";
+        ensureApprovedUser("Test Venue Vendor", freshVendorEmail, "vendor123", UserRole.VENDOR);
+        MockHttpSession freshVendorSession = loginAs(mockMvc, "/api/auth/vendors/login", freshVendorEmail, "vendor123", "VENDOR");
+
+        MvcResult venueRes = mockMvc.perform(post("/api/vendor/venues")
+                        .session(freshVendorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"venueName\":\"Grand Hall Test\",\"venueType\":\"Banquet Hall\",\"description\":\"Spacious indoor banquet venue\",\"country\":\"India\",\"state\":\"Maharashtra\",\"city\":\"Mumbai\",\"areaLocality\":\"Andheri West\",\"address\":\"12 Link Road, Andheri West\",\"pincode\":\"400053\",\"mapLink\":\"https://maps.google.com/?q=19.136,72.829\",\"contactCountryCode\":\"+91\",\"contactNumber\":\"9876543210\",\"venueCategory\":\"Indoor\",\"seatingCapacity\":200,\"pricePerDay\":25000}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long venueId = new tools.jackson.databind.ObjectMapper().readTree(venueRes.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult bookingRes = mockMvc.perform(post("/api/vendor/bookings")
+                        .session(freshVendorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"venueId\":" + venueId + ",\"customerName\":\"Event Co\",\"customerEmail\":\"event@ew.com\",\"eventDate\":\"2027-02-15\",\"guestCount\":120,\"totalAmount\":25000}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long bookingId = new tools.jackson.databind.ObjectMapper().readTree(bookingRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/vendor/bookings/" + bookingId + "/invoice").session(freshVendorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingId").value(bookingId))
+                .andExpect(jsonPath("$.totalAmount").value(25000))
+                .andExpect(jsonPath("$.invoiceNumber").isNotEmpty());
     }
 
     @Test
@@ -121,6 +152,11 @@ class AllDashboardModulesBackendTest {
         });
 
         mockMvc.perform(get("/api/dashboard/overview").session(session)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/dashboard/movies-reels/reviews").session(session)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/dashboard/movies-reels/views").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.byMovieId").isMap())
+                .andExpect(jsonPath("$.totalViews").isNumber());
         mockMvc.perform(get("/api/workflow/opportunities").session(session)).andExpect(status().isOk());
     }
 

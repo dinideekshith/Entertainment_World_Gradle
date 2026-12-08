@@ -98,6 +98,37 @@ public class EventProfessionalIntegrationController {
         return integrationService.updateOrganizerBookingLifecycle(org, bookingId, body);
     }
 
+    @GetMapping("/api/organizer/events/payments")
+    public Map<String, Object> listOrganizerEventPayments(HttpServletRequest request) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return integrationService.listOrganizerEventPayments(org);
+    }
+
+    @PostMapping("/api/organizer/events/payments")
+    public Map<String, Object> createOrganizerEventPayment(
+            HttpServletRequest request,
+            @RequestBody Map<String, Object> body) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return integrationService.createOrganizerEventPayment(org, body);
+    }
+
+    @PutMapping("/api/organizer/events/payments/{id}")
+    public Map<String, Object> updateOrganizerEventPayment(
+            HttpServletRequest request,
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return integrationService.updateOrganizerEventPayment(org, id, body);
+    }
+
+    @DeleteMapping("/api/organizer/events/payments/{id}")
+    public Map<String, Object> deleteOrganizerEventPayment(
+            HttpServletRequest request,
+            @PathVariable Long id) {
+        UserAccount org = sessionAuthService.requireUser(request, UserRole.EVENT_MANAGEMENT);
+        return integrationService.deleteOrganizerEventPayment(org, id);
+    }
+
     // ==================== PROFESSIONAL (ACTOR) ENDPOINTS ====================
 
     @GetMapping("/api/professional/events/summary")
@@ -170,5 +201,11 @@ public class EventProfessionalIntegrationController {
     public List<Map<String, Object>> listProfessionalEventNotifications(HttpServletRequest request) {
         UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
         return integrationService.listProfessionalEventNotifications(prof);
+    }
+
+    @GetMapping("/api/professional/events/payments")
+    public List<Map<String, Object>> listProfessionalEventPayments(HttpServletRequest request) {
+        UserAccount prof = sessionAuthService.requireUser(request, UserRole.ACTOR, UserRole.INFLUENCER);
+        return integrationService.listProfessionalEventPayments(prof);
     }
 }

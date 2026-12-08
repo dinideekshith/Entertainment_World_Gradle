@@ -1409,6 +1409,9 @@ public class RecruiterDashboardController {
 
         boolean alreadyViewed = historyRepo.existsByCompanyIdAndArtistIdAndViewType(company.getId(), artistId, "PORTFOLIO_VIEW");
         if (!alreadyViewed) {
+            if (company.getPortfolioViewsTotal() == 0 && authHelper.resolveTierLevel(company) >= 3) {
+                company.setPortfolioViewsTotal(-1);
+            }
             if (company.getPortfolioViewsTotal() >= 0 && company.getPortfolioViewsUsed() >= company.getPortfolioViewsTotal()) {
                 return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED)
                         .body(Map.of("error", "Portfolio view quota exhausted. Please upgrade your subscription pass."));

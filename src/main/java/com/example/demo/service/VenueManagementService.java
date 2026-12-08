@@ -971,6 +971,53 @@ public class VenueManagementService {
         return toBookingMap(saved);
     }
 
+    public Map<String, Object> getOrPrepareBookingInvoice(UserAccount vendor, Long bookingId) {
+        VenueBooking b = bookingRepository.findByIdAndVendor(bookingId, vendor)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venue booking not found."));
+        BigDecimal total = b.getTotalAmount() == null ? BigDecimal.ZERO : b.getTotalAmount();
+        BigDecimal paid = b.getAdvancePaid() == null ? BigDecimal.ZERO : b.getAdvancePaid();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", b.getId());
+        m.put("bookingId", b.getId());
+        m.put("bookingCode", b.getBookingCode());
+        m.put("invoiceNumber", "INV-" + b.getBookingCode());
+        m.put("totalAmount", total);
+        m.put("paidAmount", paid);
+        m.put("paymentStatus", b.getPaymentStatus());
+        return m;
+    }
+
+    @Transactional
+    public Map<String, Object> recordVenueBookingRazorpayPayment(UserAccount vendor, Long bookingId, BigDecimal amountInr, String paymentId) {
+        VenueBooking b = bookingRepository.findByIdAndVendor(bookingId, vendor)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venue booking not found."));
+        BigDecimal total = b.getTotalAmount() == null ? BigDecimal.ZERO : b.getTotalAmount();
+        BigDecimal currentPaid = b.getAdvancePaid() == null ? BigDecimal.ZERO : b.getAdvancePaid();
+        BigDecimal added = amountInr == null ? BigDecimal.ZERO : amountInr;
+        BigDecimal updatedPaid = currentPaid.add(added);
+        if (total.compareTo(BigDecimal.ZERO) > 0 && updatedPaid.compareTo(total) > 0) {
+            updatedPaid = total;
+        }
+        b.setAdvancePaid(updatedPaid);
+        b.setPaymentStatus(total.compareTo(BigDecimal.ZERO) > 0 && updatedPaid.compareTo(total) >= 0 ? "PAID" : (updatedPaid.compareTo(BigDecimal.ZERO) > 0 ? "PARTIAL" : "PENDING"));
+        if ("PENDING".equalsIgnoreCase(b.getStatus())) {
+            b.setStatus("CONFIRMED");
+        }
+        b.setUpdatedAt(LocalDateTime.now());
+        String entry = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) + " - Razorpay Payment " + paymentId + " (INR " + added + ")";
+        b.setHistoryLog(b.getHistoryLog() == null ? entry : b.getHistoryLog() + "\n" + entry);
+        VenueBooking saved = bookingRepository.save(b);
+        syncAvailabilityWithBooking(saved);
+        notificationRepository.save(new VendorNotification(
+                vendor,
+                "Venue Booking Paid (" + saved.getBookingCode() + ")",
+                "Razorpay payment " + paymentId + " verified for " + saved.getVenue().getVenueName() + ".",
+                "BOOKING_PAID",
+                saved.getId()
+        ));
+        return toBookingMap(saved);
+    }
+
     // ==================== MULTIPLE LOCATIONS ====================
 
     public List<Map<String, Object>> listLocations(UserAccount vendor) {

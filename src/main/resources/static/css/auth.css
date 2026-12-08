@@ -1848,3 +1848,19 @@ button:disabled,
     opacity: 0.6;
     cursor: not-allowed;
 }
+
+@media (max-width: 600px) {
+    .field-row {
+        grid-template-columns: 1fr;
+    }
+
+    .verification-header {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .auth-card,
+    .login-card {
+        padding: 1.35rem 1.1rem;
+    }
+}

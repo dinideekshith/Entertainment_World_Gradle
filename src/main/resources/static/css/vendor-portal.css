@@ -1184,3 +1184,27 @@ button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }
+
+@media (max-width: 640px) {
+    .cal-grid {
+        gap: 4px;
+    }
+
+    .cal-cell {
+        min-height: 54px;
+        padding: 0.25rem;
+    }
+
+    .cal-day-tag {
+        font-size: 0.56rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .bar-row {
+        grid-template-columns: 80px 1fr 64px;
+        gap: 0.4rem;
+        font-size: 0.76rem;
+    }
+}

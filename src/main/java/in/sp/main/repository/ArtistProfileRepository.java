@@ -9,6 +9,7 @@ public interface ArtistProfileRepository extends JpaRepository<ArtistProfile, Lo
     List<ArtistProfile> findByPlatinumTierTrueOrFeaturedTierTrueOrderByViewsCountDesc();
     List<ArtistProfile> findByRisingStarTrue();
     Optional<ArtistProfile> findFirstByEmailIgnoreCaseOrderByIdDesc(String email);
+    List<ArtistProfile> findAllByEmailIgnoreCaseOrderByIdDesc(String email);
 
     default Optional<ArtistProfile> findByEmailIgnoreCase(String email) {
         return findFirstByEmailIgnoreCaseOrderByIdDesc(email);

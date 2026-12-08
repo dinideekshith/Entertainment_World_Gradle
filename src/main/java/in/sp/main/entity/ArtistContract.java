@@ -60,6 +60,9 @@ public class ArtistContract {
     @Column(length = 200)
     private String shootingDates;
 
+    @Column(length = 1000)
+    private String selectedShootingDates;
+
     private LocalDateTime actorSignedAt;
 
     @Column(length = 140)
@@ -125,6 +128,9 @@ public class ArtistContract {
 
     public String getShootingDates() { return shootingDates; }
     public void setShootingDates(String shootingDates) { this.shootingDates = shootingDates; }
+
+    public String getSelectedShootingDates() { return selectedShootingDates; }
+    public void setSelectedShootingDates(String selectedShootingDates) { this.selectedShootingDates = selectedShootingDates; }
 
     public LocalDateTime getActorSignedAt() { return actorSignedAt; }
     public void setActorSignedAt(LocalDateTime actorSignedAt) { this.actorSignedAt = actorSignedAt; }
