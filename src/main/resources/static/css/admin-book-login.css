@@ -1,0 +1,527 @@
+/* ==========================================================================
+   Entertainment World — Super Admin True-3D Hardcover Book Open Login
+   Realistic 3D book tilt, thick paper edges, 3D spine, and staggered page flip
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+html,
+body.ew-admin-book-page {
+    height: 100vh;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+    background: transparent !important;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important;
+}
+
+#ew-rope-stars-canvas {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    z-index: 0 !important;
+    pointer-events: none !important;
+}
+
+.ew-book-stage {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    perspective: 2400px;
+}
+
+/* 3D Book Shell: Tilted in 3D when closed, flattens smoothly into wide spread when open */
+.ew-book {
+    position: relative;
+    width: 460px;
+    height: min(600px, calc(100vh - 64px));
+    transform-style: preserve-3d;
+    transform: rotateX(9deg) rotateY(-18deg) rotateZ(-1deg);
+    transition:
+        width 1050ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 1050ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ew-book[data-book="closed"]:hover {
+    transform: rotateX(6deg) rotateY(-11deg) rotateZ(0deg) scale(1.015);
+}
+
+.ew-book[data-book="open"] {
+    width: min(960px, calc(100vw - 48px));
+    transform: rotateX(3deg) rotateY(0deg) rotateZ(0deg);
+}
+
+/* 3D Paper Block Thickness (Right & Bottom Page Edges when Closed) */
+.ew-book-thickness-right {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    right: -18px;
+    width: 24px;
+    transform-origin: left center;
+    transform: rotateY(88deg);
+    background: repeating-linear-gradient(
+        90deg,
+        #f5ece0 0px,
+        #e5d5be 1.5px,
+        #fffcf7 3px
+    );
+    border-radius: 0 4px 4px 0;
+    box-shadow: inset 0 0 10px rgba(76, 5, 25, 0.16);
+    pointer-events: none;
+    transition: opacity 450ms ease;
+}
+
+.ew-book-thickness-bottom {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: -16px;
+    height: 22px;
+    transform-origin: top center;
+    transform: rotateX(-88deg);
+    background: repeating-linear-gradient(
+        180deg,
+        #f5ece0 0px,
+        #e4d3ba 1.5px,
+        #fffcf7 3px
+    );
+    box-shadow: inset 0 0 10px rgba(76, 5, 25, 0.16);
+    pointer-events: none;
+    transition: opacity 450ms ease;
+}
+
+.ew-book-spine-3d {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: -24px;
+    width: 28px;
+    transform-origin: right center;
+    transform: rotateY(-88deg);
+    background: linear-gradient(90deg, #1b040c 0%, #4c0519 55%, #2b0712 100%);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    border-radius: 6px 0 0 6px;
+    box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    transition: opacity 450ms ease;
+}
+
+.ew-book[data-book="open"] .ew-book-thickness-right,
+.ew-book[data-book="open"] .ew-book-thickness-bottom,
+.ew-book[data-book="open"] .ew-book-spine-3d {
+    opacity: 0;
+}
+
+/* Open Book Two-Page Spread */
+.ew-book-pages-base {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px 22px 22px 14px;
+    background: linear-gradient(180deg, #fffdf9 0%, #f5ece0 100%);
+    border: 1px solid rgba(180, 83, 9, 0.28);
+    box-shadow:
+        0 34px 72px rgba(23, 7, 13, 0.32),
+        0 0 0 5px #3d0615,
+        6px 8px 0 #eadcc8,
+        12px 14px 0 rgba(76, 5, 25, 0.18);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 950ms cubic-bezier(0.22, 1, 0.36, 1) 680ms;
+}
+
+.ew-book[data-book="open"] .ew-book-pages-base {
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 20;
+    transform: translateZ(4px);
+}
+
+/* Center Book Spine Crease */
+.ew-book-pages-base::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 38px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(120, 53, 15, 0) 0%, rgba(76, 5, 25, 0.13) 48%, rgba(76, 5, 25, 0.22) 50%, rgba(120, 53, 15, 0) 100%);
+    pointer-events: none;
+    z-index: 4;
+}
+
+/* Left Open Page (Governance Overview) */
+.ew-book-left-page {
+    position: relative;
+    padding: 32px 34px;
+    background: linear-gradient(135deg, #fffcf6 0%, #f8efe2 100%);
+    border-right: 1px solid rgba(180, 83, 9, 0.16);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-y: auto;
+    color: #240c17;
+}
+
+.ew-book-left-page > * {
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 850ms ease 950ms, transform 850ms cubic-bezier(0.22, 1, 0.36, 1) 950ms;
+}
+
+.ew-book-right-page > * {
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 900ms ease 1250ms, transform 900ms cubic-bezier(0.22, 1, 0.36, 1) 1250ms;
+}
+
+.ew-book[data-book="open"] .ew-book-left-page > *,
+.ew-book[data-book="open"] .ew-book-right-page > * {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.ew-book-left-page h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.95rem;
+    line-height: 1.18;
+    margin: 10px 0 8px;
+    color: #2b0712;
+}
+
+.ew-book-left-page h1 em {
+    color: #be123c;
+    font-style: italic;
+}
+
+.ew-book-eyebrow {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(190, 18, 60, 0.1);
+    border: 1px solid rgba(190, 18, 60, 0.22);
+    color: #881337;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+}
+
+.ew-book-hl-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.ew-book-hl-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(217, 119, 6, 0.22);
+}
+
+.ew-book-hl-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #be123c, #b45309);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+.ew-book-hl-item strong {
+    display: block;
+    font-size: 12.5px;
+    color: #240c17;
+}
+
+.ew-book-hl-item span {
+    display: block;
+    font-size: 11.5px;
+    color: #6b4c52;
+    margin-top: 2px;
+}
+
+/* Right Open Page (Admin Auth Form) */
+.ew-book-right-page {
+    position: relative;
+    z-index: 25;
+    padding: 34px 38px;
+    background: linear-gradient(225deg, #ffffff 0%, #fcf7ef 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow-y: auto;
+}
+
+.ew-book-right-page .auth-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    width: 100%;
+    max-width: 100%;
+}
+
+.ew-book-right-page .pro-portal-pill {
+    background: rgba(190, 18, 60, 0.1) !important;
+    color: #881337 !important;
+    border: 1px solid rgba(190, 18, 60, 0.24) !important;
+}
+
+.ew-book-right-page #module-title {
+    color: #240c17 !important;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.85rem !important;
+}
+
+.ew-book-right-page .submit-btn {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #9b1c2e 0%, #b45309 100%) !important;
+    border: none !important;
+    border-radius: 12px !important;
+    box-shadow: 0 12px 26px -6px rgba(155, 28, 46, 0.48) !important;
+    transition: transform 0.18s ease, filter 0.2s ease !important;
+}
+
+.ew-book-right-page .submit-btn:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+}
+
+/* 3D Swinging Hardcover Front Cover + Inner Endpaper Backface */
+.ew-book-cover {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    transition:
+        transform 1150ms cubic-bezier(0.22, 1, 0.36, 1),
+        width 1050ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 320ms ease 820ms;
+    z-index: 12;
+    cursor: pointer;
+}
+
+.ew-book[data-book="open"] .ew-book-cover {
+    width: 50%;
+    transform: rotateY(-180deg);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 1;
+    transition:
+        transform 1150ms cubic-bezier(0.22, 1, 0.36, 1),
+        width 1050ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 320ms ease 820ms,
+        visibility 0s linear 1150ms;
+}
+
+.ew-book-cover-front {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 10px 22px 22px 10px;
+    padding: 34px 32px;
+    background:
+        radial-gradient(circle at 80% 18%, rgba(251, 191, 36, 0.22) 0%, transparent 44%),
+        radial-gradient(circle at 20% 85%, rgba(225, 29, 72, 0.26) 0%, transparent 48%),
+        linear-gradient(145deg, #2b0712 0%, #4c0519 48%, #16040a 100%);
+    color: #fffbeb;
+    border: 2px solid rgba(251, 191, 36, 0.45);
+    box-shadow:
+        inset 18px 0 28px rgba(0, 0, 0, 0.48),
+        inset 0 0 0 8px rgba(251, 191, 36, 0.08),
+        0 34px 72px rgba(20, 4, 10, 0.56);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
+}
+
+/* Inner Endpaper Backface (visible while cover swings past 90deg!) */
+.ew-book-cover-back {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    transform: rotateY(180deg);
+    border-radius: 22px 10px 10px 22px;
+    background: linear-gradient(135deg, #f6ead8 0%, #fffaf2 100%);
+    border: 2px solid rgba(180, 83, 9, 0.3);
+    box-shadow: inset -18px 0 28px rgba(76, 5, 25, 0.14);
+}
+
+/* Staggered Fluttering Parchment Pages */
+.ew-book-flip-leaf {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 50%;
+    width: 49%;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    background: linear-gradient(90deg, #efe2cf 0%, #fffdf8 24%, #fbf4e9 100%);
+    border: 1px solid rgba(180, 83, 9, 0.18);
+    border-radius: 0 18px 18px 0;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 10;
+}
+
+.ew-book[data-book="open"] .ew-book-flip-leaf.leaf-1 {
+    animation: ewPageFlip 1450ms cubic-bezier(0.25, 0.85, 0.35, 1) 650ms forwards;
+}
+
+.ew-book[data-book="open"] .ew-book-flip-leaf.leaf-2 {
+    animation: ewPageFlip 1550ms cubic-bezier(0.25, 0.85, 0.35, 1) 1050ms forwards;
+}
+
+@keyframes ewPageFlip {
+    0% {
+        opacity: 0.95;
+        transform: rotateY(0deg);
+    }
+    70% {
+        opacity: 0.88;
+        transform: rotateY(-150deg);
+    }
+    100% {
+        opacity: 0;
+        transform: rotateY(-180deg);
+    }
+}
+
+/* Left Book Spine Rib */
+.ew-book-cover-front::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 14px;
+    width: 3px;
+    background: linear-gradient(180deg, rgba(251, 191, 36, 0.15), rgba(251, 191, 36, 0.65), rgba(251, 191, 36, 0.15));
+}
+
+/* Gold Ribbon Bookmark */
+.ew-book-ribbon {
+    position: absolute;
+    top: -4px;
+    right: 34px;
+    width: 24px;
+    height: 68px;
+    background: linear-gradient(180deg, #f59e0b, #b45309);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.ew-book-crest {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 2px solid rgba(251, 191, 36, 0.65);
+    background: radial-gradient(circle, rgba(251, 191, 36, 0.2), rgba(76, 5, 25, 0.8));
+    display: grid;
+    place-items: center;
+    box-shadow: 0 0 32px rgba(251, 191, 36, 0.3);
+    animation: ewCrestFloat 3.6s ease-in-out infinite;
+}
+
+@keyframes ewCrestFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-4px) scale(1.04); }
+}
+
+.ew-book-cover-title {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 2.15rem;
+    line-height: 1.15;
+    margin: 12px 0 8px;
+    color: #fef3c7;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+.ew-book-open-btn {
+    padding: 13px 26px;
+    border-radius: 999px;
+    border: 1px solid rgba(253, 230, 138, 0.6);
+    background: linear-gradient(135deg, #d97706 0%, #be123c 100%);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 13.5px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ew-book-open-btn:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 18px 36px rgba(245, 158, 11, 0.35);
+}
+
+.ew-book-close-btn {
+    background: rgba(190, 18, 60, 0.08);
+    border: 1px solid rgba(190, 18, 60, 0.24);
+    color: #881337;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+@media (max-width: 860px) {
+    html, body.ew-admin-book-page {
+        height: auto;
+        overflow-y: auto;
+    }
+    .ew-book-stage {
+        height: auto;
+        min-height: 100vh;
+    }
+    .ew-book,
+    .ew-book[data-book="open"] {
+        width: 100%;
+        height: auto;
+        transform: none !important;
+    }
+    .ew-book-thickness-right,
+    .ew-book-thickness-bottom,
+    .ew-book-spine-3d,
+    .ew-book-flip-leaf {
+        display: none;
+    }
+    .ew-book-pages-base {
+        position: relative;
+        grid-template-columns: 1fr;
+    }
+    .ew-book-pages-base::after {
+        display: none;
+    }
+    .ew-book[data-book="closed"] .ew-book-cover {
+        position: relative;
+        min-height: 520px;
+    }
+}

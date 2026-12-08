@@ -167,15 +167,6 @@
 <body data-role="BRAND" data-endpoint="/api/auth/brands" data-mode="brand-simple">
     <div class="ew-br-outer-page">
         <div class="ew-br-split-wrap">
-            <!-- Left Side Visual: Brand Promotions & Creator Campaigns -->
-            <aside class="ew-br-side-visual" aria-label="Brand Promotions and Creator Campaigns">
-                <img src="${pageContext.request.contextPath}/images/home/hero-brands.jpg" alt="Brand Promotions and Creator Campaigns" />
-                <div class="ew-br-side-caption">
-                    <strong>BRAND PROMOTIONS &amp; CREATOR ECONOMY</strong>
-                    <span>Launch ad shoots, sponsor live events, and hire verified creators.</span>
-                </div>
-            </aside>
-
             <!-- BRAND PROMOTIONS SPLIT-SCREEN AUTH SHELL WITH ROCKET SLIDE -->
             <main class="pro-auth-shell" data-auth-view="welcome">
         <div id="ew-br-warp-glow" class="ew-br-warp-glow" aria-hidden="true"></div>

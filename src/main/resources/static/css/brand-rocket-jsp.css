@@ -43,11 +43,12 @@ body {
     position: relative;
     z-index: 10;
     width: 100%;
-    max-width: 1360px;
+    max-width: 980px;
     height: calc(100vh - 32px);
     max-height: 760px;
     display: grid;
-    grid-template-columns: 0.78fr 1.22fr;
+    grid-template-columns: 1fr;
+    justify-items: center;
     align-items: stretch;
     gap: 22px;
 }

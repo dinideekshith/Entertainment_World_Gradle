@@ -3,29 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Professional Dashboard � Entertainment World</title>
+    <title>Professional Dashboard - Entertainment World</title>
     <link rel="stylesheet" href="/css/professional-dashboard.css?v=9">
-    <style>
-        .ew-nav-group-label {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.69rem;
-            font-weight: 800;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-            color: var(--ew-crimson, #be123c);
-            background: linear-gradient(90deg, rgba(225, 29, 72, 0.07) 0%, rgba(212, 168, 83, 0.06) 100%);
-            border: 1px solid rgba(225, 29, 72, 0.12);
-            border-radius: 8px;
-            padding: 6px 10px;
-            margin: 12px 0 4px;
-        }
-        .ew-nav-group-label:first-child {
-            margin-top: 2px;
-        }
-    </style>
-    <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
+    <link rel="stylesheet" href="/css/actors-special.css?v=4">
 </head>
 <body data-role="ACTOR" data-login="/actors-login.html">
     <!-- Top Header -->
@@ -118,7 +98,7 @@
                         <span class="ew-plan-dot"></span>
                         <span id="header-plan-label">Plan: Basic (Free)</span>
                     </button>
-                    <span class="ew-pass-meta">Professional Portal � Entertainment World</span>
+                    <span class="ew-pass-meta">Professional Portal - Entertainment World</span>
                 </div>
 
                 <!-- Hero Profile Card (Reference Main Profile Header Card) -->
@@ -134,7 +114,7 @@
                                 <span class="ew-verified-tick" title="Verified Professional">?</span>
                                 <span class="ew-verified-pill">Verified Professional</span>
                             </div>
-                            <p class="ew-hero-sub">Your professional dashboard � Entertainment World</p>
+                            <p class="ew-hero-sub">Your professional dashboard - Entertainment World</p>
                             <div class="ew-hero-stats">
                                 <span><strong id="kpi-applications">0</strong> Applications</span>
                                 <span><strong id="kpi-shortlisted">0</strong> Shortlisted</span>
@@ -324,10 +304,6 @@
                             <input id="profile-dob" class="ew-input" type="date" readonly>
                         </div>
                         <div class="ew-field">
-                            <label for="profile-age">Age <span class="ew-meta-note" style="font-size:0.75rem;">(Auto-calculated from DOB)</span></label>
-                            <input id="profile-age" class="ew-input" type="text" readonly placeholder="Calculated from Date of Birth">
-                        </div>
-                        <div class="ew-field">
                             <label for="profile-gender">Gender <span class="ew-meta-note" id="profile-gender-lock-note" style="font-size:0.75rem;">(Locks after saving)</span></label>
                             <select id="profile-gender" class="ew-select">
                                 <option value="">-- Select Gender --</option>
@@ -414,7 +390,7 @@
                             <h3 style="margin-bottom: 2px;">Availability &amp; Blocked Dates</h3>
                             <p style="margin: 0;">Mark dates as Available or Blocked for shoots, auditions, and brand events. Click any date on the calendar to toggle.</p>
                         </div>
-                        <span id="availability-summary-pill" class="ew-meta-note">0 Available � 0 Blocked</span>
+                        <span id="availability-summary-pill" class="ew-meta-note">0 Available - 0 Blocked</span>
                     </div>
 
                     <form id="avail-date-form" class="ew-toolbar" style="margin-top: 14px;">
@@ -638,7 +614,7 @@
 
                 <div id="merged-completed-events-block" class="ew-section" style="margin-top:24px;">
                     <div class="ew-section-head">
-                        <h2 class="ew-section-title">Completed Events � Ratings &amp; Feedback</h2>
+                        <h2 class="ew-section-title">Completed Events - Ratings &amp; Feedback</h2>
                         <span id="completed-events-count" class="ew-meta-note">0 Completed</span>
                     </div>
                     <div id="completed-events-review-list" class="ew-grid-2"></div>
@@ -716,81 +692,31 @@
 
                 <div class="ew-section" style="margin-top:24px;">
                     <div class="ew-section-head">
-                        <h2 class="ew-section-title">Completed Movies � Ratings &amp; Feedback</h2>
+                        <h2 class="ew-section-title">Completed Movies - Ratings &amp; Feedback</h2>
                         <span id="completed-movies-count" class="ew-meta-note">0 Completed</span>
                     </div>
                     <div id="completed-movies-review-list" class="ew-grid-2"></div>
                 </div>
             </section>
 
-            <!-- 4b. Contracts (Movie, Event & Brand) -->
-            <section class="ew-view" data-view-panel="contracts">
+            <!-- 4b. Movie Contracts -->
+            <section class="ew-view" data-view-panel="movie-contracts">
                 <div class="ew-page-header">
                     <div>
-                        <h1>Contracts</h1>
-                        <p class="ew-page-subtitle">Review, sign, accept, and download contracts &amp; agreements from movies, events, and brands</p>
+                        <h1>Movie Contracts</h1>
+                        <p class="ew-page-subtitle">Review, download, and sign contracts &amp; agreements sent by movie and casting studios</p>
                     </div>
-                    <button type="button" id="contracts-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
+                    <button type="button" id="movie-contracts-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
                 </div>
-                <div class="ew-toolbar" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
-                    <div class="ew-chip-row" id="contracts-source-filters">
-                        <button type="button" class="ew-chip active" data-c-source="ALL">All Sources</button>
-                        <button type="button" class="ew-chip" data-c-source="MOVIE">🎬 Movie</button>
-                        <button type="button" class="ew-chip" data-c-source="EVENT">🎭 Event</button>
-                        <button type="button" class="ew-chip" data-c-source="BRAND">🏷️ Brand</button>
+                <div class="ew-toolbar" style="margin-bottom:14px;">
+                    <div class="ew-chip-row" id="movie-contracts-filters">
+                        <button type="button" class="ew-chip active" data-mc-filter="ALL">All Contracts</button>
+                        <button type="button" class="ew-chip" data-mc-filter="PENDING">Pending Signature</button>
+                        <button type="button" class="ew-chip" data-mc-filter="SIGNED">Signed / Accepted</button>
                     </div>
-                    <div class="ew-chip-row" id="contracts-filters">
-                        <button type="button" class="ew-chip active" data-c-filter="ALL">All Status</button>
-                        <button type="button" class="ew-chip" data-c-filter="PENDING">Pending Signature</button>
-                        <button type="button" class="ew-chip" data-c-filter="SIGNED">Signed / Accepted</button>
-                    </div>
-                    <input id="contracts-search" class="ew-input ew-search-input" type="search" placeholder="Search by movie, event, brand, studio, or contract title...">
+                    <input id="movie-contracts-search" class="ew-input ew-search-input" type="search" placeholder="Search by movie, studio, or contract title...">
                 </div>
-                <div id="contracts-list" class="ew-card-stack"></div>
-            </section>
-
-            <!-- 4c. Movie Promotion Requests -->
-            <section class="ew-view" data-view-panel="movie-promotions">
-                <div class="ew-page-header">
-                    <div>
-                        <h1>Movie Promotion Requests</h1>
-                        <p class="ew-page-subtitle">Review, accept, and submit deliverables for movie promotion campaigns from casting &amp; production studios</p>
-                    </div>
-                    <button type="button" id="movie-promotions-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
-                </div>
-                <div class="ew-toolbar" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
-                    <div class="ew-chip-row" id="movie-promotions-filters">
-                        <button type="button" class="ew-chip active" data-mp-filter="ALL">All Requests</button>
-                        <button type="button" class="ew-chip" data-mp-filter="PENDING">Pending Response</button>
-                        <button type="button" class="ew-chip" data-mp-filter="ACTIVE">Accepted / In Progress</button>
-                        <button type="button" class="ew-chip" data-mp-filter="PAID">Payment Completed</button>
-                        <button type="button" class="ew-chip" data-mp-filter="COMPLETED">Completed</button>
-                    </div>
-                    <input id="movie-promotions-search" class="ew-input ew-search-input" type="search" placeholder="Search by movie title, studio, deliverables, or language...">
-                </div>
-                <div id="movie-promotions-list" class="ew-card-stack"></div>
-            </section>
-
-            <!-- 4d. Brand Promotion Requests -->
-            <section class="ew-view" data-view-panel="brand-promotions">
-                <div class="ew-page-header">
-                    <div>
-                        <h1>Brand Promotion Requests</h1>
-                        <p class="ew-page-subtitle">Review, accept, negotiate, and track payments for brand promotion campaigns</p>
-                    </div>
-                    <button type="button" id="brand-promotions-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
-                </div>
-                <div class="ew-toolbar" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
-                    <div class="ew-chip-row" id="brand-promotions-filters">
-                        <button type="button" class="ew-chip active" data-bp-filter="ALL">All Requests</button>
-                        <button type="button" class="ew-chip" data-bp-filter="PENDING">Pending Response</button>
-                        <button type="button" class="ew-chip" data-bp-filter="ACTIVE">Accepted / In Progress</button>
-                        <button type="button" class="ew-chip" data-bp-filter="PAID">Payment Completed</button>
-                        <button type="button" class="ew-chip" data-bp-filter="COMPLETED">Completed</button>
-                    </div>
-                    <input id="brand-promotions-search" class="ew-input ew-search-input" type="search" placeholder="Search by brand name, campaign, deliverables, or city...">
-                </div>
-                <div id="brand-promotions-list" class="ew-card-stack"></div>
+                <div id="movie-contracts-list" class="ew-card-stack"></div>
             </section>
 
             <!-- 5. My Wishlist -->
@@ -835,7 +761,7 @@
                             <option value="followers_desc">Followers: Highest to Lowest</option>
                             <option value="followers_asc">Followers: Lowest to Highest</option>
                             <option value="likes_desc">Most Liked</option>
-                            <option value="name_asc">Name (A�Z)</option>
+                            <option value="name_asc">Name (A-Z)</option>
                         </select>
                     </div>
                 </div>
@@ -894,7 +820,7 @@
                         <option value="followers_desc">Followers: Highest to Lowest</option>
                         <option value="followers_asc">Followers: Lowest to Highest</option>
                         <option value="likes_desc">Most Liked</option>
-                        <option value="name_asc">Name (A�Z)</option>
+                        <option value="name_asc">Name (A-Z)</option>
                     </select>
                     <div class="ew-chip-row" style="margin-bottom: 0;">
                         <button type="button" class="ew-chip active" data-cat-filter="all">All</button>
@@ -1085,7 +1011,6 @@
         <aside id="ew-sidebar" class="ew-sidebar" aria-label="Professional navigation">
             <h2 class="ew-sidebar-title">PROFESSIONAL MENU</h2>
             <nav class="ew-nav">
-                <div class="ew-nav-group-label">Overview &amp; Profile</div>
                 <button type="button" class="ew-nav-item active" data-view="dashboard">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="3" width="7" height="7" rx="1"></rect>
@@ -1104,15 +1029,6 @@
                     <span>My Profile</span>
                 </button>
 
-                <button type="button" class="ew-nav-item" data-view="career">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                    </svg>
-                    <span>My Career</span>
-                </button>
-
-                <div class="ew-nav-group-label">🎬 Movies &amp; Casting</div>
                 <button type="button" class="ew-nav-item" data-view="opportunities">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="11" cy="11" r="8"></circle>
@@ -1138,14 +1054,15 @@
                     <span id="audition-inv-nav-badge" class="ew-nav-badge">3</span>
                 </button>
 
-                <button type="button" class="ew-nav-item" data-view="movie-promotions">
+                <button type="button" class="ew-nav-item" data-view="event-invitations">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
                     </svg>
-                    <span>Movie Promotions</span>
-                    <span id="movie-promotions-nav-badge" class="ew-nav-badge">0</span>
+                    <span>Event &amp; Brand Invitations</span>
+                    <span id="event-inv-nav-badge" class="ew-nav-badge">0</span>
                 </button>
 
                 <button type="button" class="ew-nav-item" data-view="applications">
@@ -1158,36 +1075,14 @@
                     <span>My Applications</span>
                 </button>
 
-                <div class="ew-nav-group-label">🎭 Events &amp; Brands</div>
-                <button type="button" class="ew-nav-item" data-view="event-invitations">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                        <line x1="16" y1="2" x2="16" y2="6"></line>
-                        <line x1="8" y1="2" x2="8" y2="6"></line>
-                        <line x1="3" y1="10" x2="21" y2="10"></line>
-                    </svg>
-                    <span>Event &amp; Brand Invitations</span>
-                    <span id="event-inv-nav-badge" class="ew-nav-badge">0</span>
-                </button>
-
-                <button type="button" class="ew-nav-item" data-view="brand-promotions">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
-                        <line x1="7" y1="7" x2="7.01" y2="7"></line>
-                    </svg>
-                    <span>Brand Promotions</span>
-                    <span id="brand-promotions-nav-badge" class="ew-nav-badge">0</span>
-                </button>
-
-                <div class="ew-nav-group-label">📄 Contracts &amp; Saved</div>
-                <button type="button" class="ew-nav-item" data-view="contracts">
+                <button type="button" class="ew-nav-item" data-view="movie-contracts">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
                         <path d="M9 15l2 2 4-4"></path>
                     </svg>
-                    <span>Contracts</span>
-                    <span id="contracts-nav-badge" class="ew-nav-badge">0</span>
+                    <span>Movie Contracts</span>
+                    <span id="movie-contracts-nav-badge" class="ew-nav-badge">0</span>
                 </button>
 
                 <button type="button" class="ew-nav-item" data-view="wishlist">
@@ -1198,7 +1093,6 @@
                     <span id="wishlist-nav-badge" class="ew-nav-badge">2</span>
                 </button>
 
-                <div class="ew-nav-group-label">🤝 Network &amp; Discovery</div>
                 <button type="button" class="ew-nav-item" data-view="network">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -1219,7 +1113,14 @@
                     <span id="categories-nav-badge" class="ew-nav-badge">3</span>
                 </button>
 
-                <div class="ew-nav-group-label">⚙️ Account &amp; Support</div>
+                <button type="button" class="ew-nav-item" data-view="career">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                    </svg>
+                    <span>My Career</span>
+                </button>
+
                 <button type="button" class="ew-nav-item" data-view="plans">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
@@ -1323,7 +1224,7 @@
                             <option value="Booking: Live Event">Context: Booking</option>
                             <option value="General Networking">Context: General</option>
                         </select>
-                        <span id="ew-chat-security-badge" class="ew-badge accepted">Protected � Authorized</span>
+                        <span id="ew-chat-security-badge" class="ew-badge accepted">Protected - Authorized</span>
                         <button type="button" id="ew-chat-block-btn" class="ew-btn ew-btn-outline ew-btn-sm" style="padding:3px 10px;font-size:0.76rem;">Block</button>
                     </div>
                 </div>
@@ -1391,8 +1292,22 @@
     <script src="/js/professional-events-bridge.js?v=1"></script>
     <script src="/js/professional-brands-bridge.js?v=1"></script>
     <script src="/js/shared-platform-hub.js?v=24"></script>
-    <script src="/js/ai-chatbot.js"></script>
   <script src="/js/ai-chatbot.js"></script>
-    <script src="/js/ew-unified-rope-bg.js?v=2"></script>
-</body>
+<script id="ew-actors-btn-ripple-js">
+(() => {
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('button, .ew-btn, .ew-action-tile, .ew-nav-item, .ew-seg-tab, .ew-topbar-link');
+    if (!btn || btn.disabled) return;
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const ripple = document.createElement('span');
+    ripple.className = 'ew-btn-ripple';
+    ripple.style.width = ripple.style.height = size + 'px';
+    ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+    ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+    btn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 620);
+  }, { passive: true });
+})();
+</script></body>
 </html>

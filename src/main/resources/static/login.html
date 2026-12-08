@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="/css/ew-theme.css">
   <style>
     .login-shell {
+      position: relative;
+      z-index: 1;
       min-height: calc(100vh - 72px);
       display: grid;
       grid-template-columns: 1.05fr 0.95fr;
@@ -31,15 +33,19 @@
       opacity: 0.3;
     }
     .login-form-pane {
+      position: relative;
+      z-index: 2;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 40px 28px;
     }
     .login-box {
+      position: relative;
+      z-index: 3;
       width: 100%;
       max-width: 440px;
-      background: #FFFFFF;
+      background: rgba(255, 255, 255, 0.96);
       border: 1px solid var(--border-light);
       border-radius: 24px;
       padding: 36px;
@@ -51,8 +57,9 @@
     }
   </style>
     <link rel="stylesheet" href="/css/ew-unified-dashboard.css?v=4">
+    <link rel="stylesheet" href="/css/casting-login-slide.css?v=1">
 </head>
-<body>
+<body class="ew-casting-login-page">
   <header class="ew-navbar">
     <div class="container ew-navbar-inner">
       <a href="/" class="ew-brand">
@@ -70,7 +77,8 @@
     </div>
   </header>
 
-  <main class="login-shell">
+  <div class="ew-casting-stage">
+  <main id="casting-login-shell" class="login-shell" data-view="welcome">
     <section class="login-visual">
       <img src="/assets/images/hero-spotlight.jpg" alt="Entertainment World Studio">
       <div style="position:relative; z-index:2;">
@@ -90,7 +98,20 @@
     </section>
 
     <section class="login-form-pane">
-      <div class="login-box">
+      <div id="casting-welcome-view" class="ew-casting-welcome">
+        <span class="ew-casting-pill">Casting Production Desk</span>
+        <h2 style="font-size:1.85rem; margin:0 0 10px; color:#2b0a14;">Welcome to Casting Studio</h2>
+        <p style="margin:0 0 24px; color:#5c3d44; font-size:0.94rem; line-height:1.55;">
+          Manage movie projects, shortlist pan-India talent, schedule auditions, and coordinate production teams in one workspace.
+        </p>
+        <button type="button" id="casting-slide-btn" class="ew-casting-slide-btn">Sign In to Casting Studio &rarr;</button>
+        <p style="margin:16px 0 0; font-size:0.84rem; color:#5c3d44; text-align:center;">
+          New Casting Studio? <a href="/dashboards/casting.html" style="color:#9b1c2e; font-weight:700; text-decoration:underline;">Register Company</a>
+        </p>
+      </div>
+
+      <div id="casting-auth-box" class="login-box" hidden>
+        <button type="button" id="casting-back-btn" class="ew-casting-back-btn">&larr; Back</button>
         <h2 style="font-size:1.6rem; margin-bottom:6px;">Casting Company &amp; Team Sign In</h2>
         <p style="margin:0 0 20px; color:var(--text-muted); font-size:0.9rem;">Sign in with your Casting Company email or Team Member Login ID</p>
 
@@ -114,6 +135,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <script src="/js/ew-core.js"></script>
   <script src="/js/ew-terms.js?v=1"></script>
@@ -141,6 +163,29 @@
         btn.textContent = 'Sign In →';
       }
     });
+  </script>
+  <script>
+    (() => {
+      const shell = document.getElementById('casting-login-shell');
+      const welcome = document.getElementById('casting-welcome-view');
+      const authBox = document.getElementById('casting-auth-box');
+      const goSignIn = document.getElementById('casting-slide-btn');
+      const goBack = document.getElementById('casting-back-btn');
+      if (goSignIn && shell && welcome && authBox) {
+        goSignIn.addEventListener('click', () => {
+          shell.setAttribute('data-view', 'signin');
+          welcome.hidden = true;
+          authBox.hidden = false;
+        });
+      }
+      if (goBack && shell && welcome && authBox) {
+        goBack.addEventListener('click', () => {
+          shell.setAttribute('data-view', 'welcome');
+          authBox.hidden = true;
+          welcome.hidden = false;
+        });
+      }
+    })();
   </script>
     <script src="/js/ew-unified-rope-bg.js?v=2"></script>
 </body>
