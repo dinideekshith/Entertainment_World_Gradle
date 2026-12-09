@@ -17,22 +17,23 @@
     }
 
     function buildInvoiceHtml(inv) {
-        const invoiceNo = inv.invoiceNumber || `INV-${inv.id || '001'}`;
-        const title = inv.planName || inv.description || inv.serviceDetails || 'Entertainment World Subscription';
+        const invoiceNo = inv.invoiceNumber || inv.reference || inv.bookingCode || inv.transactionReference || `INV-${inv.id || '001'}`;
+        const title = inv.planName || inv.title || inv.description || inv.serviceDetails || 'Entertainment World Payment';
         const tier = inv.tier ? ` (${inv.tier})` : '';
-        const cycle = inv.billingCycle || 'MONTHLY';
-        const status = String(inv.status || 'PAID').toUpperCase();
-        const isPaid = ['PAID', 'ACTIVE', 'COMPLETED'].includes(status);
+        const cycle = inv.billingCycle || inv.paymentMethod || inv.moduleType || 'ONE_TIME';
+        const status = String(inv.status || inv.paymentStatus || 'PAID').toUpperCase();
+        const isPaid = ['PAID', 'ACTIVE', 'COMPLETED', 'CONFIRMED', 'SETTLED', 'RELEASED', 'VERIFIED'].includes(status);
 
-        const subtotal = Number(inv.amountPaid ?? inv.subtotal ?? inv.totalPaid ?? inv.totalAmount ?? 0);
+        const subtotal = Number(inv.subtotal ?? inv.amountPaid ?? inv.paidAmount ?? inv.totalPaid ?? inv.totalAmount ?? inv.amount ?? 0);
         const tax = Number(inv.taxAmount ?? inv.gstAmount ?? 0);
         const tds = Number(inv.tdsAmount ?? 0);
-        const total = Number(inv.totalPaid ?? inv.totalAmount ?? (subtotal + tax));
+        const total = Number(inv.totalPaid ?? inv.totalAmount ?? inv.paidAmount ?? inv.amount ?? (subtotal + tax));
 
-        const issued = String(inv.createdAt || inv.startDate || new Date().toISOString().slice(0, 10)).replace('T', ' ').slice(0, 16);
+        const issued = String(inv.createdAt || inv.paymentDateTime || inv.paymentDate || inv.startDate || new Date().toISOString().slice(0, 10)).replace('T', ' ').slice(0, 16);
         const period = (inv.startDate || inv.endDate)
             ? `${inv.startDate || '—'} to ${inv.endDate || '—'}`
-            : 'Standard Billing Period';
+            : (inv.scheduledSlot || inv.paymentType || 'Standard Payment');
+        const payRef = inv.paymentReference || inv.razorpayPaymentId || inv.transactionReference || inv.transactionReferenceUtr || '';
 
         return `<!DOCTYPE html>
 <html lang="en">
@@ -228,8 +229,8 @@
                 <div class="inv-meta-box">
                     <div class="inv-meta-label">Invoice Details</div>
                     <div class="inv-meta-row">Issued: <strong>${esc(issued)}</strong></div>
-                    <div class="inv-meta-row">Validity: <strong>${esc(period)}</strong></div>
-                    ${inv.paymentReference ? `<div class="inv-meta-row">Payment Ref: <strong>${esc(inv.paymentReference)}</strong></div>` : ''}
+                    <div class="inv-meta-row">Validity / Ref: <strong>${esc(period)}</strong></div>
+                    ${payRef ? `<div class="inv-meta-row">Payment Ref: <strong>${esc(payRef)}</strong></div>` : ''}
                     <div class="inv-meta-row">Status: <span class="inv-status">${esc(status)}</span></div>
                 </div>
             </div>

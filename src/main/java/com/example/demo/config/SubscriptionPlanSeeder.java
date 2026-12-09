@@ -47,9 +47,12 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
     }
 
     private void seedPlans() {
-        // Hide any legacy INFLUENCER plans so only the 6 main modules are active
+        // Hide any legacy INFLUENCER plans and any USER FREE plans
         planRepository.findByOrderByDashboardRoleAscMonthlyPriceAsc().stream()
-                .filter(p -> p.getDashboardRole() == UserRole.INFLUENCER)
+                .filter(p -> p.getDashboardRole() == UserRole.INFLUENCER
+                        || (p.getDashboardRole() == UserRole.USER
+                            && ("FREE".equalsIgnoreCase(p.getTier())
+                                || (p.getMonthlyPrice() != null && p.getMonthlyPrice().compareTo(BigDecimal.ZERO) <= 0))))
                 .forEach(p -> {
                     p.setActive(false);
                     p.setVisible(false);
@@ -103,7 +106,15 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
                 new PlanSeed(UserRole.INVESTOR, "PRO", "Investor Pro", 3999, -1, 1,
                         "Unlimited Outgoing Funding Requests|Verified Investor Badge|NDA-Gated Pitch Decks & Financials|Advanced Filters (Genre, Budget, ROI)|Direct Messaging"),
                 new PlanSeed(UserRole.INVESTOR, "ENTERPRISE", "Investor Enterprise", 14999, -1, 10,
-                        "Everything in PRO|Milestone & Tranche Funding Tracker|ROI & Portfolio Analytics Charts|Priority Top-of-List Request Placement|Multi-Member Team Access (10 Seats)")
+                        "Everything in PRO|Milestone & Tranche Funding Tracker|ROI & Portfolio Analytics Charts|Priority Top-of-List Request Placement|Multi-Member Team Access (10 Seats)"),
+
+                // 8. Users & Audience (Paid plans only — subscription gate required)
+                new PlanSeed(UserRole.USER, "STANDARD", "Audience Standard", 99, 10, 1,
+                        "Full Movies & Streaming Access|10 In-App Movie Downloads|Event Pass Bookings|Movie & Brand Promotions|Wishlist & Following"),
+                new PlanSeed(UserRole.USER, "PREMIUM", "Audience Premium", 199, 25, 1,
+                        "4K Ultra HD Streaming|25 In-App Movie Downloads|Early Premiere Access|Exclusive Brand Deals & Offers|Priority Event Reminders"),
+                new PlanSeed(UserRole.USER, "VIP", "Audience VIP Pro", 399, -1, 1,
+                        "Unlimited In-App Movie Downloads|4K Dolby Streaming|VIP Event Pass Priority|All Brand & Movie Promotions|Dedicated Support")
         );
 
         for (PlanSeed seed : seeds) {

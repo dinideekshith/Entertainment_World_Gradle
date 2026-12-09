@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User Dashboard � Entertainment World</title>
+    <title>User Dashboard — Entertainment World</title>
     <link rel="stylesheet" href="/css/professional-dashboard.css?v=9">
-    <link rel="stylesheet" href="/css/users-dashboard.css?v=1">
+    <link rel="stylesheet" href="/css/users-dashboard.css?v=2">
 </head>
 <body data-role="USER" data-login="/users-login.html">
     <header class="ew-topbar">
@@ -90,9 +90,9 @@
                 <div class="ew-pass-banner">
                     <button type="button" class="ew-pass-pill" data-goto-view="events">
                         <span class="ew-plan-dot"></span>
-                        <span>Audience Pass � Active Member</span>
+                        <span>Audience Pass — Active Member</span>
                     </button>
-                    <span class="ew-pass-meta">Entertainment World � Movies, Events, Brands &amp; Talent</span>
+                    <span class="ew-pass-meta">Entertainment World — Movies, Events, Brands &amp; Talent</span>
                 </div>
 
                 <div class="ew-hero-card">
@@ -248,7 +248,7 @@
                 <div class="ew-page-header">
                     <div>
                         <h1>Downloaded Movies</h1>
-                        <p class="ew-page-subtitle">Movies saved inside Entertainment World only � automatically expire when your subscription ends</p>
+                        <p class="ew-page-subtitle">Movies saved inside Entertainment World only — automatically expire when your subscription ends</p>
                     </div>
                 </div>
                 <div id="downloaded-movies-banner" class="ew-panel" style="margin-bottom:14px;"></div>
@@ -316,7 +316,7 @@
                         <option value="followers_desc">Followers: Highest to Lowest</option>
                         <option value="followers_asc">Followers: Lowest to Highest</option>
                         <option value="likes_desc">Most Liked</option>
-                        <option value="name_asc">Name (A�Z)</option>
+                        <option value="name_asc">Name (A–Z)</option>
                     </select>
                 </div>
                 <div id="talent-grid" class="ew-cards-grid"></div>
@@ -543,24 +543,35 @@
             </section>
         </main>
 
-        <!-- Right Floating Navigation Menu (14 User Modules) -->
+        <!-- Right Floating Navigation Menu (14 User Modules, Category-wise) -->
         <aside id="ew-sidebar" class="ew-sidebar" aria-label="User navigation">
             <h2 class="ew-sidebar-title">USER MENU</h2>
             <nav class="ew-nav">
-                <button type="button" class="ew-nav-item active" data-view="home">1. Home Dashboard</button>
-                <button type="button" class="ew-nav-item" data-view="movies">2. Movies &amp; Streaming</button>
-                <button type="button" class="ew-nav-item" data-view="movie-promotions">3. Movie Promotions</button>
-                <button type="button" class="ew-nav-item" data-view="downloaded-movies">4. Downloaded Movies</button>
-                <button type="button" class="ew-nav-item" data-view="promotions">5. Brand Promotions</button>
-                <button type="button" class="ew-nav-item" data-view="events">6. Events &amp; Passes</button>
-                <button type="button" class="ew-nav-item" data-view="talent">7. Search for Professionals</button>
-                <button type="button" class="ew-nav-item" data-view="event-managers">8. Event Enquires</button>
-                <button type="button" class="ew-nav-item" data-view="bookings">9. My Bookings</button>
-                <button type="button" class="ew-nav-item" data-view="wishlist">10. My Wishlist</button>
-                <button type="button" class="ew-nav-item" data-view="following">11. My Following</button>
-                <button type="button" class="ew-nav-item" data-view="notifications">12. Notifications <span id="notif-nav-badge" class="ew-nav-badge">0</span></button>
-                <button type="button" class="ew-nav-item" data-view="profile">13. My Profile &amp; Settings</button>
-                <button type="button" class="ew-nav-item" data-view="subscription">14. My Subscription</button>
+                <div class="ew-nav-group-label">Overview</div>
+                <button type="button" class="ew-nav-item active" data-view="home">Home Dashboard</button>
+
+                <div class="ew-nav-group-label">Movies</div>
+                <button type="button" class="ew-nav-item" data-view="movies">Movies &amp; Streaming</button>
+                <button type="button" class="ew-nav-item" data-view="downloaded-movies">Downloaded Movies</button>
+
+                <div class="ew-nav-group-label">Promotions</div>
+                <button type="button" class="ew-nav-item" data-view="movie-promotions">Movie Promotions</button>
+                <button type="button" class="ew-nav-item" data-view="promotions">Brand Promotions</button>
+
+                <div class="ew-nav-group-label">Events &amp; Talent</div>
+                <button type="button" class="ew-nav-item" data-view="events">Events &amp; Passes</button>
+                <button type="button" class="ew-nav-item" data-view="talent">Search for Professionals</button>
+                <button type="button" class="ew-nav-item" data-view="event-managers">Event Enquires</button>
+
+                <div class="ew-nav-group-label">My Activity</div>
+                <button type="button" class="ew-nav-item" data-view="bookings">My Bookings</button>
+                <button type="button" class="ew-nav-item" data-view="wishlist">My Wishlist</button>
+                <button type="button" class="ew-nav-item" data-view="following">My Following</button>
+                <button type="button" class="ew-nav-item" data-view="notifications">Notifications <span id="notif-nav-badge" class="ew-nav-badge">0</span></button>
+
+                <div class="ew-nav-group-label">Account</div>
+                <button type="button" class="ew-nav-item" data-view="profile">My Profile &amp; Settings</button>
+                <button type="button" class="ew-nav-item" data-view="subscription">My Subscription</button>
             </nav>
             <div class="ew-sidebar-footer">
                 <span class="ew-category-pill">Audience &amp; User</span>
@@ -603,9 +614,9 @@
     <div id="ew-toast" class="ew-toast" role="status" aria-live="polite" hidden></div>
 
     <script src="/js/dashboard.js?v=5"></script>
-    <script src="/js/ew-invoice-pdf.js?v=4"></script>
-    <script src="/js/razorpay-checkout.js?v=2"></script>
-    <script src="/js/users-dashboard.js?v=18"></script>
+    <script src="/js/ew-invoice-pdf.js?v=5"></script>
+    <script src="/js/razorpay-checkout.js?v=3"></script>
+    <script src="/js/users-dashboard.js?v=22"></script>
     <script src="/js/shared-platform-hub.js?v=24"></script>
   <script src="/js/ai-chatbot.js"></script>
 </body>

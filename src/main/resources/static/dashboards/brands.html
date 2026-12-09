@@ -484,6 +484,30 @@ body { margin: 0; background: #faf7f2; color: #141219; }
     <h2 style="margin-top:24px">Published Promotional Videos</h2>
     <div id="brandVideosList" class="campaign-list" style="margin-top:12px"></div>
 </div>
+
+<div id="brandOffersDealsSection" class="profile-card" style="margin-top:22px">
+    <div class="eyebrow">USER OFFERS &amp; DEALS</div>
+    <h2 style="margin:6px 0 4px">Offers &amp; Deals (Promotional Posts)</h2>
+    <p class="sub" style="margin-bottom:14px">Publish brand deals with promo codes and media. Posts with an Offer Code appear directly in the User Dashboard under <strong>Brand Promotions &rarr; Offers &amp; Deals</strong>.</p>
+    <form id="brandOfferDealForm" class="form-grid">
+        <label class="field">Offer / Deal Title <span class="required-star">*</span><input name="title" required maxlength="180" placeholder="Monsoon 25% Off Collection"></label>
+        <label class="field">Product Category<select name="productCategory"><option>Fashion &amp; Apparel</option><option>Beauty &amp; Skincare</option><option>Electronics &amp; Gadgets</option><option>Food &amp; Beverage</option><option>Fitness &amp; Wellness</option><option>Lifestyle &amp; Home</option><option>Jewelry &amp; Accessories</option><option>Entertainment &amp; Media</option><option>Other</option></select></label>
+        <label class="field">Offer / Promo Code<input name="offerCode" maxlength="60" placeholder="e.g. EWBRAND25"></label>
+        <label class="field">Offer Valid Until (Auto-Deletes After Date)<input name="offerEndDate" type="date"></label>
+        <label class="field">Target Locations<input name="targetLocations" maxlength="160" placeholder="Pan-India"></label>
+        <label class="field">Platforms<input name="platforms" maxlength="160" placeholder="Entertainment World, Instagram"></label>
+        <label class="field">Promo Video URL (or upload below)<input name="videoUrl" type="url" placeholder="https://www.youtube.com/watch?v=... or https://.../deal.mp4"></label>
+        <label class="field">Or Upload Promo Video File<input name="videoFile" type="file" accept="video/*"></label>
+        <label class="field">Poster / Thumbnail Image (optional)<input name="posterFile" type="file" accept="image/*"></label>
+        <label class="field full">Offer Description<textarea name="description" maxlength="1200" placeholder="Describe the discount, deal terms, or campaign details..."></textarea></label>
+        <div class="form-actions" style="grid-column:1 / -1">
+            <button id="saveBrandOfferDealBtn" class="button" type="submit">Publish Offer / Deal</button>
+            <span id="brandOfferDealMsg" class="status" role="status"></span>
+        </div>
+    </form>
+    <h3 style="margin-top:22px">Published Offers &amp; Deals</h3>
+    <div id="brandOffersDealsList" class="campaign-list" style="margin-top:12px"></div>
+</div>
 </section>
 <section id="page-talents" hidden><div class="eyebrow">CREATOR DIRECTORY</div><h1 class="title">Find the right talent</h1><p class="sub">Search creators and talent, save people to your wishlist, or start a collaboration conversation.</p>
 <form id="searchForm" class="searchbar"><input name="q" placeholder="Search creators"><select name="category" aria-label="Talent type"><option value="">All talent types</option><option>Model</option><option>Photographer</option><option>Influencer</option><option>Actor</option><option>Editor</option><option>Crew</option></select><select name="specialty" aria-label="Creator niche"><option value="">All creator niches</option><option>Food Influencer</option><option>Makeup Creator</option><option>Fashion Creator</option><option>Lifestyle Creator</option></select><select name="city" aria-label="Location"><option value="">All locations</option><option>Bengaluru</option><option>Mumbai</option><option>Delhi NCR</option><option>Chennai</option><option>Hyderabad</option><option>Pan-India</option></select><input name="ratingRange" type="text" placeholder="Rating (e.g. 4 to 4.5)" aria-label="Rating range"><select name="workAge" aria-label="Work age"><option value="">All work ages</option><option value="18-24">18–24</option><option value="25-34">25–34</option><option value="35-44">35–44</option><option value="45+">45+</option></select><select name="wishlistFilter" aria-label="Wishlist Filter"><option value="">All creators</option><option value="wishlisted">♥ Wishlisted only</option></select><button class="button" type="submit">Search talent</button></form>
@@ -643,7 +667,33 @@ body { margin: 0; background: #faf7f2; color: #141219; }
 <section id="page-requests" hidden><div class="eyebrow">REQUEST TRACKER</div><h1 class="title">Requests &amp; alerts</h1><p class="sub">Unanswered campaign requests are withdrawn after 15 days. You will get a reminder before expiry.</p><div id="requestResults" class="campaign-list"></div><h2 style="margin-top:30px">Notifications</h2><div id="notificationResults" class="campaign-list"></div></section>
 <section id="page-invitations" hidden><div class="eyebrow">INVITED CREATORS</div><h1 class="title">My Invitations</h1><p class="sub">Track invited creators, review negotiated prices, view creator profiles, and accept collaboration offers.</p><div id="invitationResults" class="campaign-list"></div></section>
 <div id="creatorProfileModal" class="modal" hidden><div class="modal-card"><div class="card-top"><h2 id="cpModalName" style="margin:0">Creator Profile</h2><button id="cpModalClose" class="button secondary" type="button">Close</button></div><p id="cpModalSub" class="muted" style="margin-top:4px"></p><div id="cpModalBody" style="margin-top:12px;line-height:1.6"></div><div id="cpModalActions" class="card-actions" style="margin-top:16px"></div></div></div>
-<section id="page-billing" hidden><div class="eyebrow">PAYMENT RECORDS &amp; RAZORPAY</div><h1 class="title">Billing &amp; GST Invoices</h1><p class="sub">View payment history, pay pending creator milestones via Razorpay Standard Checkout (UPI, Card, NetBanking, Wallets), and download auto-generated GST tax invoices.</p><form id="invoiceForm" class="profile-card"><div class="form-grid"><label class="field">Invoice amount before tax (₹)<input name="subtotal" type="number" min="1" step="0.01" required placeholder="25000"></label></div><div class="form-actions"><button class="button" type="submit">Create invoice</button><span id="invoiceMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Subscription Billing &amp; Invoices</h2><div class="profile-card" style="margin-top:12px"><div style="overflow-x:auto"><table id="subBillingTable" style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr style="border-bottom:1px solid #e5ddd3;text-align:left"><th style="padding:10px 8px">Date</th><th style="padding:10px 8px">Plan Name</th><th style="padding:10px 8px">Razorpay Transaction ID</th><th style="padding:10px 8px">Amount</th><th style="padding:10px 8px">Invoice</th></tr></thead><tbody id="subBillingTableBody"><tr><td colspan="5" class="muted" style="padding:12px 8px">Loading subscription invoices…</td></tr></tbody></table></div></div><h2 style="margin-top:30px">Pending Creator Milestones</h2><div id="pendingMilestonesResults" class="campaign-list"></div><h2 style="margin-top:30px">GST Tax Invoices</h2><div id="invoiceResults" class="campaign-list"></div><div id="brand-razorpay-billing-history" style="margin-top:20px;"></div></section>
+<div id="brandActionModal" class="modal" hidden><div class="modal-card" style="max-width:560px;"><div class="card-top"><h2 id="baModalTitle" style="margin:0">Details</h2><button id="baModalClose" class="button secondary" type="button">Close</button></div><p id="baModalSub" class="muted" style="margin-top:4px"></p><div id="baModalBody" style="margin-top:12px;"></div></div></div>
+<section id="page-billing" hidden><div class="eyebrow">PAYMENT RECORDS &amp; RAZORPAY</div><h1 class="title">Billing &amp; GST Invoices</h1><p class="sub">Log &amp; settle Brand-to-Professional campaign fees, view payment history, pay pending creator milestones via Razorpay Standard Checkout (UPI, Card, NetBanking, Wallets), and download auto-generated GST tax invoices.</p>
+<div class="profile-card" id="brand-pro-payments-panel" style="margin-bottom:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <div>
+            <h2 style="margin:0;">Brand Professionals &amp; Agreements — Contract &amp; Payment Ledger</h2>
+            <p class="sub" id="bpPaySummary" style="margin:4px 0 0;">Paid: ₹0 • Pending: ₹0 • Total: ₹0</p>
+        </div>
+        <button type="button" id="bpPayRefreshBtn" class="button secondary" style="padding:7px 12px;font-size:12.5px;">Refresh</button>
+    </div>
+    <div id="bpAgreementsCards" style="display:grid;gap:12px;margin-bottom:18px;"></div>
+    <form id="brandProPayForm" style="margin-bottom:18px;">
+        <div class="form-grid">
+            <label class="field">Campaign (optional)<select id="bpPayCampaign"><option value="">-- General Brand Collaboration --</option></select></label>
+            <label class="field">Professional *<select id="bpPayProfessional" required><option value="">-- Select Professional --</option></select></label>
+            <label class="field">Fee Title *<input id="bpPayTitle" type="text" required placeholder="e.g. Reel Deliverable Fee / 50% Advance"></label>
+            <label class="field">Amount (₹) *<input id="bpPayAmount" type="number" min="1" step="0.01" required placeholder="15000"></label>
+            <label class="field">Payment Type / Status<select id="bpPayStatus"><option value="PENDING">PENDING (Due)</option><option value="ADVANCE_PAID">ADVANCE PAID (Booking Advance)</option><option value="PARTIALLY_PAID">PARTIALLY PAID (Installment)</option><option value="PAID">PAID (Full Payment)</option></select></label>
+            <label class="field">Method<select id="bpPayMethod"><option value="UPI">UPI</option><option value="BANK_TRANSFER">BANK_TRANSFER</option><option value="RAZORPAY">RAZORPAY</option><option value="CASH">CASH</option></select></label>
+            <label class="field">Payment Date<input id="bpPayDate" type="date"></label>
+            <label class="field">Notes<input id="bpPayNotes" type="text" placeholder="Optional UTR, milestone, or settlement notes..."></label>
+        </div>
+        <div class="form-actions"><button class="button" type="submit">Log / Save Professional Payment</button><span id="bpPayMessage" class="status" role="status"></span></div>
+    </form>
+    <div id="brandProPaymentsList" class="campaign-list"></div>
+</div>
+<form id="invoiceForm" class="profile-card"><div class="form-grid"><label class="field">Invoice amount before tax (₹)<input name="subtotal" type="number" min="1" step="0.01" required placeholder="25000"></label></div><div class="form-actions"><button class="button" type="submit">Create invoice</button><span id="invoiceMessage" class="status" role="status"></span></div></form><h2 style="margin-top:30px">Subscription Billing &amp; Invoices</h2><div class="profile-card" style="margin-top:12px"><div style="overflow-x:auto"><table id="subBillingTable" style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr style="border-bottom:1px solid #e5ddd3;text-align:left"><th style="padding:10px 8px">Date</th><th style="padding:10px 8px">Plan Name</th><th style="padding:10px 8px">Razorpay Transaction ID</th><th style="padding:10px 8px">Amount</th><th style="padding:10px 8px">Invoice</th></tr></thead><tbody id="subBillingTableBody"><tr><td colspan="5" class="muted" style="padding:12px 8px">Loading subscription invoices…</td></tr></tbody></table></div></div><h2 style="margin-top:30px">Pending Creator Milestones</h2><div id="pendingMilestonesResults" class="campaign-list"></div><h2 style="margin-top:30px">GST Tax Invoices</h2><div id="invoiceResults" class="campaign-list"></div><div id="brand-razorpay-billing-history" style="margin-top:20px;"></div></section>
 <section id="page-messages" hidden><div class="eyebrow">COLLABORATION INBOX</div><h1 class="title">Messages</h1><p class="sub">Discuss ad details, timelines, rates, and collaboration ideas with creators.</p>
 <div class="message-layout"><div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><label class="field chat-picker" style="flex:1;min-width:220px">Choose a creator<select id="chatTalent"><option value="">Select a creator to open chat</option></select></label><button id="blockChatBtn" class="button secondary" type="button" hidden>Block</button></div><div id="chatMessages" class="chat-box"><div class="empty">Choose a creator to start or view a collaboration conversation.</div></div>
 <form id="chatForm" class="chat-form"><textarea id="chatText" maxlength="4000" required placeholder="Write a message about your ad or collaboration idea…" disabled></textarea><button id="sendChat" class="button" type="submit" disabled>Send message</button></form><p id="chatMessage" class="status" role="status"></p></div></section>
@@ -1047,7 +1097,7 @@ const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>
 async function api(path,options={}){const jwt=sessionStorage.getItem('ew_brand_jwt');const hdrs={'Content-Type':'application/json',...(jwt?{Authorization:'Bearer '+jwt}:{}),...(options.headers||{})};const r=await fetch(API_ROOT+'/'+brandId+path,{credentials:'same-origin',...options,headers:hdrs});if(r.status===401){window.location.href='/brands-login.html';throw new Error('Authentication required')}if(!r.ok){let reason='Request failed ('+r.status+')';try{const d=await r.json();reason=d.detail||d.message||d.error||reason}catch{}throw new Error(reason)}if(r.status===204)return null;return r.json()}
 function openUpgrade(feature){const modal=$('#upgradeModal');$('#upgradeFeature').textContent=feature||'This feature';modal.hidden=false}
 function applyFeatureNavigation(){document.querySelectorAll('.nav[data-feature],.module-card[data-feature]').forEach(n=>{const unlocked=featureFlags[n.dataset.feature]!==false;n.classList.toggle('locked',!unlocked);n.setAttribute('aria-label',unlocked?n.textContent.trim():n.textContent.trim()+' — upgrade required');let badge=n.querySelector('.lock-badge');if(!unlocked&&!badge){badge=document.createElement('span');badge.className='lock-badge';badge.textContent='🔒';n.append(badge)}if(unlocked&&badge)badge.remove()})}
-function setPage(page,pushHistory=true){const nav=document.querySelector('.nav[data-page="'+page+'"]');const module=document.querySelector('.module-card[data-page="'+page+'"]');const target=nav||module;if(target?.dataset.feature&&featureFlags[target.dataset.feature]===false){openUpgrade(target.textContent.replace('🔒','').trim());return}if(pushHistory&&currentPage!==page)history.pushState({brandPage:page},'',location.pathname);currentPage=page;const topHdr=$('header.top');if(topHdr)topHdr.hidden=(page==='overview');const hdrNewCamp=$('#headerNewCampaignBtn');if(hdrNewCamp){const canEditCamp=!(window.__ewPerms?.CAMPAIGN_POST&&!window.__ewPerms.CAMPAIGN_POST.edit);hdrNewCamp.style.display=(page==='direct-hire'&&canEditCamp)?'':'none';}document.querySelectorAll('main section[id^="page-"]').forEach(s=>s.hidden=s.id!=='page-'+page);document.querySelectorAll('.nav[data-page]').forEach(n=>n.classList.toggle('active',n.dataset.page===page));const labels={overview:'Your workspace',subscription:'Subscription Plan','direct-hire':'Brand Direct Hire',contracts:'Contract with Professional',logistics:'Logistics & Seeding',invitations:'My Invitations',company:'My Profile / Company','promo-videos':'Promotional Videos',talents:'Find Creators',wishlist:'Wishlisted',campaigns:'Campaign Post',messages:'Messages',reviews:'Creator Review','past-collaborators':'Past Collaborators',requests:'Request & Alerts',analytics:'Analytics & Insights',support:'Dedicated Support',billing:'Billing & GST Invoices','team-builder':'Creator Squads','team-seats':'Team Seats & Roles'};const title=labels[page]||labels.subscription;$('#crumb').textContent=title;$('#pageTitle').textContent=title;if(page==='direct-hire')loadDirectHire();if(page==='contracts')loadContracts();if(page==='logistics')loadLogistics();if(page==='invitations')loadMyInvitations();if(page==='company')loadCompany();if(page==='promo-videos')loadBrandVideos();if(page==='talents')searchTalents();if(page==='wishlist')loadWishlist();if(page==='campaigns')loadCampaigns();if(page==='messages')loadMessageContacts();if(page==='reviews')loadReviews();if(page==='past-collaborators')loadPastCollaborators();if(page==='requests')loadRequestsAndNotifications();if(page==='analytics')loadAnalytics();if(page==='support')loadSupport();if(page==='billing')loadInvoices();if(page==='team-builder')loadTeamBuilder();if(page==='team-seats')loadTeamSeats();applyTeamMemberReadOnlyMode(page)}
+function setPage(page,pushHistory=true){const nav=document.querySelector('.nav[data-page="'+page+'"]');const module=document.querySelector('.module-card[data-page="'+page+'"]');const target=nav||module;if(target?.dataset.feature&&featureFlags[target.dataset.feature]===false){openUpgrade(target.textContent.replace('🔒','').trim());return}if(pushHistory&&currentPage!==page)history.pushState({brandPage:page},'',location.pathname);currentPage=page;const topHdr=$('header.top');if(topHdr)topHdr.hidden=(page==='overview');const hdrNewCamp=$('#headerNewCampaignBtn');if(hdrNewCamp){const canEditCamp=!(window.__ewPerms?.CAMPAIGN_POST&&!window.__ewPerms.CAMPAIGN_POST.edit);hdrNewCamp.style.display=(page==='direct-hire'&&canEditCamp)?'':'none';}document.querySelectorAll('main section[id^="page-"]').forEach(s=>s.hidden=s.id!=='page-'+page);document.querySelectorAll('.nav[data-page]').forEach(n=>n.classList.toggle('active',n.dataset.page===page));const labels={overview:'Your workspace',subscription:'Subscription Plan','direct-hire':'Brand Direct Hire',contracts:'Contract with Professional',logistics:'Logistics & Seeding',invitations:'My Invitations',company:'My Profile / Company','promo-videos':'Promotional Videos',talents:'Find Creators',wishlist:'Wishlisted',campaigns:'Campaign Post',messages:'Messages',reviews:'Creator Review','past-collaborators':'Past Collaborators',requests:'Request & Alerts',analytics:'Analytics & Insights',support:'Dedicated Support',billing:'Billing & GST Invoices','team-builder':'Creator Squads','team-seats':'Team Seats & Roles'};const title=labels[page]||labels.subscription;$('#crumb').textContent=title;$('#pageTitle').textContent=title;if(page==='direct-hire')loadDirectHire();if(page==='contracts')loadContracts();if(page==='logistics')loadLogistics();if(page==='invitations')loadMyInvitations();if(page==='company')loadCompany();if(page==='promo-videos')loadBrandVideos();if(page==='talents')searchTalents();if(page==='wishlist')loadWishlist();if(page==='campaigns')loadCampaigns();if(page==='messages')loadMessageContacts();if(page==='reviews')loadReviews();if(page==='past-collaborators')loadPastCollaborators();if(page==='requests')loadRequestsAndNotifications();if(page==='analytics')loadAnalytics();if(page==='support')loadSupport();if(page==='billing'){loadInvoices();loadBrandProPayments();}if(page==='team-builder')loadTeamBuilder();if(page==='team-seats')loadTeamSeats();applyTeamMemberReadOnlyMode(page)}
 window.addEventListener('popstate',event=>setPage(event.state?.brandPage||'overview',false));
 document.querySelectorAll('[data-page]').forEach(n=>n.addEventListener('click',()=>setPage(n.dataset.page)));$('#upgradeClose').onclick=()=>$('#upgradeModal').hidden=true;$('#upgradeChoose').onclick=()=>{$('#upgradeModal').hidden=true;setPage('subscription')};
 function rememberCycle(source){const cycle=String(source&&source.billingCycle||'').toUpperCase();if(['ANNUAL','HALF_YEARLY','QUARTERLY','MONTHLY'].includes(cycle)){savedBillingCycle=cycle;billingCycle=cycle}if(source&&source.subscriptionLockedUntil!==undefined)subscriptionLockedUntil=source.subscriptionLockedUntil}
@@ -1088,7 +1138,63 @@ function refreshCompanyLogo(){const input=$('#companyForm').elements.logoUrl,pre
 $('#companyLogoFile')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const st=$('#companyLogoUploadStatus');if(st)st.textContent='Uploading logo...';try{const fd=new FormData();fd.append('file',file);const r=await fetch(API_ROOT+'/'+brandId+'/logo/upload',{method:'POST',credentials:'same-origin',body:fd});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||'Logo upload failed.');$('#companyForm').elements.logoUrl.value=d.logoUrl||'';refreshCompanyLogo();if(st)st.textContent='Uploaded: '+file.name}catch(err){if(st)st.textContent=err.message}finally{e.target.value=''}});async function loadCompany(){try{const p=await api('/profile'),form=$('#companyForm');profileComplete=!!(p.isProfileComplete??p.profileComplete);form.reset();Object.entries(p).forEach(([k,v])=>{const el=form.elements.namedItem(k);if(!el||v==null)return;if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===String(v))){const option=document.createElement('option');option.value=v;option.textContent=v;el.add(option)}el.value=v});refreshCompanyLogo();applyIndustryTheme(p.industryCategory);setBrandIdentityUI(p.brandName,p.logoUrl);$('#companyMessage').textContent='';$('#goDiscover').hidden=false;setCompanyEditing(!profileComplete||editCompanyOnLoad);editCompanyOnLoad=false}catch(e){$('#companyMessage').textContent='Could not load profile: '+e.message;setCompanyEditing(true)}loadBrandVideos()}$('#companyForm').elements.logoUrl.addEventListener('input',refreshCompanyLogo);$('#editCompanyNav').onclick=()=>{editCompanyOnLoad=true;setPage('company')};$('#editCompany').onclick=()=>{setCompanyEditing(true);$('#companyMessage').textContent='Edit your company information, then save your changes.'}
 $('#companyForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#saveCompany'),wasComplete=profileComplete;b.disabled=true;b.textContent='Saving…';const data=Object.fromEntries(new FormData(e.currentTarget).entries());data.establishedYear=data.establishedYear?Number(data.establishedYear):null;try{const p=await api('/profile',{method:'PUT',body:JSON.stringify(data)});profileComplete=true;current=p.subscriptionTier||p.planType||current;renderPlans();applyIndustryTheme(p.industryCategory||data.industryCategory);setBrandIdentityUI(p.brandName||data.brandName,p.logoUrl||data.logoUrl);$('#companyMessage').textContent='Company details saved.';$('#goDiscover').hidden=false;setCompanyEditing(false);sessionStorage.removeItem('brand_onboarding');history.replaceState({brandPage:'overview'},'', '/brand/dashboard');setPage('overview',false);try{const overview=await api('/overview');featureFlags=overview.featureFlags||featureFlags;applyFeatureNavigation();refreshWorkspaceSummary(overview)}catch{}}catch(err){$('#companyMessage').textContent='Could not save details: '+err.message}finally{b.disabled=false;b.textContent='Save company details'}});
 function renderBrandVideoPlayer(rawUrl){const u=String(rawUrl||'').trim();if(!u)return '';const yt=u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);if(yt)return '<iframe src="https://www.youtube.com/embed/'+yt[1]+'" title="Brand Promotional Video" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;margin-top:8px"></iframe>';const vm=u.match(/vimeo\.com\/(?:video\/)?(\d+)/i);if(vm)return '<iframe src="https://player.vimeo.com/video/'+vm[1]+'" title="Brand Promotional Video" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;margin-top:8px"></iframe>';return '<video controls preload="metadata" style="width:100%;max-height:240px;border-radius:10px;background:#000;margin-top:8px" src="'+esc(u)+'"></video>'}
-async function loadBrandVideos(){const box=$('#brandVideosList');if(!box)return;try{const items=await api('/videos');if($('#ovPromoVideoCount'))$('#ovPromoVideoCount').textContent=String(items.length);if($('#sidebarPromoVideoCount'))$('#sidebarPromoVideoCount').textContent=String(items.length);box.innerHTML=items.length?items.map(v=>'<article class="card"><div class="card-top"><div><h3>'+esc(v.title)+'</h3><div class="muted">'+esc(v.category||'Brand Promo')+' · '+esc((v.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><button class="button secondary" type="button" data-del-video="'+v.id+'" style="padding:6px 10px;font-size:12px">Delete</button></div>'+(v.description?'<p class="sub" style="margin:6px 0">'+esc(v.description)+'</p>':'')+renderBrandVideoPlayer(v.videoUrl)+'</article>').join(''):'<div class="empty">No promotional videos published yet. Add a video URL or upload a file above.</div>';box.querySelectorAll('[data-del-video]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/videos/'+b.dataset.delVideo,{method:'DELETE'});await loadBrandVideos()}catch(e){alert(e.message);b.disabled=false}})}catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
+async function loadBrandOffersDeals(){
+    const box=$('#brandOffersDealsList');
+    if(!box)return;
+    try{
+        const res=await fetch('/api/v1/brand/promotional-posts',{credentials:'same-origin'});
+        const items=res.ok?await res.json():[];
+        box.innerHTML=items.length?items.map(p=>'<article class="card"><div class="card-top"><div><h3>'+esc(p.title)+'</h3><div class="muted">'+(p.productCategory?'<strong>'+esc(p.productCategory)+'</strong> · ':'')+(p.offerCode?'Code: <strong>'+esc(p.offerCode)+'</strong> · ':'')+esc(p.targetLocations||'Pan-India')+' · '+esc(p.platforms||'Entertainment World')+(p.offerEndDate?' · Valid until <strong>'+esc(p.offerEndDate)+'</strong> (auto-deletes after expiry)':'')+'</div></div><button class="button secondary" type="button" data-del-offer-deal="'+p.id+'" style="padding:6px 10px;font-size:12px">Delete</button></div>'+(p.description?'<p class="sub" style="margin:6px 0">'+esc(p.description)+'</p>':'')+'<p class="muted" style="font-size:12px;margin:4px 0">👁 '+Number(p.views||0)+' views · 👤 '+Number(p.uniqueViewers||0)+' unique viewers</p>'+renderBrandVideoPlayer(p.videoUrl)+'</article>').join(''):'<div class="empty">No offers or deals published yet. Create one above to show it in User Dashboard &rarr; Offers &amp; Deals.</div>';
+        box.querySelectorAll('[data-del-offer-deal]').forEach(b=>b.onclick=async()=>{
+            b.disabled=true;
+            try{
+                const dr=await fetch('/api/v1/brand/promotional-posts/'+b.dataset.delOfferDeal,{method:'DELETE',credentials:'same-origin'});
+                if(!dr.ok)throw new Error('Could not delete offer');
+                await loadBrandOffersDeals();
+            }catch(e){alert(e.message);b.disabled=false;}
+        });
+    }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
+}
+$('#brandOfferDealForm')?.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const f=e.currentTarget,btn=$('#saveBrandOfferDealBtn'),msg=$('#brandOfferDealMsg');
+    const title=f.elements.title.value.trim();
+    const productCategory=f.elements.productCategory?.value||'General Products';
+    const offerCode=f.elements.offerCode.value.trim();
+    const offerEndDate=f.elements.offerEndDate?.value||'';
+    const targetLocations=f.elements.targetLocations.value.trim();
+    const platforms=f.elements.platforms.value.trim();
+    const videoUrl=f.elements.videoUrl.value.trim();
+    const description=f.elements.description.value.trim();
+    const videoFile=f.elements.videoFile?.files?.[0];
+    const posterFile=f.elements.posterFile?.files?.[0];
+    if(!title){msg.textContent='Please enter an offer title.';return;}
+    if(!videoFile&&!videoUrl){msg.textContent='Please provide a promo video URL or upload a video file.';return;}
+    btn.disabled=true;btn.textContent='Publishing…';msg.textContent='';
+    try{
+        const fd=new FormData();
+        fd.append('title',title);
+        if(productCategory)fd.append('productCategory',productCategory);
+        if(description)fd.append('description',description);
+        if(offerCode)fd.append('offerCode',offerCode);
+        if(offerEndDate)fd.append('offerEndDate',offerEndDate);
+        if(targetLocations)fd.append('targetLocations',targetLocations);
+        if(platforms)fd.append('platforms',platforms);
+        if(videoFile)fd.append('videoFile',videoFile);
+        else if(videoUrl)fd.append('videoUrl',videoUrl);
+        if(posterFile)fd.append('posterFile',posterFile);
+        const r=await fetch('/api/v1/brand/promotional-posts',{method:'POST',credentials:'same-origin',body:fd});
+        if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||'Failed to publish offer');}
+        f.reset();
+        msg.textContent='Offer & Deal published! Visible in User Dashboard → Offers & Deals.';
+        await loadBrandOffersDeals();
+    }catch(err){
+        msg.textContent='Could not publish offer: '+err.message;
+    }finally{
+        btn.disabled=false;btn.textContent='Publish Offer / Deal';
+    }
+});
+async function loadBrandVideos(){loadBrandOffersDeals();const box=$('#brandVideosList');if(!box)return;try{const items=await api('/videos');if($('#ovPromoVideoCount'))$('#ovPromoVideoCount').textContent=String(items.length);if($('#sidebarPromoVideoCount'))$('#sidebarPromoVideoCount').textContent=String(items.length);box.innerHTML=items.length?items.map(v=>{const avg=Number(v.avgRating||0).toFixed(1);const rCnt=Number(v.ratingCount||0);const cCnt=Number(v.commentCount||0);const dlCnt=Number(v.downloadCount||0);const revs=Array.isArray(v.reviews)?v.reviews:[];const revHtml='<div style="margin-top:12px;padding:10px 12px;background:#faf7f2;border:1px solid #e8e2d9;border-radius:10px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;"><strong>Audience Engagement: ★ '+avg+' / 5 ('+rCnt+' '+(rCnt===1?'rating':'ratings')+')</strong><span class="muted">💬 '+cCnt+' '+(cCnt===1?'comment':'comments')+' · ⬇ '+dlCnt+' '+(dlCnt===1?'download':'downloads')+'</span></div>'+(revs.length?'<div style="margin-top:8px;display:grid;gap:6px;max-height:180px;overflow-y:auto;">'+revs.map(r=>'<div style="padding:8px 10px;background:#fff;border:1px solid #ece6de;border-radius:8px;font-size:12.5px;"><div style="display:flex;justify-content:space-between;"><strong>'+esc(r.author||'Audience Member')+'</strong><span style="color:#b45309;font-weight:700;">★ '+Number(r.rating||5)+'/5</span></div>'+(r.comment?'<p style="margin:4px 0 0;">'+esc(r.comment)+'</p>':'')+'<div class="muted" style="font-size:11px;margin-top:3px;">'+esc(String(r.createdAt||'').replace('T',' ').slice(0,16))+'</div></div>').join('')+'</div>':'<div class="muted" style="font-size:12px;margin-top:6px;">No audience ratings or comments yet.</div>')+'</div>';return '<article class="card"><div class="card-top"><div><h3>'+esc(v.title)+'</h3><div class="muted">'+esc(v.category||'Brand Promo')+' · '+esc((v.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><button class="button secondary" type="button" data-del-video="'+v.id+'" style="padding:6px 10px;font-size:12px">Delete</button></div>'+(v.description?'<p class="sub" style="margin:6px 0">'+esc(v.description)+'</p>':'')+renderBrandVideoPlayer(v.videoUrl)+revHtml+'</article>'}).join(''):'<div class="empty">No promotional videos published yet. Add a video URL or upload a file above.</div>';box.querySelectorAll('[data-del-video]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/videos/'+b.dataset.delVideo,{method:'DELETE'});await loadBrandVideos()}catch(e){alert(e.message);b.disabled=false}})}catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
 $('#brandVideoForm')?.addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,btn=$('#saveBrandVideoBtn'),msg=$('#brandVideoMsg');const title=f.elements.title.value.trim(),category=f.elements.category.value,videoUrl=f.elements.videoUrl.value.trim(),description=f.elements.description.value.trim(),file=f.elements.videoFile?.files?.[0];if(!title){msg.textContent='Please enter a video title.';return}if(!file&&!videoUrl){msg.textContent='Please provide a video URL or select a video file.';return}btn.disabled=true;btn.textContent='Publishing…';msg.textContent='';try{if(file){const fd=new FormData();fd.append('file',file);fd.append('title',title);fd.append('category',category);fd.append('description',description);const r=await fetch(API_ROOT+'/'+brandId+'/videos/upload',{method:'POST',credentials:'same-origin',body:fd});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||'Upload failed')}}else{await api('/videos',{method:'POST',body:JSON.stringify({title,category,videoUrl,description})})}f.reset();msg.textContent='Promotional video published! Visible to Users & Professionals.';await loadBrandVideos()}catch(err){msg.textContent='Could not publish video: '+err.message}finally{btn.disabled=false;btn.textContent='Add Promotional Video'}});
 $('#goDiscover').onclick=()=>{setPage('talents');$('#searchForm [name=q]').focus()};
 function renderTalent(t){return '<article class="card"><div class="card-top"><div><h3>'+esc(t.fullName)+'</h3><div class="muted">'+esc(t.category)+' · '+esc(t.city||'Location not listed')+'</div></div><div class="rate">★ '+Number(t.averageRating||0).toFixed(1)+'</div></div><div style="margin-top:12px"><span class="tag">'+esc(t.specialty||'General creator')+'</span><span class="tag">'+esc(t.gender||'Talent')+'</span><span class="tag">'+(t.verified?'Verified':'Community profile')+'</span><span class="tag">'+esc(t.languages||'Languages not listed')+'</span></div><p class="sub" style="margin:13px 0 0">Base rate: <b>'+money(t.baseRate)+'</b> · Engagement '+Number(t.engagementRate||0).toFixed(1)+'% · Followers '+Number(t.followerCount||0).toLocaleString('en-IN')+'</p><div class="card-actions"><button class="button light" data-wishlist="'+t.id+'">♡ Save to Wishlist</button><button class="button light" data-team="'+t.id+'">Add to Team</button><button class="button light" data-invite="'+t.id+'">Invite to Project</button><button class="button" data-message="'+t.id+'" data-ew-connect-talent="'+t.id+'">🤝 Mutual Connect</button></div></article>'}
@@ -1227,24 +1333,445 @@ async function loadMyInvitations(){
     }
 }
 async function loadRequestsAndNotifications(){const requestBox=$('#requestResults'),noticeBox=$('#notificationResults');requestBox.innerHTML='<div class="empty">Loading requests…</div>';noticeBox.innerHTML='<div class="empty">Loading notifications…</div>';try{const [requests,notifications,talents]=await Promise.all([api('/requests'),api('/notifications'),api('/talents')]);const unreadCount=notifications.filter(n=>!n.read).length;if($('#ovNotificationCount'))$('#ovNotificationCount').textContent=String(unreadCount);if($('#sidebarNotificationCount')){$('#sidebarNotificationCount').textContent=String(unreadCount);$('#sidebarNotificationCount').hidden=unreadCount===0}const names=new Map(talents.map(t=>[String(t.id),t.fullName]));requestBox.innerHTML=requests.length?requests.slice().sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt))).map(r=>{const status=String(r.status||'').replaceAll('_',' ');const expiry=r.expiresAt?new Date(r.expiresAt):null;let timing='';if(r.status==='PENDING_RESPONSE'&&expiry&&!Number.isNaN(expiry.valueOf())){const ms=expiry-Date.now();timing=ms>0?' · Expires in '+Math.ceil(ms/86400000)+' day(s)':' · Withdrawal is being processed'}const isAccepted=String(r.status||'').toUpperCase()==='ACCEPTED';const acceptedActions=isAccepted?'<div class="card-actions"><button class="button" type="button" data-req-msg="'+r.talentId+'">💬 Message</button><button class="button secondary" type="button" data-req-neg="'+r.talentId+'" data-req-id="'+r.id+'">🤝 Negotiate</button></div>':'';return '<article class="card"><div class="card-top"><div><h3>'+esc(names.get(String(r.talentId))||'Creator #'+r.talentId)+'</h3><div class="muted">Campaign request #'+r.id+'</div></div><span class="badge">'+esc(status)+'</span></div><p class="sub">Sent '+esc((r.sentAt||'').replace('T',' ').slice(0,16))+esc(timing)+'</p>'+acceptedActions+'</article>'}).join(''):'<div class="empty">No campaign requests yet. Send a collaboration request to a creator to track it here.</div>';requestBox.querySelectorAll('[data-req-msg]').forEach(b=>b.onclick=()=>openChat(b.dataset.reqMsg));requestBox.querySelectorAll('[data-req-neg]').forEach(b=>b.onclick=()=>openChat(b.dataset.reqNeg,'Hi! Let\'s negotiate rates, deliverables, and timeline for Campaign Request #'+b.dataset.reqId+'.'));const markAllBar=unreadCount>0?'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:8px 12px;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3"><strong style="font-size:13px;color:#be123c">Unread Alerts: '+unreadCount+'</strong><button type="button" class="button secondary" id="brandNotifReadAllBtn" style="padding:5px 10px;font-size:12px">Mark All Read</button></div>':'';noticeBox.innerHTML=notifications.length?(markAllBar+notifications.map(n=>'<article class="card" style="'+(n.read?'':'border-left:4px solid #e11d48;background:#fffafa')+'"><div class="card-top"><div><h3>'+esc(String(n.type||'Notification').replaceAll('_',' '))+'</h3><p class="sub">'+esc(n.message)+'</p><div class="muted">'+esc((n.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><span class="badge">'+(n.read?'Read':'New')+'</span></div>'+(n.read?'':'<div class="card-actions"><button class="button secondary" data-read="'+n.id+'">Mark as read</button></div>')+'</article>').join('')):'<div class="empty">No notifications yet. Request reminders and automatic withdrawals will appear here.</div>';$('#brandNotifReadAllBtn')?.addEventListener('click',async()=>{await api('/notifications/read-all',{method:'PATCH'});await loadRequestsAndNotifications();refreshWorkspaceSummary()});noticeBox.querySelectorAll('[data-read]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/notifications/'+b.dataset.read+'/read',{method:'PATCH'});await loadRequestsAndNotifications();refreshWorkspaceSummary()}catch(e){b.disabled=false;b.textContent='Could not mark as read'}})}catch(e){requestBox.innerHTML='<div class="empty">Could not load requests: '+esc(e.message)+'</div>';noticeBox.innerHTML='<div class="empty">Could not load notifications: '+esc(e.message)+'</div>'}}
-function downloadGstInvoice(inv){const f=$('#companyForm');const brandName=(f?.elements?.brandName?.value||$('#brandLabel')?.textContent||'Brand').trim();const legalName=(f?.elements?.legalEntityName?.value||brandName).trim();const gstin=(f?.elements?.gstin?.value||'Unregistered').trim();const billingAddr=(f?.elements?.billingAddress?.value||f?.elements?.permanentAddress?.value||'Address not provided').trim();const invNo=inv.invoiceNumber||('INV-'+inv.id);const issued=(inv.createdAt||'').replace('T',' ').slice(0,16)||new Date().toISOString().slice(0,10);const sub=Number(inv.subtotal||0);const gst=Number(inv.gstAmount||0);const cgst=(gst/2).toFixed(2);const sgst=(gst/2).toFixed(2);const tds=Number(inv.tdsAmount||0);const total=Number(inv.totalAmount||0);const html=`<!doctype html><html><head><meta charset="utf-8"><title>GST Tax Invoice ${esc(invNo)}</title><style>body{font-family:Arial,sans-serif;max-width:760px;margin:32px auto;color:#1f2937;line-height:1.5}h1{margin:0 0 4px;color:#be123c}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #e5e7eb;padding:10px;text-align:left}th{background:#f9fafb}.right{text-align:right}.muted{color:#6b7280;font-size:13px}.box{background:#f9fafb;padding:14px;border-radius:8px;margin-top:16px}</style>  <link rel="stylesheet" href="/css/brands-special.css?v=2">
-</head><body><h1>TAX INVOICE (GST)</h1><div class="muted">Invoice No: <strong>${esc(invNo)}</strong> &bull; Issued: ${esc(issued)} &bull; Status: <strong>${esc(inv.status||'PENDING')}</strong></div><div class="box"><strong>Billed To:</strong><br>${esc(legalName)} (${esc(brandName)})<br>GSTIN: ${esc(gstin)}<br>Billing Address: ${esc(billingAddr)}</div><table><thead><tr><th>Description</th><th class="right">Amount (INR)</th></tr></thead><tbody><tr><td>Brand Campaign / Creator Milestone Subtotal</td><td class="right">₹${sub.toFixed(2)}</td></tr><tr><td>CGST (9%)</td><td class="right">₹${cgst}</td></tr><tr><td>SGST (9%)</td><td class="right">₹${sgst}</td></tr><tr><td>Less: TDS (10%)</td><td class="right">-₹${tds.toFixed(2)}</td></tr><tr><th>Total Payable / Paid</th><th class="right">₹${total.toFixed(2)}</th></tr></tbody></table><p class="muted" style="margin-top:20px">This is an auto-generated GST tax invoice from Entertainment World.${inv.status==='PAID'?' Payment verified via Razorpay.':''}</p><script id="ew-brands-btn-ripple-js">
-(() => {
-  document.addEventListener('pointerdown', (e) => {
-    const btn = e.target.closest('button, .button, .module-card, .side .nav');
-    if (!btn || btn.disabled) return;
-    const rect = btn.getBoundingClientRect();
-    const size = Math.max(rect.width, rect.height);
-    const ripple = document.createElement('span');
-    ripple.className = 'ew-btn-ripple';
-    ripple.style.width = ripple.style.height = size + 'px';
-    ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
-    ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
-    btn.appendChild(ripple);
-    setTimeout(() => ripple.remove(), 620);
-  }, { passive: true });
-})();
-</script></body></html>`;const blob=new Blob([html],{type:'text/html'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=invNo+'-GST-Tax-Invoice.html';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
+function downloadGstInvoice(inv){const f=$('#companyForm');const brandName=(f?.elements?.brandName?.value||$('#brandLabel')?.textContent||'Brand').trim();const legalName=(f?.elements?.legalEntityName?.value||brandName).trim();const gstin=(f?.elements?.gstin?.value||'Unregistered').trim();const billingAddr=(f?.elements?.billingAddress?.value||f?.elements?.permanentAddress?.value||'Address not provided').trim();const invNo=inv.invoiceNumber||('INV-'+inv.id);const issued=(inv.createdAt||'').replace('T',' ').slice(0,16)||new Date().toISOString().slice(0,10);const sub=Number(inv.subtotal||0);const gst=Number(inv.gstAmount||0);const cgst=(gst/2).toFixed(2);const sgst=(gst/2).toFixed(2);const tds=Number(inv.tdsAmount||0);const total=Number(inv.totalAmount||0);const html=`<!doctype html><html><head><meta charset="utf-8"><title>GST Tax Invoice ${esc(invNo)}</title><style>body{font-family:Arial,sans-serif;max-width:760px;margin:32px auto;color:#1f2937;line-height:1.5}h1{margin:0 0 4px;color:#be123c}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #e5e7eb;padding:10px;text-align:left}th{background:#f9fafb}.right{text-align:right}.muted{color:#6b7280;font-size:13px}.box{background:#f9fafb;padding:14px;border-radius:8px;margin-top:16px}</style></head><body><h1>TAX INVOICE (GST)</h1><div class="muted">Invoice No: <strong>${esc(invNo)}</strong> &bull; Issued: ${esc(issued)} &bull; Status: <strong>${esc(inv.status||'PENDING')}</strong></div><div class="box"><strong>Billed To:</strong><br>${esc(legalName)} (${esc(brandName)})<br>GSTIN: ${esc(gstin)}<br>Billing Address: ${esc(billingAddr)}</div><table><thead><tr><th>Description</th><th class="right">Amount (INR)</th></tr></thead><tbody><tr><td>Brand Campaign / Creator Milestone Subtotal</td><td class="right">₹${sub.toFixed(2)}</td></tr><tr><td>CGST (9%)</td><td class="right">₹${cgst}</td></tr><tr><td>SGST (9%)</td><td class="right">₹${sgst}</td></tr><tr><td>Less: TDS (10%)</td><td class="right">-₹${tds.toFixed(2)}</td></tr><tr><th>Total Payable / Paid</th><th class="right">₹${total.toFixed(2)}</th></tr></tbody></table><p class="muted" style="margin-top:20px">This is an auto-generated GST tax invoice from Entertainment World.${inv.status==='PAID'?' Payment verified via Razorpay.':''}</p></body></html>`;const blob=new Blob([html],{type:'text/html'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=invNo+'-GST-Tax-Invoice.html';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
+async function bpApi(path, opts = {}) {
+    const res = await fetch(path, {
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
+    return data;
+}
+function fmtBpDateTime(raw) {
+    if (!raw) return '';
+    const d = new Date(String(raw));
+    if (Number.isNaN(d.getTime())) return String(raw);
+    const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const hasTime = /T\d{2}:\d{2}/.test(String(raw));
+    if (!hasTime) return datePart;
+    const timePart = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return `${datePart}, ${timePart}`;
+}
+function openBrandActionModal(title, sub, bodyHtml) {
+    const modal = $('#brandActionModal');
+    if (!modal) return;
+    $('#baModalTitle').textContent = title || 'Details';
+    $('#baModalSub').textContent = sub || '';
+    $('#baModalBody').innerHTML = bodyHtml || '';
+    modal.hidden = false;
+}
+$('#baModalClose')?.addEventListener('click', () => { const m = $('#brandActionModal'); if (m) m.hidden = true; });
+$('#brandActionModal')?.addEventListener('click', (e) => { if (e.target && e.target.id === 'brandActionModal') e.target.hidden = true; });
+
+function openBrandAgreementModal(a) {
+    if (!a || !a.professionalId || !a.campaignId) return;
+    const agreedDefault = Number(a.agreedCompensation || a.contractedInr || 15000);
+    const defaultService = `Brand Campaign Collaboration — ${a.campaignTitle || 'Brand Promotion'}`;
+    const defaultTerms = [
+        `1. Collaboration: ${a.professionalName || 'Professional'} agrees to deliver promotional content for "${a.campaignTitle || 'Brand Campaign'}".`,
+        `2. Compensation: Agreed total fee of ₹${agreedDefault.toLocaleString('en-IN')} settled per approved deliverables and milestones.`,
+        `3. Usage & Exclusivity: Brand may feature approved campaign assets across official channels during the campaign period.`,
+        `4. Schedule: Deliverables and timelines must be adhered to as mutually agreed.`
+    ].join('\n');
+
+    openBrandActionModal(
+        'Create Brand Campaign Agreement',
+        `${a.professionalName || 'Professional'} • ${a.campaignTitle || 'Brand Campaign'}`,
+        `<form id="baAgreementForm" class="form-grid">
+            <label class="field full">Agreement / Service Details *
+                <input type="text" id="baAgService" required value="${esc(defaultService)}">
+            </label>
+            <label class="field">Agreed Fee (₹) *
+                <input type="number" id="baAgAmount" min="0" step="0.01" required value="${esc(agreedDefault)}">
+            </label>
+            <label class="field">Advance Amount (₹)
+                <input type="number" id="baAgAdvance" min="0" step="0.01" value="0">
+            </label>
+            <label class="field full">Terms &amp; Conditions *
+                <textarea id="baAgTerms" rows="5" required style="width:100%;padding:8px 10px;border:1px solid #d6d3d1;border-radius:8px;font-family:inherit;font-size:13px;">${esc(defaultTerms)}</textarea>
+            </label>
+            <div id="baAgErr" class="status" role="status" style="grid-column:1/-1;color:#b91c1c;"></div>
+            <div class="form-actions" style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                <button type="button" class="button secondary" id="baAgCancel">Cancel</button>
+                <button type="submit" class="button" id="baAgSubmit">Create &amp; Send Agreement →</button>
+            </div>
+        </form>`
+    );
+
+    $('#baAgCancel')?.addEventListener('click', () => { $('#brandActionModal').hidden = true; });
+    $('#baAgreementForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('#baAgSubmit');
+        const err = $('#baAgErr');
+        if (err) err.textContent = '';
+        if (btn) btn.disabled = true;
+        try {
+            await bpApi(`/api/v1/brand/campaigns/${a.campaignId}/contracts`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    secondPartyId: Number(a.professionalId),
+                    agreedAmount: Number($('#baAgAmount')?.value || 0),
+                    advanceAmount: Number($('#baAgAdvance')?.value || 0),
+                    serviceDetails: ($('#baAgService')?.value || '').trim(),
+                    termsAndConditions: ($('#baAgTerms')?.value || '').trim(),
+                    contractStatus: 'SENT'
+                })
+            });
+            $('#brandActionModal').hidden = true;
+            if ($('#bpPayMessage')) $('#bpPayMessage').textContent = `Agreement sent to ${a.professionalName}! Payment unlocks once signed.`;
+            await loadBrandProPayments();
+        } catch (ex) {
+            if (btn) btn.disabled = false;
+            if (err) err.textContent = ex.message || 'Could not send agreement.';
+        }
+    });
+}
+
+function openBrandPayModal(p) {
+    const total = Number(p.totalAmount || 0);
+    const alreadyPaid = Number(p.paidAmount || 0);
+    const remaining = Number(p.pendingAmount != null ? p.pendingAmount : Math.max(0, total - alreadyPaid));
+    const suggestedAdv = Number(p.advanceAmount || 0) > 0 && alreadyPaid === 0
+        ? Math.min(remaining, Number(p.advanceAmount))
+        : Math.max(1, Math.round(remaining * 0.3));
+
+    openBrandActionModal(
+        `Make Payment — ${p.professionalName || 'Professional'}`,
+        `${p.title || 'Brand Campaign Fee'} • ${p.transactionReference || ''}`,
+        `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12.5px;text-align:center;">
+                <div><span class="muted">Total</span><br><strong>${money(total)}</strong></div>
+                <div><span class="muted">Paid</span><br><strong style="color:#0d7f44;">${money(alreadyPaid)}</strong></div>
+                <div><span class="muted">Remaining</span><br><strong style="color:#b45309;">${money(remaining)}</strong></div>
+            </div>
+        </div>
+        <form id="baPayForm" class="form-grid">
+            <label class="field full">Payment Type *
+                <select id="baPayType" required>
+                    <option value="FULL">${alreadyPaid > 0 ? `Pay Remaining Balance (${money(remaining)})` : `Full Payment (Settle ${money(remaining)})`}</option>
+                    <option value="ADVANCE">Advance Payment (Upfront / Booking Advance)</option>
+                    <option value="PARTIAL">Partial / Milestone Payment</option>
+                </select>
+            </label>
+            <label class="field">Amount to Pay Now (₹) *
+                <input type="number" id="baPayAmount" min="1" max="${remaining}" step="0.01" required value="${remaining}" readonly style="background:#f1f5f9;">
+            </label>
+            <label class="field">Payment Method *
+                <select id="baPayMode" required>
+                    <option value="RAZORPAY">Online via Razorpay</option>
+                    <option value="UPI">Manual Record — UPI</option>
+                    <option value="BANK_TRANSFER">Manual Record — Bank Transfer</option>
+                    <option value="CASH">Manual Record — Cash</option>
+                </select>
+            </label>
+            <label class="field full">Notes / Reference
+                <input type="text" id="baPayNotes" placeholder="e.g. 30% booking advance, final settlement, UTR...">
+            </label>
+            <div id="baPayErr" class="status" role="status" style="grid-column:1/-1;color:#b91c1c;"></div>
+            <div class="form-actions" style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                <button type="button" class="button secondary" id="baPayCancel">Cancel</button>
+                <button type="submit" class="button" id="baPaySubmit">Proceed to Pay →</button>
+            </div>
+        </form>`
+    );
+
+    const typeSel = $('#baPayType');
+    const amtInput = $('#baPayAmount');
+    const errEl = $('#baPayErr');
+
+    const syncBaAmount = () => {
+        if (!amtInput || !typeSel) return;
+        if (typeSel.value === 'FULL') {
+            amtInput.value = String(remaining);
+            amtInput.readOnly = true;
+            amtInput.style.background = '#f1f5f9';
+        } else {
+            amtInput.readOnly = false;
+            amtInput.style.background = '';
+            amtInput.value = typeSel.value === 'ADVANCE'
+                ? String(suggestedAdv)
+                : String(Math.max(1, Math.round(remaining / 2)));
+        }
+    };
+    typeSel?.addEventListener('change', syncBaAmount);
+    amtInput?.addEventListener('input', () => {
+        const val = Number(amtInput.value || 0);
+        if (val > remaining) {
+            amtInput.value = String(remaining);
+            if (errEl) errEl.textContent = `Amount cannot exceed remaining balance (${money(remaining)}).`;
+        } else if (errEl) {
+            errEl.textContent = '';
+        }
+    });
+    $('#baPayCancel')?.addEventListener('click', () => { $('#brandActionModal').hidden = true; });
+    $('#baPayForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (errEl) errEl.textContent = '';
+        const payType = typeSel?.value || 'FULL';
+        const payAmt = Number(amtInput?.value || 0);
+        const payMode = $('#baPayMode')?.value || 'RAZORPAY';
+        const payNotes = ($('#baPayNotes')?.value || '').trim();
+        const submitBtn = $('#baPaySubmit');
+
+        if (!Number.isFinite(payAmt) || payAmt <= 0 || payAmt > remaining) {
+            if (errEl) errEl.textContent = `Enter a valid amount between ₹1 and ${money(remaining)}.`;
+            return;
+        }
+
+        if (payMode === 'RAZORPAY') {
+            if (!window.EWRazorpay) {
+                if (errEl) errEl.textContent = 'Razorpay Checkout utility is not loaded.';
+                return;
+            }
+            try {
+                const verifyRes = await window.EWRazorpay.checkout({
+                    amount: payAmt,
+                    currency: 'INR',
+                    receipt: 'brand_pro_' + p.id,
+                    description: `${payType === 'ADVANCE' ? 'Advance' : (payType === 'PARTIAL' ? 'Partial' : 'Full')} Payout: ${p.title || 'Brand Fee'}`,
+                    buttonEl: submitBtn,
+                    metadata: { moduleType: 'BRAND_PRO_PAYMENT', paymentRecordId: Number(p.id), paymentType: payType }
+                });
+                await bpApi(`/api/v1/brand/payments/${p.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        incremental: true,
+                        paidAmount: payAmt,
+                        paymentType: payType,
+                        paymentMethod: 'RAZORPAY',
+                        razorpayPaymentId: verifyRes?.paymentId || ''
+                    })
+                });
+                $('#brandActionModal').hidden = true;
+                await loadBrandProPayments();
+            } catch (ex) {
+                if (ex && ex.cancelled) return;
+                if (errEl) errEl.textContent = ex.message || 'Razorpay payment failed.';
+            }
+        } else {
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                await bpApi(`/api/v1/brand/payments/${p.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        incremental: true,
+                        paidAmount: payAmt,
+                        paymentType: payType,
+                        paymentMethod: payMode,
+                        paymentDate: new Date().toISOString().slice(0, 10),
+                        description: payNotes ? `${p.title || 'Brand Fee'} — ${payNotes}` : undefined
+                    })
+                });
+                $('#brandActionModal').hidden = true;
+                await loadBrandProPayments();
+            } catch (ex) {
+                if (submitBtn) submitBtn.disabled = false;
+                if (errEl) errEl.textContent = ex.message || 'Could not record payment.';
+            }
+        }
+    });
+}
+
+async function loadBrandProPayments() {
+    const listBox = $('#brandProPaymentsList');
+    const sumEl = $('#bpPaySummary');
+    const campSel = $('#bpPayCampaign');
+    const proSel = $('#bpPayProfessional');
+    const dateEl = $('#bpPayDate');
+    if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+    if (!listBox) return;
+    listBox.innerHTML = '<div class="empty">Loading professional payments…</div>';
+    try {
+        const data = await bpApi('/api/v1/brand/payments/overview');
+        const rows = data.payments || [];
+        const s = data.summary || {};
+        const camps = data.campaigns || [];
+        const pros = data.professionals || [];
+        const agreements = data.agreements || pros;
+        if (sumEl) {
+            sumEl.textContent = `Paid: ${money(s.paidInr || 0)} • Pending: ${money(s.pendingInr || 0)} • Total: ${money(s.totalInr || 0)}`;
+        }
+        const agBox = $('#bpAgreementsCards');
+        if (agBox) {
+            agBox.innerHTML = agreements.length ? agreements.map(a => `
+                <div style="border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;background:#fff;">
+                    <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:12px;align-items:start;">
+                        <div>
+                            <div style="font-weight:700;font-size:15px;">${esc(a.professionalName)}</div>
+                            <div class="muted" style="font-size:12.5px;">${esc(a.campaignTitle || 'Brand Collaboration')}${a.professionalEmail ? ` · ${esc(a.professionalEmail)}` : ''}</div>
+                        </div>
+                        <div style="background:#f9fafb;padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb;font-size:12.5px;">
+                            <div style="font-weight:700;margin-bottom:4px;">Agreement &amp; Contract</div>
+                            <div>${a.contractStatus ? `${esc(a.contractNumber || 'Contract')} <span class="badge">${esc(a.contractStatus)}</span>` : '<span style="color:#b45309;">Contract not issued yet</span>'}</div>
+                            ${a.contractSigned
+                                ? `<div style="color:#0d7f44;font-weight:700;margin-top:4px;">✍ Signed by ${esc(a.professionalName)}${a.signedAt ? ` (${esc(String(a.signedAt).replace('T', ' ').slice(0, 16))})` : ''}</div>`
+                                : `<div style="color:#b45309;font-weight:600;margin-top:4px;">🔒 Awaiting professional signature before payment</div>`}
+                        </div>
+                        <div style="background:#fff;padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb;font-size:12.5px;">
+                            <div style="font-weight:700;margin-bottom:4px;">Compensation Ledger</div>
+                            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;">
+                                <div style="background:#f9fafb;padding:4px;border-radius:6px;"><div style="font-size:10px;color:#6b7280;">CONTRACT</div><strong>${money(a.contractedInr || 0)}</strong></div>
+                                <div style="background:#ecfdf5;padding:4px;border-radius:6px;"><div style="font-size:10px;color:#065f46;">PAID</div><strong style="color:#0d7f44;">${money(a.paidInr || 0)}</strong></div>
+                                <div style="background:#fef3c7;padding:4px;border-radius:6px;"><div style="font-size:10px;color:#92400e;">PENDING</div><strong style="color:#b45309;">${money(a.pendingInr || 0)}</strong></div>
+                            </div>
+                            <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                                ${a.contractSigned
+                                    ? (Number(a.contractedInr || 0) > 0 && Number(a.pendingInr || 0) <= 0 && Number(a.paidInr || 0) > 0
+                                        ? `<span class="badge" style="background:#dcfce7;color:#166534;">✓ Contract Fully Paid</span>`
+                                        : `<button type="button" class="button" style="padding:5px 10px;font-size:12px;" data-bp-ag-pay="${a.professionalId}" data-camp="${esc(a.campaignId || '')}" data-fee="${esc(a.pendingInr > 0 ? a.pendingInr : (a.contractedInr || 0))}">${Number(a.paidInr || 0) > 0 && Number(a.pendingInr || 0) > 0 ? `💳 Pay Remaining (${money(a.pendingInr)})` : '💳 Log / Pay Fee'}</button>`)
+                                    : (!a.contractStatus && a.campaignId
+                                        ? `<button type="button" class="button secondary" style="padding:5px 10px;font-size:12px;" data-bp-ag-issue="${a.professionalId}">📄 Create Agreement</button>`
+                                        : `<span class="badge" style="background:#fef3c7;color:#92400e;">🔒 Sign Contract First</span>`)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('') : '<div class="empty">No campaign participants or agreements yet.</div>';
+
+            agBox.querySelectorAll('[data-bp-ag-pay]').forEach(btn => btn.onclick = () => {
+                if (proSel) {
+                    proSel.value = btn.dataset.bpAgPay;
+                }
+                if (campSel && btn.dataset.camp) campSel.value = btn.dataset.camp;
+                if ($('#bpPayAmount') && Number(btn.dataset.fee || 0) > 0) $('#bpPayAmount').value = btn.dataset.fee;
+                $('#bpPayTitle')?.focus();
+            });
+            agBox.querySelectorAll('[data-bp-ag-issue]').forEach(btn => btn.onclick = () => {
+                const ag = agreements.find(x => String(x.professionalId) === String(btn.dataset.bpAgIssue));
+                if (ag) openBrandAgreementModal(ag);
+            });
+        }
+        if (campSel) {
+            const prev = campSel.value;
+            campSel.innerHTML = '<option value="">-- General Brand Collaboration --</option>' + camps.map(c =>
+                `<option value="${c.id}">${esc(c.title)} (${money(c.budget || 0)})</option>`
+            ).join('');
+            if (prev) campSel.value = prev;
+        }
+        if (proSel) {
+            const prev = proSel.value;
+            proSel.innerHTML = pros.length
+                ? '<option value="">-- Select Signed-Contract Professional --</option>' + pros.map(p => {
+                    const isFullySettled = Number(p.contractedInr || 0) > 0 && Number(p.pendingInr || 0) <= 0 && Number(p.paidInr || 0) > 0;
+                    const tag = !p.contractSigned ? ' [🔒 Sign Contract First]' : (isFullySettled ? ' [✓ Fully Paid]' : '');
+                    return `<option value="${p.professionalId}" ${(!p.contractSigned || isFullySettled) ? 'disabled' : ''} data-fee="${esc(p.pendingInr > 0 ? p.pendingInr : (p.agreedCompensation || 0))}" data-camp="${esc(p.campaignId || '')}">${esc(p.professionalName)}${p.campaignTitle ? ` — ${esc(p.campaignTitle)}` : ''}${tag}</option>`;
+                }).join('')
+                : '<option value="">No campaign participants yet</option>';
+            if (prev) proSel.value = prev;
+        }
+        if (!rows.length) {
+            listBox.innerHTML = '<div class="empty">No professional fee payments logged yet. Use the form above to log or pay a creator fee.</div>';
+            return;
+        }
+        listBox.innerHTML = rows.map(p => {
+            const st = String(p.paymentStatus || 'PENDING').toUpperCase();
+            const isPaid = st === 'PAID';
+            const paidSoFar = Number(p.paidAmount || 0);
+            const stLabel = st === 'ADVANCE_PAID' ? 'ADVANCE PAYMENT' : st.replace(/_/g, ' ');
+            const pendingAmt = Number(p.pendingAmount ?? p.totalAmount ?? 0);
+            const dtFormatted = fmtBpDateTime(p.paymentDateTime || p.paymentDate);
+            const pillStyle = isPaid
+                ? 'background:#dcfce7;color:#166534;'
+                : (st === 'ADVANCE_PAID' || st === 'PARTIALLY_PAID' ? 'background:#dbeafe;color:#1d4ed8;' : '');
+            const payBtnLabel = paidSoFar > 0 && pendingAmt > 0
+                ? `Pay Remaining (${money(pendingAmt)})`
+                : 'Pay (Advance / Full)';
+            return `<article class="card">
+                <div class="card-top">
+                    <div>
+                        <h3>${esc(p.title || 'Brand Campaign Fee')}</h3>
+                        <div class="muted">${esc(p.professionalName || 'Professional')} • ${esc(p.campaignTitle || 'Brand Collaboration')} • ${esc(p.transactionReference || '')}</div>
+                    </div>
+                    <span class="badge" style="${pillStyle}">${esc(stLabel)}</span>
+                </div>
+                <p class="sub">Total: <b>${money(p.totalAmount || 0)}</b> · Paid: <b>${money(paidSoFar)}</b> · Pending: <b>${money(pendingAmt)}</b> · ${esc(p.paymentMethod || 'UPI')}${dtFormatted ? ` · 🕒 ${esc(dtFormatted)}` : ''}</p>
+                <div class="card-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    ${!isPaid && p.contractSigned && pendingAmt > 0 ? `<button type="button" class="button" data-bp-pay-modal="${p.id}">${esc(payBtnLabel)}</button>` : ''}
+                    ${!isPaid && !p.contractSigned ? `<span class="badge" style="background:#fef3c7;color:#92400e;">🔒 Sign Contract First</span>` : ''}
+                    ${paidSoFar > 0 ? `<button type="button" class="button secondary" data-bp-dl-inv="${p.id}">⬇ Download Invoice</button>` : ''}
+                    <button type="button" class="button light" data-bp-del="${p.id}">Delete</button>
+                </div>
+            </article>`;
+        }).join('');
+        listBox.querySelectorAll('[data-bp-dl-inv]').forEach(b => b.onclick = () => {
+            const rec = rows.find(x => String(x.id) === String(b.dataset.bpDlInv));
+            if (!rec || !window.EWInvoicePdf) return;
+            window.EWInvoicePdf.download({
+                invoiceNumber: rec.transactionReference || `INV-BP-${rec.id}`,
+                title: rec.title || 'Brand Collaboration Payment',
+                billingCycle: rec.paymentMethod || 'RAZORPAY',
+                amountPaid: Number(rec.paidAmount || rec.totalAmount || 0),
+                totalPaid: Number(rec.paidAmount || rec.totalAmount || 0),
+                status: rec.paymentStatus || 'PAID',
+                paymentReference: rec.razorpayPaymentId || rec.transactionReference || '',
+                createdAt: rec.paymentDateTime || rec.paymentDate || new Date().toISOString().slice(0, 10),
+                customerName: rec.professionalName || 'Professional',
+                customerRole: rec.campaignTitle || 'Brand Collaboration'
+            });
+        });
+        listBox.querySelectorAll('[data-bp-pay-modal]').forEach(b => b.onclick = () => {
+            const rec = rows.find(x => String(x.id) === String(b.dataset.bpPayModal));
+            if (rec) openBrandPayModal(rec);
+        });
+        listBox.querySelectorAll('[data-bp-del]').forEach(b => b.onclick = async () => {
+            if (!confirm('Delete this payment record?')) return;
+            b.disabled = true;
+            try {
+                await bpApi(`/api/v1/brand/payments/${b.dataset.bpDel}`, { method: 'DELETE' });
+                await loadBrandProPayments();
+            } catch (e) { alert(e.message); b.disabled = false; }
+        });
+    } catch (e) {
+        listBox.innerHTML = '<div class="empty">Could not load professional payments: ' + esc(e.message) + '</div>';
+    }
+}
+$('#bpPayRefreshBtn')?.addEventListener('click', loadBrandProPayments);
+$('#bpPayProfessional')?.addEventListener('change', (ev) => {
+    const opt = ev.target.selectedOptions[0];
+    if (!opt) return;
+    if (opt.dataset.camp && $('#bpPayCampaign') && !$('#bpPayCampaign').value) $('#bpPayCampaign').value = opt.dataset.camp;
+    if (opt.dataset.fee && Number(opt.dataset.fee) > 0 && $('#bpPayAmount') && !$('#bpPayAmount').value) $('#bpPayAmount').value = opt.dataset.fee;
+});
+$('#brandProPayForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('#bpPayMessage');
+    const receiverId = $('#bpPayProfessional')?.value;
+    const campaignId = $('#bpPayCampaign')?.value;
+    const title = $('#bpPayTitle')?.value?.trim();
+    const amountInr = Number($('#bpPayAmount')?.value || 0);
+    const paymentStatus = $('#bpPayStatus')?.value || 'PENDING';
+    const paymentMethod = $('#bpPayMethod')?.value || 'UPI';
+    const paymentDate = $('#bpPayDate')?.value || '';
+    const notes = $('#bpPayNotes')?.value?.trim() || '';
+    if (!receiverId || !title || amountInr <= 0) {
+        if (msg) msg.textContent = 'Select a professional and enter a valid title and amount.';
+        return;
+    }
+    if (msg) msg.textContent = 'Saving payment…';
+    try {
+        await bpApi('/api/v1/brand/payments', {
+            method: 'POST',
+            body: JSON.stringify({
+                receiverId: Number(receiverId),
+                campaignId: campaignId ? Number(campaignId) : null,
+                title,
+                amountInr,
+                paymentStatus,
+                paymentMethod,
+                paymentDate,
+                notes
+            })
+        });
+        if (msg) msg.textContent = 'Payment saved & professional notified.';
+        $('#bpPayTitle').value = '';
+        $('#bpPayNotes').value = '';
+        await loadBrandProPayments();
+    } catch (err) {
+        if (msg) msg.textContent = 'Error: ' + err.message;
+    }
+});
 async function loadPendingMilestones(){const mBox=$('#pendingMilestonesResults');if(!mBox)return;mBox.innerHTML='<div class="empty">Checking pending creator milestones…</div>';try{const camps=await dhFetch('/campaigns');const pending=(camps||[]).filter(c=>!c.escrowFunded&&c.status==='READY_FOR_ESCROW'&&Number(c.totalEscrowAmount||0)>0);mBox.innerHTML=pending.length?pending.map(c=>'<article class="card"><div class="card-top"><div><h3>'+esc(c.title||'Campaign #'+c.id)+'</h3><div class="muted">Creator Milestone / Escrow Settlement</div></div><span class="badge">PENDING</span></div><p class="sub">Total Milestone Escrow (incl. 18% GST): <b>'+money(c.totalEscrowAmount)+'</b></p><div class="card-actions"><button class="button" type="button" onclick="fundCampaignEscrowAction('+c.id+','+Number(c.totalEscrowAmount||0)+',this)">Pay Milestone via Razorpay ('+money(c.totalEscrowAmount)+')</button></div></article>').join(''):'<div class="empty">No pending creator milestones awaiting payment.</div>'}catch(e){mBox.innerHTML='<div class="empty">No pending creator milestones awaiting payment.</div>'}}
 async function loadPastCollaborators(){const box=$('#pastCollaboratorsResults');if(!box)return;box.innerHTML='<div class="empty">Loading past collaborators…</div>';try{const [reviews,talents]=await Promise.all([api('/reviews').catch(()=>[]),api('/talents').catch(()=>[])]);const tMap=new Map((talents||[]).map(t=>[String(t.id),t]));const saved=JSON.parse(localStorage.getItem('ew_past_collabs_'+brandId)||'[]');const byTalent=new Map();(Array.isArray(reviews)?reviews:[]).forEach(r=>{const tid=String(r.talentId||r.hireRequestId||'');if(!tid)return;const prev=byTalent.get(tid)||{talentId:tid,name:r.talentName||(tMap.get(tid)?.fullName)||('Creator #'+tid),ratings:[],campaigns:0};prev.ratings.push(Number(r.overallRating||r.rating||5));prev.campaigns+=1;byTalent.set(tid,prev)});(Array.isArray(saved)?saved:[]).forEach(s=>{const tid=String(s.talentId||'');if(!tid)return;if(!byTalent.has(tid)){byTalent.set(tid,{talentId:tid,name:s.name||(tMap.get(tid)?.fullName)||('Creator #'+tid),ratings:[Number(s.rating||5)],campaigns:Number(s.campaigns||1)})}});const list=[...byTalent.values()];if($('#ovPastCollabCount'))$('#ovPastCollabCount').textContent=String(list.length);if($('#sidebarPastCollabCount'))$('#sidebarPastCollabCount').textContent=String(list.length);box.innerHTML=list.length?list.map(c=>{const avg=(c.ratings.reduce((a,b)=>a+b,0)/Math.max(1,c.ratings.length)).toFixed(1);const tInfo=tMap.get(String(c.talentId));const noteKey='ew_team_notes_'+brandId+'_'+c.talentId;const noteVal=localStorage.getItem(noteKey)||'';return '<article class="card"><div class="card-top"><div><h3>'+esc(c.name)+'</h3><div class="muted">'+(tInfo?esc(tInfo.category||'Creator')+' · '+esc(tInfo.city||''):'Verified Collaborator')+'</div></div><span class="badge">★ '+esc(avg)+' / 5</span></div><p class="sub">Total campaigns worked together: <strong>'+c.campaigns+'</strong></p><label class="field" style="margin-top:8px">Internal Team Notes <span class="muted" style="font-size:11px">(Private to brand workspace team seats)</span><textarea rows="2" data-collab-note="'+esc(c.talentId)+'" placeholder="Add private notes about working with this creator…">'+esc(noteVal)+'</textarea></label><div class="card-actions" style="margin-top:10px"><button type="button" class="button secondary" data-save-note="'+esc(c.talentId)+'">Save Note</button><button type="button" class="button" data-rehire="'+esc(c.talentId)+'">1-Click Re-hire</button></div></article>'}).join(''):'<div class="empty">No past collaborators yet. Complete a campaign and submit a Creator Review to add creators here.</div>';box.querySelectorAll('[data-save-note]').forEach(b=>b.onclick=()=>{const tid=b.dataset.saveNote;const ta=box.querySelector('[data-collab-note="'+tid+'"]');localStorage.setItem('ew_team_notes_'+brandId+'_'+tid,ta?ta.value:'');b.textContent='Saved ✓';setTimeout(()=>b.textContent='Save Note',1500)});box.querySelectorAll('[data-rehire]').forEach(b=>b.onclick=()=>{setPage('direct-hire')})}catch(e){box.innerHTML='<div class="empty">Could not load past collaborators: '+esc(e.message)+'</div>'}}
 async function loadInvoices(){const box=$('#invoiceResults');box.innerHTML='<div class="empty">Loading invoices…</div>';renderSubBillingTable();loadPendingMilestones();if(window.EWRazorpay&&$('#brand-razorpay-billing-history')){window.EWRazorpay.renderHistoryPanel('#brand-razorpay-billing-history','Verified Brand Razorpay Payments').catch(()=>{})}try{const invoices=await api('/invoices');box.innerHTML=invoices.length?invoices.map((i,idx)=>'<article class="card"><div class="card-top"><div><h3>'+esc(i.invoiceNumber||'Invoice #'+i.id)+'</h3><div class="muted">Issued '+esc((i.createdAt||'').replace('T',' ').slice(0,16))+'</div></div><span class="badge">'+esc(i.status||'PENDING')+'</span></div><p class="sub">Subtotal '+money(i.subtotal)+' · GST '+money(i.gstAmount)+' · TDS '+money(i.tdsAmount)+'</p><p><b>Total due: '+money(i.totalAmount)+'</b></p><div class="card-actions">'+(i.status==='PAID'?'<span class="status" style="margin-right:8px">✓ Paid &amp; Verified via Razorpay</span>':'<button class="button" data-paid="'+i.id+'" data-amount="'+Number(i.totalAmount||0)+'" data-invno="'+esc(i.invoiceNumber||('INV-'+i.id))+'">Pay via Razorpay ('+money(i.totalAmount)+')</button>')+'<button class="button secondary" type="button" data-dl-inv="'+idx+'">⬇ Download GST Invoice</button></div></article>').join(''):'<div class="empty">No invoices yet. Enter an amount above to create one.</div>';box.querySelectorAll('[data-dl-inv]').forEach(b=>b.onclick=()=>downloadGstInvoice(invoices[Number(b.dataset.dlInv)]));box.querySelectorAll('[data-paid]').forEach(b=>b.onclick=async()=>{const invoiceId=Number(b.dataset.paid);const amount=Number(b.dataset.amount||0);const invNo=b.dataset.invno||('INV-'+invoiceId);b.disabled=true;try{if(amount>0){if(!window.EWRazorpay)throw new Error('Razorpay Checkout utility is not loaded.');await window.EWRazorpay.checkout({amount,currency:'INR',receipt:'brand_inv_'+invoiceId,description:'Brand Promotion Invoice '+invNo,buttonEl:b,metadata:{moduleType:'BRAND_INVOICE',brandId,invoiceId}})}else{await api('/invoices/'+invoiceId+'/paid',{method:'PATCH',body:JSON.stringify({})})}await loadInvoices()}catch(e){if(e&&e.cancelled){b.disabled=false;return}b.disabled=false;b.textContent='Payment failed: '+e.message}})}catch(e){box.innerHTML='<div class="empty">Could not load invoices: '+esc(e.message)+'</div>'}}
@@ -2327,7 +2854,25 @@ async function loadContracts() {
   const st = encodeURIComponent($('#contractStatusFilter')?.value || 'ALL');
   tbody.innerHTML = '<tr><td colspan="6" style="padding:20px;text-align:center;color:#6b7280">Loading contracts...</td></tr>';
   try {
-    const [res] = await Promise.all([api(`/contracts?status=${st}&q=${q}`), loadBrandDisputes()]);
+    const [res, payOv] = await Promise.all([
+      api(`/contracts?status=${st}&q=${q}`),
+      bpApi('/api/v1/brand/payments/overview').catch(() => ({})),
+      loadBrandDisputes()
+    ]);
+    const payRows = Array.isArray(payOv?.payments) ? payOv.payments : [];
+    const paidByProId = new Map();
+    const paidByProName = new Map();
+    const openRecByProId = new Map();
+    payRows.forEach(pr => {
+      const pid = pr.professionalId ? String(pr.professionalId) : '';
+      const pname = String(pr.professionalName || '').trim().toLowerCase();
+      const pd = Number(pr.paidAmount || 0);
+      if (pid) paidByProId.set(pid, (paidByProId.get(pid) || 0) + pd);
+      if (pname) paidByProName.set(pname, (paidByProName.get(pname) || 0) + pd);
+      if (pid && String(pr.paymentStatus || '').toUpperCase() !== 'PAID' && Number(pr.pendingAmount || 0) > 0 && !openRecByProId.has(pid)) {
+        openRecByProId.set(pid, pr);
+      }
+    });
     const sum = res.summary || {};
     if ($('#ctMetricDrafts')) $('#ctMetricDrafts').textContent = String(sum.drafts ?? 0);
     if ($('#ctMetricPending')) $('#ctMetricPending').textContent = String(sum.pendingSignature ?? 0);
@@ -2365,6 +2910,21 @@ async function loadContracts() {
       } else if (c.status === 'ACTIVE' || c.status === 'PROFESSIONAL_SIGNED') {
         actions.push(`<button class="button secondary" type="button" style="padding:5px 9px;font-size:11.5px;border-color:#fecdd3;color:#be123c" data-ct-dispute="${c.id}">⚖ Raise Dispute</button>`);
       }
+      const pidKey = c.professionalUserId ? String(c.professionalUserId) : '';
+      const pnameKey = String(c.professionalName || '').trim().toLowerCase();
+      const ctTotal = Number(c.paymentAmount || 0);
+      const ctPaid = pidKey ? (paidByProId.get(pidKey) || 0) : (paidByProName.get(pnameKey) || 0);
+      const ctRemaining = ctTotal > 0 ? Math.max(0, ctTotal - ctPaid) : 0;
+      const openRec = pidKey ? openRecByProId.get(pidKey) : null;
+      if ((c.status === 'ACTIVE' || c.status === 'PROFESSIONAL_SIGNED' || c.status === 'COMPLETED') && !frozen) {
+        if (ctPaid > 0 && ctTotal > 0 && ctRemaining === 0) {
+          actions.push(`<span class="badge" style="background:#dcfce7;color:#166534;">✓ Fully Paid</span>`);
+        } else if (ctPaid > 0 && ctRemaining > 0) {
+          actions.push(`<button class="button" type="button" style="padding:5px 9px;font-size:11.5px" data-ct-pay="${c.id}" data-ct-rem="${ctRemaining}" data-ct-paid="${ctPaid}" data-ct-rec="${openRec ? openRec.id : ''}">💳 Pay Remaining (${money(ctRemaining)})</button>`);
+        } else {
+          actions.push(`<button class="button" type="button" style="padding:5px 9px;font-size:11.5px" data-ct-pay="${c.id}" data-ct-rem="${ctTotal}" data-ct-paid="0" data-ct-rec="">💳 Create Payment</button>`);
+        }
+      }
       if (c.status === 'ACTIVE' || c.status === 'PROFESSIONAL_SIGNED' || c.status === 'PENDING_SIGNATURE') {
         actions.push(`<button class="button secondary" type="button" style="padding:5px 9px;font-size:11.5px" ${frozen ? 'disabled title="Cancellation frozen while dispute is active"' : ''} data-ct-cancel="${c.id}">${frozen ? '🔒 Cancel Frozen' : 'Cancel'}</button>`);
       }
@@ -2374,7 +2934,7 @@ async function loadContracts() {
         <td style="padding:10px 8px"><span class="muted" style="font-size:11px;font-weight:700">${esc(c.contractCode || ('#' + c.id))}</span><br><strong>${esc(c.title)}</strong><div class="muted" style="font-size:11.5px">${esc((c.templateType || '').replace(/_/g, ' '))}</div></td>
         <td style="padding:10px 8px">${esc(c.professionalName)}<div class="muted" style="font-size:11.5px">${esc(c.professionalEmail || '')}</div></td>
         <td style="padding:10px 8px">${term}</td>
-        <td style="padding:10px 8px"><b>${money(c.paymentAmount)}</b></td>
+        <td style="padding:10px 8px"><b>${money(c.paymentAmount)}</b>${ctPaid > 0 ? `<div style="font-size:11px;color:#0d7f44;font-weight:700;">Paid: ${money(ctPaid)}</div>` : ''}${ctPaid > 0 && ctRemaining > 0 ? `<div style="font-size:11px;color:#b45309;font-weight:700;">Remaining: ${money(ctRemaining)}</div>` : ''}</td>
         <td style="padding:10px 8px">${contractStatusBadge(c)}</td>
         <td style="padding:10px 8px"><div style="display:flex;gap:6px;flex-wrap:wrap">${actions.join('')}</div></td>
       </tr>`;
@@ -2383,6 +2943,14 @@ async function loadContracts() {
     const byId = new Map(cachedBrandContracts.map(c => [String(c.id), c]));
     tbody.querySelectorAll('[data-ct-edit]').forEach(b => b.onclick = () => openContractModal(byId.get(b.dataset.ctEdit)));
     tbody.querySelectorAll('[data-ct-view]').forEach(b => b.onclick = () => openContractDetail(byId.get(b.dataset.ctView)));
+    tbody.querySelectorAll('[data-ct-pay]').forEach(b => b.onclick = () => {
+      const recId = b.dataset.ctRec;
+      if (recId) {
+        const rec = payRows.find(x => String(x.id) === String(recId));
+        if (rec) { openBrandPayModal(rec); return; }
+      }
+      openContractPaymentModal(byId.get(b.dataset.ctPay), Number(b.dataset.ctRem || 0), Number(b.dataset.ctPaid || 0));
+    });
     tbody.querySelectorAll('[data-ct-send]').forEach(b => b.onclick = async () => {
       b.disabled = true;
       try { await api(`/contracts/${b.dataset.ctSend}/send`, { method: 'POST' }); await loadContracts(); }
@@ -2424,6 +2992,186 @@ async function loadContracts() {
   } catch (e) {
     tbody.innerHTML = `<tr><td colspan="6" style="padding:20px;text-align:center;color:#be123c">${esc(e.message)}</td></tr>`;
   }
+}
+
+function openContractPaymentModal(c, remainingOverride, paidOverride) {
+  if (!c) return;
+  const contractTotal = Math.max(0, Number(c.paymentAmount || 0));
+  const defaultTotal = contractTotal > 0 ? contractTotal : 15000;
+  const alreadyPaid = Math.max(0, Number(paidOverride || 0));
+  const defaultPayNow = remainingOverride > 0 ? remainingOverride : defaultTotal;
+  const defaultTitle = `${c.contractCode || ('CON-' + c.id)} — ${c.title || 'Contract Payment'}`;
+
+  openBrandActionModal(
+    alreadyPaid > 0 ? `Pay Remaining — ${c.professionalName || 'Professional'}` : `Create Payment — ${c.professionalName || 'Professional'}`,
+    `${c.contractCode || ''} • ${c.title || 'Brand Contract'}`,
+    `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;">
+        <div><strong>Professional:</strong> ${esc(c.professionalName || 'Professional')}${c.professionalEmail ? ` (${esc(c.professionalEmail)})` : ''}</div>
+        <div style="margin-top:4px;"><strong>Contract Amount:</strong> <span style="color:#5b21b6;font-weight:800;">${money(contractTotal)}</span>${alreadyPaid > 0 ? ` • <strong style="color:#0d7f44;">Paid: ${money(alreadyPaid)}</strong> • <strong style="color:#b45309;">Remaining: ${money(defaultPayNow)}</strong>` : ''}</div>
+    </div>
+    <form id="ctPayForm" class="form-grid">
+        <label class="field full">Payment Title *
+            <input type="text" id="ctPayTitle" required value="${esc(defaultTitle)}">
+        </label>
+        <label class="field">Total Contract Fee (₹) *
+            <input type="number" id="ctPayTotal" min="1" step="0.01" required value="${defaultTotal}" ${contractTotal > 0 ? 'readonly style="background:#f1f5f9;"' : ''}>
+        </label>
+        <label class="field">Payment Type *
+            <select id="ctPayType" required>
+                <option value="FULL">${alreadyPaid > 0 ? `Pay Remaining Balance (${money(defaultPayNow)})` : 'Full Payment (100%)'}</option>
+                ${alreadyPaid === 0 ? '<option value="ADVANCE">Advance Payment (Upfront)</option>' : ''}
+                <option value="PARTIAL">Partial / Milestone Payment</option>
+            </select>
+        </label>
+        <label class="field">Amount to Pay Now (₹) *
+            <input type="number" id="ctPayNow" min="1" max="${defaultPayNow}" step="0.01" required value="${defaultPayNow}" readonly style="background:#f1f5f9;">
+        </label>
+        <label class="field">Payment Method *
+            <select id="ctPayMode" required>
+                <option value="RAZORPAY">Online via Razorpay</option>
+                <option value="UPI">Manual Record — UPI</option>
+                <option value="BANK_TRANSFER">Manual Record — Bank Transfer</option>
+                <option value="CASH">Manual Record — Cash</option>
+            </select>
+        </label>
+        <label class="field full">Notes / Reference
+            <input type="text" id="ctPayNotes" placeholder="Optional UTR, milestone, or settlement notes...">
+        </label>
+        <div id="ctPayErr" class="status" role="status" style="grid-column:1/-1;color:#b91c1c;"></div>
+        <div class="form-actions" style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+            <button type="button" class="button secondary" id="ctPayCancel">Cancel</button>
+            <button type="submit" class="button" id="ctPaySubmit">Create &amp; Pay →</button>
+        </div>
+    </form>`
+  );
+
+  const totalEl = $('#ctPayTotal');
+  const typeEl = $('#ctPayType');
+  const nowEl = $('#ctPayNow');
+  const errEl = $('#ctPayErr');
+
+  const syncAmount = () => {
+    const tot = Math.max(1, Number(totalEl?.value || defaultTotal));
+    const maxAllowed = alreadyPaid > 0 ? defaultPayNow : tot;
+    if (!nowEl) return;
+    nowEl.max = String(maxAllowed);
+    if (typeEl?.value === 'FULL') {
+      nowEl.value = String(maxAllowed);
+      nowEl.readOnly = true;
+      nowEl.style.background = '#f1f5f9';
+    } else {
+      nowEl.readOnly = false;
+      nowEl.style.background = '';
+      if (typeEl?.value === 'ADVANCE') nowEl.value = String(Math.min(maxAllowed, Math.max(1, Math.round(tot * 0.3))));
+      else nowEl.value = String(Math.min(maxAllowed, Math.max(1, Math.round(maxAllowed * 0.5))));
+    }
+  };
+  typeEl?.addEventListener('change', syncAmount);
+  totalEl?.addEventListener('change', syncAmount);
+  nowEl?.addEventListener('input', () => {
+    const maxAllowed = alreadyPaid > 0 ? defaultPayNow : Math.max(1, Number(totalEl?.value || defaultTotal));
+    const val = Number(nowEl.value || 0);
+    if (val > maxAllowed) {
+      nowEl.value = String(maxAllowed);
+      if (errEl) errEl.textContent = `Amount cannot exceed remaining balance (${money(maxAllowed)}).`;
+    } else if (errEl) {
+      errEl.textContent = '';
+    }
+  });
+  $('#ctPayCancel')?.addEventListener('click', () => { $('#brandActionModal').hidden = true; });
+
+  $('#ctPayForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (errEl) errEl.textContent = '';
+    const title = ($('#ctPayTitle')?.value || '').trim();
+    const totalAmt = Number(totalEl?.value || 0);
+    const payType = typeEl?.value || 'FULL';
+    const payNow = Number(nowEl?.value || 0);
+    const payMode = $('#ctPayMode')?.value || 'RAZORPAY';
+    const notes = ($('#ctPayNotes')?.value || '').trim();
+    const submitBtn = $('#ctPaySubmit');
+
+    const maxAllowed = alreadyPaid > 0 ? defaultPayNow : totalAmt;
+    if (!title || totalAmt <= 0 || payNow <= 0 || payNow > maxAllowed) {
+      if (errEl) errEl.textContent = `Enter a valid amount (cannot exceed remaining balance ${money(maxAllowed)}).`;
+      return;
+    }
+    if (contractTotal > 0 && totalAmt > contractTotal) {
+      if (errEl) errEl.textContent = `Total fee cannot exceed the contract amount (${money(contractTotal)}).`;
+      return;
+    }
+    if (contractTotal > 0 && payNow > defaultPayNow) {
+      if (errEl) errEl.textContent = `Payment amount (${money(payNow)}) exceeds the remaining contract balance (${money(defaultPayNow)}).`;
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const basePayload = {
+        receiverId: c.professionalUserId ? Number(c.professionalUserId) : null,
+        receiverEmail: c.professionalEmail || null,
+        title,
+        totalAmount: totalAmt,
+        advanceAmount: payType === 'ADVANCE' ? payNow : 0,
+        paymentDate: new Date().toISOString().slice(0, 10),
+        notes
+      };
+
+      if (payMode === 'RAZORPAY') {
+        if (!window.EWRazorpay) {
+          throw new Error('Razorpay Checkout utility is not loaded.');
+        }
+        const created = await bpApi('/api/v1/brand/payments', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...basePayload,
+            paidAmount: 0,
+            paymentStatus: 'PENDING',
+            paymentMethod: 'RAZORPAY'
+          })
+        });
+        if (submitBtn) submitBtn.disabled = false;
+        const verifyRes = await window.EWRazorpay.checkout({
+          amount: payNow,
+          currency: 'INR',
+          receipt: 'brand_con_' + created.id,
+          description: `${payType === 'ADVANCE' ? 'Advance' : (payType === 'PARTIAL' ? 'Partial' : 'Full')} Contract Payment: ${title}`,
+          buttonEl: submitBtn,
+          metadata: { moduleType: 'BRAND_PRO_PAYMENT', paymentRecordId: Number(created.id), paymentType: payType }
+        });
+        await bpApi(`/api/v1/brand/payments/${created.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            incremental: true,
+            paidAmount: payNow,
+            paymentType: payType,
+            paymentMethod: 'RAZORPAY',
+            razorpayPaymentId: verifyRes?.paymentId || ''
+          })
+        });
+        $('#brandActionModal').hidden = true;
+        await Promise.all([loadContracts(), loadBrandProPayments()]);
+      } else {
+        const computedStatus = payNow >= totalAmt
+          ? 'PAID'
+          : (payType === 'ADVANCE' ? 'ADVANCE_PAID' : 'PARTIALLY_PAID');
+        await bpApi('/api/v1/brand/payments', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...basePayload,
+            paidAmount: payNow,
+            paymentStatus: computedStatus,
+            paymentMethod: payMode
+          })
+        });
+        $('#brandActionModal').hidden = true;
+        await Promise.all([loadContracts(), loadBrandProPayments()]);
+      }
+    } catch (ex) {
+      if (submitBtn) submitBtn.disabled = false;
+      if (errEl) errEl.textContent = ex.message || 'Could not create payment.';
+    }
+  });
 }
 
 async function openContractModal(existing) {
@@ -2799,6 +3547,7 @@ $('#newShipmentForm')?.addEventListener('submit', async e => {
 if(!window._ewBrandRealtimeTimer){window._ewBrandRealtimeTimer=setInterval(()=>{if(document.hidden||!brandId)return;if(currentPage==='invitations'){loadMyInvitations().catch(()=>{})}refreshWorkspaceSummary().catch(()=>{})},4000)}
 window.__ewOnDisputeResolved=()=>{loadBrandDisputes().then(()=>{if(currentPage==='contracts')loadContracts();if(currentPage==='direct-hire')loadDirectHire();if(currentPage==='campaigns')loadCampaigns();refreshWorkspaceSummary()})};
 </script>
+<script src="/js/ew-invoice-pdf.js?v=5"></script>
 <script src="/js/razorpay-checkout.js?v=2"></script>
 <script src="/js/shared-platform-hub.js?v=25"></script>
   <script src="/js/brand-rbac.js?v=8"></script>

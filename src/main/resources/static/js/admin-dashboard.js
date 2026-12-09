@@ -444,9 +444,27 @@
                 <td><strong>₹${Number(p.amount || 0).toLocaleString('en-IN')}</strong><div class="ew-app-meta">${escapeHtml(p.method || '—')}</div></td>
                 <td>${escapeHtml(p.date || '—')}<div class="ew-app-meta">${escapeHtml(p.invoice || '—')}</div></td>
                 <td><span class="ew-badge shortlisted">${escapeHtml(p.status)}</span></td>
-                <td><span class="ew-app-meta">Verified Ledger</span></td>
+                <td><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-adm-dl-inv="${escapeHtml(p.invoice || p.id || '')}" data-adm-idx="${filtered.indexOf(p)}">⬇ Invoice</button></td>
             </tr>
         `).join('');
+        tbody.querySelectorAll('[data-adm-dl-inv]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const p = filtered[Number(btn.dataset.admIdx)];
+                if (!p || !window.EWInvoicePdf) return;
+                window.EWInvoicePdf.download({
+                    invoiceNumber: p.invoice || `INV-${p.id || 'ADM'}`,
+                    planName: `${p.portal || 'Portal'} — ${p.plan || 'Payment'}`,
+                    billingCycle: p.method || 'ONLINE',
+                    amountPaid: Number(p.amount || 0),
+                    totalPaid: Number(p.amount || 0),
+                    status: p.status || 'PAID',
+                    createdAt: p.date || new Date().toISOString().slice(0, 10),
+                    customerName: p.subscriberName || 'Subscriber',
+                    customerEmail: p.email || '',
+                    customerRole: p.portal || ''
+                });
+            });
+        });
     }
 
     ['admin-payment-search', 'admin-payment-portal-filter', 'admin-payment-plan-filter', 'admin-payment-status-filter'].forEach((id) => {

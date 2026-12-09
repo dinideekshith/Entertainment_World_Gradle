@@ -448,10 +448,11 @@
                                     <th style="padding:8px;">Razorpay Order / Payment</th>
                                     <th style="padding:8px;">Amount</th>
                                     <th style="padding:8px;">Status</th>
+                                    <th style="padding:8px;">Invoice</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                ${rows.length ? rows.map((r) => `
+                                ${rows.length ? rows.map((r, idx) => `
                                     <tr style="border-bottom:1px solid #f3f0ea;">
                                         <td style="padding:8px;"><strong>${esc(r.internalTxnRef)}</strong></td>
                                         <td style="padding:8px;">${esc(r.moduleType)}</td>
@@ -461,12 +462,33 @@
                                         </td>
                                         <td style="padding:8px;"><strong>₹${Number(r.amountInr || 0).toLocaleString('en-IN')}</strong></td>
                                         <td style="padding:8px;"><span style="padding:2px 8px;border-radius:999px;font-weight:700;font-size:0.72rem;background:${r.status === 'PAID' ? '#d1fae5;color:#065f46' : (r.status === 'CREATED' ? '#fef3c7;color:#92400e' : '#fee2e2;color:#991b1b')};">${esc(r.status)}</span></td>
+                                        <td style="padding:8px;"><button type="button" data-rzp-dl-inv="${idx}" style="padding:4px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:0.75rem;font-weight:700;cursor:pointer;">⬇ Invoice</button></td>
                                     </tr>
-                                `).join('') : '<tr><td colspan="5" style="padding:12px;text-align:center;color:#64748b;">No Razorpay transactions recorded yet.</td></tr>'}
+                                `).join('') : '<tr><td colspan="6" style="padding:12px;text-align:center;color:#64748b;">No Razorpay transactions recorded yet.</td></tr>'}
                             </tbody>
                         </table>
                     </div>
                 </div>`;
+            container.querySelectorAll('[data-rzp-dl-inv]').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const r = rows[Number(btn.dataset.rzpDlInv)];
+                    if (!r || !global.EWInvoicePdf) return;
+                    const prefill = await resolveUserPrefill().catch(() => ({}));
+                    global.EWInvoicePdf.download({
+                        invoiceNumber: `INV-${r.internalTxnRef || r.id}`,
+                        description: r.description || `${String(r.moduleType || 'Platform').replace(/_/g, ' ')} Payment`,
+                        moduleType: r.moduleType || 'RAZORPAY',
+                        billingCycle: 'RAZORPAY',
+                        amountPaid: Number(r.amountInr || 0),
+                        totalPaid: Number(r.amountInr || 0),
+                        status: r.status || 'PAID',
+                        paymentReference: r.razorpayPaymentId || r.razorpayOrderId || r.internalTxnRef,
+                        createdAt: r.createdAt || new Date().toISOString().slice(0, 10),
+                        customerName: prefill.name || 'Entertainment World Member',
+                        customerEmail: prefill.email || ''
+                    });
+                });
+            });
         } catch (err) {
             container.innerHTML = `<p style="color:#64748b;font-size:0.84rem;">${esc(err.message)}</p>`;
         }

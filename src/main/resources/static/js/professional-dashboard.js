@@ -2969,7 +2969,8 @@
         const monthKey = new Date().toISOString().slice(0, 7);
         const storeKey = `ew_aud_practice_${u.id || 'me'}_${monthKey}`;
         const used = Number(localStorage.getItem(storeKey) || '0');
-        return { storeKey, used, limit: 5 };
+        const limit = activeLimits().tier === 'PRO' ? 20 : 5;
+        return { storeKey, used, limit };
     }
 
     function renderCareerTools() {
@@ -3010,12 +3011,6 @@
                 <h3>${escapeHtml(passportId)} • ${escapeHtml(lim.planName)}</h3>
                 <p>Verified industry credential for ${escapeHtml(u.fullName || 'Professional')} (${escapeHtml(u.city || 'India')}) with shareable summary.</p>
                 <button type="button" id="ct-open-passport" class="ew-btn ew-btn-outline ew-btn-sm">Open Digital Passport</button>
-            </article>
-            <article class="ew-panel ew-opp-card" data-ct-card="ct-open-filters" style="cursor:pointer;">
-                <span class="module-tag">ADVANCED JOB &amp; EVENT FILTERS</span>
-                <h3>Smart Opportunity Discovery</h3>
-                <p>Filter casting calls &amp; brand collabs by High Budget (₹50K+), Remote/Online, Verified Studios, or Category.</p>
-                <button type="button" id="ct-open-filters" class="ew-btn ew-btn-outline ew-btn-sm">Preview &amp; Apply Filters</button>
             </article>
         `;
 
@@ -3265,8 +3260,10 @@
 
             $('#aipr-start')?.addEventListener('click', () => {
                 const latest = getAuditionPracticeUsage();
-                if (lim.tier !== 'PRO' && latest.used >= latest.limit) {
-                    showToast('Monthly 5/5 AI Audition Practice quota reached. Upgrade to Pro Elite for unlimited sessions.');
+                if (latest.used >= latest.limit) {
+                    showToast(lim.tier === 'PRO'
+                        ? `Monthly ${latest.limit}/${latest.limit} AI Audition Practice quota reached.`
+                        : `Monthly ${latest.limit}/${latest.limit} AI Audition Practice quota reached. Upgrade to Pro Elite for 20 sessions/month.`);
                     return;
                 }
                 localStorage.setItem(latest.storeKey, String(latest.used + 1));
@@ -3305,83 +3302,247 @@
         });
 
         $('#ct-open-passport')?.addEventListener('click', () => {
-            const summaryText = `ENTERTAINMENT WORLD DIGITAL PASSPORT\nPassport ID: ${passportId}\nName: ${u.fullName || 'Professional'}\nCategory: ${u.professionalCategory || 'Talent'}\nCity: ${u.city || 'India'}\nMembership: ${lim.planName}\nReels: ${state.videos.length}\nStatus: Verified Platform Member`;
+            const fullName = u.fullName || 'Professional';
+            const category = u.professionalCategory || 'Talent';
+            const city = u.city || 'India';
+            const exp = u.experienceCategory || 'Active';
+            const issuedDate = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+            const summaryText = `ENTERTAINMENT WORLD DIGITAL PASSPORT\nPassport ID: ${passportId}\nName: ${fullName}\nCategory: ${category}\nCity: ${city}\nMembership: ${lim.planName}\nStatus: Verified Platform Member`;
+
+            const drawRoundRect = (ctx, x, y, w, h, r) => {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + w, y, x + w, y + h, r);
+                ctx.arcTo(x + w, y + h, x, y + h, r);
+                ctx.arcTo(x, y + h, x, y, r);
+                ctx.arcTo(x, y, x + w, y, r);
+                ctx.closePath();
+            };
+
+            const loadPhoto = (url) => new Promise((resolve) => {
+                if (!url) return resolve(null);
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = url;
+            });
+
+            const renderPassportCardCanvas = async (canvas) => {
+                const W = 1000;
+                const H = 620;
+                canvas.width = W;
+                canvas.height = H;
+                const ctx = canvas.getContext('2d');
+
+                // Card base
+                drawRoundRect(ctx, 0, 0, W, H, 28);
+                ctx.clip();
+
+                const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+                bgGrad.addColorStop(0, '#14111c');
+                bgGrad.addColorStop(0.55, '#1d1726');
+                bgGrad.addColorStop(1, '#261420');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, W, H);
+
+                // Subtle decorative glow
+                const glow = ctx.createRadialGradient(840, 120, 20, 840, 120, 320);
+                glow.addColorStop(0, 'rgba(225, 29, 72, 0.25)');
+                glow.addColorStop(1, 'rgba(225, 29, 72, 0)');
+                ctx.fillStyle = glow;
+                ctx.fillRect(0, 0, W, H);
+
+                // Top header band
+                const hdrGrad = ctx.createLinearGradient(0, 0, W, 0);
+                hdrGrad.addColorStop(0, '#9f1239');
+                hdrGrad.addColorStop(0.6, '#be123c');
+                hdrGrad.addColorStop(1, '#7f1d1d');
+                ctx.fillStyle = hdrGrad;
+                ctx.fillRect(0, 0, W, 110);
+
+                // Gold accent line under header
+                ctx.fillStyle = '#e5a93c';
+                ctx.fillRect(0, 110, W, 4);
+
+                // Brand mark
+                drawRoundRect(ctx, 40, 26, 56, 56, 14);
+                ctx.fillStyle = '#14111c';
+                ctx.fill();
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = '800 24px "Segoe UI", Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('EW', 68, 55);
+
+                // Header title
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'alphabetic';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '800 24px "Segoe UI", Arial, sans-serif';
+                ctx.fillText('ENTERTAINMENT WORLD', 114, 52);
+                ctx.fillStyle = '#fde68a';
+                ctx.font = '600 13px "Segoe UI", Arial, sans-serif';
+                ctx.fillText('OFFICIAL DIGITAL PASSPORT  •  INDUSTRY CREDENTIAL', 114, 77);
+
+                // Verified pill
+                drawRoundRect(ctx, W - 210, 33, 170, 42, 21);
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#34d399';
+                ctx.stroke();
+                ctx.fillStyle = '#6ee7b7';
+                ctx.font = '700 14px "Segoe UI", Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('✓ VERIFIED ID', W - 125, 54);
+
+                // Left photo panel
+                const px = 44, py = 152, pw = 230, ph = 270;
+                drawRoundRect(ctx, px, py, pw, ph, 20);
+                ctx.fillStyle = '#252033';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = 'rgba(229, 169, 60, 0.55)';
+                ctx.stroke();
+
+                const photo = await loadPhoto(u.profilePhotoUrl);
+                if (photo) {
+                    ctx.save();
+                    drawRoundRect(ctx, px + 6, py + 6, pw - 12, ph - 12, 16);
+                    ctx.clip();
+                    const scale = Math.max((pw - 12) / photo.width, (ph - 12) / photo.height);
+                    const dw = photo.width * scale;
+                    const dh = photo.height * scale;
+                    ctx.drawImage(photo, px + 6 + (pw - 12 - dw) / 2, py + 6 + (ph - 12 - dh) / 2, dw, dh);
+                    ctx.restore();
+                } else {
+                    const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('') || 'EW';
+                    ctx.fillStyle = '#e5a93c';
+                    ctx.font = '800 72px "Segoe UI", Arial, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(initials, px + pw / 2, py + ph / 2);
+                }
+
+                // Passport ID badge under photo
+                drawRoundRect(ctx, px, py + ph + 18, pw, 48, 12);
+                ctx.fillStyle = 'rgba(255,255,255,0.06)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.fillStyle = '#e5a93c';
+                ctx.font = '700 18px "Consolas", "Courier New", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(passportId, px + pw / 2, py + ph + 42);
+
+                // Right details section
+                const rx = 314;
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'alphabetic';
+                ctx.fillStyle = '#9ca3af';
+                ctx.font = '700 13px "Segoe UI", Arial, sans-serif';
+                ctx.fillText('CARDHOLDER NAME', rx, 174);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '800 36px "Segoe UI", Arial, sans-serif';
+                ctx.fillText(fullName.slice(0, 28), rx, 214);
+
+                // Category pill
+                ctx.font = '700 16px "Segoe UI", Arial, sans-serif';
+                const catText = category.toUpperCase();
+                const catW = Math.min(420, Math.max(160, ctx.measureText(catText).width + 36));
+                drawRoundRect(ctx, rx, 234, catW, 34, 17);
+                ctx.fillStyle = 'rgba(225, 29, 72, 0.25)';
+                ctx.fill();
+                ctx.strokeStyle = '#fb7185';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.fillStyle = '#fda4af';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(catText, rx + 18, 251);
+
+                // Metadata grid
+                const drawField = (label, value, x, y) => {
+                    ctx.textBaseline = 'alphabetic';
+                    ctx.fillStyle = '#9ca3af';
+                    ctx.font = '700 12px "Segoe UI", Arial, sans-serif';
+                    ctx.fillText(label, x, y);
+                    ctx.fillStyle = '#f3f4f6';
+                    ctx.font = '700 20px "Segoe UI", Arial, sans-serif';
+                    ctx.fillText(String(value).slice(0, 22), x, y + 26);
+                };
+
+                drawField('CITY / BASE', city, rx, 316);
+                drawField('MEMBERSHIP TIER', lim.planName, rx + 320, 316);
+                drawField('EXPERIENCE', exp, rx, 392);
+                drawField('CREDENTIAL STATUS', 'Verified Member', rx + 320, 392);
+                drawField('ISSUED ON', issuedDate, rx, 468);
+
+                // Bottom security strip
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.fillRect(0, H - 78, W, 78);
+                ctx.fillStyle = 'rgba(229, 169, 60, 0.35)';
+                ctx.fillRect(0, H - 78, W, 1);
+
+                // Stylized barcode on bottom-left
+                let bx = 44;
+                const seed = passportId + fullName;
+                for (let i = 0; i < 42; i++) {
+                    const code = seed.charCodeAt(i % seed.length);
+                    const bw = (code % 3) + 2;
+                    ctx.fillStyle = i % 5 === 0 ? '#e5a93c' : 'rgba(255,255,255,0.75)';
+                    ctx.fillRect(bx, H - 58, bw, 36);
+                    bx += bw + ((code % 2) + 2);
+                }
+
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#d1d5db';
+                ctx.font = '600 13px "Segoe UI", Arial, sans-serif';
+                ctx.fillText('Valid for Casting Directors, Brands & Event Organizers • entertainmentworld.in', W - 40, H - 39);
+            };
+
             showInWorkspace(`
                 <div class="ew-bridge-head">
-                    <div><h3>Enhanced Digital Passport</h3><span class="ew-bridge-sub">Portable verified credential for Casting Directors, Brands &amp; Event Organizers</span></div>
+                    <div><h3>Enhanced Digital Passport</h3><span class="ew-bridge-sub">Official ID Card credential for Casting Directors, Brands &amp; Event Organizers</span></div>
                     <span class="ew-badge shortlisted">VERIFIED • ${escapeHtml(passportId)}</span>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px;font-size:0.86rem;">
-                    <div><strong>Name:</strong> ${escapeHtml(u.fullName || 'Professional')}</div>
-                    <div><strong>Category:</strong> ${escapeHtml(u.professionalCategory || 'Talent')}</div>
-                    <div><strong>City:</strong> ${escapeHtml(u.city || 'India')}</div>
-                    <div><strong>Tier:</strong> ${escapeHtml(lim.planName)}</div>
-                    <div><strong>Experience:</strong> ${escapeHtml(u.experienceCategory || 'Active')}</div>
-                    <div><strong>Showreels:</strong> ${state.videos.length} uploaded</div>
+                <div style="margin-top:14px;display:flex;justify-content:center;">
+                    <canvas id="dp-id-canvas" style="width:100%;max-width:560px;height:auto;border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,0.22);"></canvas>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-                    <button type="button" id="dp-copy" class="ew-btn ew-btn-primary ew-btn-sm">Copy Passport Credential</button>
-                    <button type="button" id="dp-download" class="ew-btn ew-btn-outline ew-btn-sm">Download Passport (.txt)</button>
+                    <button type="button" id="dp-download" class="ew-btn ew-btn-primary ew-btn-sm">Download ID Card (PNG)</button>
+                    <button type="button" id="dp-copy" class="ew-btn ew-btn-outline ew-btn-sm">Copy Passport Credential</button>
                 </div>
             `);
+
+            const canvasEl = $('#dp-id-canvas');
+            if (canvasEl) {
+                renderPassportCardCanvas(canvasEl);
+            }
+
             $('#dp-copy')?.addEventListener('click', () => {
                 navigator.clipboard?.writeText(summaryText).then(() => showToast('Digital Passport copied!')).catch(() => showToast('Passport ready'));
             });
-            $('#dp-download')?.addEventListener('click', () => {
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(new Blob([summaryText], { type: 'text/plain' }));
-                a.download = `${passportId}.txt`;
-                a.click();
-                showToast('Digital Passport downloaded');
-            });
-        });
-
-        $('#ct-open-filters')?.addEventListener('click', () => {
-            showInWorkspace(`
-                <div class="ew-bridge-head">
-                    <div><h3>Advanced Job &amp; Event Filters</h3><span class="ew-bridge-sub">Preview matching Casting Calls &amp; Brand Collaborations and jump directly to Opportunities</span></div>
-                </div>
-                <div class="ew-toolbar" style="margin-top:12px;">
-                    <select id="ct-adv-select" class="ew-select">
-                        <option value="All">All Opportunities</option>
-                        <option value="high">High Budget (₹50K+)</option>
-                        <option value="remote">Remote / Online / Self-Tape</option>
-                        <option value="verified">Verified Studios Only</option>
-                        <option value="casting">Casting Calls Only</option>
-                        <option value="brand">Brand Collaborations Only</option>
-                    </select>
-                    <button type="button" id="ct-apply-filter" class="ew-btn ew-btn-primary ew-btn-sm">Apply &amp; Open Opportunities</button>
-                </div>
-                <div id="ct-filter-preview" class="ew-bridge-list" style="margin-top:10px;"></div>
-            `);
-            const updatePreview = () => {
-                const val = $('#ct-adv-select').value;
-                const matched = (state.opportunities || []).filter((o) => {
-                    const nums = String(o.budget || '').replace(/,/g, '').match(/\d+/g);
-                    const maxNum = nums ? Math.max(...nums.map(Number)) : 0;
-                    return val === 'All'
-                        || (val === 'remote' && (String(o.location || '').toLowerCase().includes('remote') || String(o.auditionType || '').toLowerCase().includes('online') || String(o.auditionType || '').toLowerCase().includes('self')))
-                        || (val === 'high' && maxNum >= 50000)
-                        || (val === 'verified' && Boolean(o.companyVerified))
-                        || (val === 'casting' && o.sourceType === 'CASTING')
-                        || (val === 'brand' && o.sourceType === 'BRAND');
-                });
-                $('#ct-filter-preview').innerHTML = matched.slice(0, 4).map((m) => `
-                    <div class="ew-bridge-row">
-                        <div class="ew-bridge-row-info">
-                            <strong>${escapeHtml(m.title)}</strong>
-                            <span class="ew-app-meta">${escapeHtml(m.company)} • ${escapeHtml(m.location || 'India')} • ${escapeHtml(m.budget || 'Negotiable')}</span>
-                        </div>
-                        <span class="module-tag">${escapeHtml(m.sourceType || 'CASTING')}</span>
-                    </div>`).join('') || '<div class="ew-bridge-empty">No opportunities match this filter yet.</div>';
-            };
-            updatePreview();
-            $('#ct-adv-select')?.addEventListener('change', updatePreview);
-            $('#ct-apply-filter')?.addEventListener('click', () => {
-                const advEl = $('#opp-advanced-filter');
-                if (advEl) advEl.value = $('#ct-adv-select').value;
-                renderOpportunities();
-                switchView('opportunities');
+            $('#dp-download')?.addEventListener('click', async () => {
+                const exportCanvas = document.createElement('canvas');
+                await renderPassportCardCanvas(exportCanvas);
+                try {
+                    const url = exportCanvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${passportId}-ID-Card.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    showToast('Digital Passport ID Card downloaded!');
+                } catch (_) {
+                    showToast('Could not export ID Card image.');
+                }
             });
         });
 
@@ -3929,6 +4090,26 @@
         if (listEl && !listEl.dataset.bound) {
             listEl.dataset.bound = '1';
             listEl.addEventListener('click', (e) => {
+                const invBtn = e.target.closest('[data-pay-dl-inv]');
+                if (invBtn) {
+                    const p = (state.myPayments?.payments || []).find((x) => String(x.id) === String(invBtn.dataset.payDlInv));
+                    if (p && window.EWInvoicePdf) {
+                        window.EWInvoicePdf.download({
+                            invoiceNumber: p.reference || `INV-PRO-${p.id}`,
+                            title: p.title || `${p.sourceLabel || p.source} Payment`,
+                            billingCycle: p.paymentMethod || p.paymentType || 'PAYMENT',
+                            amountPaid: Number(p.paidAmount || p.totalAmount || 0),
+                            totalPaid: Number(p.paidAmount || p.totalAmount || 0),
+                            status: p.paymentStatus || 'PAID',
+                            paymentReference: p.reference || '',
+                            createdAt: p.paymentDateTime || p.paymentDate || new Date().toISOString().slice(0, 10),
+                            customerName: state.user?.fullName || 'Professional',
+                            customerEmail: state.user?.email || '',
+                            customerRole: state.user?.professionalCategory || 'Professional'
+                        });
+                    }
+                    return;
+                }
                 const btn = e.target.closest('[data-pay-detail-id]');
                 if (btn) openPaymentDetailModal(btn.dataset.payDetailId);
             });
@@ -4141,7 +4322,7 @@
                                 <td class="ew-pay-date-cell">
                                     <strong>${escapeHtml(dtParts[0].trim())}</strong>${dtParts[1] ? `<div>${escapeHtml(dtParts[1].trim())}</div>` : ''}
                                 </td>
-                                <td class="is-action"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-pay-detail-id="${escapeHtml(p.id)}">View</button></td>
+                                <td class="is-action"><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-pay-detail-id="${escapeHtml(p.id)}">View</button><button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-pay-dl-inv="${escapeHtml(p.id)}">⬇ Invoice</button></div></td>
                             </tr>`;
                         }).join('')}
                     </tbody>
