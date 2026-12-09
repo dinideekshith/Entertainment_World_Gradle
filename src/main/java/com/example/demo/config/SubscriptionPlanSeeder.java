@@ -47,9 +47,12 @@ public class SubscriptionPlanSeeder implements CommandLineRunner {
     }
 
     private void seedPlans() {
-        // Hide any legacy INFLUENCER plans so only the 6 main modules are active
+        // Hide any legacy INFLUENCER plans and any USER FREE plans
         planRepository.findByOrderByDashboardRoleAscMonthlyPriceAsc().stream()
-                .filter(p -> p.getDashboardRole() == UserRole.INFLUENCER)
+                .filter(p -> p.getDashboardRole() == UserRole.INFLUENCER
+                        || (p.getDashboardRole() == UserRole.USER
+                            && ("FREE".equalsIgnoreCase(p.getTier())
+                                || (p.getMonthlyPrice() != null && p.getMonthlyPrice().compareTo(BigDecimal.ZERO) <= 0))))
                 .forEach(p -> {
                     p.setActive(false);
                     p.setVisible(false);

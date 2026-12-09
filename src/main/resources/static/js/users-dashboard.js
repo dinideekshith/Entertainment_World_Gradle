@@ -1090,7 +1090,9 @@
 
         const data = state.subscriptionDashboard;
         const active = data?.activeSubscription || state.subscription;
-        const plans = data?.availablePlans || [];
+        const plans = (data?.availablePlans || []).filter(
+            (p) => String(p.tier || '').toUpperCase() !== 'FREE' && Number(p.monthlyPrice || 0) > 0
+        );
         const history = data?.history || [];
         const cycle = state.subBillingCycle || 'MONTHLY';
 
@@ -2204,7 +2206,9 @@
         setDashboardVisible(false);
         const grid = document.getElementById('user-gate-plans-grid');
         if (!grid) return;
-        const plans = subData?.availablePlans || [];
+        const plans = (subData?.availablePlans || []).filter(
+            (p) => String(p.tier || '').toUpperCase() !== 'FREE' && Number(p.monthlyPrice || 0) > 0
+        );
         let cycle = renderSubscriptionGate._cycle || 'MONTHLY';
         const btnM = document.getElementById('gate-cycle-monthly');
         const btnQ = document.getElementById('gate-cycle-quarterly');
