@@ -1040,11 +1040,12 @@
                                     <td style="padding:8px;"><strong>${inr(t.amountPaid)}</strong></td>
                                     <td style="padding:8px;"><span class="ew-verified-pill">${esc(t.status)}</span></td>
                                     <td style="padding:8px;">
-                                        ${t.bankReceiptUrl ? `
-                                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                            <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-inv-dl-invoice="${esc(t.transactionReferenceUtr || t.id)}">⬇ Invoice</button>
+                                            ${t.bankReceiptUrl ? `
                                                 <a href="${esc(t.bankReceiptUrl)}" target="_blank" rel="noopener noreferrer" class="ew-btn ew-btn-outline ew-btn-sm">View ↗</a>
-                                                <a href="${esc(t.paymentChannel === 'RAZORPAY' ? (t.bankReceiptUrl + '?download=true') : t.bankReceiptUrl)}" download class="ew-btn ew-btn-primary ew-btn-sm">⬇ Download</a>
-                                            </div>` : '<span class="ew-meta-note">No file</span>'}
+                                                <a href="${esc(t.paymentChannel === 'RAZORPAY' ? (t.bankReceiptUrl + '?download=true') : t.bankReceiptUrl)}" download class="ew-btn ew-btn-primary ew-btn-sm">⬇ Receipt</a>` : ''}
+                                        </div>
                                     </td>
                                     <td style="padding:8px;">${esc(String(t.createdAt || '').replace('T', ' ').slice(0, 16) || '—')}</td>
                                 </tr>`).join('')}
@@ -1052,6 +1053,25 @@
                     </table>
                 </div>
             </article>`;
+        el.querySelectorAll('[data-inv-dl-invoice]').forEach((btn, idx) => {
+            btn.addEventListener('click', () => {
+                const t = txs[idx];
+                if (!t || !window.EWInvoicePdf) return;
+                window.EWInvoicePdf.download({
+                    invoiceNumber: t.transactionReferenceUtr || `INV-ESC-${t.id || idx + 1}`,
+                    title: `${t.projectTitle || 'Film Investment'} — ${t.companyName || 'Studio'}`,
+                    billingCycle: t.paymentChannel || 'ESCROW',
+                    amountPaid: Number(t.amountPaid || 0),
+                    totalPaid: Number(t.amountPaid || 0),
+                    status: t.status || 'PAID',
+                    paymentReference: t.transactionReferenceUtr || '',
+                    createdAt: t.createdAt || new Date().toISOString().slice(0, 10),
+                    customerName: state.profile?.fullName || 'Investor',
+                    customerEmail: state.profile?.email || '',
+                    customerRole: 'INVESTOR'
+                });
+            });
+        });
     }
 
     async function refreshDashboard() {

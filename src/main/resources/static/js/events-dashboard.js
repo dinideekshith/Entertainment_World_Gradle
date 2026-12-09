@@ -2352,10 +2352,27 @@
             const payBtnLabel = paidSoFar > 0 && totalPay > 0
                 ? `Pay Remaining (₹${totalPay.toLocaleString('en-IN')})`
                 : 'Pay (Advance / Full)';
-            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill" style="${pillStyle}">${esc(stLabel)}</span></td><td>${dtHtml}</td><td>${totalPay > 0 && st !== 'PAID' ? `<button type="button" class="btn-sm btn-primary pay-rec">${esc(payBtnLabel)}</button>` : `<span class="pill" style="background:#dcfce7;color:#166534;border-color:#86efac;">Settled${p.paymentMode && p.paymentMode !== 'MANUAL_RECORD' ? ' (' + esc(p.paymentMode) + ')' : ''}</span>`}</td>`;
+            tr.innerHTML = `<td><strong>${esc(p.bookingReference)}</strong></td><td>${esc(p.eventName)}</td><td>${esc(p.payeeName)}</td><td>₹${p.bookingAmount}</td><td>₹${p.paidAmount}</td><td>₹${p.remainingBalance}</td><td><span class="pill" style="${pillStyle}">${esc(stLabel)}</span></td><td>${dtHtml}</td><td style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${totalPay > 0 && st !== 'PAID' ? `<button type="button" class="btn-sm btn-primary pay-rec">${esc(payBtnLabel)}</button>` : `<span class="pill" style="background:#dcfce7;color:#166534;border-color:#86efac;">Settled${p.paymentMode && p.paymentMode !== 'MANUAL_RECORD' ? ' (' + esc(p.paymentMode) + ')' : ''}</span>`}${paidSoFar > 0 ? `<button type="button" class="btn-sm btn-secondary dl-ev-inv">⬇ Invoice</button>` : ''}</td>`;
             const payBtn = tr.querySelector('.pay-rec');
             if (payBtn) {
                 payBtn.addEventListener('click', () => openOrganizerPayModal(p));
+            }
+            const invBtn = tr.querySelector('.dl-ev-inv');
+            if (invBtn) {
+                invBtn.addEventListener('click', () => {
+                    if (!window.EWInvoicePdf) return;
+                    window.EWInvoicePdf.download({
+                        invoiceNumber: p.bookingReference || `INV-EV-${p.id}`,
+                        title: `${p.eventName || 'Event'} — ${p.payeeName || 'Payee'}`,
+                        billingCycle: p.paymentMode || 'EVENT_PAYMENT',
+                        amountPaid: Number(p.paidAmount || p.bookingAmount || 0),
+                        totalPaid: Number(p.paidAmount || p.bookingAmount || 0),
+                        status: p.paymentStatus || 'PAID',
+                        paymentReference: p.razorpayPaymentId || p.bookingReference || '',
+                        createdAt: p.paymentDateTime || p.updatedAt || p.createdAt || new Date().toISOString().slice(0, 10),
+                        customerName: p.payeeName || 'Event Payee'
+                    });
+                });
             }
             tbody.appendChild(tr);
         });

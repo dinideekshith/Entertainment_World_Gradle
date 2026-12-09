@@ -1016,8 +1016,9 @@
                 ${b.status !== 'CANCELLED_REFUNDED' ? `
                     <div class="ew-card-actions">
                         ${(b.bookingType === 'EVENT_PASS' || b.ticketCode) ? `<button type="button" class="ew-btn ew-btn-primary ew-btn-sm" data-download-pass="${b.id}">${passBtnText}</button>` : ''}
+                        ${Number(b.amount || 0) > 0 ? `<button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-download-booking-inv="${b.id}">⬇ Download Invoice</button>` : ''}
                         <button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-cancel-booking="${b.id}">Cancel Booking</button>
-                    </div>` : ''}
+                    </div>` : (Number(b.amount || 0) > 0 ? `<div class="ew-card-actions"><button type="button" class="ew-btn ew-btn-outline ew-btn-sm" data-download-booking-inv="${b.id}">⬇ Download Invoice</button></div>` : '')}
             </article>`;
         }).join('') : '<p class="ew-meta-note">No bookings or event enquiries in your account yet.</p>';
     }
@@ -2076,6 +2077,29 @@
             state.tabs.manager = 'compare';
             document.querySelectorAll('#managers-subtabs .ew-subtab').forEach((b) => b.classList.toggle('active', b.dataset.managerTab === 'compare'));
             renderManagers();
+            return;
+        }
+
+        const dlBookingInvBtn = e.target.closest('[data-download-booking-inv]');
+        if (dlBookingInvBtn) {
+            const b = state.bookings.find((x) => Number(x.id) === Number(dlBookingInvBtn.dataset.downloadBookingInv));
+            if (b && window.EWInvoicePdf) {
+                const p = state.profile || {};
+                window.EWInvoicePdf.download({
+                    invoiceNumber: b.bookingCode || `INV-BK-${b.id}`,
+                    title: `${b.title || 'Entertainment World Booking'}${b.venueOrHost ? ' — ' + b.venueOrHost : ''}`,
+                    billingCycle: b.bookingType || 'BOOKING',
+                    amountPaid: Number(b.amount || 0),
+                    totalPaid: Number(b.amount || 0),
+                    status: b.status || 'CONFIRMED',
+                    paymentReference: b.ticketCode || b.bookingCode || '',
+                    scheduledSlot: b.scheduledSlot || '',
+                    createdAt: b.createdAt || new Date().toISOString().slice(0, 10),
+                    customerName: p.fullName || 'Entertainment World Member',
+                    customerEmail: p.email || '',
+                    customerRole: 'USER'
+                });
+            }
             return;
         }
 

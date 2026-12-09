@@ -1721,7 +1721,10 @@
                 <strong>${esc(p.transactionReference)}</strong> <span class="badge ${EW_OPS.opBadge(p.paymentStatus)}">${esc(p.paymentStatus)}</span>
                 <div style="font-size:0.8rem; color:var(--text-muted);">Paid: ${money(p.paidAmount)} / Total: ${money(p.totalAmount)}</div>
               </div>
-              ${p.paymentStatus !== 'PAID' ? `<button type="button" class="btn btn-dark btn-sm vc-pay-btn" data-id="${p.id}" data-amt="${p.totalAmount}" data-paid="${p.paidAmount || 0}" data-adv="${p.advanceAmount || 0}">Pay Advance / Balance</button>` : ''}
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${Number(p.paidAmount || 0) > 0 ? `<button type="button" class="btn btn-outline btn-sm vc-inv-btn" data-id="${p.id}">⬇ Invoice</button>` : ''}
+                ${p.paymentStatus !== 'PAID' ? `<button type="button" class="btn btn-dark btn-sm vc-pay-btn" data-id="${p.id}" data-amt="${p.totalAmount}" data-paid="${p.paidAmount || 0}" data-adv="${p.advanceAmount || 0}">Pay Advance / Balance</button>` : ''}
+              </div>
             </div>`).join('') : '<p style="color:var(--text-muted);">Confirmed bookings will appear here for payment tracking.</p>'}
         </div>
       </div>`;
@@ -2250,6 +2253,22 @@
       });
       EW.toast(act === 'HOLD' ? 'Quotation placed on HOLD — reflected on Vendor Dashboard!' : `Quotation ${act === 'ACCEPT' ? 'accepted & booking confirmed' : 'declined'}`);
       await renderVendorCoordination();
+    }));
+
+    document.querySelectorAll('.vc-inv-btn').forEach(b => b.addEventListener('click', () => {
+      const p = (payments || []).find(x => String(x.id) === String(b.dataset.id));
+      if (!p || !window.EWInvoicePdf) return;
+      window.EWInvoicePdf.download({
+        invoiceNumber: p.transactionReference || `INV-VC-${p.id}`,
+        title: p.title || p.vendorName || 'Casting Vendor Payment',
+        billingCycle: p.paymentMethod || 'VENDOR_SETTLEMENT',
+        amountPaid: Number(p.paidAmount || p.totalAmount || 0),
+        totalPaid: Number(p.paidAmount || p.totalAmount || 0),
+        status: p.paymentStatus || 'PAID',
+        paymentReference: p.transactionReference || '',
+        createdAt: p.paymentDate || p.createdAt || new Date().toISOString().slice(0, 10),
+        customerName: p.vendorName || 'Vendor'
+      });
     }));
 
     document.querySelectorAll('.vc-pay-btn').forEach(b => b.addEventListener('click', () => {

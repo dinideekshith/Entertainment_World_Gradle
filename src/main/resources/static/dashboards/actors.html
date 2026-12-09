@@ -717,6 +717,99 @@
                     <input id="movie-contracts-search" class="ew-input ew-search-input" type="search" placeholder="Search by movie, studio, or contract title...">
                 </div>
                 <div id="movie-contracts-list" class="ew-card-stack"></div>
+                <div id="pro-casting-payments-panel" style="margin-top:24px;"></div>
+            </section>
+
+            <!-- 4c. Brand Contracts -->
+            <section class="ew-view" data-view-panel="brand-contracts">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Brand Contracts</h1>
+                        <p class="ew-page-subtitle">Review, comment on, download, and digitally sign contracts sent by Brand companies</p>
+                    </div>
+                    <button type="button" id="brand-contracts-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
+                </div>
+                <div class="ew-toolbar" style="margin-bottom:14px;">
+                    <input id="brand-contracts-search" class="ew-input ew-search-input" type="search" placeholder="Search by Brand name or contract title...">
+                </div>
+                <div id="brand-contracts-list" class="ew-card-stack" style="margin-bottom:16px;"></div>
+                <div id="brand-contract-viewer"></div>
+                <div id="pro-brand-payments-panel" style="margin-top:24px;"></div>
+            </section>
+
+            <!-- 4c-2. My Payments (Events, Brands & Movies) -->
+            <section class="ew-view ew-payments-view" data-view-panel="my-payments">
+                <div class="ew-page-header ew-pay-header">
+                    <div>
+                        <span class="ew-pay-eyebrow">Unified Earnings Ledger</span>
+                        <h1>My Payments</h1>
+                        <p class="ew-page-subtitle">Unified ledger of advance payments, full settlements, and pending payouts from Events, Brands, and Movies</p>
+                    </div>
+                    <button type="button" id="my-payments-refresh" class="ew-btn ew-btn-outline ew-btn-sm ew-pay-refresh-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <polyline points="1 20 1 14 7 14"></polyline>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+                <div id="my-payments-summary" class="ew-grid-4 ew-pay-summary-grid"></div>
+                <div id="my-payments-sources" class="ew-grid-3 ew-pay-sources-grid"></div>
+                <div class="ew-panel ew-pay-ledger-panel">
+                    <div class="ew-pay-toolbar">
+                        <div class="ew-chip-row ew-pay-chips" id="my-payments-source-chips">
+                            <button type="button" class="ew-chip active" data-pay-source="ALL">All Sources</button>
+                            <button type="button" class="ew-chip" data-pay-source="EVENTS">Events</button>
+                            <button type="button" class="ew-chip" data-pay-source="BRANDS">Brands</button>
+                            <button type="button" class="ew-chip" data-pay-source="MOVIES">Movies</button>
+                        </div>
+                        <div class="ew-pay-controls">
+                            <select id="my-payments-status-filter" class="ew-input ew-pay-select" aria-label="Filter payments by status">
+                                <option value="ALL">All Statuses</option>
+                                <option value="PAID">Full Payment</option>
+                                <option value="ADVANCE_PAID">Advance Payment</option>
+                                <option value="PARTIALLY_PAID">Partial Payment</option>
+                                <option value="PENDING">Pending</option>
+                            </select>
+                            <input type="search" id="my-payments-search" class="ew-input ew-pay-search" placeholder="Search project, brand, event, ref..." aria-label="Search payments">
+                        </div>
+                    </div>
+                    <div id="my-payments-list"></div>
+                </div>
+            </section>
+
+            <!-- 4d. Movie Promotion Requests -->
+            <section class="ew-view" data-view-panel="movie-promotions">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Movie Promotion Requests</h1>
+                        <p class="ew-page-subtitle">Review, accept, and submit deliverables for movie promotion campaigns from casting &amp; production studios</p>
+                    </div>
+                    <button type="button" id="movie-promotions-refresh" class="ew-btn ew-btn-outline ew-btn-sm">Refresh</button>
+                </div>
+                <div class="ew-toolbar" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+                    <div class="ew-chip-row" id="movie-promotions-filters">
+                        <button type="button" class="ew-chip active" data-mp-filter="ALL">All Requests</button>
+                        <button type="button" class="ew-chip" data-mp-filter="PENDING">Pending Response</button>
+                        <button type="button" class="ew-chip" data-mp-filter="ACTIVE">Accepted / In Progress</button>
+                        <button type="button" class="ew-chip" data-mp-filter="PAID">Payment Completed</button>
+                        <button type="button" class="ew-chip" data-mp-filter="COMPLETED">Completed</button>
+                    </div>
+                    <input id="movie-promotions-search" class="ew-input ew-search-input" type="search" placeholder="Search by movie title, studio, deliverables, or language...">
+                </div>
+                <div id="movie-promotions-list" class="ew-card-stack"></div>
+            </section>
+
+            <!-- 4e. Brand Campaigns, Deliverables & Product Seeding -->
+            <section class="ew-view" data-view-panel="brand-campaigns">
+                <div class="ew-page-header">
+                    <div>
+                        <h1>Brand Campaigns, Deliverables &amp; Seeding</h1>
+                        <p class="ew-page-subtitle">Discover open brand campaigns, submit deliverables, track physical product seeding deliveries, and chat with brands</p>
+                    </div>
+                </div>
+                <div id="pro-live-brands-panel"></div>
             </section>
 
             <!-- 5. My Wishlist -->
@@ -1011,6 +1104,7 @@
         <aside id="ew-sidebar" class="ew-sidebar" aria-label="Professional navigation">
             <h2 class="ew-sidebar-title">PROFESSIONAL MENU</h2>
             <nav class="ew-nav">
+                <div class="ew-nav-group-label">Overview &amp; Profile</div>
                 <button type="button" class="ew-nav-item active" data-view="dashboard">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="3" width="7" height="7" rx="1"></rect>
@@ -1029,6 +1123,15 @@
                     <span>My Profile</span>
                 </button>
 
+                <button type="button" class="ew-nav-item" data-view="career">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                    </svg>
+                    <span>My Career</span>
+                </button>
+
+                <div class="ew-nav-group-label">Casting &amp; Movies</div>
                 <button type="button" class="ew-nav-item" data-view="opportunities">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="11" cy="11" r="8"></circle>
@@ -1054,15 +1157,14 @@
                     <span id="audition-inv-nav-badge" class="ew-nav-badge">3</span>
                 </button>
 
-                <button type="button" class="ew-nav-item" data-view="event-invitations">
+                <button type="button" class="ew-nav-item" data-view="movie-promotions">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                        <line x1="16" y1="2" x2="16" y2="6"></line>
-                        <line x1="8" y1="2" x2="8" y2="6"></line>
-                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
                     </svg>
-                    <span>Event &amp; Brand Invitations</span>
-                    <span id="event-inv-nav-badge" class="ew-nav-badge">0</span>
+                    <span>Movie Promotions</span>
+                    <span id="movie-promotions-nav-badge" class="ew-nav-badge">0</span>
                 </button>
 
                 <button type="button" class="ew-nav-item" data-view="applications">
@@ -1075,6 +1177,27 @@
                     <span>My Applications</span>
                 </button>
 
+                <div class="ew-nav-group-label">Events &amp; Brands</div>
+                <button type="button" class="ew-nav-item" data-view="event-invitations">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                    <span>Event &amp; Brand Invitations</span>
+                    <span id="event-inv-nav-badge" class="ew-nav-badge">0</span>
+                </button>
+
+                <button type="button" class="ew-nav-item" data-view="brand-campaigns">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                        <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                    </svg>
+                    <span>Brand Campaigns &amp; Seeding</span>
+                </button>
+
+                <div class="ew-nav-group-label">Contracts &amp; Payments</div>
                 <button type="button" class="ew-nav-item" data-view="movie-contracts">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -1085,6 +1208,27 @@
                     <span id="movie-contracts-nav-badge" class="ew-nav-badge">0</span>
                 </button>
 
+                <button type="button" class="ew-nav-item" data-view="brand-contracts">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    <span>Brand Contracts</span>
+                    <span id="brand-contracts-nav-badge" class="ew-nav-badge">0</span>
+                </button>
+
+                <button type="button" class="ew-nav-item" data-view="my-payments">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                        <line x1="2" y1="10" x2="22" y2="10"></line>
+                    </svg>
+                    <span>My Payments</span>
+                    <span id="my-payments-nav-badge" class="ew-nav-badge" hidden>0</span>
+                </button>
+
+                <div class="ew-nav-group-label">Network &amp; Discovery</div>
                 <button type="button" class="ew-nav-item" data-view="wishlist">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
@@ -1113,14 +1257,7 @@
                     <span id="categories-nav-badge" class="ew-nav-badge">3</span>
                 </button>
 
-                <button type="button" class="ew-nav-item" data-view="career">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                    </svg>
-                    <span>My Career</span>
-                </button>
-
+                <div class="ew-nav-group-label">Account &amp; Support</div>
                 <button type="button" class="ew-nav-item" data-view="plans">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
@@ -1283,15 +1420,33 @@
         </div>
     </div>
 
+    <!-- Payment Details Modal -->
+    <div id="ew-payment-detail-modal" class="ew-photo-modal ew-pay-modal" role="dialog" aria-modal="true" aria-label="Payment details" hidden>
+        <div class="ew-person-modal-card ew-pay-modal-card">
+            <button type="button" id="ew-payment-detail-close" class="ew-person-modal-close" aria-label="Close payment details">&times;</button>
+            <div class="ew-pay-modal-badges">
+                <span id="ew-pay-detail-source" class="module-tag">SOURCE</span>
+                <span id="ew-pay-detail-status" class="ew-badge neutral">STATUS</span>
+            </div>
+            <h3 id="ew-pay-detail-title" class="ew-pay-modal-title">Payment Details</h3>
+            <div id="ew-pay-detail-subtitle" class="ew-app-meta ew-pay-modal-subtitle"></div>
+            <div id="ew-pay-detail-body"></div>
+            <div class="ew-pay-modal-footer">
+                <button type="button" id="ew-pay-detail-ok" class="ew-btn ew-btn-outline ew-btn-sm">Close</button>
+            </div>
+        </div>
+    </div>
+
     <script src="/js/dashboard.js?v=5"></script>
     <script src="/js/ew-invoice-pdf.js?v=1"></script>
     <script src="/js/razorpay-checkout.js?v=2"></script>
     <script src="/js/casting-showcase-widget.js?v=2"></script>
-    <script src="/js/professional-dashboard.js?v=36"></script>
-    <script src="/js/professional-casting-bridge.js?v=4"></script>
+    <script src="/js/professional-dashboard.js?v=45"></script>
+    <script src="/js/professional-casting-bridge.js?v=8"></script>
     <script src="/js/professional-events-bridge.js?v=1"></script>
-    <script src="/js/professional-brands-bridge.js?v=1"></script>
-    <script src="/js/shared-platform-hub.js?v=24"></script>
+    <script src="/js/professional-brands-bridge.js?v=4"></script>
+    <script src="/js/professional-brand-contracts.js?v=3"></script>
+    <script src="/js/shared-platform-hub.js?v=25"></script>
   <script src="/js/ai-chatbot.js"></script>
 <script id="ew-actors-btn-ripple-js">
 (() => {
